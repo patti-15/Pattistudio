@@ -210,7 +210,7 @@ public:
 #ifndef Q_OS_WIN
         QCommandLineOption fullscreenOption(
             "fullscreen",
-            QCoreApplication::translate("main", "Fill the screen with the Shotcut window."));
+            QCoreApplication::translate("main", "Fill the screen with the Patti’studio window."));
         parser.addOption(fullscreenOption);
 #endif
         QCommandLineOption noupgradeOption(
@@ -219,7 +219,7 @@ public:
         QCommandLineOption
             glaxnimateOption("glaxnimate",
                              QCoreApplication::translate("main",
-                                                         "Run Glaxnimate instead of Shotcut."));
+                                                         "Run Glaxnimate instead of Patti’studio."));
         parser.addOption(glaxnimateOption);
         QCommandLineOption gpuOption("gpu",
                                      QCoreApplication::translate("main", "Use GPU processing."));

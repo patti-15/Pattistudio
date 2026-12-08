@@ -1212,7 +1212,7 @@ void MainWindow::setupSettingsMenu()
                        QGuiApplication::applicationDisplayName(),
                        tr("GPU processing is experimental and does not work on all computers. "
                           "Plan to do some testing after turning this on.\n\n"
-                          "Do you want to enable GPU processing and restart Shotcut?"),
+                          "Do you want to enable GPU processing and restart Patti’studio?"),
                        QMessageBox::No | QMessageBox::Yes,
                        this);
             dialog.setDefaultButton(QMessageBox::Yes);
@@ -1233,7 +1233,7 @@ void MainWindow::setupSettingsMenu()
         } else if (oldMode == ShotcutSettings::Linear10GpuCpu) {
             QMessageBox dialog(QMessageBox::Information,
                                QGuiApplication::applicationDisplayName(),
-                               tr("Shotcut must restart to disable GPU processing.\n"
+                               tr("Patti’studio must restart to disable GPU processing.\n"
                                   "Disable GPU processing and restart?"),
                                QMessageBox::No | QMessageBox::Yes,
                                this);
@@ -1291,7 +1291,7 @@ void MainWindow::setupSettingsMenu()
         Settings.setPlayerAudioDriver(action->data().toString());
         QMessageBox dialog(QMessageBox::Information,
                            QGuiApplication::applicationDisplayName(),
-                           tr("You must restart Shotcut to change the audio API.\n"
+                           tr("You must restart Patti’studio to change the audio API.\n"
                               "Do you want to restart now?"),
                            QMessageBox::No | QMessageBox::Yes,
                            this);
@@ -1478,7 +1478,7 @@ void MainWindow::setupSettingsMenu()
         Settings.setPlayerOldVideoOutput(checked);
         QMessageBox dialog(QMessageBox::Information,
                            QGuiApplication::applicationDisplayName(),
-                           tr("Shotcut must restart to change the video output.\n"
+                           tr("Patti’studio must restart to change the video output.\n"
                               "Restart now?"),
                            QMessageBox::No | QMessageBox::Yes,
                            this);
@@ -1935,8 +1935,8 @@ bool MainWindow::isCompatibleWithProcessingMode(MltXmlChecker &checker,
             QMessageBox::Question,
             QGuiApplication::applicationDisplayName(),
             tr("The file you opened uses GPU processing, which is not enabled.\n"
-               "Do you want Shotcut to convert it for CPU? Conversion is an approximation.\n\n"
-               "If you choose Yes, Shotcut will create a copy of your project\n"
+               "Do you want Patti’studio to convert it for CPU? Conversion is an approximation.\n\n"
+               "If you choose Yes, Patti’studio will create a copy of your project\n"
                "with \"- Converted for CPU\" in the file name and open it."),
             QMessageBox::No | QMessageBox::Yes,
             this);
@@ -1952,8 +1952,8 @@ bool MainWindow::isCompatibleWithProcessingMode(MltXmlChecker &checker,
         QMessageBox dialog(QMessageBox::Question,
                            QGuiApplication::applicationDisplayName(),
                            tr("The file you opened uses CPU processing, which is not enabled.\n"
-                              "Do you want Shotcut to convert it for GPU?\n\n"
-                              "If you choose Yes, Shotcut will create a copy of your project\n"
+                              "Do you want Patti’studio to convert it for GPU?\n\n"
+                              "If you choose Yes, Patti’studio will create a copy of your project\n"
                               "with \"- Converted for GPU\" in the file name and open it."),
                            QMessageBox::No | QMessageBox::Yes,
                            this);
@@ -2071,9 +2071,9 @@ bool MainWindow::isXmlRepaired(MltXmlChecker &checker, QString &fileName)
         LOG_WARNING() << fileName;
         QMessageBox dialog(QMessageBox::Question,
                            QGuiApplication::applicationDisplayName(),
-                           tr("Shotcut noticed some problems in your project.\n"
-                              "Do you want Shotcut to try to repair it?\n\n"
-                              "If you choose Yes, Shotcut will create a copy of your project\n"
+                           tr("Patti’studio noticed some problems in your project.\n"
+                              "Do you want Patti’studio to try to repair it?\n\n"
+                              "If you choose Yes, Patti’studio will create a copy of your project\n"
                               "with \"- Repaired\" in the file name and open it."),
                            QMessageBox::No | QMessageBox::Yes,
                            this);
@@ -2369,7 +2369,7 @@ void MainWindow::onAutosaveTimeout()
                               QGuiApplication::applicationDisplayName(),
                               tr("You are running low on available memory!\n\n"
                                  "Please close other applications or web browser tabs and retry.\n"
-                                 "Or save and restart Shotcut."),
+                                 "Or save and restart Patti’studio."),
                               QMessageBox::Retry | QMessageBox::Save | QMessageBox::Ignore,
                               this);
         dialog->setDefaultButton(QMessageBox::Retry);
@@ -3175,8 +3175,10 @@ void MainWindow::on_actionAbout_Shotcut_triggered()
         this,
         tr("About %1").arg(QGuiApplication::applicationDisplayName()),
         QStringLiteral(
-            "<h1>Shotcut version %2</h1>"
-            "<p><a href=\"%3\">%1</a> is a free, open source, cross platform video editor.</p>"
+            // Patti'studio: rebranded heading; upstream credit kept below.
+            "<h1>%1 version %2</h1>"
+            "<p>%1 is a personal video editor based on <a href=\"%3\">Shotcut</a>, "
+            "a free, open source, cross platform video editor.</p>"
             "<small><p>%4</p>"
             "<p>Licensed under the %5</p>"
             "<p>This program proudly uses the following projects:<ul>"
@@ -3196,8 +3198,8 @@ void MainWindow::on_actionAbout_Shotcut_triggered()
             "<li><a href=\"https://glaxnimate.org/\">Glaxnimate</a> vector drawing &amp; animation "
             "program</li>"
             "</ul></p>"
-            "<p>The source code used to build this program can be downloaded from "
-            "<a href=\"%3\">%3</a>.</p>"
+            "<p>The upstream Shotcut source code can be downloaded from "
+            "<a href=\"%3\">%3</a>. The %1 source code is the repository this build was made from.</p>"
             "This program is distributed in the hope that it will be useful, "
             "but WITHOUT ANY WARRANTY; without even the implied warranty of "
             "MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.</small>")
@@ -3282,6 +3284,15 @@ void MainWindow::buildVideoModeMenu(QMenu *topMenu,
                                     QAction *removeAction)
 {
     QMenu *menu = topMenu;
+    // Patti'studio: owner-approved project presets first (DES-094.j).
+    menu->addSection(tr("Patti'studio Presets"));
+    menu->addAction(addProfile(group, tr("1920x1080 60 fps"), "atsc_1080p_60"));
+    menu->addAction(addProfile(group, tr("1920x1080 30 fps"), "atsc_1080p_30"));
+    menu->addAction(addProfile(group, tr("1920x1080 24 fps"), "atsc_1080p_24"));
+    menu->addAction(addProfile(group, tr("3840x2160 60 fps"), "uhd_2160p_60"));
+    menu->addAction(addProfile(group, tr("1080x1920 Vertical 60 fps"), "vertical_hd_60"));
+    menu->addAction(addProfile(group, tr("1080x1080 Square 30 fps"), "square_1080p_30"));
+    menu = topMenu->addMenu(tr("Standard"));
     menu->addAction(addProfile(group, "HD 1080p 24 fps", "atsc_1080p_24"));
     menu->addAction(addProfile(group, "HD 1080p 25 fps", "atsc_1080p_25"));
     menu->addAction(addProfile(group, "HD 1080p 30 fps (29.97)", "atsc_1080p_2997"));
@@ -4651,7 +4662,7 @@ void MainWindow::showUpgradePrompt()
         showStatusMessage("Checking for upgrade...");
         m_network.get(versionCheckRequest());
     } else {
-        QAction *action = new QAction(tr("Click here to check for a new version of Shotcut."), 0);
+        QAction *action = new QAction(tr("Click here to check for a new version of Patti’studio."), 0);
         connect(action, SIGNAL(triggered(bool)), SLOT(on_actionUpgrade_triggered()));
         showStatusMessage(action, 15 /* seconds */);
     }
@@ -4820,7 +4831,7 @@ void MainWindow::onLanguageTriggered(QAction *action)
     Settings.setLanguage(action->data().toString());
     QMessageBox dialog(QMessageBox::Information,
                        QGuiApplication::applicationDisplayName(),
-                       tr("You must restart Shotcut to switch to the new language.\n"
+                       tr("You must restart Patti’studio to switch to the new language.\n"
                           "Do you want to restart now?"),
                        QMessageBox::No | QMessageBox::Yes,
                        this);
@@ -5330,7 +5341,7 @@ bool MainWindow::confirmProfileChange()
     QMessageBox dialog(QMessageBox::Warning,
                        QGuiApplication::applicationDisplayName(),
                        tr("<p>Please review your entire project after making this change.</p>"
-                          "<p>Shotcut does not automatically adjust things that are sensitive to "
+                          "<p>Patti’studio does not automatically adjust things that are sensitive to "
                           "size and position if you change resolution or aspect ratio.</p"
                           "<br>The timing of edits and keyframes may be slightly different if you "
                           "change frame rate.</p>"
@@ -5354,7 +5365,7 @@ bool MainWindow::confirmRestartExternalMonitor()
 {
     QMessageBox dialog(QMessageBox::Information,
                        QGuiApplication::applicationDisplayName(),
-                       tr("Shotcut must restart to change external monitoring.\n"
+                       tr("Patti’studio must restart to change external monitoring.\n"
                           "Do you want to restart now?"),
                        QMessageBox::No | QMessageBox::Yes,
                        this);
@@ -5593,7 +5604,7 @@ void MainWindow::onDrawingMethodTriggered(QAction *action)
     Settings.setDrawMethod(action->data().toInt());
     QMessageBox dialog(QMessageBox::Information,
                        QGuiApplication::applicationDisplayName(),
-                       tr("You must restart Shotcut to change the display method.\n"
+                       tr("You must restart Patti’studio to change the display method.\n"
                           "Do you want to restart now?"),
                        QMessageBox::No | QMessageBox::Yes,
                        this);
@@ -5613,7 +5624,7 @@ void MainWindow::onGpuAdapterTriggered(QAction *action)
     Settings.setGpuAdapterDeviceId(action->property("deviceId").toUInt());
     QMessageBox dialog(QMessageBox::Information,
                        QGuiApplication::applicationDisplayName(),
-                       tr("You must restart Shotcut to change the graphics adapter.\n"
+                       tr("You must restart Patti’studio to change the graphics adapter.\n"
                           "Do you want to restart now?"),
                        QMessageBox::No | QMessageBox::Yes,
                        this);
@@ -5709,7 +5720,7 @@ void MainWindow::onUpgradeCheckFinished(QNetworkReply *reply)
             if (current != "adhoc"
                 && QVersionNumber::fromString(current) < QVersionNumber::fromString(latest)) {
                 QAction *action = new QAction(
-                    tr("Shotcut version %1 is available! Click here to get it.").arg(latest), 0);
+                    tr("Patti’studio version %1 is available! Click here to get it.").arg(latest), 0);
                 connect(action, SIGNAL(triggered(bool)), SLOT(onUpgradeTriggered()));
                 if (!json.object().value("url").isUndefined()) {
                     const QString candidate = json.object().value("url").toString();
@@ -5718,7 +5729,7 @@ void MainWindow::onUpgradeCheckFinished(QNetworkReply *reply)
                 }
                 showStatusMessage(action, 15 /* seconds */);
             } else {
-                showStatusMessage(tr("You are running the latest version of Shotcut."));
+                showStatusMessage(tr("You are running the latest version of Patti’studio."));
             }
             reply->deleteLater();
             return;
@@ -5862,7 +5873,7 @@ void MainWindow::on_actionAppDataSet_triggered()
 {
     QMessageBox dialog(QMessageBox::Information,
                        QGuiApplication::applicationDisplayName(),
-                       tr("You must restart Shotcut to change the data directory.\n"
+                       tr("You must restart Patti’studio to change the data directory.\n"
                           "Do you want to continue?"),
                        QMessageBox::No | QMessageBox::Yes,
                        this);
@@ -6478,7 +6489,7 @@ void MainWindow::onSceneGraphInitialized()
                    QGuiApplication::applicationDisplayName(),
                    tr("GPU processing is EXPERIMENTAL, UNSTABLE and UNSUPPORTED! Unsupported "
                       "means do not report bugs about it.\n\n"
-                      "Do you want to disable GPU processing and restart Shotcut?"),
+                      "Do you want to disable GPU processing and restart Patti’studio?"),
                    QMessageBox::No | QMessageBox::Yes,
                    this);
         dialog.setDefaultButton(QMessageBox::Yes);
@@ -7100,7 +7111,7 @@ void MainWindow::on_actionReset_triggered()
     QMessageBox
         dialog(QMessageBox::Question,
                QGuiApplication::applicationDisplayName(),
-               tr("This will reset <b>all</b> settings, and Shotcut must restart afterwards.\n"
+               tr("This will reset <b>all</b> settings, and Patti’studio must restart afterwards.\n"
                   "Do you want to reset and restart now?"),
                QMessageBox::No | QMessageBox::Yes,
                this);
@@ -7137,7 +7148,7 @@ void MainWindow::on_actionLeaveSafeMode_triggered()
     if (Settings.safeMode()) {
         QMessageBox dialog(QMessageBox::Question,
                            QGuiApplication::applicationDisplayName(),
-                           tr("Safe mode may have enabled because Shotcut crashed during startup.\n"
+                           tr("Safe mode may have enabled because Patti’studio crashed during startup.\n"
                               "Safe mode disables external plugins.\n"
                               "\n"
                               "Do you want to turn off safe mode and restart now?"),

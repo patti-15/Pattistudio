@@ -834,7 +834,8 @@ void ShotcutSettings::setPlayerMuted(bool b)
 
 QString ShotcutSettings::playerProfile() const
 {
-    return settings.value("player/profile", "").toString();
+    // Patti'studio: default new projects to 1080p 60 fps instead of Automatic.
+    return settings.value("player/profile", "atsc_1080p_60").toString();
 }
 
 void ShotcutSettings::setPlayerProfile(const QString &s)

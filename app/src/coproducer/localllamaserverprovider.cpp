@@ -78,7 +78,7 @@ LocalLlamaServerProvider::LocalLlamaServerProvider(const QString &modelPath, QOb
     connect(m_server, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart && m_starting)
             failStartup(
-                tr("Unable to start llama-server. Check that it is installed with Shotcut."));
+                tr("Unable to start llama-server. Check that it is installed with Patti’studio."));
     });
 
     m_healthTimer->setInterval(1000);
@@ -143,7 +143,7 @@ void LocalLlamaServerProvider::startServer(const QList<ChatMessage> &history)
     const auto executable = findServerExecutable();
     if (executable.isEmpty()) {
         emit errorOccurred(
-            tr("llama-server was not found. Install it with Shotcut or add it to PATH."));
+            tr("llama-server was not found. Install it with Patti’studio or add it to PATH."));
         return;
     }
 

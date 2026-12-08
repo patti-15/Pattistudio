@@ -398,13 +398,13 @@ void CoproducerDock::onMcpRequestCompleted(quint64 requestId,
         if (!error.isEmpty()) {
             if (m_mode == Mode::SearchUserGuide) {
                 showUserGuideSearchResults({},
-                                           tr("Unable to initialize the Shotcut MCP connection: %1")
+                                           tr("Unable to initialize the Patti’studio MCP connection: %1")
                                                .arg(error));
             } else {
                 setBusy(false);
                 m_toolSearchActive = false;
                 appendTranscript(TranscriptRole::Error,
-                                 tr("Unable to initialize the Shotcut MCP connection: %1")
+                                 tr("Unable to initialize the Patti’studio MCP connection: %1")
                                      .arg(error));
             }
             return;
@@ -426,7 +426,7 @@ void CoproducerDock::onMcpRequestCompleted(quint64 requestId,
             setBusy(false);
             m_toolSearchActive = false;
             appendTranscript(TranscriptRole::Error,
-                             tr("Unable to connect to the Shotcut MCP server: %1").arg(error));
+                             tr("Unable to connect to the Patti’studio MCP server: %1").arg(error));
             return;
         }
 
@@ -445,7 +445,7 @@ void CoproducerDock::onMcpRequestCompleted(quint64 requestId,
             setBusy(false);
             m_toolSearchActive = false;
             appendTranscript(TranscriptRole::Error,
-                             tr("The Shotcut MCP server returned no available tools."));
+                             tr("The Patti’studio MCP server returned no available tools."));
             return;
         }
         m_provider->setTools(m_mcpTools);
@@ -570,7 +570,7 @@ void CoproducerDock::runNextToolCall()
                           ? tr("Searching User Guide for \"%1\"...").arg(query)
                           : tr("Searching user discussions for \"%1\"...").arg(query));
     } else {
-        setStatusBase(tr("Inspecting the current Shotcut project..."));
+        setStatusBase(tr("Inspecting the current Patti’studio project..."));
     }
     m_activeMcpRequestId = m_mcpClient->callTool(m_activeToolCall.name, args);
 }

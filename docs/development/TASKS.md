@@ -15,9 +15,9 @@ All roles are currently held by one Claude session.
 | TEST-002 | MLT service inventory on Windows (frei0r, LADSPA, movit, OpenCV, codecs) | L | P0 | CORE-003 | IN_PROGRESS | `mlt-*.txt` artifacts reviewed; gaps listed in KNOWN_ISSUES |
 | CORE-004 | Package missing effect plugins on Windows (LADSPA swh, OpenCV tracker, movit if available) | L | P1 | TEST-002 | BACKLOG | Upstream filters for reverb/delay/limiter/compressor/EQ and motion tracker load on Windows |
 | TEST-003 | Alpha acceptance run (28-step checklist) on owner PC | L+U+E | P0 | CORE-003 | BACKLOG | `ACCEPTANCE_CRITERIA.md` filled with results |
-| UI-001 | Home screen: New Project (presets list), Open Project, Recent Projects | U | P0 | CORE-002 | BACKLOG | Launch shows home screen; presets 1080p60/30/24, 2160p60, 1080×1920p60, 1080×1080p30, manual |
+| UI-001 | Home screen: New Project (presets list), Open Project, Recent Projects | U | P0 | CORE-002 | REVIEW | Upstream start screen already has New Project + Recent Projects + Open. Added “Patti'studio Presets” section (1080p60/30/24, 2160p60, 1080×1920p60, 1080×1080p30; Custom = manual) and default 1080p60. Verify on Windows |
 | UI-002 | Default Patti’studio layout (library left, preview center, properties right, timeline bottom, Export button) | U | P1 | CORE-002 | BACKLOG | Fresh profile opens in this layout; reset layout restores it |
-| UI-003 | Remaining user-visible “Shotcut” strings → Patti’studio (keep upstream credits in About) | U | P1 | CORE-002 | BACKLOG | grep of UI strings; About shows Shotcut/MLT credits + GPL |
+| UI-003 | Remaining user-visible “Shotcut” strings → Patti’studio (keep upstream credits in About) | U | P1 | CORE-002 | REVIEW (strings in tr()/.ui/qsTr replaced; About credits Shotcut) | grep of UI strings; About shows Shotcut/MLT credits + GPL |
 | UI-004 | Dark premium theme v1 (tokens from UI_DESIGN_SYSTEM) | U | P2 | UI-002 | BACKLOG | Screenshot review by owner |
 | UI-005 | Premiere-style default shortcuts (KEYBINDINGS.md) | U | P1 | — | BACKLOG | Changed defaults work; conflicts none; user rebinding still works |
 | TIMELINE-001 | Free / Magnetic switch in timeline toolbar | U | P1 | — | BACKLOG | Switch toggles ripple mode; state visible |

@@ -58,7 +58,7 @@ MeltJob::MeltJob(const QString &name,
         // Not an EncodeJob
         QAction *action = new QAction(tr("Open"), this);
         action->setData("Open");
-        action->setToolTip(tr("Open the output file in the Shotcut player"));
+        action->setToolTip(tr("Open the output file in the Patti’studio player"));
         connect(action, SIGNAL(triggered()), this, SLOT(onOpenTiggered()));
         m_successActions << action;
 

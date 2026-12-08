@@ -8,6 +8,9 @@ Keep this list current; it is the checklist for `git subtree pull`.
 | `app/src/main.cpp` | Organization/application name, display name “Patti’studio” | CORE-002 |
 | `app/src/CMakeLists.txt` | Output name `pattistudio`; `SHOTCUT_NOUPGRADE` | CORE-002 |
 | `app/packaging/windows/shotcut.rc.in` | Version-info strings | CORE-002 |
+| `app/src/mainwindow.cpp` | “Patti'studio Presets” section at top of video mode menus; upstream list moved under “Standard” | UI-001 |
+| `app/src/settings.cpp` | Default video mode `atsc_1080p_60` | UI-001 |
+| `app/src/**` (≈15 .cpp, 4 .ui, 1 .qml) | “Shotcut” → “Patti’studio” inside translatable UI strings; About dialog heading + Shotcut credit | UI-003 |
 | `app/src/**` (10 files) | `qApp->applicationName()` → `QGuiApplication::applicationDisplayName()` in user-visible titles | CORE-002 |
 
 ## Contracts between roles

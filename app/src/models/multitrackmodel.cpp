@@ -3615,7 +3615,7 @@ bool MultitrackModel::warnIfInvalid(Mlt::Service &service)
         LongUiTask::cancel();
         QMessageBox::critical(&MAIN,
                               QGuiApplication::applicationDisplayName(),
-                              tr("Error: Shotcut could not find the %1 plugin on your system.\n\n"
+                              tr("Error: Patti’studio could not find the %1 plugin on your system.\n\n"
                                  "Please install the %2 plugins.")
                                   .arg(plugin)
                                   .arg(plugins));
