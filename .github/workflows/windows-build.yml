@@ -119,11 +119,14 @@ jobs:
           # test what the app finds on its own (<app>/lib/ladspa).
           echo "LADSPA_PATH in MSYS2: ${LADSPA_PATH:-<unset>}"
           unset LADSPA_PATH
+          ls dist/Pattistudio/lib/ladspa | wc -l
+          ldd dist/Pattistudio/lib/ladspa/fast_lookahead_limiter_1913.dll 2>/dev/null | grep -iv "windows\|system32" || true
           for t in filters transitions producers consumers; do
             dist/Pattistudio/bin/melt.exe -query "$t" > "artifacts/mlt-$t.txt" 2>&1 || true
           done
           wc -l artifacts/mlt-*.txt
           grep -c 'frei0r\.' artifacts/mlt-filters.txt || true
+          grep 'ladspa\.' artifacts/mlt-filters.txt | head -5 || true
           grep -c 'ladspa\.' artifacts/mlt-filters.txt || true
           grep -c 'movit\.' artifacts/mlt-filters.txt || true
 
