@@ -301,6 +301,11 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 4
           Shot "SCREENSHOT"
+          # Effect Controls quick effect: Motion adds Size, Position & Rotate.
+          [W.U]::SetCursorPos(80, 468) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT6"
           # Drag the clip above the top video track: a new track (V2) is created.
           [W.U]::SetCursorPos(800, 560) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0)
