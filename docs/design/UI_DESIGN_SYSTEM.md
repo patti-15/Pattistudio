@@ -22,6 +22,12 @@ audio meter keep a place but start hidden; Keyframes opens from the Effects pane
 parameter's keyframe toggle, Export from the Export button, Jobs when an export starts, the rest from
 the View menu. Side panels collapse with Shift+F7 / Shift+F8 / Shift+F9 (focus preview).
 
+Premiere layout (owner references 2026-12-09, layout version 4): left column Media (+ Stickers) on
+top and Effect Controls (+ Properties) below; right column Source/Program monitor on top and the
+Timeline below with the audio meter beside it. Effect Controls starts with quick buttons for Motion,
+Opacity, Crop and Basic 3D. The Timeline panel is locked in place; right-click its title > Unlock
+Panel (or View > Lock Timeline Panel) before dragging it elsewhere.
+
 ## Color theme (owner decision 2026-12-08: red, dark red, gray, dark gray, black)
 Implemented as the default “dark” theme (`app/src/mainwindow.cpp` `changeTheme`, `app/src/resources/qtquickcontrols2-dark.conf`, timeline QML).
 
