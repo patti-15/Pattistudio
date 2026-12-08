@@ -427,13 +427,20 @@ void MainWindow::setupLayoutSwitcher()
 
 void MainWindow::centerLayoutInRemainingToolbarSpace()
 {
+    // Patti'studio toolbar: file and undo actions on the left, a single
+    // prominent Export button on the right. Panels are tabs and the View menu;
+    // layouts are in View > Layout.
     auto spacer = new QWidget;
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     ui->mainToolBar->insertWidget(ui->dummyAction, spacer);
-    spacer = new QWidget;
-    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    ui->mainToolBar->addWidget(spacer);
-    updateLayoutSwitcher();
+    if (auto exportButton = ui->mainToolBar->widgetForAction(ui->actionEncode)) {
+        exportButton->setObjectName("pattistudioExportButton");
+        exportButton->setStyleSheet(
+            "QToolButton#pattistudioExportButton { background-color: #c8102e; color: #ffffff;"
+            " border: 1px solid #e01f3d; border-radius: 6px; padding: 4px 18px; font-weight: bold; }"
+            "QToolButton#pattistudioExportButton:hover { background-color: #e01f3d; }"
+            "QToolButton#pattistudioExportButton:checked { background-color: #8a0f22; }");
+    }
 }
 void MainWindow::setupAndConnectDocks()
 {
@@ -1012,6 +1019,10 @@ void MainWindow::setupAndConnectDocks()
     tabifyDockWidget(m_keyframesDock, m_timelineDock);
     m_recentDock->raise();
     resetDockCorners();
+
+    // Patti'studio panel names (editor-style wording).
+    m_playlistDock->setWindowTitle(tr("Media"));
+    m_filtersDock->setWindowTitle(tr("Effects"));
 }
 
 void MainWindow::setupMenuFile()
@@ -2341,7 +2352,7 @@ void MainWindow::resetDockCorners()
 void MainWindow::applyPattistudioEditingLayout()
 {
     auto audioMeterDock = findChild<QDockWidget *>("AudioPeakMeterDock");
-    const QList<QDockWidget *> left = {m_filesDock, m_playlistDock, m_recentDock, m_elementsDock};
+    const QList<QDockWidget *> left = {m_playlistDock, m_filesDock, m_elementsDock, m_recentDock};
     const QList<QDockWidget *> right = {m_propertiesDock,
                                         m_filtersDock,
                                         m_encodeDock,
@@ -2378,10 +2389,10 @@ void MainWindow::applyPattistudioEditingLayout()
     }
     place(Qt::RightDockWidgetArea, right);
     place(Qt::BottomDockWidgetArea, bottom);
-    m_filesDock->raise();
-    m_filtersDock->raise();
+    m_playlistDock->raise();
+    m_propertiesDock->raise();
     m_timelineDock->raise();
-    resizeDocks({m_filesDock, m_propertiesDock}, {380, 400}, Qt::Horizontal);
+    resizeDocks({m_playlistDock, m_propertiesDock}, {380, 400}, Qt::Horizontal);
     resizeDocks({m_timelineDock}, {360}, Qt::Vertical);
 }
 
@@ -6575,6 +6586,8 @@ void MainWindow::onSceneGraphInitialized()
 
 void MainWindow::adjustMainToolbar()
 {
+    // Patti'studio uses a fixed, minimal toolbar.
+    return;
     if (Settings.textUnderIcons() && this->width() < 1590) {
         ui->mainToolBar->removeAction(ui->actionFiles);
         ui->mainToolBar->removeAction(ui->actionMarkers);
@@ -6926,6 +6939,8 @@ void MainWindow::on_actionProxyConfigureHardware_triggered()
 
 void MainWindow::updateLayoutSwitcher()
 {
+    // Patti'studio: no layout switcher in the toolbar (View > Layout instead).
+    return;
     if (Settings.textUnderIcons() && !Settings.smallIcons()) {
         auto layoutSwitcher = findChild<QWidget *>(kLayoutSwitcherName);
         if (layoutSwitcher) {

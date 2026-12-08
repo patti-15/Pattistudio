@@ -366,28 +366,8 @@
    <addaction name="actionSave"/>
    <addaction name="undoStartSeparator"/>
    <addaction name="undoEndSeparator"/>
-   <addaction name="actionAudioMeter"/>
-   <addaction name="actionProperties"/>
-   <addaction name="actionRecent"/>
-   <addaction name="actionNotes"/>
-   <addaction name="actionPlaylist"/>
-   <addaction name="actionFiles"/>
-   <addaction name="actionTimeline"/>
-   <addaction name="actionFilters"/>
-   <addaction name="actionMarkers"/>
-   <addaction name="actionKeyframes"/>
-   <addaction name="actionHistory"/>
-   <addaction name="actionEncode"/>
-   <addaction name="actionJobs"/>
-   <addaction name="actionSubtitles"/>
-   <addaction name="actionWhatsThis"/>
    <addaction name="dummyAction"/>
-   <addaction name="actionLayoutLogging"/>
-   <addaction name="actionLayoutEditing"/>
-   <addaction name="actionLayoutEffects"/>
-   <addaction name="actionLayoutColor"/>
-   <addaction name="actionLayoutAudio"/>
-   <addaction name="actionLayoutPlayer"/>
+   <addaction name="actionEncode"/>
   </widget>
   <widget class="QStatusBar" name="statusBar"/>
   <action name="actionOpen">

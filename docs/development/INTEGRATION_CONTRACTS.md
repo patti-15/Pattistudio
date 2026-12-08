@@ -16,6 +16,7 @@ Keep this list current; it is the checklist for `git subtree pull`.
 | `app/src/docks/encodedock.cpp` (`kPattistudioPresets`) | “Patti’studio” export preset category: H.264 High Quality (CPU), H.264/H.265 NVENC, H.264 Fast Draft | RENDER-001 |
 | `app/src/credentialstore.{h,cpp}` (new), `app/src/settings.cpp`, `app/src/CMakeLists.txt` (`advapi32`), `app/tests/` | AI API key moved from QSettings to Windows Credential Manager | AI-001 |
 | `app/filter-sets/Patti'studio *` (5 new files) | One-click effect presets: Camera Shake, RGB Split, Glitch, Glow, Vignette | FX-001 |
+| `app/src/mainwindow.ui`, `app/src/mainwindow.cpp` (`centerLayoutInRemainingToolbarSpace`, `adjustMainToolbar`, `updateLayoutSwitcher`, `setupAndConnectDocks`) | Minimal toolbar (Open, Generate, Save, Undo, Redo, red Export on the right); no layout switcher; panels renamed Playlist→Media, Filters→Effects | UI-002 |
 | `app/src/settings.cpp` | Default video mode `atsc_1080p_60` | UI-001 |
 | `app/src/**` (≈15 .cpp, 4 .ui, 1 .qml) | “Shotcut” → “Patti’studio” inside translatable UI strings; About dialog heading + Shotcut credit | UI-003 |
 | `app/src/**` (10 files) | `qApp->applicationName()` → `QGuiApplication::applicationDisplayName()` in user-visible titles | CORE-002 |
