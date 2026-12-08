@@ -2485,7 +2485,7 @@ void MainWindow::applyPattistudioEditingLayout()
     m_playlistDock->raise();
     m_propertiesDock->raise();
     m_timelineDock->raise();
-    resizeDocks({m_playlistDock, m_propertiesDock}, {380, 400}, Qt::Horizontal);
+    resizeDocks({m_playlistDock, m_propertiesDock}, {340, 470}, Qt::Horizontal);
     resizeDocks({m_timelineDock}, {360}, Qt::Vertical);
 }
 
