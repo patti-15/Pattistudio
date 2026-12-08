@@ -110,6 +110,27 @@ jobs:
           mkdir -p ../ladspa-out && cp .libs/*.dll ../ladspa-out/
           ls ../ladspa-out | wc -l
 
+      - name: Build MLT OpenCV module (motion tracker)
+        # MSYS2's MLT is built without OpenCV. Build only that module from the
+        # same MLT version and drop it next to the packaged modules.
+        continue-on-error: true
+        run: |
+          pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-opencv
+          v=$(pkg-config --modversion mlt-framework-7)
+          echo "MLT $v"
+          git clone --depth 1 -b "v$v" https://github.com/mltframework/mlt.git mlt-src
+          off=""
+          for m in AVFORMAT DECKLINK FREI0R GDK JACKRACK KDENLIVE MOVIT NORMALIZE OLDFILM OPENFX \
+                   PLACEBO PLUS PLUSGPL QT6 RESAMPLE RTAUDIO RUBBERBAND RNNOISE SDL2 SOX VIDSTAB \
+                   VORBIS XINE; do off="$off -DMOD_$m=OFF"; done
+          cmake -S mlt-src -B mlt-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PWD/mlt-opencv" -DCLANG_FORMAT=OFF -DMOD_OPENCV=ON $off
+          cmake --build mlt-build --target mltopencv
+          mkdir -p opencv-out/lib opencv-out/share
+          find mlt-build -iname 'libmltopencv*.dll' -exec cp -v {} opencv-out/lib/ \;
+          cp -rv mlt-src/src/modules/opencv opencv-out/share/opencv
+          rm -f opencv-out/share/opencv/*.c* opencv-out/share/opencv/*.h opencv-out/share/opencv/CMakeLists.txt
+
       - name: Runtime deps of MLT's LADSPA module (jack, lilv)
         # libmltladspa.dll links against these; without them the module does not load.
         continue-on-error: true
@@ -121,7 +142,7 @@ jobs:
           ldd "$MINGW_PREFIX/lib/mlt/libmltladspa.dll" | grep -i "not found" || echo "all deps found"
 
       - name: Package portable folder
-        run: LADSPA_EXTRA_DIR="$PWD/ladspa-out" scripts/windows/package-msys2.sh install dist/Pattistudio
+        run: LADSPA_EXTRA_DIR="$PWD/ladspa-out" OPENCV_MODULE_DIR="$PWD/opencv-out" scripts/windows/package-msys2.sh install dist/Pattistudio
 
       - name: Inventory available MLT services (bundled melt)
         run: |
@@ -139,6 +160,8 @@ jobs:
           grep 'ladspa\.' artifacts/mlt-filters.txt | head -5 || true
           grep -c 'ladspa\.' artifacts/mlt-filters.txt || true
           grep -c 'movit\.' artifacts/mlt-filters.txt || true
+          grep 'opencv' artifacts/mlt-filters.txt || echo 'no opencv filters'
+          du -sh dist/Pattistudio
 
       - name: Engine render test (bundled melt)
         run: |

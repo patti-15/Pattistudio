@@ -37,6 +37,12 @@ done
 cp -r "$P/lib/mlt" "$OUT/lib/"
 cp -r "$P/share/mlt" "$OUT/share/"
 [ -d "$P/lib/frei0r-1" ] && cp -r "$P/lib/frei0r-1" "$OUT/lib/"
+# MLT OpenCV module (motion tracker) built in CI from the same MLT version.
+if [ -n "${OPENCV_MODULE_DIR:-}" ] && ls "$OPENCV_MODULE_DIR"/lib/*.dll >/dev/null 2>&1; then
+  cp -v "$OPENCV_MODULE_DIR"/lib/*.dll "$OUT/lib/mlt/"
+  mkdir -p "$OUT/share/mlt/opencv"
+  cp -v "$OPENCV_MODULE_DIR"/share/opencv/* "$OUT/share/mlt/opencv/" 2>/dev/null || true
+fi
 # LADSPA audio plugins: MSYS2's own (if any) plus swh plugins built in CI
 # (LADSPA_EXTRA_DIR). MLT looks in <app>/lib/ladspa on Windows.
 mkdir -p "$OUT/lib/ladspa"
