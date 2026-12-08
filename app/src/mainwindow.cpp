@@ -1913,7 +1913,7 @@ void MainWindow::setupOpenOtherMenu()
         otherMenu->addAction(ui->menuNew->actions().constLast());
 
         ui->menuView->addAction(m_elementsDock->toggleViewAction());
-        ui->menuNew->addAction(tr("Elements"), this, SLOT(onElementsDockTriggered()));
+        ui->menuNew->addAction(tr("Stickers"), this, SLOT(onElementsDockTriggered()));
         otherMenu->addAction(ui->menuNew->actions().constLast());
     }
 #ifdef EXTERNAL_LAUNCHERS

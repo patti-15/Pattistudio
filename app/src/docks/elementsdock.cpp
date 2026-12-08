@@ -132,7 +132,7 @@ QIcon ElementsDock::makeTextIcon(const QString &text, const QColor &color)
 // ---------------------------------------------------------------------------
 
 ElementsDock::ElementsDock(QWidget *parent)
-    : QDockWidget(tr("Elements"), parent)
+    : QDockWidget(tr("Stickers"), parent) // Patti'studio: CapCut-style name
 {
     LOG_DEBUG() << "begin";
     setObjectName("ElementsDock");
