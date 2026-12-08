@@ -90,32 +90,35 @@ QString Util::baseName(const QString &filePath, bool trimQuery)
 
 void Util::setColorsToHighlight(QWidget *widget, QPalette::ColorRole role)
 {
+    // Patti'studio: panel title pills are dark gray with a thin red outline
+    // instead of a solid red bar, so the red accent stays for actions.
     if (role == QPalette::Base) {
         widget->setStyleSheet("QLineEdit {"
-                              " background-color: palette(highlight);"
-                              " color: palette(highlighted-text);"
-                              " selection-background-color: palette(alternate-base);"
-                              " selection-color: palette(text);"
+                              " background-color: #26262b;"
+                              " color: palette(window-text);"
+                              " border: 1px solid #8a0f22;"
+                              " selection-background-color: palette(highlight);"
+                              " selection-color: palette(highlighted-text);"
                               " font-weight: bold;"
                               " padding-top: 3px;"
                               " padding-bottom: 2px;"
                               " border-radius: 11px;"
                               "}"
                               "QLineEdit:hover {"
-                              " border: 2px solid palette(button-text);"
+                              " border: 1px solid palette(highlight);"
                               "}");
     } else {
-        const auto highlight = QPalette().color(QPalette::Highlight).name();
-        const auto text = QPalette().color(QPalette::HighlightedText).name();
+        const auto text = QPalette().color(QPalette::WindowText).name();
         const QString style = QString("QWidget {"
-                                      " background-color: %1;"
-                                      " color: %2;"
+                                      " background-color: #26262b;"
+                                      " color: %1;"
+                                      " border: 1px solid #8a0f22;"
                                       " font-weight: bold;"
                                       " padding-top: 4px;"
                                       " padding-bottom: 3px;"
                                       " border-radius: 11px;"
                                       "}")
-                                  .arg(highlight, text);
+                                  .arg(text);
         widget->setStyleSheet(style);
     }
 }
