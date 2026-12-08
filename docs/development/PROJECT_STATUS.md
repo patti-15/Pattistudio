@@ -5,7 +5,7 @@
 - Team: one Claude session holds Lead, UI and Effects roles (owner instruction 2026-12-08)
 - Architecture: Shotcut fork (Qt 6 + MLT) — ADR-0001 accepted
 - Upstream base: Shotcut `5364ad6b` (2026-12-05) in `app/`
-- Build status: Windows CI green (run 48065684554): build, 8/8 unit tests, 8/8 engine checks, launch smoke test
+- Build status: Windows CI green (run 48165925417, 2026-12-08): build, 9/9 unit tests, engine, export presets, effect presets (10/10), transitions, export formats (10/10), audio incl. LADSPA, launch smoke test, UI screenshots. Build step ~3 min with ccache (11.5 min cold)
 - Latest integration commit: branch `claude/project-thread-b1qin0` (PR to `main` pending review)
 
 ## Completed (verified)
@@ -16,12 +16,16 @@
 - Windows CI + portable package; Windows MLT inventory; Patti’studio logo.
 
 ## In progress / review
-- CORE-002 rebrand, UI-001 presets, UI-003 strings: built, waiting for the owner's first launch.
+- CORE-002 rebrand, UI-001 presets, UI-003 strings: built; owner has launched a portable build.
+- UI-002 (owner feedback 2026-12-08): uncluttered Premiere/CapCut-like default layout, collapsible side panels
+  (Shift+F7/F8/F9), Keyframes opens on use, quiet gray title pills, compact track heads. Verified with Windows CI
+  screenshots; owner review pending.
+- RENDER-001..004, FX-001/002, ANIM-001, AUDIO-001, AI-001, CORE-004 (LADSPA + OpenCV; movit deferred): REVIEW.
 
 ## Known critical issues
 - Shotcut master cannot be built on Ubuntu 24.04 (Qt 6.4); Linux dev builds need Qt ≥ 6.8.
 - AI API key stored in plain QSettings upstream (AI-001).
-- Windows build lacks LADSPA swh audio filters, OpenCV motion tracker and movit GPU effects (MSYS2 MLT build) — CORE-004.
+- Windows build has no movit GPU effects (Alpha is CPU effects; NVENC export unaffected) — CORE-004 decision. NVENC itself is untested (no GPU in CI).
 
 ## Blockers
 See `BLOCKERS.md`.
