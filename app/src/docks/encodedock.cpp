@@ -1905,9 +1905,14 @@ void EncodeDock::resetOptions()
     preset.set("movflags", "+faststart");
     preset.set("crf", "23");
     if (Settings.processingMode() == ShotcutSettings::Native8Cpu) {
+        // Patti'studio default = "MP4 H.264 High Quality (CPU)" (RENDER-001).
+        preset.set("crf", "18");
         preset.set("vcodec", "libx264");
-        preset.set("preset", "fast");
+        preset.set("vprofile", "high");
+        preset.set("preset", "medium");
         preset.set("acodec", "aac");
+        preset.set("ar", "48000");
+        preset.set("ab", "320k");
     } else {
         preset.set("vcodec", "libx265");
         preset.set("pix_fmt", "yuv420p10le");
