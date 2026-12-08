@@ -10,10 +10,10 @@ All roles are currently held by one Claude session.
 |---|---|---|---|---|---|---|
 | CORE-001 | Foundation research + ADR-0001 | L | P0 | — | DONE | ADR accepted by owner 2026-12-08 |
 | CORE-002 | Import Shotcut into `app/`, rebrand (name, exe, settings dir, no auto-update) | L | P0 | CORE-001 | REVIEW | Windows build shows “Patti’studio” title; exe `pattistudio.exe`; settings under `Pattistudio\pattistudio`; no upgrade check. Evidence: CI + owner launch |
-| CORE-003 | Windows CI build + portable package | L | P0 | CORE-002 | IN_PROGRESS | CI green; artifact runs on owner PC from any folder; launch smoke test passes |
-| TEST-001 | Engine render test (1080p60, trims, transition, text, PNG alpha, A/V, non-destructive) | L | P0 | — | DONE (Linux) / IN_PROGRESS (Windows CI) | `tests/engine/test_render_pipeline.py` 8/8 pass on Linux MLT 7.43; Windows run in CI |
-| TEST-002 | MLT service inventory on Windows (frei0r, LADSPA, movit, OpenCV, codecs) | L | P0 | CORE-003 | IN_PROGRESS | `mlt-*.txt` artifacts reviewed; gaps listed in KNOWN_ISSUES |
-| CORE-004 | Package missing effect plugins on Windows (LADSPA swh, OpenCV tracker, movit if available) | L | P1 | TEST-002 | BACKLOG | Upstream filters for reverb/delay/limiter/compressor/EQ and motion tracker load on Windows |
+| CORE-003 | Windows CI build + portable package | L | P0 | CORE-002 | DONE (CI run 48065684554; owner launch pending) | CI green; artifact runs on owner PC from any folder; launch smoke test passes |
+| TEST-001 | Engine render test (1080p60, trims, transition, text, PNG alpha, A/V, non-destructive) | L | P0 | — | DONE (Linux + Windows CI) | `tests/engine/test_render_pipeline.py` 8/8 pass on Linux MLT 7.43; Windows run in CI |
+| TEST-002 | MLT service inventory on Windows (frei0r, LADSPA, movit, OpenCV, codecs) | L | P0 | CORE-003 | DONE (111 frei0r, 2 LADSPA, 0 movit; MSYS2 MLT built without OpenCV/movit) | `mlt-*.txt` artifacts reviewed; gaps listed in KNOWN_ISSUES |
+| CORE-004 | Package missing effect plugins on Windows: build swh LADSPA plugins; build MLT with OpenCV (tracker) and movit, or accept CPU-only | L | P1 | TEST-002 | BACKLOG | Upstream filters for reverb/delay/limiter/compressor/EQ and motion tracker load on Windows |
 | TEST-003 | Alpha acceptance run (28-step checklist) on owner PC | L+U+E | P0 | CORE-003 | BACKLOG | `ACCEPTANCE_CRITERIA.md` filled with results |
 | UI-001 | Home screen: New Project (presets list), Open Project, Recent Projects | U | P0 | CORE-002 | REVIEW | Upstream start screen already has New Project + Recent Projects + Open. Added “Patti'studio Presets” section (1080p60/30/24, 2160p60, 1080×1920p60, 1080×1080p30; Custom = manual) and default 1080p60. Verify on Windows |
 | UI-002 | Default Patti’studio layout (library left, preview center, properties right, timeline bottom, Export button) | U | P1 | CORE-002 | BACKLOG | Fresh profile opens in this layout; reset layout restores it |
