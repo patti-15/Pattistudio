@@ -457,10 +457,21 @@ void MainWindow::centerLayoutInRemainingToolbarSpace()
     });
     ui->menuView->insertAction(ui->menuView->actions().value(0), rightPanel);
     ui->menuView->insertAction(rightPanel, leftPanel);
+    // Focus mode: hide both side columns at once (or bring both back).
+    auto focus = new QAction(QIcon::fromTheme("pattistudio-focus"), tr("Focus Preview"), this);
+    focus->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_F9));
+    focus->setToolTip(tr("Hide or show both side panels to enlarge the preview (Shift+F9)"));
+    connect(focus, &QAction::triggered, this, [leftPanel, rightPanel]() {
+        const bool show = !leftPanel->isChecked() && !rightPanel->isChecked();
+        leftPanel->setChecked(show);
+        rightPanel->setChecked(show);
+    });
+    ui->menuView->insertAction(leftPanel, focus);
+    addAction(focus);
     // Icon-only buttons as widgets so the toolbar's text style does not apply.
     addAction(leftPanel);
     addAction(rightPanel);
-    for (auto a : {leftPanel, rightPanel}) {
+    for (auto a : {leftPanel, focus, rightPanel}) {
         auto button = new QToolButton;
         button->setDefaultAction(a);
         button->setToolButtonStyle(Qt::ToolButtonIconOnly);
@@ -470,7 +481,7 @@ void MainWindow::centerLayoutInRemainingToolbarSpace()
         button->setStyleSheet("QToolButton#pattistudioPanelToggle { border: none; padding: 4px; }"
                               "QToolButton#pattistudioPanelToggle:hover { background: #2a2a2e; }"
                               "QToolButton#pattistudioPanelToggle:checked { background: transparent; }"
-                              "QToolButton#pattistudioPanelToggle:!checked { background: #3a121a; }");
+                              "QToolButton#pattistudioPanelToggle:checkable:!checked { background: #3a121a; }");
         ui->mainToolBar->insertWidget(ui->actionEncode, button);
     }
     ui->actionEncode->setIcon(QIcon::fromTheme("document-export", ui->actionEncode->icon()));

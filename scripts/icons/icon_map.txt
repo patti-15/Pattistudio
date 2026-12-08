@@ -96,3 +96,4 @@ pattistudio-media-video film
 pattistudio-media-audio audio-lines
 pattistudio-media-image image
 pattistudio-media-other file
+pattistudio-focus maximize
