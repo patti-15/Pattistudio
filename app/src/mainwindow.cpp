@@ -141,7 +141,7 @@ static bool eventDebugCallback(void **data)
 static constexpr int AUTOSAVE_TIMEOUT_MS = 60000;
 // Bump kDockLayoutVersion whenever a new dock is added to setupAndConnectDocks().
 // This triggers a one-time re-tabification for users upgrading from an older saved state.
-static constexpr int kDockLayoutVersion = 3; // 3: Patti'studio Premiere-like default
+static constexpr int kDockLayoutVersion = 4; // 4: audio meter beside the timeline (Premiere)
 static constexpr char kReservedLayoutPrefix[] = "__%1";
 static constexpr char kLayoutSwitcherName[] = "layoutSwitcherGrid";
 static QRegularExpression kBackupFileRegex("^(.+) "
@@ -2481,7 +2481,7 @@ void MainWindow::applyPattistudioEditingLayout()
 
     resetDockCorners();
     setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
-    setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
+    setCorner(Qt::BottomRightCorner, Qt::BottomDockWidgetArea);
     for (auto dock : findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
         dock->setFloating(false);
         dock->hide();
@@ -2505,7 +2505,9 @@ void MainWindow::applyPattistudioEditingLayout()
     m_timelineDock->show();
     tabs(bottom);
     if (audioMeterDock) {
-        addDockWidget(Qt::RightDockWidgetArea, audioMeterDock);
+        // Premiere: the audio meter sits beside the timeline, not beside the monitor.
+        addDockWidget(Qt::BottomDockWidgetArea, audioMeterDock);
+        splitDockWidget(m_timelineDock, audioMeterDock, Qt::Horizontal);
         audioMeterDock->show();
     }
     for (auto dock : hidden) {
@@ -2529,7 +2531,10 @@ void MainWindow::setSidePanelVisible(Qt::DockWidgetArea area, bool visible)
         memory.clear();
         QList<QDockWidget *> raised;
         for (auto dock : findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
-            if (!dock->isFloating() && dock->isVisible() && dockWidgetArea(dock) == area) {
+            const bool inArea = dockWidgetArea(dock) == area
+                                || (area == Qt::RightDockWidgetArea
+                                    && dock->objectName() == "AudioPeakMeterDock");
+            if (!dock->isFloating() && dock->isVisible() && inArea) {
                 // Tabs that were in front are restored last so they stay in front.
                 if (dock->visibleRegion().isEmpty())
                     memory << dock;
