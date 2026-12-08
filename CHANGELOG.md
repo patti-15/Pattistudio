@@ -28,6 +28,8 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 - Title presets: Title Center, Lower Third, Caption; Patti'studio presets start in Effects favorites.
 - Windows build ships the swh LADSPA audio plugins (112 filters: compressor, limiter, reverb, EQ, pass filters…) (CORE-004).
 - Collapsible side panels: toolbar buttons and Shift+F7 (left) / Shift+F8 (right) hide the panels so the preview grows; the same panels come back (UI-002).
+- Media panel type filters (video, audio, image, other) are compact icon buttons (UI-002).
+- Windows CI uses a compiler cache (ccache); the version string is only defined on the 3 files that read it so rebuilds can reuse the cache.
 
 ### Changed
 - AI API key is stored in Windows Credential Manager instead of the registry; old keys are migrated (AI-001).
