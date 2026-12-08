@@ -37,6 +37,13 @@ done
 cp -r "$P/lib/mlt" "$OUT/lib/"
 cp -r "$P/share/mlt" "$OUT/share/"
 [ -d "$P/lib/frei0r-1" ] && cp -r "$P/lib/frei0r-1" "$OUT/lib/"
+# LADSPA audio plugins: MSYS2's own (if any) plus swh plugins built in CI
+# (LADSPA_EXTRA_DIR). MLT looks in <app>/lib/ladspa on Windows.
+mkdir -p "$OUT/lib/ladspa"
+[ -d "$P/lib/ladspa" ] && cp "$P"/lib/ladspa/*.dll "$OUT/lib/ladspa/" 2>/dev/null || true
+if [ -n "${LADSPA_EXTRA_DIR:-}" ] && [ -d "$LADSPA_EXTRA_DIR" ]; then
+  cp -v "$LADSPA_EXTRA_DIR"/*.dll "$OUT/lib/ladspa/"
+fi
 cp -r "$P/share/qt6/plugins" "$OUT/share/qt6/"
 cp -r "$P/share/qt6/qml" "$OUT/share/qt6/"
 # Trim Qt pieces Patti'studio never loads (keeps the archive smaller).

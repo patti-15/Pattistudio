@@ -19,3 +19,5 @@ recorded per CI run in the `test-results/versions.txt` artifact.
 Not yet integrated but used by upstream features (availability on Windows unverified):
 LADSPA swh-plugins (audio filters), movit (GPU effects), OpenCV (motion tracker), whisper.cpp (speech-to-text),
 Glaxnimate (Lottie/vector), rubberband (pitch), SDL2.
+
+| ladspa-swh (ddennedy fork, branch `shotcut`) | built in Windows CI, shipped in `lib/ladspa` | GPL-2.0-or-later | audio filters: compressor, limiter, reverb, EQ, pass filters |

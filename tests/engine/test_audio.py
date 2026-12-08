@@ -59,6 +59,8 @@ def main():
     ap.add_argument("--melt", default=shutil.which("melt") or "melt")
     ap.add_argument("--ffmpeg", default="ffmpeg")
     ap.add_argument("--workdir")
+    ap.add_argument("--require-ladspa", action="store_true",
+                    help="also check the swh LADSPA plugins (compressor, limiter, reverb)")
     a = ap.parse_args()
     d = a.workdir or tempfile.mkdtemp(prefix="pattistudio-audio-")
     os.makedirs(d, exist_ok=True)
@@ -107,6 +109,19 @@ def main():
     rms, peak = astats(a.ffmpeg, out("limit"), 2, 1)
     check(tp <= -5.5 and rms > base_rms + 6,
           f"peak limiter (+20 dB in, -6 dB limit): true peak {tp:.2f} dBFS, RMS {rms:.1f} dBFS")
+
+    if a.require_ladspa:
+        q = subprocess.run([a.melt, "-query", "filters"], capture_output=True, text=True)
+        have = {l.strip()[2:].strip() for l in (q.stdout + q.stderr).splitlines()
+                if l.strip().startswith("- ")}
+        for svc, label in [("ladspa.1882", "Compressor (SC4)"), ("ladspa.1913", "Limiter"),
+                           ("ladspa.1216", "Reverb (GVerb)"), ("ladspa.1197", "Equalizer")]:
+            check(svc in have, f"LADSPA {label} ({svc}) available")
+        if "ladspa.1913" in have:
+            # swh fast lookahead limiter: 0 = input gain dB, 1 = limit dB, 2 = release s.
+            render(a.melt, src, out("ladspa_limit"), [["ladspa.1913", "0=20", "1=-6", "2=0.05"]])
+            _, tp = loudness(a.ffmpeg, out("ladspa_limit"))
+            check(tp <= -5.0, f"LADSPA limiter (+20 dB in, -6 dB limit): true peak {tp:.2f} dBFS")
 
     print(f"\n{len(failures)} failure(s); workdir: {d}")
     return 1 if failures else 0
