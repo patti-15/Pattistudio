@@ -149,7 +149,7 @@ Full requirement text lives in `MASTER_DESIGN.md` (same section numbers).
 | DES-117.c | 117–130 | Home: New/Open/Recent | CONFIRMED | — | |
 | DES-117.d | 117–130 | English UI | CONFIRMED | — | |
 | DES-117.e | 117–130 | Portable or installer by suitability | CONFIRMED | — | Portable folder for Alpha |
-| DES-117.f | 117–130 | Manual updates | CONFIRMED | — | `SHOTCUT_NOUPGRADE` |
+| DES-117.f | 117–130 | Manual updates | CONFIRMED (Alpha) | — | `SHOTCUT_NOUPGRADE`. 2026-12-08 owner asked for installer + automatic updates later, low priority (DIST-001) |
 | DES-117.g | 117–130 | Priority: core → stability → effects/polish | CONFIRMED | — | |
 | DES-117.h | 117–130 | Team: Claude 1, Claude 2, Codex | SUPERSEDED | — | 2026-12-08: one Claude session holds all roles |
 | DES-117.i | 117–130 | First-week usable Alpha | CONFIRMED | — | |
