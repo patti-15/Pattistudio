@@ -92,7 +92,10 @@ Player::Player(QWidget *parent)
     m_tabs->setShape(QTabBar::RoundedSouth);
     m_tabs->setUsesScrollButtons(false);
     m_tabs->addTab(tr("Source"));
-    m_tabs->addTab(tr("Project"));
+    // Patti'studio: Premiere naming. Source = the opened clip, Program = the edit.
+    m_tabs->addTab(tr("Program"));
+    m_tabs->setTabToolTip(SourceTabIndex, tr("Source: the clip opened from Media"));
+    m_tabs->setTabToolTip(ProjectTabIndex, tr("Program: the edited timeline"));
     m_tabs->setTabEnabled(SourceTabIndex, false);
     m_tabs->setTabEnabled(ProjectTabIndex, false);
     QHBoxLayout *tabLayout = new QHBoxLayout;

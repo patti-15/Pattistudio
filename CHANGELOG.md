@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Player tabs use Premiere names: Source and Program (was Project), with tooltips.
 - Media panel toolbar (Premiere Project panel style): Import Media, New Bin and Remove only; Append and Update stay in the panel menu.
 - Effect Controls quick effects (Premiere-like essentials): Motion, Opacity, Crop and Basic 3D buttons at the top add the effect to the selected clip in one click, or select it when the clip already has it.
 - Timeline panel lock (owner request): the Timeline panel cannot be dragged or floated until you right-click its title and choose Unlock Panel. View > Lock Timeline Panel toggles it too; the choice is remembered.
