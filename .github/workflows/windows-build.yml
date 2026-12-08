@@ -292,6 +292,11 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT2"
+          # Shift+F9 = Focus Preview: hides the remaining (left) panel too.
+          [W.U]::keybd_event(0x10, 0, 0, 0); [W.U]::keybd_event(0x78, 0, 0, 0)
+          [W.U]::keybd_event(0x78, 0, 2, 0); [W.U]::keybd_event(0x10, 0, 2, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT3"
           Stop-Process -Id $p.Id -Force
 
       - uses: actions/upload-artifact@v4
