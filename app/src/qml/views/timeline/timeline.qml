@@ -28,11 +28,12 @@ Rectangle {
     id: root
 
     property int headerWidth: multitrack.trackHeaderWidth
-    property color selectedTrackColor: Qt.rgba(0.8, 0.8, 0, 0.3)
+    // Patti'studio: red/gray timeline colors
+    property color selectedTrackColor: Qt.rgba(0.88, 0.12, 0.24, 0.22)
     property alias trackCount: tracksRepeater.count
     property bool stopScrolling: false
-    property color shotcutBlue: Qt.rgba(23 / 255, 92 / 255, 118 / 255, 1)
-    property color adjustmentClipColor: Qt.rgba(92 / 255, 72 / 255, 23 / 255, 1)
+    property color shotcutBlue: '#9e1b32'
+    property color adjustmentClipColor: '#d4475a'
     property var dragDelta
     property int inlineAudioControlsThreshold: 60
     property int separateTrackHeaderRowsThreshold: 80

@@ -4300,41 +4300,59 @@ void MainWindow::changeTheme(const QString &theme)
 #endif
 #else
     if (mytheme == kThemeDark) {
+        // Patti'studio: black / dark gray / red theme (see docs/design/UI_DESIGN_SYSTEM.md).
         QApplication::setStyle(kStyleFusion);
         QPalette palette;
-        palette.setColor(QPalette::Window, QColor(50, 50, 50));
-        palette.setColor(QPalette::WindowText, QColor(220, 220, 220));
-        palette.setColor(QPalette::Base, QColor(30, 30, 30));
-        palette.setColor(QPalette::AlternateBase, QColor(40, 40, 40));
-        palette.setColor(QPalette::Highlight, QColor(23, 92, 118));
+        palette.setColor(QPalette::Window, QColor("#1c1c1f"));
+        palette.setColor(QPalette::WindowText, QColor("#e6e6e9"));
+        palette.setColor(QPalette::Base, QColor("#121214"));
+        palette.setColor(QPalette::AlternateBase, QColor("#19191c"));
+        palette.setColor(QPalette::Highlight, QColor("#c8102e"));
         palette.setColor(QPalette::HighlightedText, Qt::white);
-        palette.setColor(QPalette::ToolTipBase, palette.color(QPalette::Highlight));
+        palette.setColor(QPalette::ToolTipBase, QColor("#2a2a2e"));
         palette.setColor(QPalette::ToolTipText, palette.color(QPalette::WindowText));
         palette.setColor(QPalette::Text, palette.color(QPalette::WindowText));
-        palette.setColor(QPalette::BrightText, Qt::red);
-        palette.setColor(QPalette::Button, palette.color(QPalette::Window));
+        palette.setColor(QPalette::BrightText, QColor("#ff3b4f"));
+        palette.setColor(QPalette::Button, QColor("#2a2a2e"));
         palette.setColor(QPalette::ButtonText, palette.color(QPalette::WindowText));
-        palette.setColor(QPalette::Link, palette.color(QPalette::Highlight).lighter());
-        palette.setColor(QPalette::LinkVisited, palette.color(QPalette::Highlight));
-        palette.setColor(QPalette::PlaceholderText, palette.color(QPalette::Text).darker());
-        palette.setColor(QPalette::Disabled, QPalette::Base, palette.color(QPalette::Base).darker());
-        palette.setColor(QPalette::Disabled, QPalette::Text, palette.color(QPalette::Text).darker());
-        palette.setColor(QPalette::Disabled, QPalette::ButtonText, Qt::darkGray);
+        palette.setColor(QPalette::Light, QColor("#3a3a40"));
+        palette.setColor(QPalette::Midlight, QColor("#303035"));
+        palette.setColor(QPalette::Mid, QColor("#26262a"));
+        palette.setColor(QPalette::Dark, QColor("#0c0c0d"));
+        palette.setColor(QPalette::Shadow, Qt::black);
+        palette.setColor(QPalette::Link, QColor("#ff4d5e"));
+        palette.setColor(QPalette::LinkVisited, QColor("#c8102e"));
+        palette.setColor(QPalette::PlaceholderText, QColor("#7c7c84"));
+        palette.setColor(QPalette::Disabled, QPalette::Base, QColor("#0e0e10"));
+        palette.setColor(QPalette::Disabled, QPalette::Text, QColor("#6a6a72"));
+        palette.setColor(QPalette::Disabled, QPalette::WindowText, QColor("#6a6a72"));
+        palette.setColor(QPalette::Disabled, QPalette::ButtonText, QColor("#6a6a72"));
+        palette.setColor(QPalette::Disabled, QPalette::Highlight, QColor("#5a1420"));
         palette.setColor(QPalette::Disabled, QPalette::Light, Qt::transparent);
         QApplication::setPalette(palette);
         qApp->setStyleSheet(QStringLiteral(
-            "QTabBar::tab { background: #232323; color: #aaaaaa; padding: 4px 8px;"
-            " border: 1px solid #1a1a1a; }"
+            "QTabBar::tab { background: #161618; color: #9a9aa2; padding: 4px 10px;"
+            " border: 1px solid #0c0c0d; }"
             "QTabBar::tab:top { border-bottom: none;"
             " border-top-left-radius: 4px; border-top-right-radius: 4px; }"
             "QTabBar::tab:bottom { border-top: none;"
             " border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; }"
-            "QTabBar::tab:selected { background: #323232; color: #dcdcdc; }"
-            "QTabBar::tab:top:selected { background: #404040; border-top: 2px solid #175c76; }"
-            "QTabBar::tab:bottom:selected { border-bottom: 2px solid #175c76; }"
-            "QTabBar::tab:hover:!selected { background: #2a2a2a; }"
+            "QTabBar::tab:selected { background: #2a2a2e; color: #ffffff; }"
+            "QTabBar::tab:top:selected { background: #2a2a2e; border-top: 2px solid #e01f3d; }"
+            "QTabBar::tab:bottom:selected { border-bottom: 2px solid #e01f3d; }"
+            "QTabBar::tab:hover:!selected { background: #222226; color: #e6e6e9; }"
             "QTabBar::tab:top:!selected { margin-top: 2px; }"
-            "QTabBar::tab:bottom:!selected { margin-bottom: 2px; }"));
+            "QTabBar::tab:bottom:!selected { margin-bottom: 2px; }"
+            "QDockWidget::title { background: #161618; padding: 4px; }"
+            "QToolTip { background: #2a2a2e; color: #e6e6e9; border: 1px solid #c8102e; }"
+            "QMenu::item:selected { background: #c8102e; color: #ffffff; }"
+            "QMenuBar::item:selected { background: #8a0f22; }"
+            "QPushButton:default { border: 1px solid #e01f3d; }"
+            "QScrollBar:vertical, QScrollBar:horizontal { background: #121214; }"
+            "QScrollBar::handle { background: #3a3a40; border-radius: 3px; }"
+            "QScrollBar::handle:hover { background: #8a0f22; }"
+            "QSlider::sub-page:horizontal { background: #c8102e; }"
+            "QProgressBar::chunk { background: #c8102e; }"));
         QIcon::setThemeName(kThemeDark);
         ::qputenv("QT_QUICK_CONTROLS_CONF", ":/resources/qtquickcontrols2-dark.conf");
     } else if (mytheme == "light") {

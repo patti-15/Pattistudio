@@ -88,7 +88,7 @@ Rectangle {
         const last = Math.min(Math.ceil(clipPxW / waveformMaxWidth), Math.ceil(Math.max(localRight, 0) / waveformMaxWidth));
         return Math.min(8, Math.max(0, last - waveformFirstTile));
     }
-    property color clipColor: isBlank ? 'transparent' : isTransition ? 'mediumpurple' : isAudio ? 'darkseagreen' : isAdjustment ? root.adjustmentClipColor : root.shotcutBlue
+    property color clipColor: isBlank ? 'transparent' : isTransition ? '#6e6e78' : isAudio ? '#4b4b52' : isAdjustment ? root.adjustmentClipColor : root.shotcutBlue
     readonly property real _cornerRadius: settings.timelineRoundedCorners ? 6 : 0
     property real _roundLeft: {
         if (isBlank || !trackRoot || trackRoot.clipCount === 0)

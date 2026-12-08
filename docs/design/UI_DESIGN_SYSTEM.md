@@ -1,7 +1,7 @@
 # UI Design System (initial)
 
 Scope: Patti’studio look on top of the Shotcut Qt Widgets + QML UI.
-Status: **draft**. Nothing here is implemented yet except the app name.
+Status: **draft**. Implemented so far: app name, logo, color theme.
 
 ## Principles
 Modern, minimal, premium, original. Low clutter. Professional controls are available
@@ -15,22 +15,28 @@ Bottom: multi-track timeline with the tool bar on its left edge; Export button t
 Implementation: a Patti’studio default dock layout replacing upstream “Editing” layout
 (upstream supports saved layouts: `app/src/defaultlayouts.h`).
 
-## Tokens (proposal)
-| Token | Value |
-|---|---|
-| Background | #121316 |
-| Panel | #1A1C20 |
-| Raised | #23262B |
-| Border | #2E3238 |
-| Text primary / secondary | #ECEEF1 / #9AA1AB |
-| Accent (Patti’studio) | #7C5CFF |
-| Video track | #3D7BFF |
-| Audio track | #2FBF71 |
-| Text/graphics track | #F2A93B |
-| Effect track / blocks | #C04BFF |
-| Danger | #FF5A5F |
-| Radius | 6 px panels, 4 px controls |
-| Font | Segoe UI Variable / Segoe UI (Windows system) |
+## Color theme (owner decision 2026-12-08: red, dark red, gray, dark gray, black)
+Implemented as the default “dark” theme (`app/src/mainwindow.cpp` `changeTheme`, `app/src/resources/qtquickcontrols2-dark.conf`, timeline QML).
+
+| Token | Value | Use |
+|---|---|---|
+| Black / base | #121214 | lists, text fields, timeline background |
+| Dark gray / window | #1c1c1f | panels, window |
+| Alternate | #19191c | alternating rows |
+| Gray / button | #2a2a2e | buttons, selected tabs, tooltips |
+| Light gray | #3a3a40 | borders, scroll handles |
+| Text | #e6e6e9 (disabled #6a6a72) | |
+| Red / highlight | #c8102e | selection, sliders, progress, menu hover |
+| Bright red / accent | #e01f3d | active tab line, default button border |
+| Dark red | #8a0f22 | hover on dark red elements, menubar |
+| Link | #ff4d5e | |
+| Video clip | #9e1b32 | timeline |
+| Audio clip | #4b4b52 | timeline |
+| Effect block (adjustment clip) | #d4475a | timeline |
+| Transition | #6e6e78 | timeline |
+| Selected track tint | rgba(224, 31, 61, 0.22) | timeline |
+| Radius | 4 px tabs/controls | |
+| Font | Windows system font (Segoe UI) | |
 
 ## Icons
 One consistent outline icon set with an open license (candidate: Lucide, ISC) to
