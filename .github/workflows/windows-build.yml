@@ -103,6 +103,8 @@ jobs:
         run: |
           git clone --depth 1 -b shotcut https://github.com/ddennedy/ladspa-swh.git ladspa-swh
           cd ladspa-swh
+          # makestub.pl only needs any(), which core List::Util provides.
+          sed -i 's/use List::MoreUtils qw(any);/use List::Util qw(any);/' makestub.pl
           ./autogen.sh --prefix="$MINGW_PREFIX" --disable-nls
           make -j"$(nproc)" LDFLAGS=-no-undefined
           mkdir -p ../ladspa-out && cp .libs/*.dll ../ladspa-out/
