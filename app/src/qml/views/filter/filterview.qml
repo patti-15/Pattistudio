@@ -68,7 +68,7 @@ Rectangle {
                 target: filterConfigScrollView
 
                 anchors {
-                    top: titleBackground.bottom
+                    top: quickRow.bottom
                     bottom: root.bottom
                     left: attachedContainer.right
                     right: root.right
@@ -78,7 +78,7 @@ Rectangle {
             PropertyChanges {
                 target: attachedContainer
                 width: attachedFilters.minimumWidth
-                height: root.height - titleBackground.height - titleBackground.anchors.topMargin - titleBackground.anchors.bottomMargin - attachedContainer.anchors.topMargin - attachedContainer.anchors.bottomMargin
+                height: root.height - titleBackground.height - titleBackground.anchors.topMargin - titleBackground.anchors.bottomMargin - quickRow.height - quickRow.anchors.topMargin - attachedContainer.anchors.topMargin - attachedContainer.anchors.bottomMargin
             }
         },
         State {
@@ -148,13 +148,53 @@ Rectangle {
         }
     }
 
+    // Patti'studio: Premiere-like essentials. One click adds the effect to the
+    // selected clip, or selects it when the clip already has it.
+    RowLayout {
+        id: quickRow
+
+        spacing: 4
+
+        anchors {
+            top: titleBackground.bottom
+            left: parent.left
+            right: parent.right
+            topMargin: 6
+            leftMargin: 10
+            rightMargin: 10
+        }
+
+        Repeater {
+            model: [
+                { "label": qsTr("Motion"), "id": "affineSizePosition", "tip": qsTr("Position, scale and rotation") },
+                { "label": qsTr("Opacity"), "id": "brightnessOpacity", "tip": qsTr("Opacity (transparency)") },
+                { "label": qsTr("Crop"), "id": "cropRectangle", "tip": qsTr("Crop the picture") },
+                { "label": qsTr("Basic 3D"), "id": "basic3d", "tip": qsTr("Swivel, tilt and distance") }
+            ]
+
+            Shotcut.Button {
+                required property var modelData
+
+                Layout.fillWidth: true
+                text: modelData.label
+                enabled: attachedfiltersmodel.isProducerSelected
+                opacity: enabled ? 1 : 0.5
+                onClicked: attachedfiltersmodel.addById(modelData.id)
+
+                Shotcut.HoverTip {
+                    text: modelData.tip
+                }
+            }
+        }
+    }
+
     GridLayout {
         id: attachedContainer
 
         columns: children.length - 1
 
         anchors {
-            top: titleBackground.bottom
+            top: quickRow.bottom
             left: parent.left
             leftMargin: 10
             rightMargin: 10

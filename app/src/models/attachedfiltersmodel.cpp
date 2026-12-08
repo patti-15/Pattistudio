@@ -556,6 +556,23 @@ void AttachedFiltersModel::doMoveService(Mlt::Producer &producer, int fromRow, i
     Returns the row index of the newly added filter.
 */
 
+int AttachedFiltersModel::addById(const QString &id)
+{
+    QString realId = id;
+    if (Settings.playerGPU()) {
+        if (id == QLatin1String("affineSizePosition"))
+            realId = QStringLiteral("movitSizePosition");
+        else if (id == QLatin1String("brightnessOpacity"))
+            realId = QStringLiteral("movitOpacity");
+    }
+    auto meta = MAIN.filterController()->metadata(realId);
+    if (!meta) {
+        LOG_WARNING() << "quick effect not found" << realId;
+        return -1;
+    }
+    return add(meta);
+}
+
 int AttachedFiltersModel::add(QmlMetadata *meta)
 {
     int insertRow = -1;

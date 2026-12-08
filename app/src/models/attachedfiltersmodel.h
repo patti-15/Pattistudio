@@ -49,6 +49,8 @@ public:
     Mlt::Producer *producer() const { return m_producer.data(); }
     QString name(int row) const;
     Q_INVOKABLE bool isTrackVolumeFilter(int row) const;
+    // Patti'studio quick effects: add a filter by its metadata id (objectName).
+    Q_INVOKABLE int addById(const QString &id);
     int trackVolumeFilterIndex() const;
 
     // The below are used by QUndoCommands
