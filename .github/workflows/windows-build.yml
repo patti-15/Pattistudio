@@ -246,7 +246,7 @@ jobs:
           Start-Sleep -Seconds 35
           if ($p.HasExited) { "pattistudio.exe exited early with code $($p.ExitCode)"; exit 1 }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(int f,int x,int y,int d,int e);'
+          Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(int f,int x,int y,int d,int e); [DllImport("user32.dll")] public static extern void keybd_event(byte k,byte s,int f,int e);'
           function Shot([string]$tag) {
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
             $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -269,7 +269,8 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 4
           Shot "SCREENSHOT"
-          [System.Windows.Forms.SendKeys]::SendWait("{F8}")
+          # F8 = collapse the right panels (VK_F8 = 0x77).
+          [W.U]::keybd_event(0x77, 0, 0, 0); [W.U]::keybd_event(0x77, 0, 2, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT2"
           Stop-Process -Id $p.Id -Force

@@ -457,11 +457,21 @@ void MainWindow::centerLayoutInRemainingToolbarSpace()
     });
     ui->menuView->insertAction(ui->menuView->actions().value(0), rightPanel);
     ui->menuView->insertAction(rightPanel, leftPanel);
-    ui->mainToolBar->insertAction(ui->actionEncode, leftPanel);
-    ui->mainToolBar->insertAction(ui->actionEncode, rightPanel);
+    // Icon-only buttons as widgets so the toolbar's text style does not apply.
+    addAction(leftPanel);
+    addAction(rightPanel);
     for (auto a : {leftPanel, rightPanel}) {
-        if (auto w = ui->mainToolBar->widgetForAction(a))
-            static_cast<QToolButton *>(w)->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        auto button = new QToolButton;
+        button->setDefaultAction(a);
+        button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        button->setAutoRaise(true);
+        button->setIconSize(QSize(20, 20));
+        button->setObjectName("pattistudioPanelToggle");
+        button->setStyleSheet("QToolButton#pattistudioPanelToggle { border: none; padding: 4px; }"
+                              "QToolButton#pattistudioPanelToggle:hover { background: #2a2a2e; }"
+                              "QToolButton#pattistudioPanelToggle:checked { background: transparent; }"
+                              "QToolButton#pattistudioPanelToggle:!checked { background: #3a121a; }");
+        ui->mainToolBar->insertWidget(ui->actionEncode, button);
     }
     ui->actionEncode->setIcon(QIcon::fromTheme("document-export", ui->actionEncode->icon()));
     if (auto exportButton = ui->mainToolBar->widgetForAction(ui->actionEncode)) {
