@@ -260,9 +260,6 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\shot-appdata", '--noupgrade', "$PWD\engine-test\demo.mlt" -PassThru
-          Start-Sleep -Seconds 35
-          if ($p.HasExited) { "pattistudio.exe exited early with code $($p.ExitCode)"; exit 1 }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(int f,int x,int y,int d,int e); [DllImport("user32.dll")] public static extern void keybd_event(byte k,byte s,int f,int e);'
           function Shot([string]$tag) {
@@ -282,6 +279,16 @@ jobs:
             for ($i = 0; $i -lt $s.Length; $i += 4000) { $s.Substring($i, [Math]::Min(4000, $s.Length - $i)) }
             "$tag-END"
           }
+          # Home screen: start without a project (fresh settings).
+          $h = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\home-appdata", '--noupgrade' -PassThru
+          Start-Sleep -Seconds 30
+          if ($h.HasExited) { "pattistudio.exe (home) exited early with code $($h.ExitCode)"; exit 1 }
+          Shot "SCREENSHOT0"
+          Stop-Process -Id $h.Id -Force
+          Start-Sleep -Seconds 3
+          $p = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\shot-appdata", '--noupgrade', "$PWD\engine-test\demo.mlt" -PassThru
+          Start-Sleep -Seconds 35
+          if ($p.HasExited) { "pattistudio.exe exited early with code $($p.ExitCode)"; exit 1 }
           # Click the first timeline clip so the Properties panel shows clip settings.
           [W.U]::SetCursorPos(330, 600) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
