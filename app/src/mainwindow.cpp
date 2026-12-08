@@ -610,6 +610,37 @@ void MainWindow::setupAndConnectDocks()
             this,
             SLOT(onTimelineDockTriggered(bool)));
     connect(ui->actionTimeline, SIGNAL(triggered()), SLOT(onTimelineDockTriggered()));
+    {
+        // Patti'studio (owner request): the Timeline panel stays where it is.
+        // Moving or floating it needs right-click > Unlock Panel first.
+        auto lockAction = new QAction(tr("Lock Timeline Panel"), this);
+        lockAction->setObjectName("pattistudioLockTimelinePanel");
+        lockAction->setCheckable(true);
+        lockAction->setToolTip(tr("Keep the Timeline panel in place"));
+        auto applyLock = [this](bool locked) {
+            QDockWidget::DockWidgetFeatures features = QDockWidget::DockWidgetClosable;
+            if (!locked)
+                features |= QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable;
+            m_timelineDock->setFeatures(features);
+            QSettings().setValue("pattistudio/timelinePanelLocked", locked);
+        };
+        connect(lockAction, &QAction::toggled, this, applyLock);
+        const bool locked = QSettings().value("pattistudio/timelinePanelLocked", true).toBool();
+        lockAction->setChecked(locked);
+        applyLock(locked);
+        ui->menuView->addAction(lockAction);
+        m_timelineDock->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(m_timelineDock,
+                &QWidget::customContextMenuRequested,
+                this,
+                [this, lockAction](const QPoint &pos) {
+                    QMenu menu(this);
+                    auto toggle = menu.addAction(lockAction->isChecked() ? tr("Unlock Panel")
+                                                                         : tr("Lock Panel"));
+                    connect(toggle, &QAction::triggered, lockAction, &QAction::toggle);
+                    menu.exec(m_timelineDock->mapToGlobal(pos));
+                });
+    }
     connect(m_player, SIGNAL(seeked(int)), m_timelineDock, SLOT(onSeeked(int)));
     connect(m_timelineDock, SIGNAL(seeked(int)), SLOT(seekTimeline(int)));
     connect(m_timelineDock, SIGNAL(clipClicked()), SLOT(onTimelineClipSelected()));

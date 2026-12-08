@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Timeline panel lock (owner request): the Timeline panel cannot be dragged or floated until you right-click its title and choose Unlock Panel. View > Lock Timeline Panel toggles it too; the choice is remembered.
 - Repository structure, project rules (`AGENTS.md`, `CLAUDE.md`) and design/architecture/research/test documentation.
 - Technical foundation decision ADR-0001: fork of Shotcut (Qt 6 + MLT).
 - Shotcut upstream imported at `app/` (commit `5364ad6b`, 2026-12-05) with `git subtree --squash`.
