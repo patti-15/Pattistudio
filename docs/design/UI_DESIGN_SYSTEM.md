@@ -41,3 +41,8 @@ Implemented as the default “dark” theme (`app/src/mainwindow.cpp` `changeThe
 ## Icons
 One consistent outline icon set with an open license (candidate: Lucide, ISC) to
 replace the mixed upstream Oxygen icons, recorded in `LICENSE_REGISTER.md` before use.
+
+## Icons
+Minimal 1.6 px line icons from Lucide (ISC), color `#d9d9de`, rendered to PNG (32 and 64 px) by
+`scripts/icons/build_icons.py` from `scripts/icons/icon_map.txt`. Theme name `pattistudio`, falls back to the
+upstream `dark` theme for unmapped names. To change an icon: edit the map, run the script, update `resources.qrc`.

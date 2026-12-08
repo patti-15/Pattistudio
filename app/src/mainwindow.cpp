@@ -433,6 +433,7 @@ void MainWindow::centerLayoutInRemainingToolbarSpace()
     auto spacer = new QWidget;
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     ui->mainToolBar->insertWidget(ui->dummyAction, spacer);
+    ui->actionEncode->setIcon(QIcon::fromTheme("document-export", ui->actionEncode->icon()));
     if (auto exportButton = ui->mainToolBar->widgetForAction(ui->actionEncode)) {
         exportButton->setObjectName("pattistudioExportButton");
         exportButton->setStyleSheet(
@@ -4415,7 +4416,8 @@ void MainWindow::changeTheme(const QString &theme)
             "QScrollBar::handle:hover { background: #8a0f22; }"
             "QSlider::sub-page:horizontal { background: #c8102e; }"
             "QProgressBar::chunk { background: #c8102e; }"));
-        QIcon::setThemeName(kThemeDark);
+        // Patti'studio minimal line icons (Lucide), falling back to upstream "dark".
+        QIcon::setThemeName(QStringLiteral("pattistudio"));
         ::qputenv("QT_QUICK_CONTROLS_CONF", ":/resources/qtquickcontrols2-dark.conf");
     } else if (mytheme == "light") {
         QApplication::setStyle(kStyleFusion);
@@ -6603,7 +6605,8 @@ void MainWindow::adjustMainToolbar()
 
 void MainWindow::on_actionShowTextUnderIcons_toggled(bool b)
 {
-    ui->mainToolBar->setToolButtonStyle(b ? Qt::ToolButtonTextUnderIcon : Qt::ToolButtonIconOnly);
+    // Patti'studio: compact "icon + label" buttons instead of text under large icons.
+    ui->mainToolBar->setToolButtonStyle(b ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
     Settings.setTextUnderIcons(b);
     updateLayoutSwitcher();
     adjustMainToolbar();
@@ -6611,7 +6614,7 @@ void MainWindow::on_actionShowTextUnderIcons_toggled(bool b)
 
 void MainWindow::on_actionShowSmallIcons_toggled(bool b)
 {
-    ui->mainToolBar->setIconSize(b ? QSize(16, 16) : QSize());
+    ui->mainToolBar->setIconSize(b ? QSize(16, 16) : QSize(20, 20));
     Settings.setSmallIcons(b);
     updateLayoutSwitcher();
 }

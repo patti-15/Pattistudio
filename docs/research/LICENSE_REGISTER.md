@@ -13,6 +13,7 @@ The project can **not** later be relicensed as proprietary without replacing GPL
 |---|---|---|---|
 | Shotcut code (`app/`) | GPL-3.0-or-later | keep headers, COPYING | name “Shotcut” is upstream's; we use Patti’studio branding |
 | Patti’studio additions | GPL-3.0-or-later | — | — |
+| Lucide icons (`assets/icons/lucide/*.svg`, rendered to `app/icons/pattistudio/`) | ISC | keep `assets/icons/lucide/LICENSE` | none; GPL-compatible |
 | MLT | LGPL-2.1+ (core), GPL (some modules) | yes | — |
 | Qt 6 | LGPL-3.0 (used) | yes; allow relinking (DLLs satisfy this) | — |
 | FFmpeg (MSYS2) | GPL (as configured) | yes | — |
