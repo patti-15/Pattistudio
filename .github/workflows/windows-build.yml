@@ -130,7 +130,10 @@ jobs:
           else
             code=0; wait "$pid" || code=$?
             echo "pattistudio.exe exited early with code $code" | tee artifacts/smoke-result.txt
+            tail -n 60 artifacts/smoke-stdout.txt || true
             find smoke-appdata -name '*.txt' -o -name '*.log' | xargs -r tail -n 60
+            # 127 from MSYS bash usually means a missing DLL: list unresolved imports.
+            ldd dist/Pattistudio/bin/pattistudio.exe | grep -i "not found" || true
             exit 1
           fi
 

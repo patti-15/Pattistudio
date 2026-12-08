@@ -27,6 +27,8 @@ rm -rf "$OUT"
 mkdir -p "$OUT/bin" "$OUT/lib" "$OUT/share/qt6"
 
 cp -v "$APP_PREFIX/bin/pattistudio.exe" "$OUT/bin/"
+# DLLs built with the app (e.g. libCuteLogger.dll)
+cp -v "$APP_PREFIX"/bin/*.dll "$OUT/bin/" 2>/dev/null || true
 cp -r "$APP_PREFIX/share/shotcut" "$OUT/share/"
 for exe in melt.exe ffmpeg.exe ffprobe.exe; do
   [ -f "$P/bin/$exe" ] && cp -v "$P/bin/$exe" "$OUT/bin/"
