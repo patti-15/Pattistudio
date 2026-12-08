@@ -299,6 +299,11 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT1B"
+          # Keyframes button (right end of the Effects toolbar) opens the hidden Keyframes panel.
+          [W.U]::SetCursorPos(907, 315) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT1C"
           # Click the "Properties Panel" toolbar toggle to collapse the right panels.
           [W.U]::SetCursorPos(899, 76) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)

@@ -351,12 +351,10 @@ Rectangle {
             implicitWidth: height
             icon.name: 'chronometer'
             icon.source: 'qrc:///icons/oxygen/32x32/actions/chronometer.png'
-            enabled: selectedIndex > Shotcut.Filter.NoCurrentFilter
-            opacity: enabled ? 1 : 0.5
             onClicked: application.triggerAction('pattistudioShowKeyframes')
 
             Shotcut.HoverTip {
-                text: qsTr('Show keyframes for the selected effect')
+                text: qsTr('Show the Keyframes panel')
             }
         }
 
