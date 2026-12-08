@@ -241,7 +241,7 @@ Rectangle {
 
             PropertyChanges {
                 target: trackHeadRoot
-                color: isVideo ? root.shotcutBlue : '#4a4a52' // Patti'studio: neutral audio selection
+                color: isVideo ? '#3d1820' : '#3a3a42' // Patti'studio: quiet selected track heads
             }
         },
         State {
