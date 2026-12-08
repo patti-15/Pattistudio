@@ -2334,6 +2334,53 @@ void MainWindow::resetDockCorners()
     setCorner(Qt::BottomRightCorner, Qt::BottomDockWidgetArea);
 }
 
+// Patti'studio default editing layout (UI-002): media library on the left,
+// player in the center, clip properties and effects on the right, and the
+// timeline across the bottom. Built in code so it does not depend on an opaque
+// saved QMainWindow state blob.
+void MainWindow::applyPattistudioEditingLayout()
+{
+    auto audioMeterDock = findChild<QDockWidget *>("AudioPeakMeterDock");
+    const QList<QDockWidget *> left = {m_filesDock, m_playlistDock, m_recentDock, m_elementsDock};
+    const QList<QDockWidget *> right = {m_propertiesDock,
+                                        m_filtersDock,
+                                        m_encodeDock,
+                                        m_historyDock,
+                                        m_jobsDock};
+    const QList<QDockWidget *> bottom = {m_timelineDock, m_keyframesDock, m_markersDock};
+
+    resetDockCorners();
+    for (auto dock : findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+        dock->setFloating(false);
+        dock->hide();
+    }
+    auto place = [this](Qt::DockWidgetArea area, const QList<QDockWidget *> &docks) {
+        QDockWidget *previous = nullptr;
+        for (auto dock : docks) {
+            if (!dock)
+                continue;
+            addDockWidget(area, dock);
+            if (previous)
+                tabifyDockWidget(previous, dock);
+            dock->show();
+            previous = dock;
+        }
+    };
+    place(Qt::LeftDockWidgetArea, left);
+    place(Qt::RightDockWidgetArea, right);
+    place(Qt::BottomDockWidgetArea, bottom);
+    if (audioMeterDock) {
+        addDockWidget(Qt::RightDockWidgetArea, audioMeterDock);
+        splitDockWidget(m_propertiesDock, audioMeterDock, Qt::Horizontal);
+        audioMeterDock->show();
+    }
+    m_filesDock->raise();
+    m_filtersDock->raise();
+    m_timelineDock->raise();
+    resizeDocks({m_filesDock, m_propertiesDock}, {380, 400}, Qt::Horizontal);
+    resizeDocks({m_timelineDock}, {360}, Qt::Vertical);
+}
+
 void MainWindow::showIncompatibleProjectMessage(const QString &shotcutVersion)
 {
     LOG_INFO() << shotcutVersion;
@@ -2813,7 +2860,7 @@ void MainWindow::readWindowSettings()
             Settings.setDockLayoutVersion(kDockLayoutVersion);
         }
     } else {
-        restoreState(kLayoutEditingDefault);
+        applyPattistudioEditingLayout();
     }
     LOG_DEBUG() << "end";
 }
@@ -6114,8 +6161,7 @@ void MainWindow::on_actionLayoutEditing_triggered()
     Settings.setLayoutMode(LayoutMode::Editing);
     auto state = Settings.layoutState(QString(kReservedLayoutPrefix).arg(LayoutMode::Editing));
     if (state.isEmpty()) {
-        restoreState(kLayoutEditingDefault);
-        //        resetDockCorners();
+        applyPattistudioEditingLayout();
     } else {
         //        LOG_DEBUG() << state.toBase64();
         restoreState(state);

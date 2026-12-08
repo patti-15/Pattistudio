@@ -182,6 +182,7 @@ private:
     void setVideoModeMenu();
     void resetVideoModeMenu();
     void resetDockCorners();
+    void applyPattistudioEditingLayout();
     void showIncompatibleProjectMessage(const QString &shotcutVersion);
     void restartAfterChangeTheme();
     void backup();

@@ -13,6 +13,9 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 - Engine render test `tests/engine/test_render_pipeline.py`.
 - Patti’studio logo as Windows executable icon, window icon and splash screen.
 - “Patti'studio Presets” in New Project video modes; default 1080p 60 fps.
+- Red / dark red / gray / black theme (UI-004).
+- Premiere-style shortcuts and “Magnetic Timeline” switch (UI-005, TIMELINE-001).
+- Default Editing layout: media left, player center, properties/filters/export right, timeline bottom (UI-002).
 
 ### Changed
 - Online upgrade check disabled at compile time (`SHOTCUT_NOUPGRADE`); updates are manual.
