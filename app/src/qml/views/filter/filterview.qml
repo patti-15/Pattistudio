@@ -341,6 +341,23 @@ Rectangle {
             }
         }
 
+        // Patti'studio: the Keyframes panel is hidden by default and opened
+        // from here (or by turning on keyframes for a parameter).
+        Shotcut.Button {
+            id: keyframesButton
+
+            implicitWidth: height
+            icon.name: 'chronometer'
+            icon.source: 'qrc:///icons/oxygen/32x32/actions/chronometer.png'
+            enabled: selectedIndex > Shotcut.Filter.NoCurrentFilter
+            opacity: enabled ? 1 : 0.5
+            onClicked: application.triggerAction('pattistudioShowKeyframes')
+
+            Shotcut.HoverTip {
+                text: qsTr('Show keyframes for the selected effect')
+            }
+        }
+
         Item {
             Layout.fillWidth: true
         }

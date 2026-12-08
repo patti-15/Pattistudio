@@ -15,6 +15,13 @@ Bottom: multi-track timeline with the tool bar on its left edge; Export button t
 Implementation: a Patti’studio default dock layout replacing upstream “Editing” layout
 (upstream supports saved layouts: `app/src/defaultlayouts.h`).
 
+Current default (owner feedback 2026-12-08: "only show Keyframes/Markers when used, like Premiere";
+"mix of Premiere Pro and CapCut, less crowded"): Media + Elements on the left, Properties + Effects on
+the right, only the Timeline at the bottom. Keyframes, Markers, Export, Jobs, History, Files and the
+audio meter keep a place but start hidden; Keyframes opens from the Effects panel button or a
+parameter's keyframe toggle, Export from the Export button, Jobs when an export starts, the rest from
+the View menu. Side panels collapse with Shift+F7 / Shift+F8 / Shift+F9 (focus preview).
+
 ## Color theme (owner decision 2026-12-08: red, dark red, gray, dark gray, black)
 Implemented as the default “dark” theme (`app/src/mainwindow.cpp` `changeTheme`, `app/src/resources/qtquickcontrols2-dark.conf`, timeline QML).
 

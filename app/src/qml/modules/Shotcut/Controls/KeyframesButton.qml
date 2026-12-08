@@ -43,8 +43,7 @@ ToolButton {
             }
             if (checked) {
                 application.showStatusMessage(qsTr('Hold %1 to drag a keyframe vertical only or %2 to drag horizontal only').arg(application.OS === 'macOS' ? '⌘' : 'Ctrl').arg(application.OS === 'macOS' ? '⌥' : 'Alt'));
-                keyframes.show();
-                keyframes.raise();
+                application.triggerAction('pattistudioShowKeyframes');
                 toggled();
             }
         }

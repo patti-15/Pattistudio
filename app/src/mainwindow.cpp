@@ -141,7 +141,7 @@ static bool eventDebugCallback(void **data)
 static constexpr int AUTOSAVE_TIMEOUT_MS = 60000;
 // Bump kDockLayoutVersion whenever a new dock is added to setupAndConnectDocks().
 // This triggers a one-time re-tabification for users upgrading from an older saved state.
-static constexpr int kDockLayoutVersion = 1;
+static constexpr int kDockLayoutVersion = 2; // 2: Patti'studio uncluttered default
 static constexpr char kReservedLayoutPrefix[] = "__%1";
 static constexpr char kLayoutSwitcherName[] = "layoutSwitcherGrid";
 static QRegularExpression kBackupFileRegex("^(.+) "
@@ -830,6 +830,16 @@ void MainWindow::setupAndConnectDocks()
             this,
             SLOT(onKeyframesDockTriggered(bool)));
     connect(ui->actionKeyframes, SIGNAL(triggered()), this, SLOT(onKeyframesDockTriggered()));
+    {
+        // Patti'studio: show (never toggle) the hidden-by-default Keyframes panel
+        // from the Effects panel and from parameter keyframe buttons.
+        auto showKeyframes = new QAction(tr("Show Keyframes"), this);
+        connect(showKeyframes, &QAction::triggered, this, [this]() {
+            m_keyframesDock->show();
+            m_keyframesDock->raise();
+        });
+        Actions.add("pattistudioShowKeyframes", showKeyframes);
+    }
     connect(m_filterController,
             SIGNAL(currentFilterChanged(QmlFilter *, QmlMetadata *, int)),
             m_keyframesDock,
@@ -2418,14 +2428,26 @@ void MainWindow::resetDockCorners()
 // saved QMainWindow state blob.
 void MainWindow::applyPattistudioEditingLayout()
 {
+    // Premiere/CapCut-like default: Media on the left, Properties and Effects
+    // on the right, only the Timeline at the bottom. Every other panel keeps a
+    // place (so it opens in the right spot) but starts hidden: Keyframes opens
+    // from Effects, Export from the Export button, Jobs when an export starts,
+    // Markers/History/Files/Audio meter from the View menu.
     auto audioMeterDock = findChild<QDockWidget *>("AudioPeakMeterDock");
-    const QList<QDockWidget *> left = {m_playlistDock, m_filesDock, m_elementsDock};
+    const QList<QDockWidget *> left = {m_playlistDock, m_elementsDock, m_filesDock};
     const QList<QDockWidget *> right = {m_propertiesDock,
                                         m_filtersDock,
                                         m_encodeDock,
                                         m_historyDock,
                                         m_jobsDock};
     const QList<QDockWidget *> bottom = {m_timelineDock, m_keyframesDock, m_markersDock};
+    const QList<QDockWidget *> hidden = {m_filesDock,
+                                         m_encodeDock,
+                                         m_historyDock,
+                                         m_jobsDock,
+                                         m_keyframesDock,
+                                         m_markersDock,
+                                         audioMeterDock};
 
     resetDockCorners();
     for (auto dock : findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
@@ -2456,6 +2478,10 @@ void MainWindow::applyPattistudioEditingLayout()
     }
     place(Qt::RightDockWidgetArea, right);
     place(Qt::BottomDockWidgetArea, bottom);
+    for (auto dock : hidden) {
+        if (dock)
+            dock->hide();
+    }
     m_playlistDock->raise();
     m_propertiesDock->raise();
     m_timelineDock->raise();
@@ -2998,12 +3024,14 @@ void MainWindow::readWindowSettings()
         restoreGeometry(Settings.windowGeometry());
         // Re-tabify docks that were added after the user's saved layout version.
         if (Settings.dockLayoutVersion() < kDockLayoutVersion) {
-            tabifyDockWidget(m_recentDock, m_filesDock);
-            tabifyDockWidget(m_filesDock, m_elementsDock);
+            // Alpha builds before layout version 2 saved the crowded layout;
+            // move them once to the new default.
+            applyPattistudioEditingLayout();
             Settings.setDockLayoutVersion(kDockLayoutVersion);
         }
     } else {
         applyPattistudioEditingLayout();
+        Settings.setDockLayoutVersion(kDockLayoutVersion);
     }
     LOG_DEBUG() << "end";
 }
