@@ -2352,7 +2352,7 @@ void MainWindow::resetDockCorners()
 void MainWindow::applyPattistudioEditingLayout()
 {
     auto audioMeterDock = findChild<QDockWidget *>("AudioPeakMeterDock");
-    const QList<QDockWidget *> left = {m_playlistDock, m_filesDock, m_elementsDock, m_recentDock};
+    const QList<QDockWidget *> left = {m_playlistDock, m_filesDock, m_elementsDock};
     const QList<QDockWidget *> right = {m_propertiesDock,
                                         m_filtersDock,
                                         m_encodeDock,

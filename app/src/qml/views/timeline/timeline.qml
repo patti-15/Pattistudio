@@ -33,6 +33,7 @@ Rectangle {
     property alias trackCount: tracksRepeater.count
     property bool stopScrolling: false
     property color shotcutBlue: '#9e1b32'
+    property color videoClipColor: '#6b1f2b' // Patti'studio: muted wine red clip body
     property color adjustmentClipColor: '#d4475a'
     property var dragDelta
     property int inlineAudioControlsThreshold: 60

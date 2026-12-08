@@ -28,10 +28,10 @@ Rectangle {
     property int selectedIndex: -1
     property int headerWidth: 140
     property int currentTrack: 0
-    property color selectedTrackColor: Qt.rgba(0.8, 0.8, 0, 0.3)
+    property color selectedTrackColor: Qt.rgba(0.88, 0.12, 0.24, 0.22)
     property bool stopScrolling: false
-    property color shotcutBlue: Qt.rgba(23 / 255, 92 / 255, 118 / 255, 1)
-    property color adjustmentClipColor: Qt.rgba(92 / 255, 72 / 255, 23 / 255, 1)
+    property color shotcutBlue: '#6b1f2b' // Patti'studio theme
+    property color adjustmentClipColor: '#d4475a'
     property double timeScale: keyframes.timeScale
     property var selection: []
     property alias paramRepeater: parametersRepeater
