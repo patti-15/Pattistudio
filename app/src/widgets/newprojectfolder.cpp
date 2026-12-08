@@ -303,20 +303,23 @@ void NewProjectFolder::on_recentListView_clicked(const QModelIndex &index)
 void NewProjectFolder::setColors()
 {
     const auto highlight = QPalette().color(QPalette::Highlight).name();
-    const auto highlightedText = QPalette().color(QPalette::HighlightedText).name();
-    const QString frameStyle = QString("QFrame#%1 { border: 4px solid %2; border-radius: 8px; }");
-    ui->frame->setStyleSheet(frameStyle.arg("frame", highlight));
-    ui->frame_2->setStyleSheet(frameStyle.arg("frame_2", highlight));
+    // Patti'studio: quiet gray cards with a thin red accent under the title.
+    const QString frameStyle = QString(
+        "QFrame#%1 { border: 1px solid #3a3a40; border-radius: 8px; background-color: #1c1c20; }");
+    ui->frame->setStyleSheet(frameStyle.arg("frame"));
+    ui->frame_2->setStyleSheet(frameStyle.arg("frame_2"));
 
     const QString labelStyle = QString("QLabel {"
-                                       " background-color: %1;"
+                                       " background-color: #26262b;"
                                        " color: %2;"
                                        " font-weight: bold;"
-                                       " margin: -4px -4px 0px -4px;"
+                                       " padding: 4px;"
+                                       " margin: -1px -1px 0px -1px;"
+                                       " border-bottom: 2px solid %1;"
                                        " border-top-left-radius: 8px;"
                                        " border-top-right-radius: 8px;"
                                        "}")
-                                   .arg(highlight, highlightedText);
+                                   .arg(highlight, QPalette().color(QPalette::WindowText).name());
     ui->newProjectLabel->setStyleSheet(labelStyle);
     ui->newProjectLabel_2->setStyleSheet(labelStyle);
 
