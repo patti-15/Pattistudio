@@ -709,7 +709,7 @@ void TimelineDock::setupActions()
     connect(action, &QAction::triggered, this, [&]() {
         if (!isMultitrackValid() || !isVisible())
             return;
-        m_model.setTrackHeight(50);
+        m_model.setTrackHeight(64); // Patti'studio default (upstream 50)
     });
     Actions.add("timelineResetTrackHeightAction", action);
 
