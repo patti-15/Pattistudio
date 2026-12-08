@@ -11,6 +11,7 @@ Keep this list current; it is the checklist for `git subtree pull`.
 | `app/icons/resources.qrc`, `app/src/mainwindow.ui`, `app/src/main.cpp` | Patti’studio logo (window icon, splash) | CORE-002 |
 | `app/src/mainwindow.cpp` | “Patti'studio Presets” section at top of video mode menus; upstream list moved under “Standard” | UI-001 |
 | `app/src/mainwindow.cpp` (`changeTheme`), `app/src/resources/qtquickcontrols2-dark.conf`, `app/src/qml/views/timeline/{timeline,Clip}.qml` | Red/black/gray theme and timeline colors | UI-004 |
+| `app/src/docks/timelinedock.cpp` (toolbar) | Short timeline toolbar: menu, Split, Delete, Generate, Marker, (spacer) Snap, Magnetic, zoom; other actions stay in the menu with their shortcuts | UI-002 |
 | `app/src/docks/timelinedock.cpp` | Premiere shortcuts (split, ripple trim, zoom, paste attributes); ripple → “Magnetic Timeline” | UI-005, TIMELINE-001 |
 | `app/src/mainwindow.{h,cpp}` (`applyPattistudioEditingLayout`) | Code-built default Editing layout: library left, player center, properties/filters/export right, timeline bottom | UI-002 |
 | `app/src/docks/encodedock.cpp` (`kPattistudioPresets`) | “Patti’studio” export preset category: H.264 High Quality (CPU), H.264/H.265 NVENC, H.264 Fast Draft | RENDER-001 |

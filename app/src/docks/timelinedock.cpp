@@ -296,6 +296,12 @@ TimelineDock::TimelineDock(QWidget *parent)
     viewMenu->addAction(Actions["timelineZoomInAction"]);
     viewMenu->addAction(Actions["timelineZoomFitAction"]);
     viewMenu->addAction(Actions["timelinePropertiesAction"]);
+    viewMenu->addSeparator();
+    viewMenu->addAction(Actions["timelineSnapAction"]);
+    viewMenu->addAction(Actions["timelineScrubDragAction"]);
+    viewMenu->addAction(Actions["timelineRippleAction"]);
+    viewMenu->addAction(Actions["timelineRippleAllTracksAction"]);
+    viewMenu->addAction(Actions["timelineRippleMarkersAction"]);
     m_mainMenu->addMenu(viewMenu);
     QMenu *markerMenu = new QMenu(tr("Marker"), this);
     markerMenu->addAction(Actions["timelineMarkerAction"]);
@@ -341,9 +347,25 @@ TimelineDock::TimelineDock(QWidget *parent)
     menuButton->setMenu(m_mainMenu);
     toolbar->addWidget(menuButton);
     toolbar->addSeparator();
-    toolbar->addAction(Actions["timelineCutAction"]);
-    toolbar->addAction(Actions["timelineCopyAction"]);
-    toolbar->addAction(Actions["timelinePasteAction"]);
+    // Patti'studio: a short, editor-style toolbar. Everything removed from it
+    // stays in the Timeline menu and keeps its keyboard shortcut.
+    for (const auto key : {"timelineCutAction",
+                           "timelineCopyAction",
+                           "timelinePasteAction",
+                           "timelineAppendAction",
+                           "timelineLiftAction",
+                           "timelineOverwriteAction",
+                           "timelinePrevMarkerAction",
+                           "timelineNextMarkerAction",
+                           "timelineScrubDragAction",
+                           "timelineRippleAllTracksAction",
+                           "timelineRippleMarkersAction",
+                           "timelineRecordAudioAction"}) {
+        if (auto a = Actions[key])
+            addAction(a);
+    }
+    toolbar->addAction(Actions["timelineSplitAction"]);
+    toolbar->addAction(Actions["timelineDeleteAction"]);
     toolbar->addSeparator();
 
     const auto action = Actions["timelineNewGenerator"];
@@ -357,22 +379,12 @@ TimelineDock::TimelineDock(QWidget *parent)
     connect(action, &QAction::triggered, this, [=]() {
         action->menu()->popup(menuButton->mapToGlobal(QPoint(0, menuButton->height())));
     });
-
-    toolbar->addAction(Actions["timelineAppendAction"]);
-    toolbar->addAction(Actions["timelineDeleteAction"]);
-    toolbar->addAction(Actions["timelineLiftAction"]);
-    toolbar->addAction(Actions["timelineOverwriteAction"]);
-    toolbar->addAction(Actions["timelineSplitAction"]);
-    toolbar->addSeparator();
     toolbar->addAction(Actions["timelineMarkerAction"]);
-    toolbar->addAction(Actions["timelinePrevMarkerAction"]);
-    toolbar->addAction(Actions["timelineNextMarkerAction"]);
-    toolbar->addSeparator();
+    auto toolbarSpacer = new QWidget;
+    toolbarSpacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    toolbar->addWidget(toolbarSpacer);
     toolbar->addAction(Actions["timelineSnapAction"]);
-    toolbar->addAction(Actions["timelineScrubDragAction"]);
     toolbar->addAction(Actions["timelineRippleAction"]);
-    toolbar->addAction(Actions["timelineRippleAllTracksAction"]);
-    toolbar->addAction(Actions["timelineRippleMarkersAction"]);
     toolbar->addSeparator();
     toolbar->addAction(Actions["timelineZoomOutAction"]);
     QSlider *zoomSlider = new QSlider();
@@ -396,8 +408,6 @@ TimelineDock::TimelineDock(QWidget *parent)
     toolbar->addWidget(zoomSlider);
     toolbar->addAction(Actions["timelineZoomInAction"]);
     toolbar->addAction(Actions["timelineZoomFitAction"]);
-    toolbar->addSeparator();
-    toolbar->addAction(Actions["timelineRecordAudioAction"]);
     vboxLayout->setMenuBar(toolbar);
 
     qmlRegisterType<MultitrackModel>("Shotcut.Models", 1, 0, "MultitrackModel");
