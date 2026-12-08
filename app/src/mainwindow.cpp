@@ -53,6 +53,7 @@
 #include "gpuinfo.h"
 #include "hdrpreviewwindow.h"
 #include "jobqueue.h"
+#include "jobs/encodejob.h"
 #include "jobs/screencapturejob.h"
 #include "mcp/mcpserver.h"
 #include "models/audiolevelstask.h"
@@ -313,6 +314,7 @@ void MainWindow::setupAndConnectUndoStack()
     m_undoStack->setUndoLimit(Settings.undoLimit());
     QAction *undoAction = m_undoStack->createUndoAction(this);
     QAction *redoAction = m_undoStack->createRedoAction(this);
+    m_undoRedoActions = {undoAction, redoAction};
     undoAction->setIcon(
         QIcon::fromTheme("edit-undo", QIcon(":/icons/oxygen/32x32/actions/edit-undo.png")));
     redoAction->setIcon(
@@ -895,6 +897,18 @@ void MainWindow::setupAndConnectDocks()
     m_jobsDock->toggleViewAction()->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_0));
     ui->menuView->addAction(m_jobsDock->toggleViewAction());
     connect(&JOBS, SIGNAL(jobAdded()), m_jobsDock, SLOT(onJobAdded()));
+    // RENDER-003: lock editing while a final export (EncodeJob) is running.
+    connect(&JOBS, &JobQueue::jobAdded, this, [this]() {
+        const auto jobs = JOBS.jobs();
+        if (jobs.isEmpty())
+            return;
+        if (auto job = qobject_cast<EncodeJob *>(jobs.last())) {
+            connect(job, &QProcess::started, this, &MainWindow::updateExportLock);
+            connect(job, &AbstractJob::finished, this, [this]() {
+                QTimer::singleShot(0, this, &MainWindow::updateExportLock);
+            });
+        }
+    });
     connect(m_jobsDock->toggleViewAction(),
             SIGNAL(triggered(bool)),
             this,
@@ -2395,6 +2409,34 @@ void MainWindow::applyPattistudioEditingLayout()
     m_timelineDock->raise();
     resizeDocks({m_playlistDock, m_propertiesDock}, {380, 400}, Qt::Horizontal);
     resizeDocks({m_timelineDock}, {360}, Qt::Vertical);
+}
+
+void MainWindow::updateExportLock()
+{
+    bool running = false;
+    for (auto job : JOBS.jobs()) {
+        if (qobject_cast<EncodeJob *>(job) && job->state() != QProcess::NotRunning) {
+            running = true;
+            break;
+        }
+    }
+    if (running == m_exportLocked)
+        return;
+    m_exportLocked = running;
+    for (QWidget *w : std::initializer_list<QWidget *>{m_timelineDock,
+                                                       m_keyframesDock,
+                                                       m_filtersDock,
+                                                       m_propertiesDock,
+                                                       m_playlistDock}) {
+        if (w)
+            w->setEnabled(!running);
+    }
+    if (m_undoRedoActions.size() == 2) {
+        m_undoRedoActions[0]->setEnabled(!running && m_undoStack->canUndo());
+        m_undoRedoActions[1]->setEnabled(!running && m_undoStack->canRedo());
+    }
+    showStatusMessage(running ? tr("Exporting: editing is locked until the export finishes.")
+                              : tr("Export finished: editing unlocked."));
 }
 
 void MainWindow::showIncompatibleProjectMessage(const QString &shotcutVersion)

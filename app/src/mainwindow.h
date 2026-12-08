@@ -183,6 +183,7 @@ private:
     void resetVideoModeMenu();
     void resetDockCorners();
     void applyPattistudioEditingLayout();
+    void updateExportLock();
     void showIncompatibleProjectMessage(const QString &shotcutVersion);
     void restartAfterChangeTheme();
     void backup();
@@ -204,6 +205,8 @@ private:
     QString m_currentFile;
     bool m_isKKeyPressed;
     QUndoStack *m_undoStack;
+    QList<QAction *> m_undoRedoActions;
+    bool m_exportLocked{false};
     QDockWidget *m_historyDock;
     QActionGroup *m_profileGroup;
     QActionGroup *m_externalGroup;
