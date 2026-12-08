@@ -1007,7 +1007,7 @@ Rectangle {
             id: gradientStop
 
             position: 0
-            color: Qt.lighter(clipColor)
+            color: Qt.lighter(clipColor, 1.25) // Patti'studio: flatter clip look
         }
 
         GradientStop {
