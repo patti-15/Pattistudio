@@ -115,6 +115,10 @@ jobs:
 
       - name: Inventory available MLT services (bundled melt)
         run: |
+          # MSYS2 may export LADSPA_PATH (ladspa-sdk); a user's PC does not, so
+          # test what the app finds on its own (<app>/lib/ladspa).
+          echo "LADSPA_PATH in MSYS2: ${LADSPA_PATH:-<unset>}"
+          unset LADSPA_PATH
           for t in filters transitions producers consumers; do
             dist/Pattistudio/bin/melt.exe -query "$t" > "artifacts/mlt-$t.txt" 2>&1 || true
           done
@@ -165,6 +169,7 @@ jobs:
 
       - name: Audio test (bundled melt)
         run: |
+          unset LADSPA_PATH
           extra=""
           ls ladspa-out/*.dll >/dev/null 2>&1 && extra="--require-ladspa"
           python3 tests/engine/test_audio.py $extra \
