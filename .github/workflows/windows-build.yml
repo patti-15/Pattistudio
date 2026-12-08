@@ -110,6 +110,16 @@ jobs:
           mkdir -p ../ladspa-out && cp .libs/*.dll ../ladspa-out/
           ls ../ladspa-out | wc -l
 
+      - name: Runtime deps of MLT's LADSPA module (jack, lilv)
+        # libmltladspa.dll links against these; without them the module does not load.
+        continue-on-error: true
+        run: |
+          objdump -p "$MINGW_PREFIX/lib/mlt/libmltladspa.dll" | grep "DLL Name" || true
+          for pkg in jack2 lilv; do
+            pacman -S --noconfirm --needed "mingw-w64-ucrt-x86_64-$pkg" || echo "package $pkg not available"
+          done
+          ldd "$MINGW_PREFIX/lib/mlt/libmltladspa.dll" | grep -i "not found" || echo "all deps found"
+
       - name: Package portable folder
         run: LADSPA_EXTRA_DIR="$PWD/ladspa-out" scripts/windows/package-msys2.sh install dist/Pattistudio
 
