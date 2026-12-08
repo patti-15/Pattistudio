@@ -20,6 +20,11 @@ The project can **not** later be relicensed as proprietary without replacing GPL
 | Upstream icons (Oxygen etc. in `app/icons`) | LGPL / CC (per upstream) | yes | review before replacing |
 
 ## Bundled assets
-None yet. Every future SFX, font, image, Lottie or Warspear-related asset needs a row
+
+| Asset | Source | License / permission | Files |
+|---|---|---|---|
+| Patti’studio logo (red “P” player icon) | Provided by the project owner, 2026-12-08 | Owner-provided for this project | `assets/branding/pattistudio-logo-original.png` (original), derived: `assets/branding/pattistudio-logo-512.png`, `app/icons/pattistudio-logo-*.png`, `app/packaging/windows/pattistudio.ico` |
+
+Other assets: none yet. Every future SFX, font, image, Lottie or Warspear-related asset needs a row
 here (source, license, proof of permission) **before** it is committed. Warspear Online
 game assets may not be bundled without the rights holder's authorization.

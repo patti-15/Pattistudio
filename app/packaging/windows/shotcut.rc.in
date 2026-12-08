@@ -1,6 +1,6 @@
 #include <windows.h>
 
-IDI_ICON1	ICON	DISCARDABLE	"shotcut-logo-64.ico"
+IDI_ICON1	ICON	DISCARDABLE	"pattistudio.ico"
 
 VS_VERSION_INFO VERSIONINFO
     FILEVERSION ${PRODUCT_VERSION},0

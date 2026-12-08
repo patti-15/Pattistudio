@@ -550,7 +550,7 @@ int main(int argc, char **argv)
     ::qputenv(kWatchdogEnvVar, "1");
 #endif
     if (::qEnvironmentVariableIsSet(kWatchdogEnvVar)) {
-        QSplashScreen splash(QPixmap(":/icons/shotcut-logo-320x320.png"));
+        QSplashScreen splash(QPixmap(":/icons/pattistudio-logo-320x320.png")); // Patti'studio
 
         // Log some basic info.
         LOG_INFO() << "Starting Shotcut version" << SHOTCUT_VERSION;

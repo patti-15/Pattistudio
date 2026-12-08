@@ -11,6 +11,8 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 - Branding: display name “Patti’studio”, technical id `pattistudio` (executable, settings, AppData).
 - Windows CI build (MSYS2 UCRT64) producing a portable folder artifact.
 - Engine render test `tests/engine/test_render_pipeline.py`.
+- Patti’studio logo as Windows executable icon, window icon and splash screen.
+- “Patti'studio Presets” in New Project video modes; default 1080p 60 fps.
 
 ### Changed
 - Online upgrade check disabled at compile time (`SHOTCUT_NOUPGRADE`); updates are manual.
