@@ -22,6 +22,11 @@
 CI does exactly this: `.github/workflows/windows-build.yml`. Package versions per run are in the
 `test-results` artifact (`versions.txt`).
 
+CI uses ccache (restored from the previous run with `actions/cache`). Measured 2026-12-08: the
+`Build` step took 11 min 36 s without a cache and 3 min 11 s with a warm cache. The version
+string (`SHOTCUT_VERSION`) is only defined on `main.cpp`, `mltcontroller.cpp` and
+`mltxmlchecker.cpp`, so a new run number does not invalidate the cache for every file.
+
 ## Linux (development only)
 Requires Qt ≥ 6.8 (Shotcut uses `QAbstractVideoBuffer`), MLT ≥ 7.36 (≥ 7.41 for Adjustment Clips),
 FFTW, FFmpeg dev packages. Ubuntu 24.04's Qt 6.4 is too old.
