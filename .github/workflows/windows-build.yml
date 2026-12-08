@@ -115,6 +115,9 @@ jobs:
             --workdir "$PWD/engine-test" 2>&1 | grep -v '^+' | tee artifacts/engine-test.txt
           test "${PIPESTATUS[0]}" -eq 0
 
+      - name: Demo project for the UI screenshot
+        run: python3 scripts/ci/make_demo_project.py "$(cygpath -m "$PWD/engine-test")" engine-test/demo.mlt
+
       - name: Export preset test (bundled melt + ffmpeg)
         run: |
           python3 tests/engine/test_export_presets.py \
@@ -165,7 +168,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\shot-appdata", '--noupgrade' -PassThru
+          $p = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\shot-appdata", '--noupgrade', "$PWD\engine-test\demo.mlt" -PassThru
           Start-Sleep -Seconds 35
           if ($p.HasExited) { "pattistudio.exe exited early with code $($p.ExitCode)"; exit 1 }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
