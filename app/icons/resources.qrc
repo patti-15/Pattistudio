@@ -785,7 +785,15 @@
         <file>pattistudio/index.theme</file>
         <file>pattistudio/32x32/pattistudio-panel-left.png</file>
         <file>pattistudio/32x32/pattistudio-panel-right.png</file>
+        <file>pattistudio/32x32/pattistudio-media-video.png</file>
+        <file>pattistudio/32x32/pattistudio-media-audio.png</file>
+        <file>pattistudio/32x32/pattistudio-media-image.png</file>
+        <file>pattistudio/32x32/pattistudio-media-other.png</file>
         <file>pattistudio/64x64/pattistudio-panel-left.png</file>
         <file>pattistudio/64x64/pattistudio-panel-right.png</file>
+        <file>pattistudio/64x64/pattistudio-media-video.png</file>
+        <file>pattistudio/64x64/pattistudio-media-audio.png</file>
+        <file>pattistudio/64x64/pattistudio-media-image.png</file>
+        <file>pattistudio/64x64/pattistudio-media-other.png</file>
     </qresource>
 </RCC>

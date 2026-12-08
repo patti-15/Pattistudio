@@ -499,6 +499,9 @@ PlaylistDock::PlaylistDock(QWidget *parent)
                                         "    border-color: palette(highlight);"
                                         "}");
     toolbar2->setStyleSheet(styleSheet);
+    // Patti'studio: compact icon-only media type filters, like a media bin.
+    toolbar2->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    toolbar2->setIconSize(QSize(16, 16));
     ui->filtersLayout->addItem(
         new QSpacerItem(20, 20, QSizePolicy::Expanding, QSizePolicy::Minimum));
     toolbar2->addActions({Actions["playlistFiltersVideo"],
@@ -1114,24 +1117,28 @@ void PlaylistDock::setupActions()
     action->setToolTip(tr("Show or hide video files"));
     action->setCheckable(true);
     connect(action, &QAction::triggered, this, &PlaylistDock::onMediaTypeClicked);
+    action->setIcon(QIcon::fromTheme("pattistudio-media-video"));
     Actions.add("playlistFiltersVideo", action, this->windowTitle());
 
     action = new QAction(tr("Audio"), this);
     action->setToolTip(tr("Show or hide audio files"));
     action->setCheckable(true);
     connect(action, &QAction::triggered, this, &PlaylistDock::onMediaTypeClicked);
+    action->setIcon(QIcon::fromTheme("pattistudio-media-audio"));
     Actions.add("playlistFiltersAudio", action, this->windowTitle());
 
     action = new QAction(tr("Image"), this);
     action->setToolTip(tr("Show or hide image files"));
     action->setCheckable(true);
     connect(action, &QAction::triggered, this, &PlaylistDock::onMediaTypeClicked);
+    action->setIcon(QIcon::fromTheme("pattistudio-media-image"));
     Actions.add("playlistFiltersImage", action, this->windowTitle());
 
     action = new QAction(tr("Other"), this);
     action->setToolTip(tr("Show or hide other kinds of files"));
     action->setCheckable(true);
     connect(action, &QAction::triggered, this, &PlaylistDock::onMediaTypeClicked);
+    action->setIcon(QIcon::fromTheme("pattistudio-media-other"));
     Actions.add("playlistFiltersOther", action, this->windowTitle());
 
     action = new QAction(tr("New Bin"), this);
