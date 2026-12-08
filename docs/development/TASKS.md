@@ -26,7 +26,7 @@ All roles are currently held by one Claude session.
 | RENDER-003 | Disable editing during final render | L | P2 | — | BACKLOG | Timeline locked while export job runs; unlocks on finish/cancel |
 | RENDER-004 | Truthful render stats (FPS, frames, CPU, GPU if measurable) | L | P3 | — | BACKLOG | Values come from real counters |
 | FX-001 | Verify priority effects available on Windows; build initial Patti’studio effect category with 5 presets (Camera Shake, RGB Split, Glitch, Glow, Vignette) | E | P1 | TEST-002 | REVIEW | Each applies in one click, 2–5 controls, renders in engine test |
-| FX-002 | Basic transitions set (dissolve, wipe L/R, zoom, flash) checked | E | P1 | — | BACKLOG | Drag between clips; export verified |
+| FX-002 | Basic transitions set (dissolve, wipe L/R, zoom, flash) checked | E | P1 | — | REVIEW | Drag between clips; export verified |
 | ANIM-001 | Verify keyframe easing list; 3 entrance + 3 exit animation presets as keyframe writers | E | P2 | — | BACKLOG | Applied preset produces editable keyframes |
 | AUDIO-001 | Volume, fades, normalize, limiter verified on Windows | E | P1 | CORE-004 | BACKLOG | Render test with measured loudness change |
 | AI-001 | Store AI API key in Windows Credential Manager instead of QSettings | L | P2 | — | REVIEW | Key not present in registry/INI; unit test for storage wrapper |

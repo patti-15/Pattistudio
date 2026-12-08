@@ -25,6 +25,21 @@ upstream UI then offers its controls for fine-tuning. Verified by `tests/engine/
 | Patti'studio Glow | `frei0r.glow` | blur 0.3 | PASS | pending |
 | Patti'studio Vignette | `vignette` | radius 0.5, feather 1.2, opacity 0.25, cosine | PASS | pending |
 
+## Transitions (FX-002)
+
+Timeline transitions are made by overlapping clips; the Properties panel then offers Dissolve, Cut
+and 24 stock wipes (`widgets/lumamixtransition.*`, MLT `luma` + `mix`). Checked by
+`tests/engine/test_transitions.py` (middle frame of a red→blue transition):
+
+| Transition | Panel name | MLT | Linux dev check | Windows CI |
+|---|---|---|---|---|
+| Dissolve | Dissolve | `luma` (no resource) | PASS (blend 121,0,122) | pending |
+| Wipe left/right | Bar Horizontal | `luma` `%luma01.pgm` | PASS | pending |
+| Wipe top/bottom | Bar Vertical | `luma` `%luma02.pgm` | PASS | pending |
+| Iris | Iris Circle | `luma` `%luma19.pgm` | PASS | pending |
+| Zoom | — | not in upstream panel | **GAP** (NEW, needs affine-based transition) | — |
+| Flash (dip to white) | — | not in upstream panel | **GAP** (NEW, white color clip + two dissolves works manually) | — |
+
 ## Priority effects (owner list)
 
 | Effect | Category | Upstream basis (filter dir → MLT service) | Status | Notes |
