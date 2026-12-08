@@ -458,12 +458,11 @@ PlaylistDock::PlaylistDock(QWidget *parent)
     menuButton->setMenu(m_mainMenu);
     toolbar->addWidget(menuButton);
     toolbar->addSeparator();
-    toolbar->addAction(Actions["playlistNewBin"]);
-    toolbar->addSeparator();
-    toolbar->addAction(Actions["playlistAppendCutAction"]);
-    toolbar->addAction(Actions["playlistRemoveCutAction"]);
+    // Patti'studio (Premiere Project panel style): Import, New Bin and Remove
+    // only; Append and Update stay in the panel menu.
     toolbar->addAction(Actions["playlistAddFilesAction"]);
-    toolbar->addAction(Actions["playlistUpdateAction"]);
+    toolbar->addAction(Actions["playlistNewBin"]);
+    toolbar->addAction(Actions["playlistRemoveCutAction"]);
     toolbar->addSeparator();
     toolbar->addAction(Actions["playlistViewDetailsAction"]);
     toolbar->addAction(Actions["playlistViewTilesAction"]);
@@ -633,8 +632,8 @@ void PlaylistDock::setupActions()
     });
     Actions.add("playlistRemoveCutAction", action);
 
-    action = new QAction(tr("Add Files"), this);
-    action->setToolTip(tr("Add files to playlist"));
+    action = new QAction(tr("Import Media..."), this);
+    action->setToolTip(tr("Import media files into the project"));
     icon = QIcon::fromTheme("list-add-files",
                             QIcon(":/icons/oxygen/32x32/actions/list-add-files.png"));
     action->setIcon(icon);
