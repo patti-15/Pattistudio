@@ -25,3 +25,14 @@ Text animations (separate): Typewriter (upstream `typewriter`), Fade Words, Slid
 
 Utilities required: Reverse, Ping Pong, Mirror, Loop Count, Delay, Hold, Reset,
 Copy Keyframes, Scale Keyframes. Randomization: start, speed, direction, size, rotation.
+
+## ANIM-001 verification (2026-12-08, source review, not run in the GUI)
+- Keyframe interpolation list: `KeyframesModel::InterpolationType` offers 35 types (discrete, linear,
+  3 smooth variants, and in/out/in-out for sine, quad, cubic, quart, quint, expo, circ, back, elastic,
+  bounce), mapped 1:1 to MLT `mlt_keyframe_type` (MLT 7.42 headers).
+- Entrance presets (keyframe writers, Size/Position/Rotate filter): Slide In From Left / Right / Top /
+  Bottom, Slow Zoom In/Out; plus Fade In Video/Audio filters.
+- Exit presets: Slide Out Left / Right / Top / Bottom; plus Fade Out Video/Audio filters. Exit keyframes
+  follow clip trims (`MltController::adjustFilters`, `shotcut:animOut`).
+- Patti’studio start-of-clip presets: Zoom Punch In, Flash In (render-tested).
+- Still to do by hand on the owner PC: apply each preset, open Keyframes panel, confirm editable keys.

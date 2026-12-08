@@ -21,6 +21,8 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 - Transition render test `tests/engine/test_transitions.py` (dissolve, wipes, iris); zoom and flash transitions recorded as gaps (FX-002).
 - “Patti'studio Zoom Punch In” and “Patti'studio Flash In” start-of-clip effects (cover zoom/flash transitions, FX-002).
 - Minimal line icon theme (Lucide, ISC) and compact toolbar (UI-004).
+- “Peak Limiter” audio filter (FFmpeg alimiter) so a limiter exists on Windows (AUDIO-001); `tests/engine/test_audio.py` (volume, fades, normalize, limiter).
+- `tests/engine/test_export_formats.py`: H.264, H.265, AV1, ProRes, VP9 WebM, ProRes 4444 alpha, GIF, MP3, WAV, PNG sequence (RENDER-002).
 
 ### Changed
 - AI API key is stored in Windows Credential Manager instead of the registry; old keys are migrated (AI-001).

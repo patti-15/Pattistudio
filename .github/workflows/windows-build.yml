@@ -140,6 +140,20 @@ jobs:
             --workdir "$PWD/transition-test" 2>&1 | tee artifacts/transitions.txt
           test "${PIPESTATUS[0]}" -eq 0
 
+      - name: Export format test (bundled melt)
+        run: |
+          python3 tests/engine/test_export_formats.py \
+            --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg --ffprobe ffprobe \
+            --workdir "$PWD/format-test" 2>&1 | tee artifacts/export-formats.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Audio test (bundled melt)
+        run: |
+          python3 tests/engine/test_audio.py \
+            --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg \
+            --workdir "$PWD/audio-test" 2>&1 | tee artifacts/audio.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
       - name: Launch smoke test
         run: |
           # Start the GUI headless for 20 s with an isolated settings folder; it must
