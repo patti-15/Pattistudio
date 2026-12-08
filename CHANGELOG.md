@@ -30,6 +30,9 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 - Collapsible side panels: toolbar buttons and Shift+F7 (left) / Shift+F8 (right) hide the panels so the preview grows; the same panels come back (UI-002).
 - Focus Preview (Shift+F9, toolbar): hides or shows both side panels at once (UI-002).
 - Uncluttered default layout (Premiere/CapCut-like): Media + Stickers (emoji elements) left, Properties + Effects right, only the Timeline at the bottom. Keyframes opens from a new button in Effects or when a parameter's keyframes are turned on; Export, Jobs, History, Markers, Files and the audio meter start hidden (View menu). Earlier alpha layouts are moved to this default once (UI-002).
+- Quieter visuals: panel title pills (Properties, Effects) are dark gray with a thin red outline; home screen cards are gray; selected track heads use dark wine/gray; no empty status dot under the player (UI-001/UI-002).
+- Compact track heads at the default height: per-track gain slider and meter only on tall tracks, volume through the speaker popup (UI-002).
+- Effects panel has a Keyframes button that opens the hidden Keyframes panel (verified on Windows CI, SCREENSHOT1C) (UI-002).
 - Media panel type filters (video, audio, image, other) are compact icon buttons (UI-002).
 - Windows CI uses a compiler cache (ccache); the version string is only defined on the 3 files that read it so rebuilds can reuse the cache.
 
