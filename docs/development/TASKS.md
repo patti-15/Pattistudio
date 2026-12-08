@@ -22,13 +22,13 @@ All roles are currently held by one Claude session.
 | UI-005 | Premiere-style default shortcuts (KEYBINDINGS.md) | U | P1 | — | REVIEW (Ctrl+K, Ctrl+Shift+K, Q/W, =, Ctrl+Alt+V added; conflicts documented) | Changed defaults work; conflicts none; user rebinding still works |
 | TIMELINE-001 | Free / Magnetic switch in timeline toolbar | U | P1 | — | REVIEW (ripple toggle renamed “Magnetic Timeline” with explanation; Ctrl+R) | Switch toggles ripple mode; state visible |
 | RENDER-001 | Export presets: MP4 H.264 1080p60 default + NVENC variant; validate output | L | P0 | CORE-003 | REVIEW | Exported file plays in Windows player; ffprobe matches; NVENC tested on RTX 5060 |
-| RENDER-002 | Validate export formats list (H.265, AV1, MOV, WebM, MOV alpha, GIF, MP3, WAV, PNG seq) | L | P2 | RENDER-001 | REVIEW | One verified file per format, recorded in test results |
+| RENDER-002 | Validate export formats list (H.265, AV1, MOV, WebM, MOV alpha, GIF, MP3, WAV, PNG seq) | L | P2 | RENDER-001 | REVIEW (10/10 formats verified on Windows CI, 2026-12-08) | One verified file per format, recorded in test results |
 | RENDER-003 | Disable editing during final render | L | P2 | — | REVIEW | Timeline locked while export job runs; unlocks on finish/cancel |
 | RENDER-004 | Truthful render stats (FPS, frames, CPU, GPU if measurable) | L | P3 | — | REVIEW (frames + measured fps from melt progress; CPU/GPU not shown: no reliable per-job counter yet) | Values come from real counters |
 | FX-001 | Verify priority effects available on Windows; build initial Patti’studio effect category with 5 presets (Camera Shake, RGB Split, Glitch, Glow, Vignette) | E | P1 | TEST-002 | REVIEW | Each applies in one click, 2–5 controls, renders in engine test |
 | FX-002 | Basic transitions set (dissolve, wipe L/R, zoom, flash) checked | E | P1 | — | REVIEW | Drag between clips; export verified |
 | ANIM-001 | Verify keyframe easing list; 3 entrance + 3 exit animation presets as keyframe writers | E | P2 | — | REVIEW | Applied preset produces editable keyframes |
-| AUDIO-001 | Volume, fades, normalize, limiter verified on Windows | E | P1 | CORE-004 | REVIEW | Render test with measured loudness change |
+| AUDIO-001 | Volume, fades, normalize, limiter verified on Windows | E | P1 | CORE-004 | REVIEW (volume, fades, normalize, Peak Limiter verified on Windows CI) | Render test with measured loudness change |
 | AI-001 | Store AI API key in Windows Credential Manager instead of QSettings | L | P2 | — | REVIEW | Key not present in registry/INI; unit test for storage wrapper |
 | DOC-001 | Project documentation set | L | P0 | — | DONE | Files listed in AGENTS.md exist and match implementation |
 
