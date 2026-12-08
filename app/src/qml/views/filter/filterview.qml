@@ -110,7 +110,9 @@ Rectangle {
     Rectangle {
         id: titleBackground
 
-        color: activePalette.highlight
+        color: '#26262b' // Patti'studio: same quiet title pill as Properties
+        border.color: '#8a0f22'
+        border.width: 1
         visible: attachedfiltersmodel.producerTitle != ""
         radius: 12
 
@@ -130,7 +132,7 @@ Rectangle {
 
         text: attachedfiltersmodel.producerTitle
         elide: Text.ElideLeft
-        color: activePalette.highlightedText
+        color: activePalette.windowText
         font.bold: true
         horizontalAlignment: Text.AlignHCenter
         topPadding: 4

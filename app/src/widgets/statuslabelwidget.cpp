@@ -63,6 +63,8 @@ StatusLabelWidget::StatusLabelWidget(QWidget *parent)
         m_fadeOut->start();
     } else {
         connect(&m_timer, &QTimer::timeout, this, &StatusLabelWidget::onFadeOutFinished);
+        // Patti'studio: start hidden; an empty pill showed as a red dot.
+        m_label->hide();
     }
     setLayout(m_layout);
 
