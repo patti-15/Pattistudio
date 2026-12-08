@@ -2359,21 +2359,25 @@ void MainWindow::applyPattistudioEditingLayout()
         for (auto dock : docks) {
             if (!dock)
                 continue;
-            addDockWidget(area, dock);
             if (previous)
                 tabifyDockWidget(previous, dock);
+            else if (dockWidgetArea(dock) != area)
+                addDockWidget(area, dock);
             dock->show();
             previous = dock;
         }
     };
     place(Qt::LeftDockWidgetArea, left);
-    place(Qt::RightDockWidgetArea, right);
-    place(Qt::BottomDockWidgetArea, bottom);
+    // Split the audio meter off before tabifying, otherwise the split pulls the
+    // first dock out of the tab group.
+    addDockWidget(Qt::RightDockWidgetArea, m_propertiesDock);
     if (audioMeterDock) {
         addDockWidget(Qt::RightDockWidgetArea, audioMeterDock);
         splitDockWidget(m_propertiesDock, audioMeterDock, Qt::Horizontal);
         audioMeterDock->show();
     }
+    place(Qt::RightDockWidgetArea, right);
+    place(Qt::BottomDockWidgetArea, bottom);
     m_filesDock->raise();
     m_filtersDock->raise();
     m_timelineDock->raise();
