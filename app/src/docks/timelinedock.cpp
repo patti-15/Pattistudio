@@ -1051,7 +1051,8 @@ void TimelineDock::setupActions()
     Actions.add("timelineOverwriteAction", action);
 
     action = new QAction(tr("Split At Playhead"), this);
-    action->setShortcut(QKeySequence(Qt::Key_S));
+    // Patti'studio: Premiere-style Ctrl+K first, upstream S kept (docs/design/KEYBINDINGS.md).
+    action->setShortcuts({QKeySequence(Qt::CTRL | Qt::Key_K), QKeySequence(Qt::Key_S)});
     icon = QIcon::fromTheme("slice", QIcon(":/icons/oxygen/32x32/actions/slice.png"));
     action->setIcon(icon);
     connect(action, &QAction::triggered, this, [&]() {
@@ -1115,7 +1116,9 @@ void TimelineDock::setupActions()
     Actions.add("timelineSplitAction", action);
 
     action = new QAction(tr("Split All Tracks At Playhead"), this);
-    action->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_S));
+    // Patti'studio: Premiere-style Ctrl+Shift+K, upstream Shift+S kept.
+    action->setShortcuts(
+        {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_K), QKeySequence(Qt::SHIFT | Qt::Key_S)});
     connect(action, &QAction::triggered, this, [&]() {
         if (!isMultitrackValid())
             return;
@@ -1321,7 +1324,11 @@ void TimelineDock::setupActions()
     });
     Actions.add("timelineScrubDragAction", action);
 
-    action = new QAction(tr("Ripple"), this);
+    // Patti'studio: ripple mode is presented as the Free / Magnetic timeline switch (DES-009.c).
+    action = new QAction(tr("Magnetic Timeline"), this);
+    action->setToolTip(tr("Magnetic Timeline (on): moving, trimming and deleting clips shifts the "
+                          "following clips and closes gaps.\nFree Timeline (off): clips stay where "
+                          "you put them."));
     action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
     icon = QIcon::fromTheme("target", QIcon(":/icons/oxygen/32x32/actions/target.png"));
     action->setIcon(icon);
@@ -1523,7 +1530,8 @@ void TimelineDock::setupActions()
     Actions.add("timelineZoomOutAction", action);
 
     action = new QAction(tr("Zoom Timeline In"), this);
-    action->setShortcut(QKeySequence(Qt::Key_Plus));
+    // Patti'studio: Premiere-style "=" added (unshifted on most keyboards).
+    action->setShortcuts({QKeySequence(Qt::Key_Plus), QKeySequence(Qt::Key_Equal)});
     icon = QIcon::fromTheme("zoom-in", QIcon(":/icons/oxygen/32x32/actions/zoom-in.png"));
     action->setIcon(icon);
     connect(action, &QAction::triggered, this, [&]() {
@@ -1723,6 +1731,8 @@ void TimelineDock::setupActions()
     Actions.add("timelineAudioMixingAssistantAction", action);
 
     action = new QAction(tr("Apply Copied Filters"), this);
+    // Patti'studio: Premiere-style Paste Attributes shortcut.
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_V));
     action->setEnabled(false);
     connect(action, &QAction::triggered, this, [&]() {
         if (m_selection.selectedClips.length() > 0) {
@@ -1795,14 +1805,16 @@ void TimelineDock::setupActions()
     Actions.add("timelineRebuildAudioWaveformAction", action);
 
     action = new QAction(tr("Ripple Trim Clip In"), this);
-    action->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_I));
+    // Patti'studio: Premiere-style Q added.
+    action->setShortcuts({QKeySequence(Qt::Key_Q), QKeySequence(Qt::SHIFT | Qt::Key_I)});
     connect(action, &QAction::triggered, this, [&]() {
         trimClipAtPlayhead(TimelineDock::TrimInPoint, true);
     });
     Actions.add("timelineRippleTrimClipInAction", action);
 
     action = new QAction(tr("Ripple Trim Clip Out"), this);
-    action->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_O));
+    // Patti'studio: Premiere-style W added.
+    action->setShortcuts({QKeySequence(Qt::Key_W), QKeySequence(Qt::SHIFT | Qt::Key_O)});
     connect(action, &QAction::triggered, this, [&]() {
         trimClipAtPlayhead(TimelineDock::TrimOutPoint, true);
     });

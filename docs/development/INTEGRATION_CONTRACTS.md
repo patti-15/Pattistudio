@@ -11,6 +11,7 @@ Keep this list current; it is the checklist for `git subtree pull`.
 | `app/icons/resources.qrc`, `app/src/mainwindow.ui`, `app/src/main.cpp` | Patti’studio logo (window icon, splash) | CORE-002 |
 | `app/src/mainwindow.cpp` | “Patti'studio Presets” section at top of video mode menus; upstream list moved under “Standard” | UI-001 |
 | `app/src/mainwindow.cpp` (`changeTheme`), `app/src/resources/qtquickcontrols2-dark.conf`, `app/src/qml/views/timeline/{timeline,Clip}.qml` | Red/black/gray theme and timeline colors | UI-004 |
+| `app/src/docks/timelinedock.cpp` | Premiere shortcuts (split, ripple trim, zoom, paste attributes); ripple → “Magnetic Timeline” | UI-005, TIMELINE-001 |
 | `app/src/settings.cpp` | Default video mode `atsc_1080p_60` | UI-001 |
 | `app/src/**` (≈15 .cpp, 4 .ui, 1 .qml) | “Shotcut” → “Patti’studio” inside translatable UI strings; About dialog heading + Shotcut credit | UI-003 |
 | `app/src/**` (10 files) | `qApp->applicationName()` → `QGuiApplication::applicationDisplayName()` in user-visible titles | CORE-002 |

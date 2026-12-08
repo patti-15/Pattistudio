@@ -15,27 +15,27 @@ change **defaults**, not to build a new system (task UI-005).
 | Play/Pause | Space | Space | OK |
 | Shuttle reverse/stop/forward | J / K / L | J / K / L | OK |
 | Mark In / Out | I / O | I / O | OK |
-| Split at playhead (Add Edit) | Ctrl+K | S | Change; keep S as secondary |
-| Split all tracks | Ctrl+Shift+K | Shift+S | Change |
+| Split at playhead (Add Edit) | Ctrl+K | S | **Done**: Ctrl+K, S |
+| Split all tracks | Ctrl+Shift+K | Shift+S | **Done**: Ctrl+Shift+K, Shift+S |
 | Selection tool | V | — (no tool modes) | Needs tool modes (TIMELINE-004) |
 | Razor tool | C | — | Needs tool modes |
-| Ripple trim previous/next edit to playhead | Q / W | “Ripple Trim Clip In/Out” actions exist; default key not verified | Assign Q / W |
-| Ripple (magnetic) mode toggle | — (Patti’studio switch) | Ctrl+R | Keep; expose as Free/Magnetic switch |
+| Ripple trim previous/next edit to playhead | Q / W | Shift+I / Shift+O | **Done**: Q, Shift+I / W, Shift+O |
+| Magnetic / Free timeline toggle | — (Patti’studio switch) | Ctrl+R (“Ripple”) | **Done**: renamed “Magnetic Timeline”, Ctrl+R |
 | Add video / audio track | — | Ctrl+I / Ctrl+U | Keep unless Import needs Ctrl+I |
 | Ripple delete | Shift+Delete | Shift+Delete, Shift+Backspace, X | OK |
 | Delete (lift) | Delete / Backspace | Delete / Backspace, Z | OK |
 | Add marker | M | M | OK |
 | Next/previous marker | Shift+M / Ctrl+Shift+M | `<` / `>`, Ctrl+Shift+M … | Review |
-| Zoom in / out timeline | = / - | + / - (also Ctrl+= / Ctrl+-) | Add `=` |
-| Zoom to fit | \\ | 0 | Change, keep 0 |
+| Zoom in / out timeline | = / - | + / - | **Done**: +, = / - |
+| Zoom to fit | \\ | 0 | Keep 0 — `\\` is Loop in the player |
 | Snapping toggle | S | Ctrl+P (snap) | Conflicts with split; decide in UI-005 |
 | Copy / Paste / Cut | Ctrl+C / Ctrl+V / Ctrl+X | same | OK |
-| Paste attributes | Ctrl+Alt+V | “Apply copied filters” action (no default) | Add |
-| Nudge clip 1 frame | Alt+Left / Alt+Right | `,` / `.` | Add Premiere keys |
+| Paste attributes | Ctrl+Alt+V | “Apply Copied Filters” (no default) | **Done**: Ctrl+Alt+V |
+| Nudge clip 1 frame | Alt+Left / Alt+Right | `,` / `.` | Keep — Alt+arrows are Skip Previous/Next in the player |
 | New project | Ctrl+Alt+N | Ctrl+N (new) | Review |
 | Save / Save As | Ctrl+S / Ctrl+Shift+S | same | OK |
 | Import | Ctrl+I | Ctrl+O (open file) | Review (Ctrl+I = Add Video Track upstream) |
-| Export | Ctrl+M | Ctrl+E (Export Video) | Change |
+| Export | Ctrl+M | Ctrl+E (Export Video) | Keep Ctrl+E — Ctrl+M mutes the selected track |
 
 Rules: every changed default is listed here; conflicts are resolved in this file
 before code changes; users can always rebind in the shortcut editor.
