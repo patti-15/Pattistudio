@@ -15,9 +15,9 @@ recorded per CI run in the `test-results/versions.txt` artifact.
 | MSYS2 toolchain (GCC, CMake, Ninja) | Build | https://www.msys2.org | runner image | various (GPL w/ runtime exception) | CI only |
 | msys2/setup-msys2 GitHub Action | CI | https://github.com/msys2/setup-msys2 | v2 | MIT | CI only |
 | Python 3 | Engine tests | python.org | runner / MSYS2 | PSF | tests only |
+| ladspa-swh | Audio filters (compressor, limiter, reverb, EQ, pass filters) | https://github.com/ddennedy/ladspa-swh | branch `shotcut` (same as upstream Windows build) | GPL-2.0-or-later | Built in Windows CI, shipped in `lib/ladspa` |
+| Lucide icons | Minimal UI icons | https://github.com/lucide-icons/lucide | main (2026-12-08) | ISC | SVGs in `assets/icons/lucide`, PNGs in `app/icons/pattistudio` |
 
 Not yet integrated but used by upstream features (availability on Windows unverified):
-LADSPA swh-plugins (audio filters), movit (GPU effects), OpenCV (motion tracker), whisper.cpp (speech-to-text),
+movit (GPU effects), OpenCV (motion tracker), whisper.cpp (speech-to-text),
 Glaxnimate (Lottie/vector), rubberband (pitch), SDL2.
-
-| ladspa-swh (ddennedy fork, branch `shotcut`) | built in Windows CI, shipped in `lib/ladspa` | GPL-2.0-or-later | audio filters: compressor, limiter, reverb, EQ, pass filters |
