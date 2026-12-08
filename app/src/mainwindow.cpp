@@ -4415,7 +4415,14 @@ void MainWindow::changeTheme(const QString &theme)
             "QScrollBar::handle { background: #3a3a40; border-radius: 3px; }"
             "QScrollBar::handle:hover { background: #8a0f22; }"
             "QSlider::sub-page:horizontal { background: #c8102e; }"
-            "QProgressBar::chunk { background: #c8102e; }"));
+            "QProgressBar::chunk { background: #c8102e; }"
+            // Card-like panels with dark gutters (editor style).
+            "QMainWindow::separator { background: #0b0b0c; width: 5px; height: 5px; }"
+            "QMainWindow::separator:hover { background: #8a0f22; }"
+            "QToolBar { border: none; spacing: 4px; padding: 2px 6px; }"
+            "QToolButton { border-radius: 5px; padding: 3px; }"
+            "QToolButton:hover { background: #2a2a2e; }"
+            "QToolButton:checked { background: #3a121a; color: #ffffff; }"));
         // Patti'studio minimal line icons (Lucide), falling back to upstream "dark".
         QIcon::setThemeName(QStringLiteral("pattistudio"));
         ::qputenv("QT_QUICK_CONTROLS_CONF", ":/resources/qtquickcontrols2-dark.conf");
