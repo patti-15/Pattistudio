@@ -453,6 +453,9 @@ void FilterController::loadFilterSets()
             else
                 meta->setName(s);
             meta->set_mlt_service("stock");
+            // Patti'studio one-click presets start in Favorites.
+            if (meta->name().startsWith(QLatin1String("Patti'studio ")))
+                meta->setDefaultFavorite(true);
             meta->loadSettings();
             addMetadata(meta);
         }

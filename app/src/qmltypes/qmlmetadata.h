@@ -193,6 +193,8 @@ public:
     void setIsHidden(bool isHidden);
     bool isFavorite() const { return m_isFavorite; }
     void setIsFavorite(bool isFavorite);
+    // Default before user settings are applied (does not write settings).
+    void setDefaultFavorite(bool isFavorite) { m_isFavorite = isFavorite; }
     QString gpuAlt() const { return m_gpuAlt; }
     void setGpuAlt(const QString &);
     bool allowMultiple() const { return m_allowMultiple; }
