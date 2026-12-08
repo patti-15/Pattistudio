@@ -453,7 +453,7 @@ Rectangle {
         id: transitionComponent
 
         Shotcut.TimelineTransition {
-            property var color: isAudio ? 'darkseagreen' : root.shotcutBlue
+            property var color: isAudio ? '#6e6e78' : root.shotcutBlue
 
             anchors.fill: parent
             anchors.margins: selected ? parent.border.width : 0

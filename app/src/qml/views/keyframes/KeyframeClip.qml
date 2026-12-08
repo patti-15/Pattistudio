@@ -52,7 +52,7 @@ Rectangle {
     signal rightClicked
 
     function getColor() {
-        return isAudio ? 'darkseagreen' : isAdjustment ? root.adjustmentClipColor : root.shotcutBlue;
+        return isAudio ? '#4b4b52' : isAdjustment ? root.adjustmentClipColor : root.shotcutBlue;
     }
 
     function generateWaveform() {
