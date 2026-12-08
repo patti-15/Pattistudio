@@ -44,5 +44,5 @@ before code changes; users can always rebind in the shortcut editor.
 
 | Action | Key | Status |
 |---|---|---|
-| Show/hide left panels (Media) | F7 | Added (UI-002) |
-| Show/hide right panels (Properties) to enlarge the preview | F8 | Added (UI-002) |
+| Show/hide left panels (Media) | Shift+F7 (F7 is the 360p preview scale) | Added (UI-002) |
+| Show/hide right panels (Properties) to enlarge the preview | Shift+F8 (F8 is the 540p preview scale) | Added (UI-002) |

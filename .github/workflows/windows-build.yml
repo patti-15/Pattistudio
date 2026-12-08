@@ -269,8 +269,9 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 4
           Shot "SCREENSHOT"
-          # F8 = collapse the right panels (VK_F8 = 0x77).
-          [W.U]::keybd_event(0x77, 0, 0, 0); [W.U]::keybd_event(0x77, 0, 2, 0)
+          # Click the "Properties Panel" toolbar toggle to collapse the right panels.
+          [W.U]::SetCursorPos(899, 76) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT2"
           Stop-Process -Id $p.Id -Force

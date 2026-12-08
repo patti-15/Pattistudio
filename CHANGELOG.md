@@ -27,7 +27,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 - Jobs panel shows measured export speed (fps) and frame count (RENDER-004).
 - Title presets: Title Center, Lower Third, Caption; Patti'studio presets start in Effects favorites.
 - Windows build ships the swh LADSPA audio plugins (112 filters: compressor, limiter, reverb, EQ, pass filters…) (CORE-004).
-- Collapsible side panels: toolbar buttons and F7 (left) / F8 (right) hide the panels so the preview grows; the same panels come back (UI-002).
+- Collapsible side panels: toolbar buttons and Shift+F7 (left) / Shift+F8 (right) hide the panels so the preview grows; the same panels come back (UI-002).
 
 ### Changed
 - AI API key is stored in Windows Credential Manager instead of the registry; old keys are migrated (AI-001).

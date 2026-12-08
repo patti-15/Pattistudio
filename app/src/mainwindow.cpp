@@ -440,8 +440,8 @@ void MainWindow::centerLayoutInRemainingToolbarSpace()
     auto leftPanel = new QAction(QIcon::fromTheme("pattistudio-panel-left"), tr("Media Panel"), this);
     leftPanel->setCheckable(true);
     leftPanel->setChecked(true);
-    leftPanel->setShortcut(QKeySequence(Qt::Key_F7));
-    leftPanel->setToolTip(tr("Show or hide the left panels (F7)"));
+    leftPanel->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_F7));
+    leftPanel->setToolTip(tr("Show or hide the left panels (Shift+F7)"));
     connect(leftPanel, &QAction::toggled, this, [this](bool on) {
         setSidePanelVisible(Qt::LeftDockWidgetArea, on);
     });
@@ -450,8 +450,8 @@ void MainWindow::centerLayoutInRemainingToolbarSpace()
                                   this);
     rightPanel->setCheckable(true);
     rightPanel->setChecked(true);
-    rightPanel->setShortcut(QKeySequence(Qt::Key_F8));
-    rightPanel->setToolTip(tr("Show or hide the right panels to enlarge the preview (F8)"));
+    rightPanel->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_F8));
+    rightPanel->setToolTip(tr("Show or hide the right panels to enlarge the preview (Shift+F8)"));
     connect(rightPanel, &QAction::toggled, this, [this](bool on) {
         setSidePanelVisible(Qt::RightDockWidgetArea, on);
     });
