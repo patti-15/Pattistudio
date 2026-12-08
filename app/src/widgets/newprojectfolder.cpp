@@ -57,7 +57,7 @@ NewProjectFolder::NewProjectFolder(QWidget *parent)
     ui->startButton->setText(tr("New Project"));
     ui->startButton->setStyleSheet(
         "QPushButton { background-color: #c8102e; color: white; font-weight: bold;"
-        " border: none; border-radius: 6px; padding: 6px 18px; }"
+        " border: none; border-radius: 6px; padding: 4px 18px; min-height: 22px; }"
         "QPushButton:hover { background-color: #e01f3d; }"
         "QPushButton:disabled { background-color: #4a2a30; color: #a0a0a8; }");
     auto openButton = new QPushButton(tr("Open Project..."), this);

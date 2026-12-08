@@ -297,10 +297,18 @@ jobs:
           Start-Sleep -Seconds 35
           if ($p.HasExited) { "pattistudio.exe exited early with code $($p.ExitCode)"; exit 1 }
           # Click the first timeline clip so the Properties panel shows clip settings.
-          [W.U]::SetCursorPos(640, 620) | Out-Null
+          [W.U]::SetCursorPos(800, 560) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 4
           Shot "SCREENSHOT"
+          # Drag the clip above the top video track: a new track (V2) is created.
+          [W.U]::SetCursorPos(800, 560) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          foreach ($y in 550, 530, 500, 470, 440, 420) { Start-Sleep -Milliseconds 150; [W.U]::SetCursorPos(805, $y) | Out-Null }
+          Start-Sleep -Milliseconds 500
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT5"
           # Shift+F7 = hide the left panels (media, effect controls).
           [W.U]::keybd_event(0x10, 0, 0, 0); [W.U]::keybd_event(0x76, 0, 0, 0)
           [W.U]::keybd_event(0x76, 0, 2, 0); [W.U]::keybd_event(0x10, 0, 2, 0)
