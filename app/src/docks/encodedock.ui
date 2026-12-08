@@ -17,7 +17,7 @@
    <string>Export</string>
   </property>
   <widget class="QWidget" name="dockWidgetContents">
-   <layout class="QHBoxLayout" name="horizontalLayout_21" stretch="3,4">
+   <layout class="QHBoxLayout" name="horizontalLayout_21" stretch="1,1">
     <property name="spacing">
      <number>0</number>
     </property>

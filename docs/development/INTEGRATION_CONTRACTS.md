@@ -14,7 +14,7 @@ Keep this list current; it is the checklist for `git subtree pull`.
 | `app/src/docks/timelinedock.cpp` (toolbar) | Short timeline toolbar: menu, Split, Delete, Generate, Marker, (spacer) Snap, Magnetic, zoom; other actions stay in the menu with their shortcuts | UI-002 |
 | `app/src/docks/timelinedock.cpp` | Premiere shortcuts (split, ripple trim, zoom, paste attributes); ripple → “Magnetic Timeline” | UI-005, TIMELINE-001 |
 | `app/src/mainwindow.{h,cpp}` (`applyPattistudioEditingLayout`) | Code-built default Editing layout: library left, player center, properties/filters/export right, timeline bottom | UI-002 |
-| `app/src/docks/encodedock.cpp` (`kPattistudioPresets`) | “Patti’studio” export preset category: H.264 High Quality (CPU), H.264/H.265 NVENC, H.264 Fast Draft | RENDER-001 |
+| `app/src/docks/encodedock.cpp` (`kPattistudioPresets`) | “Patti’studio” export preset category: H.264 Best (CPU), H.264 NVIDIA, H.265 NVIDIA, H.264 Draft (all MP4) | RENDER-001 |
 | `app/src/credentialstore.{h,cpp}` (new), `app/src/settings.cpp`, `app/src/CMakeLists.txt` (`advapi32`), `app/tests/` | AI API key moved from QSettings to Windows Credential Manager | AI-001 |
 | `app/filter-sets/Patti'studio *` (5 new files) | One-click effect presets: Camera Shake, RGB Split, Glitch, Glow, Vignette | FX-001 |
 | `app/src/mainwindow.ui`, `app/src/mainwindow.cpp` (`centerLayoutInRemainingToolbarSpace`, `adjustMainToolbar`, `updateLayoutSwitcher`, `setupAndConnectDocks`) | Minimal toolbar (Open, Generate, Save, Undo, Redo, red Export on the right); no layout switcher; panels renamed Playlist→Media, Filters→Effects | UI-002 |

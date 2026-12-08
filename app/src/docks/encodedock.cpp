@@ -64,28 +64,28 @@ struct PattistudioPreset
 
 static const PattistudioPreset kPattistudioPresets[] = {
     {"h264-high",
-     QT_TRANSLATE_NOOP("EncodeDock", "MP4 H.264 High Quality (CPU)"),
+     QT_TRANSLATE_NOOP("EncodeDock", "H.264 Best (CPU)"),
      QT_TRANSLATE_NOOP("EncodeDock",
                        "H.264/AAC MP4 at visually lossless quality. Recommended default for "
                        "YouTube and archiving."),
      "f=mp4\nmovflags=+faststart\nvcodec=libx264\nvprofile=high\npreset=medium\ncrf=18\n"
      "bf=2\nprogressive=1\nacodec=aac\nar=48000\nab=320k\nmeta.preset.extension=mp4"},
     {"h264-nvenc",
-     QT_TRANSLATE_NOOP("EncodeDock", "MP4 H.264 NVIDIA GPU (NVENC)"),
+     QT_TRANSLATE_NOOP("EncodeDock", "H.264 NVIDIA"),
      QT_TRANSLATE_NOOP("EncodeDock",
                        "H.264/AAC MP4 encoded on an NVIDIA graphics card. Much faster than CPU; "
                        "needs an NVENC capable GPU and driver."),
      "f=mp4\nmovflags=+faststart\nvcodec=h264_nvenc\ncq=19\nbf=2\nprogressive=1\n"
      "acodec=aac\nar=48000\nab=320k\nmeta.preset.extension=mp4"},
     {"hevc-nvenc",
-     QT_TRANSLATE_NOOP("EncodeDock", "MP4 H.265 NVIDIA GPU (NVENC)"),
+     QT_TRANSLATE_NOOP("EncodeDock", "H.265 NVIDIA"),
      QT_TRANSLATE_NOOP("EncodeDock",
                        "H.265/AAC MP4 encoded on an NVIDIA graphics card. Smaller files than "
                        "H.264 at the same quality; good for 4K."),
      "f=mp4\nmovflags=+faststart\nvcodec=hevc_nvenc\ncq=21\nprogressive=1\nacodec=aac\n"
      "ar=48000\nab=320k\nmeta.preset.extension=mp4"},
     {"h264-draft",
-     QT_TRANSLATE_NOOP("EncodeDock", "MP4 H.264 Fast Draft"),
+     QT_TRANSLATE_NOOP("EncodeDock", "H.264 Draft"),
      QT_TRANSLATE_NOOP("EncodeDock",
                        "Quick preview export: faster encoding and smaller file, lower quality."),
      "f=mp4\nmovflags=+faststart\nvcodec=libx264\nvprofile=high\npreset=veryfast\ncrf=23\n"
@@ -2117,7 +2117,7 @@ void EncodeDock::on_presetsTree_clicked(const QModelIndex &index)
             if (vcodec.endsWith("_nvenc") && !pattistudioEncoderWorks(vcodec)) {
                 MAIN.showStatusMessage(
                     tr("The NVIDIA encoder (%1) is not available on this PC. "
-                       "Use \"MP4 H.264 High Quality (CPU)\" instead.")
+                       "Use \"H.264 Best (CPU)\" instead.")
                         .arg(vcodec),
                     15);
             }
