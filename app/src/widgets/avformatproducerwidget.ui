@@ -132,7 +132,7 @@
           </widget>
          </item>
          <item row="0" column="1">
-          <widget class="QDoubleSpinBox" name="speedSpinBox">
+          <widget class="CompactDoubleSpinBox" name="speedSpinBox">
            <property name="focusPolicy">
             <enum>Qt::FocusPolicy::StrongFocus</enum>
            </property>
@@ -1212,6 +1212,11 @@
   </action>
  </widget>
  <customwidgets>
+  <customwidget>
+   <class>CompactDoubleSpinBox</class>
+   <extends>QDoubleSpinBox</extends>
+   <header>widgets/compactdoublespinbox.h</header>
+  </customwidget>
   <customwidget>
    <class>TimeSpinBox</class>
    <extends>QSpinBox</extends>

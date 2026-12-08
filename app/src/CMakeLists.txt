@@ -256,6 +256,7 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   widgets/timelinepropertieswidget.cpp widgets/timelinepropertieswidget.h
   widgets/timelinepropertieswidget.ui
   widgets/timespinbox.cpp widgets/timespinbox.h
+  widgets/compactdoublespinbox.h
   widgets/toneproducerwidget.cpp widgets/toneproducerwidget.h
   widgets/toneproducerwidget.ui
   widgets/trackpropertieswidget.cpp widgets/trackpropertieswidget.h

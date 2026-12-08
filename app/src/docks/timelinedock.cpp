@@ -313,23 +313,29 @@ TimelineDock::TimelineDock(QWidget *parent)
     m_mainMenu->addMenu(markerMenu);
     Actions.loadFromMenu(m_mainMenu);
 
+    // Patti'studio: Premiere-like clip menu; the common commands first, the
+    // rest under "More".
     m_clipMenu = new QMenu(tr("Timeline Clip"), this);
     m_clipMenu->addAction(Actions["timelineCutAction"]);
     m_clipMenu->addAction(Actions["timelineCopyAction"]);
     m_clipMenu->addAction(Actions["timelineDeleteAction"]);
     m_clipMenu->addAction(Actions["timelineLiftAction"]);
-    m_clipMenu->addAction(Actions["timelineReplaceAction"]);
+    m_clipMenu->addSeparator();
     m_clipMenu->addAction(Actions["timelineSplitAction"]);
-    m_clipMenu->addAction(Actions["timelineGroupAction"]);
-    m_clipMenu->addAction(Actions["timelineNudgeForwardAction"]);
-    m_clipMenu->addAction(Actions["timelineNudgeBackwardAction"]);
-    m_clipMenu->addAction(Actions["timelineMergeWithNextAction"]);
     m_clipMenu->addAction(Actions["timelineDetachAudioAction"]);
+    m_clipMenu->addAction(Actions["timelineGroupAction"]);
+    m_clipMenu->addSeparator();
+    m_clipMenu->addAction(Actions["timelineReplaceAction"]);
     m_clipMenu->addAction(Actions["timelineFreezeFrameAction"]);
-    m_clipMenu->addAction(Actions["timelineAlignToReferenceAction"]);
     m_clipMenu->addAction(Actions["timelineApplyCopiedFiltersAction"]);
-    m_clipMenu->addAction(Actions["timelineUpdateThumbnailsAction"]);
-    m_clipMenu->addAction(Actions["timelineRebuildAudioWaveformAction"]);
+    QMenu *moreMenu = m_clipMenu->addMenu(tr("More"));
+    moreMenu->addAction(Actions["timelineNudgeForwardAction"]);
+    moreMenu->addAction(Actions["timelineNudgeBackwardAction"]);
+    moreMenu->addAction(Actions["timelineMergeWithNextAction"]);
+    moreMenu->addAction(Actions["timelineAlignToReferenceAction"]);
+    moreMenu->addAction(Actions["timelineUpdateThumbnailsAction"]);
+    moreMenu->addAction(Actions["timelineRebuildAudioWaveformAction"]);
+    m_clipMenu->addSeparator();
     m_clipMenu->addAction(Actions["timelinePropertiesAction"]);
     Actions.loadFromMenu(m_clipMenu);
 
@@ -1650,7 +1656,8 @@ void TimelineDock::setupActions()
     });
     Actions.add("timelineMergeWithNextAction", action);
 
-    action = new QAction(tr("Detach Audio"), this);
+    action = new QAction(tr("Unlink Audio"), this);
+    action->setToolTip(tr("Put the clip's audio on its own audio track (Premiere: Unlink)"));
     action->setEnabled(false);
     connect(action, &QAction::triggered, this, [&]() {
         if (m_selection.selectedClips.length() == 1 && !selection().isEmpty()) {
