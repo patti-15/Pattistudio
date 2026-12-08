@@ -74,3 +74,14 @@ target_include_directories(test_mcpserver PRIVATE
 target_compile_definitions(test_mcpserver PRIVATE SHOTCUT_MCP_NO_DEFAULT_TOOLS=1)
 target_link_libraries(test_mcpserver PRIVATE Qt6::Core Qt6::Network Qt6::Test CuteLogger)
 add_test(NAME mcpserver COMMAND test_mcpserver)
+
+add_executable(test_credentialstore
+  test_credentialstore.cpp
+  ${CMAKE_SOURCE_DIR}/src/credentialstore.cpp
+)
+target_include_directories(test_credentialstore PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_credentialstore PRIVATE Qt6::Core Qt6::Test)
+if(WIN32)
+  target_link_libraries(test_credentialstore PRIVATE advapi32)
+endif()
+add_test(NAME credentialstore COMMAND test_credentialstore)

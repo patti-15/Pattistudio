@@ -29,7 +29,7 @@ All roles are currently held by one Claude session.
 | FX-002 | Basic transitions set (dissolve, wipe L/R, zoom, flash) checked | E | P1 | — | BACKLOG | Drag between clips; export verified |
 | ANIM-001 | Verify keyframe easing list; 3 entrance + 3 exit animation presets as keyframe writers | E | P2 | — | BACKLOG | Applied preset produces editable keyframes |
 | AUDIO-001 | Volume, fades, normalize, limiter verified on Windows | E | P1 | CORE-004 | BACKLOG | Render test with measured loudness change |
-| AI-001 | Store AI API key in Windows Credential Manager instead of QSettings | L | P2 | — | BACKLOG | Key not present in registry/INI; unit test for storage wrapper |
+| AI-001 | Store AI API key in Windows Credential Manager instead of QSettings | L | P2 | — | REVIEW | Key not present in registry/INI; unit test for storage wrapper |
 | DOC-001 | Project documentation set | L | P0 | — | DONE | Files listed in AGENTS.md exist and match implementation |
 
 ## Backlog (later versions; not exhaustive)

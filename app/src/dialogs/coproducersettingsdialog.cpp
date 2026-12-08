@@ -238,8 +238,8 @@ CoproducerSettingsDialog::CoproducerSettingsDialog(QWidget *parent)
     form->addRow(m_modelLabel, modelRow);
     form->addRow(m_apiKeyLabel, m_apiKeyEdit);
 
-    const auto apiKeyNote = tr("The API key is sent directly to the provider and stored locally "
-                               "in your Patti’studio settings.");
+    const auto apiKeyNote = tr("The API key is sent directly to the provider and stored in Windows "
+                               "Credential Manager, not in your Patti’studio settings.");
     m_apiKeyLabel->setToolTip(apiKeyNote);
     m_apiKeyEdit->setToolTip(apiKeyNote);
 

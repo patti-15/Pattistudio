@@ -18,6 +18,7 @@
 #include "settings.h"
 
 #include "Logger.h"
+#include "credentialstore.h"
 #include "qmltypes/qmlapplication.h"
 
 #include <algorithm>
@@ -2158,14 +2159,31 @@ void ShotcutSettings::setCoproducerModelPath(const QString &path)
     settings.setValue("coproducer/modelPath", path);
 }
 
+// AI-001: the API key lives only in the OS credential store, never in settings.
+static const char *kCoproducerApiKeyLegacy = "coproducer/apiKey";
+static const QString kCoproducerApiKeyCredential = QStringLiteral("coproducer/apiKey");
+
 QString ShotcutSettings::coproducerApiKey() const
 {
-    return settings.value("coproducer/apiKey").toString();
+    if (settings.contains(kCoproducerApiKeyLegacy)) {
+        // Move a key saved by an older build out of the settings file.
+        const auto legacy = settings.value(kCoproducerApiKeyLegacy).toString();
+        auto &mutableSettings = const_cast<QSettings &>(settings);
+        if (legacy.isEmpty() || CredentialStore::write(kCoproducerApiKeyCredential, legacy))
+            mutableSettings.remove(kCoproducerApiKeyLegacy);
+        else
+            return legacy;
+    }
+    return CredentialStore::read(kCoproducerApiKeyCredential);
 }
 
 void ShotcutSettings::setCoproducerApiKey(const QString &key)
 {
-    settings.setValue("coproducer/apiKey", key);
+    settings.remove(kCoproducerApiKeyLegacy);
+    if (key.isEmpty())
+        CredentialStore::remove(kCoproducerApiKeyCredential);
+    else if (!CredentialStore::write(kCoproducerApiKeyCredential, key))
+        LOG_WARNING() << "failed to store the AI API key in the credential store";
 }
 
 QString ShotcutSettings::coproducerMode() const

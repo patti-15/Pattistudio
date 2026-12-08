@@ -19,4 +19,5 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 - “Patti’studio” export presets: H.264 High Quality, H.264/H.265 NVIDIA NVENC, Fast Draft (RENDER-001); `tests/engine/test_export_presets.py`.
 
 ### Changed
+- AI API key is stored in Windows Credential Manager instead of the registry; old keys are migrated (AI-001).
 - Online upgrade check disabled at compile time (`SHOTCUT_NOUPGRADE`); updates are manual.
