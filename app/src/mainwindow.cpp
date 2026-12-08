@@ -435,6 +435,34 @@ void MainWindow::centerLayoutInRemainingToolbarSpace()
     auto spacer = new QWidget;
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     ui->mainToolBar->insertWidget(ui->dummyAction, spacer);
+    // Collapsible side panels: hide the left (media) or right (properties)
+    // column so the player gets the space, then bring the same panels back.
+    auto leftPanel = new QAction(QIcon::fromTheme("pattistudio-panel-left"), tr("Media Panel"), this);
+    leftPanel->setCheckable(true);
+    leftPanel->setChecked(true);
+    leftPanel->setShortcut(QKeySequence(Qt::Key_F7));
+    leftPanel->setToolTip(tr("Show or hide the left panels (F7)"));
+    connect(leftPanel, &QAction::toggled, this, [this](bool on) {
+        setSidePanelVisible(Qt::LeftDockWidgetArea, on);
+    });
+    auto rightPanel = new QAction(QIcon::fromTheme("pattistudio-panel-right"),
+                                  tr("Properties Panel"),
+                                  this);
+    rightPanel->setCheckable(true);
+    rightPanel->setChecked(true);
+    rightPanel->setShortcut(QKeySequence(Qt::Key_F8));
+    rightPanel->setToolTip(tr("Show or hide the right panels to enlarge the preview (F8)"));
+    connect(rightPanel, &QAction::toggled, this, [this](bool on) {
+        setSidePanelVisible(Qt::RightDockWidgetArea, on);
+    });
+    ui->menuView->insertAction(ui->menuView->actions().value(0), rightPanel);
+    ui->menuView->insertAction(rightPanel, leftPanel);
+    ui->mainToolBar->insertAction(ui->actionEncode, leftPanel);
+    ui->mainToolBar->insertAction(ui->actionEncode, rightPanel);
+    for (auto a : {leftPanel, rightPanel}) {
+        if (auto w = ui->mainToolBar->widgetForAction(a))
+            static_cast<QToolButton *>(w)->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    }
     ui->actionEncode->setIcon(QIcon::fromTheme("document-export", ui->actionEncode->icon()));
     if (auto exportButton = ui->mainToolBar->widgetForAction(ui->actionEncode)) {
         exportButton->setObjectName("pattistudioExportButton");
@@ -2409,6 +2437,39 @@ void MainWindow::applyPattistudioEditingLayout()
     m_timelineDock->raise();
     resizeDocks({m_playlistDock, m_propertiesDock}, {380, 400}, Qt::Horizontal);
     resizeDocks({m_timelineDock}, {360}, Qt::Vertical);
+}
+
+void MainWindow::setSidePanelVisible(Qt::DockWidgetArea area, bool visible)
+{
+    auto &memory = area == Qt::LeftDockWidgetArea ? m_collapsedLeftDocks : m_collapsedRightDocks;
+    if (!visible) {
+        memory.clear();
+        QList<QDockWidget *> raised;
+        for (auto dock : findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+            if (!dock->isFloating() && dock->isVisible() && dockWidgetArea(dock) == area) {
+                // Tabs that were in front are restored last so they stay in front.
+                if (dock->visibleRegion().isEmpty())
+                    memory << dock;
+                else
+                    raised << dock;
+            }
+        }
+        memory << raised;
+        for (auto dock : std::as_const(memory))
+            dock->hide();
+    } else {
+        if (memory.isEmpty()) {
+            if (area == Qt::LeftDockWidgetArea)
+                memory << m_playlistDock;
+            else
+                memory << m_propertiesDock;
+        }
+        for (auto dock : std::as_const(memory)) {
+            dock->show();
+            dock->raise();
+        }
+        memory.clear();
+    }
 }
 
 void MainWindow::updateExportLock()

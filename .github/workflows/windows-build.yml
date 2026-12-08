@@ -237,7 +237,8 @@ jobs:
 
       - name: UI screenshot (outside MSYS2, printed to log as base64 JPEG)
         # Runs pattistudio.exe from plain PowerShell (no MSYS2 PATH) to prove the
-        # portable folder is self-contained, then captures the desktop.
+        # portable folder is self-contained, then captures the desktop twice:
+        # with a clip selected, and with the right panels collapsed (F8).
         continue-on-error: true
         shell: pwsh
         run: |
@@ -245,26 +246,32 @@ jobs:
           Start-Sleep -Seconds 35
           if ($p.HasExited) { "pattistudio.exe exited early with code $($p.ExitCode)"; exit 1 }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          # Click the first timeline clip so the Properties panel shows clip settings.
           Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(int f,int x,int y,int d,int e);'
+          function Shot([string]$tag) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\artifacts\$tag.png")
+            $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+            $ep = New-Object System.Drawing.Imaging.EncoderParameters 1
+            $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]80)
+            $ms = New-Object System.IO.MemoryStream
+            $bmp.Save($ms, $codec, $ep)
+            $s = [Convert]::ToBase64String($ms.ToArray())
+            "$tag screen $($b.Width)x$($b.Height), jpeg $($ms.Length) bytes"
+            "$tag-BEGIN"
+            for ($i = 0; $i -lt $s.Length; $i += 4000) { $s.Substring($i, [Math]::Min(4000, $s.Length - $i)) }
+            "$tag-END"
+          }
+          # Click the first timeline clip so the Properties panel shows clip settings.
           [W.U]::SetCursorPos(330, 600) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 4
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $bmp.Save("$PWD\artifacts\screenshot.png")
-          $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
-          $ep = New-Object System.Drawing.Imaging.EncoderParameters 1
-          $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]80)
-          $ms = New-Object System.IO.MemoryStream
-          $bmp.Save($ms, $codec, $ep)
-          $s = [Convert]::ToBase64String($ms.ToArray())
-          "screen $($b.Width)x$($b.Height), jpeg $($ms.Length) bytes"
-          "SCREENSHOT-BEGIN"
-          for ($i = 0; $i -lt $s.Length; $i += 4000) { $s.Substring($i, [Math]::Min(4000, $s.Length - $i)) }
-          "SCREENSHOT-END"
+          Shot "SCREENSHOT"
+          [System.Windows.Forms.SendKeys]::SendWait("{F8}")
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT2"
           Stop-Process -Id $p.Id -Force
 
       - uses: actions/upload-artifact@v4

@@ -90,3 +90,5 @@ fire flame
 insert-link link
 edit-select-all square-dashed-mouse-pointer
 view-conversation-balloon message-circle
+pattistudio-panel-left panel-left
+pattistudio-panel-right panel-right

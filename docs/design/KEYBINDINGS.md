@@ -39,3 +39,6 @@ change **defaults**, not to build a new system (task UI-005).
 
 Rules: every changed default is listed here; conflicts are resolved in this file
 before code changes; users can always rebind in the shortcut editor.
+
+| F7 | Show/hide left panels (Media) | Patti’studio | NEW |
+| F8 | Show/hide right panels (Properties) to enlarge the preview | Patti’studio | NEW |

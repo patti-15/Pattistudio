@@ -184,6 +184,7 @@ private:
     void resetDockCorners();
     void applyPattistudioEditingLayout();
     void updateExportLock();
+    void setSidePanelVisible(Qt::DockWidgetArea area, bool visible);
     void showIncompatibleProjectMessage(const QString &shotcutVersion);
     void restartAfterChangeTheme();
     void backup();
@@ -207,6 +208,8 @@ private:
     QUndoStack *m_undoStack;
     QList<QAction *> m_undoRedoActions;
     bool m_exportLocked{false};
+    QList<QDockWidget *> m_collapsedLeftDocks;
+    QList<QDockWidget *> m_collapsedRightDocks;
     QDockWidget *m_historyDock;
     QActionGroup *m_profileGroup;
     QActionGroup *m_externalGroup;
