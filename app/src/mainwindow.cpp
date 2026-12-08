@@ -174,7 +174,7 @@ MainWindow::MainWindow()
     if (!libSDL.load()) {
         QMessageBox::critical(
             this,
-            qApp->applicationName(),
+            QGuiApplication::applicationDisplayName(),
             tr("Error: This program requires the SDL 2 library.\n\nPlease install it using your "
                "package manager. It may be named libsdl2-2.0-0, SDL2, or similar."));
         ::exit(EXIT_FAILURE);
@@ -1209,7 +1209,7 @@ void MainWindow::setupSettingsMenu()
         if (newMode == ShotcutSettings::Linear10GpuCpu) {
             QMessageBox
                 dialog(QMessageBox::Warning,
-                       qApp->applicationName(),
+                       QGuiApplication::applicationDisplayName(),
                        tr("GPU processing is experimental and does not work on all computers. "
                           "Plan to do some testing after turning this on.\n\n"
                           "Do you want to enable GPU processing and restart Shotcut?"),
@@ -1232,7 +1232,7 @@ void MainWindow::setupSettingsMenu()
             }
         } else if (oldMode == ShotcutSettings::Linear10GpuCpu) {
             QMessageBox dialog(QMessageBox::Information,
-                               qApp->applicationName(),
+                               QGuiApplication::applicationDisplayName(),
                                tr("Shotcut must restart to disable GPU processing.\n"
                                   "Disable GPU processing and restart?"),
                                QMessageBox::No | QMessageBox::Yes,
@@ -1290,7 +1290,7 @@ void MainWindow::setupSettingsMenu()
     connect(group, &QActionGroup::triggered, this, [&](QAction *action) {
         Settings.setPlayerAudioDriver(action->data().toString());
         QMessageBox dialog(QMessageBox::Information,
-                           qApp->applicationName(),
+                           QGuiApplication::applicationDisplayName(),
                            tr("You must restart Shotcut to change the audio API.\n"
                               "Do you want to restart now?"),
                            QMessageBox::No | QMessageBox::Yes,
@@ -1477,7 +1477,7 @@ void MainWindow::setupSettingsMenu()
             return;
         Settings.setPlayerOldVideoOutput(checked);
         QMessageBox dialog(QMessageBox::Information,
-                           qApp->applicationName(),
+                           QGuiApplication::applicationDisplayName(),
                            tr("Shotcut must restart to change the video output.\n"
                               "Restart now?"),
                            QMessageBox::No | QMessageBox::Yes,
@@ -1933,7 +1933,7 @@ bool MainWindow::isCompatibleWithProcessingMode(MltXmlChecker &checker,
         LOG_INFO() << "file uses GPU but GPU not enabled";
         QMessageBox dialog(
             QMessageBox::Question,
-            qApp->applicationName(),
+            QGuiApplication::applicationDisplayName(),
             tr("The file you opened uses GPU processing, which is not enabled.\n"
                "Do you want Shotcut to convert it for CPU? Conversion is an approximation.\n\n"
                "If you choose Yes, Shotcut will create a copy of your project\n"
@@ -1950,7 +1950,7 @@ bool MainWindow::isCompatibleWithProcessingMode(MltXmlChecker &checker,
     } else if (checker.needsCPU() && Settings.playerGPU()) {
         LOG_INFO() << "file uses GPU incompatible filters but GPU processing is enabled";
         QMessageBox dialog(QMessageBox::Question,
-                           qApp->applicationName(),
+                           QGuiApplication::applicationDisplayName(),
                            tr("The file you opened uses CPU processing, which is not enabled.\n"
                               "Do you want Shotcut to convert it for GPU?\n\n"
                               "If you choose Yes, Shotcut will create a copy of your project\n"
@@ -2011,7 +2011,7 @@ bool MainWindow::saveConvertedXmlFile(MltXmlChecker &checker, QString &fileName)
                 return true;
             }
         }
-        QMessageBox::warning(this, qApp->applicationName(), tr("Converting the project failed."));
+        QMessageBox::warning(this, QGuiApplication::applicationDisplayName(), tr("Converting the project failed."));
         LOG_WARNING() << "converting failed";
     }
     return false;
@@ -2058,7 +2058,7 @@ bool MainWindow::saveRepairedXmlFile(MltXmlChecker &checker, QString &fileName)
                 return true;
             }
         }
-        QMessageBox::warning(this, qApp->applicationName(), tr("Repairing the project failed."));
+        QMessageBox::warning(this, QGuiApplication::applicationDisplayName(), tr("Repairing the project failed."));
         LOG_WARNING() << "repairing failed";
     }
     return false;
@@ -2070,7 +2070,7 @@ bool MainWindow::isXmlRepaired(MltXmlChecker &checker, QString &fileName)
     if (checker.isCorrected()) {
         LOG_WARNING() << fileName;
         QMessageBox dialog(QMessageBox::Question,
-                           qApp->applicationName(),
+                           QGuiApplication::applicationDisplayName(),
                            tr("Shotcut noticed some problems in your project.\n"
                               "Do you want Shotcut to try to repair it?\n\n"
                               "If you choose Yes, Shotcut will create a copy of your project\n"
@@ -2105,7 +2105,7 @@ bool MainWindow::checkAutoSave(QString &url)
     QSharedPointer<AutoSaveFile> stale(AutoSaveFile::getFile(url));
     if (stale) {
         QMessageBox dialog(QMessageBox::Question,
-                           qApp->applicationName(),
+                           QGuiApplication::applicationDisplayName(),
                            tr("Auto-saved files exist. Do you want to recover them now?"),
                            QMessageBox::No | QMessageBox::Yes,
                            this);
@@ -2177,7 +2177,7 @@ bool MainWindow::isSourceClipMyProject(QString resource, bool withDialog)
     if (!resource.isEmpty() && QDir(resource) == QDir(fileName())) {
         if (withDialog) {
             QMessageBox dialog(QMessageBox::Information,
-                               qApp->applicationName(),
+                               QGuiApplication::applicationDisplayName(),
                                tr("You cannot add a project to itself!"),
                                QMessageBox::Ok,
                                this);
@@ -2241,7 +2241,7 @@ void MainWindow::setProcessingMode(ShotcutSettings::ProcessingMode mode)
 void MainWindow::showSaveError()
 {
     QMessageBox dialog(QMessageBox::Critical,
-                       qApp->applicationName(),
+                       QGuiApplication::applicationDisplayName(),
                        tr("There was an error saving. Please try again."),
                        QMessageBox::Ok,
                        this);
@@ -2338,7 +2338,7 @@ void MainWindow::showIncompatibleProjectMessage(const QString &shotcutVersion)
 {
     LOG_INFO() << shotcutVersion;
     QMessageBox dialog(QMessageBox::Information,
-                       qApp->applicationName(),
+                       QGuiApplication::applicationDisplayName(),
                        tr("This project file requires a newer version!\n\n"
                           "It was made with version ")
                            + shotcutVersion,
@@ -2366,7 +2366,7 @@ void MainWindow::onAutosaveTimeout()
     if (!dialog) {
         dialog
             = new QMessageBox(QMessageBox::Critical,
-                              qApp->applicationName(),
+                              QGuiApplication::applicationDisplayName(),
                               tr("You are running low on available memory!\n\n"
                                  "Please close other applications or web browser tabs and retry.\n"
                                  "Or save and restart Shotcut."),
@@ -3155,12 +3155,12 @@ void MainWindow::updateWindowTitle()
         profileText = tr("Automatic");
 #ifdef Q_OS_MAC
     setWindowTitle(
-        QStringLiteral("%1 - %2 - %3").arg(shownName).arg(profileText).arg(qApp->applicationName()));
+        QStringLiteral("%1 - %2 - %3").arg(shownName).arg(profileText).arg(QGuiApplication::applicationDisplayName()));
 #else
     setWindowTitle(QStringLiteral("%1[*] - %2 - %3")
                        .arg(shownName)
                        .arg(profileText)
-                       .arg(qApp->applicationName()));
+                       .arg(QGuiApplication::applicationDisplayName()));
 #endif
 }
 
@@ -3173,7 +3173,7 @@ void MainWindow::on_actionAbout_Shotcut_triggered()
     const auto url = QStringLiteral("https://www.shotcut.org/");
     QMessageBox::about(
         this,
-        tr("About %1").arg(qApp->applicationName()),
+        tr("About %1").arg(QGuiApplication::applicationDisplayName()),
         QStringLiteral(
             "<h1>Shotcut version %2</h1>"
             "<p><a href=\"%3\">%1</a> is a free, open source, cross platform video editor.</p>"
@@ -3201,7 +3201,7 @@ void MainWindow::on_actionAbout_Shotcut_triggered()
             "This program is distributed in the hope that it will be useful, "
             "but WITHOUT ANY WARRANTY; without even the implied warranty of "
             "MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.</small>")
-            .arg(qApp->applicationName(), qApp->applicationVersion(), url, copyright, license));
+            .arg(QGuiApplication::applicationDisplayName(), qApp->applicationVersion(), url, copyright, license));
 }
 
 void MainWindow::keyPressEvent(QKeyEvent *event)
@@ -3752,7 +3752,7 @@ void MainWindow::cropSource(const QRectF &rect)
     auto newWidth = Util::coerceMultiple(rect.width());
     auto newHeight = Util::coerceMultiple(rect.height());
     QMessageBox dialog(QMessageBox::Question,
-                       qApp->applicationName(),
+                       QGuiApplication::applicationDisplayName(),
                        tr("Do you also want to change the Video Mode to %1 x %2?")
                            .arg(newWidth)
                            .arg(newHeight),
@@ -3842,7 +3842,7 @@ bool MainWindow::continueModified()
 {
     if (isWindowModified()) {
         QMessageBox dialog(QMessageBox::Warning,
-                           qApp->applicationName(),
+                           QGuiApplication::applicationDisplayName(),
                            tr("The project has been modified.\n"
                               "Do you want to save your changes?"),
                            QMessageBox::No | QMessageBox::Cancel | QMessageBox::Yes,
@@ -3869,7 +3869,7 @@ bool MainWindow::continueJobsRunning()
 {
     if (JOBS.hasIncomplete()) {
         QMessageBox dialog(QMessageBox::Warning,
-                           qApp->applicationName(),
+                           QGuiApplication::applicationDisplayName(),
                            tr("There are incomplete jobs.\n"
                               "Do you still want to exit?"),
                            QMessageBox::No | QMessageBox::Yes,
@@ -3881,7 +3881,7 @@ bool MainWindow::continueJobsRunning()
     }
     if (m_encodeDock->isExportInProgress()) {
         QMessageBox dialog(QMessageBox::Warning,
-                           qApp->applicationName(),
+                           QGuiApplication::applicationDisplayName(),
                            tr("An export is in progress.\n"
                               "Do you still want to exit?"),
                            QMessageBox::No | QMessageBox::Yes,
@@ -4631,7 +4631,7 @@ void MainWindow::onGpuNotSupported()
     ui->actionLinear10bitGpuCpu->setChecked(false);
     ui->actionLinear10bitGpuCpu->setDisabled(true);
     LOG_WARNING() << "";
-    QMessageBox::critical(this, qApp->applicationName(), tr("GPU processing is not supported"));
+    QMessageBox::critical(this, QGuiApplication::applicationDisplayName(), tr("GPU processing is not supported"));
 }
 
 void MainWindow::onShuttle(float x)
@@ -4819,7 +4819,7 @@ void MainWindow::onLanguageTriggered(QAction *action)
 {
     Settings.setLanguage(action->data().toString());
     QMessageBox dialog(QMessageBox::Information,
-                       qApp->applicationName(),
+                       QGuiApplication::applicationDisplayName(),
                        tr("You must restart Shotcut to switch to the new language.\n"
                           "Do you want to restart now?"),
                        QMessageBox::No | QMessageBox::Yes,
@@ -4862,7 +4862,7 @@ void MainWindow::on_actionJack_triggered(bool checked)
         Settings.setPlayerJACK(false);
         QMessageBox::warning(
             this,
-            qApp->applicationName(),
+            QGuiApplication::applicationDisplayName(),
             tr("Failed to connect to JACK.\nPlease verify that JACK is installed and running."));
     }
 }
@@ -4905,7 +4905,7 @@ void MainWindow::onHdrPreviewToggled(bool checked)
             connect(m_hdrPreviewWindow, &HdrPreviewWindow::hdrModeRestartRequested, this, [this]() {
                 QMessageBox dialog(
                     QMessageBox::Question,
-                    qApp->applicationName(),
+                    QGuiApplication::applicationDisplayName(),
                     tr("Moving the preview window from an SDR to HDR screen requires a restart.\n"
                        "Do you want to restart now?"),
                     QMessageBox::No | QMessageBox::Yes,
@@ -5281,10 +5281,10 @@ void MainWindow::on_actionAddCustomProfile_triggered()
 void MainWindow::restartAfterChangeTheme()
 {
     QMessageBox dialog(QMessageBox::Information,
-                       qApp->applicationName(),
+                       QGuiApplication::applicationDisplayName(),
                        tr("You must restart %1 to switch to the new theme.\n"
                           "Do you want to restart now?")
-                           .arg(qApp->applicationName()),
+                           .arg(QGuiApplication::applicationDisplayName()),
                        QMessageBox::No | QMessageBox::Yes,
                        this);
     dialog.setDefaultButton(QMessageBox::Yes);
@@ -5328,7 +5328,7 @@ bool MainWindow::confirmProfileChange()
         return true;
 
     QMessageBox dialog(QMessageBox::Warning,
-                       QCoreApplication::applicationName(),
+                       QGuiApplication::applicationDisplayName(),
                        tr("<p>Please review your entire project after making this change.</p>"
                           "<p>Shotcut does not automatically adjust things that are sensitive to "
                           "size and position if you change resolution or aspect ratio.</p"
@@ -5353,7 +5353,7 @@ bool MainWindow::confirmProfileChange()
 bool MainWindow::confirmRestartExternalMonitor()
 {
     QMessageBox dialog(QMessageBox::Information,
-                       qApp->applicationName(),
+                       QGuiApplication::applicationDisplayName(),
                        tr("Shotcut must restart to change external monitoring.\n"
                           "Do you want to restart now?"),
                        QMessageBox::No | QMessageBox::Yes,
@@ -5509,7 +5509,7 @@ void MainWindow::on_actionUpgrade_triggered()
 {
     if (Settings.askUpgradeAutomatic()) {
         QMessageBox dialog(QMessageBox::Question,
-                           qApp->applicationName(),
+                           QGuiApplication::applicationDisplayName(),
                            tr("Do you want to automatically check for updates in the future?"),
                            QMessageBox::No | QMessageBox::Yes,
                            this);
@@ -5592,7 +5592,7 @@ void MainWindow::onDrawingMethodTriggered(QAction *action)
 {
     Settings.setDrawMethod(action->data().toInt());
     QMessageBox dialog(QMessageBox::Information,
-                       qApp->applicationName(),
+                       QGuiApplication::applicationDisplayName(),
                        tr("You must restart Shotcut to change the display method.\n"
                           "Do you want to restart now?"),
                        QMessageBox::No | QMessageBox::Yes,
@@ -5612,7 +5612,7 @@ void MainWindow::onGpuAdapterTriggered(QAction *action)
     Settings.setGpuAdapterVendorId(action->property("vendorId").toUInt());
     Settings.setGpuAdapterDeviceId(action->property("deviceId").toUInt());
     QMessageBox dialog(QMessageBox::Information,
-                       qApp->applicationName(),
+                       QGuiApplication::applicationDisplayName(),
                        tr("You must restart Shotcut to change the graphics adapter.\n"
                           "Do you want to restart now?"),
                        QMessageBox::No | QMessageBox::Yes,
@@ -5861,7 +5861,7 @@ void MainWindow::onVideoWidgetImageReady()
 void MainWindow::on_actionAppDataSet_triggered()
 {
     QMessageBox dialog(QMessageBox::Information,
-                       qApp->applicationName(),
+                       QGuiApplication::applicationDisplayName(),
                        tr("You must restart Shotcut to change the data directory.\n"
                           "Do you want to continue?"),
                        QMessageBox::No | QMessageBox::Yes,
@@ -6432,7 +6432,7 @@ void MainWindow::onHtmlGeneratorTriggered()
     if (!Util::isChromiumAvailable()) {
         QMessageBox
             dialog(QMessageBox::Warning,
-                   QApplication::applicationName(),
+                   QGuiApplication::applicationDisplayName(),
                    this->tr(
                            "<p>This feature requires Google Chrome or a Chromium-based browser.</p>"
                            "<p>If you already installed one it could not be "
@@ -6475,7 +6475,7 @@ void MainWindow::onSceneGraphInitialized()
     if (Settings.playerGPU() && Settings.playerWarnGPU()) {
         QMessageBox
             dialog(QMessageBox::Warning,
-                   qApp->applicationName(),
+                   QGuiApplication::applicationDisplayName(),
                    tr("GPU processing is EXPERIMENTAL, UNSTABLE and UNSUPPORTED! Unsupported "
                       "means do not report bugs about it.\n\n"
                       "Do you want to disable GPU processing and restart Shotcut?"),
@@ -6738,7 +6738,7 @@ void MainWindow::on_actionUseProxy_triggered(bool checked)
                     // Prompt user if they want to create missing proxies
                     QMessageBox dialog(
                         QMessageBox::Question,
-                        qApp->applicationName(),
+                        QGuiApplication::applicationDisplayName(),
                         tr("Do you want to create missing proxies for every file in this project?"),
                         QMessageBox::No | QMessageBox::Yes,
                         this);
@@ -6792,7 +6792,7 @@ void MainWindow::on_actionProxyStorageSet_triggered()
             // Prompt user if they want to create missing proxies
             QMessageBox
                 dialog(QMessageBox::Question,
-                       qApp->applicationName(),
+                       QGuiApplication::applicationDisplayName(),
                        tr("Do you want to move all files from the old folder to the new folder?"),
                        QMessageBox::No | QMessageBox::Yes,
                        this);
@@ -7099,7 +7099,7 @@ void MainWindow::on_actionReset_triggered()
 {
     QMessageBox
         dialog(QMessageBox::Question,
-               qApp->applicationName(),
+               QGuiApplication::applicationDisplayName(),
                tr("This will reset <b>all</b> settings, and Shotcut must restart afterwards.\n"
                   "Do you want to reset and restart now?"),
                QMessageBox::No | QMessageBox::Yes,
@@ -7136,7 +7136,7 @@ void MainWindow::on_actionLeaveSafeMode_triggered()
     bool restart = false;
     if (Settings.safeMode()) {
         QMessageBox dialog(QMessageBox::Question,
-                           qApp->applicationName(),
+                           QGuiApplication::applicationDisplayName(),
                            tr("Safe mode may have enabled because Shotcut crashed during startup.\n"
                               "Safe mode disables external plugins.\n"
                               "\n"

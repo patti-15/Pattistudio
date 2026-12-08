@@ -1474,7 +1474,7 @@ void AvformatProducerWidget::on_actionCopyHashCode_triggered()
 {
     qApp->clipboard()->setText(Util::getHash(*producer()));
     QMessageBox::information(this,
-                             qApp->applicationName(),
+                             QGuiApplication::applicationDisplayName(),
                              tr("The hash code below is already copied to your clipboard:\n\n")
                                  + Util::getHash(*producer()),
                              QMessageBox::Ok);
@@ -1658,7 +1658,7 @@ void AvformatProducerWidget::on_lutPasteButton_clicked()
 
     if (clipboardPath.isEmpty() || !fileInfo.exists() || !fileInfo.isFile()) {
         QMessageBox::warning(this,
-                             qApp->applicationName(),
+                             QGuiApplication::applicationDisplayName(),
                              tr("The clipboard does not contain a valid LUT file path:\n\n%1")
                                  .arg(clipboardText));
         return;

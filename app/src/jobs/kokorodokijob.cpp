@@ -71,7 +71,7 @@ bool KokorodokiJob::checkDockerImage(QWidget *parent)
     if (!dockerKokorodokiExists.first) {
         QMessageBox
             dialog(QMessageBox::Warning,
-                   QApplication::applicationName(),
+                   QGuiApplication::applicationDisplayName(),
                    parent
                        ->tr("<p>This feature requires <b><a "
                             "href=\"https://www.docker.com/\">Docker</a></b>, which provides an "
@@ -95,7 +95,7 @@ bool KokorodokiJob::checkDockerImage(QWidget *parent)
     } else if (!dockerKokorodokiExists.second) {
         QMessageBox
             dialog(QMessageBox::Question,
-                   QApplication::applicationName(),
+                   QGuiApplication::applicationDisplayName(),
                    parent
                        ->tr("<p>This feature requires the automatic download of an <b><big>13.2 "
                             "GB</big></b> Docker image.</p><p>Do you want to continue?</p>")

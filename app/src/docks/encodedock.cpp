@@ -3083,7 +3083,7 @@ bool EncodeDock::checkForMissingFiles()
         LOG_ERROR() << "Encode: Unable to check XML - skipping check";
     } else if (checker.unlinkedFilesModel().rowCount() > 0) {
         QMessageBox dialog(QMessageBox::Critical,
-                           qApp->applicationName(),
+                           QGuiApplication::applicationDisplayName(),
                            tr("Your project is missing some files.\n\n"
                               "Save your project, close it, and reopen it.\n"
                               "Shotcut will attempt to repair your project."),

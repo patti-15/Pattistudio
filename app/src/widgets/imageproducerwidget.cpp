@@ -471,7 +471,7 @@ void ImageProducerWidget::on_actionCopyHashCode_triggered()
 {
     qApp->clipboard()->setText(Util::getHash(*producer()));
     QMessageBox::information(this,
-                             qApp->applicationName(),
+                             QGuiApplication::applicationDisplayName(),
                              tr("The hash code below is already copied to your clipboard:\n\n")
                                  + Util::getHash(*producer()),
                              QMessageBox::Ok);

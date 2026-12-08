@@ -44,7 +44,7 @@ void MessageDialog::open()
     if (!m_title.isEmpty()) {
         dialog.setWindowTitle(m_title);
     } else {
-        dialog.setWindowTitle(QApplication::applicationName());
+        dialog.setWindowTitle(QGuiApplication::applicationDisplayName());
     }
     dialog.setText(m_text);
     dialog.setWindowModality(QmlApplication::dialogModality());

@@ -3614,7 +3614,7 @@ bool MultitrackModel::warnIfInvalid(Mlt::Service &service)
         const char *plugins = Settings.playerGPU() ? "Movit" : "qt";
         LongUiTask::cancel();
         QMessageBox::critical(&MAIN,
-                              qApp->applicationName(),
+                              QGuiApplication::applicationDisplayName(),
                               tr("Error: Shotcut could not find the %1 plugin on your system.\n\n"
                                  "Please install the %2 plugins.")
                                   .arg(plugin)

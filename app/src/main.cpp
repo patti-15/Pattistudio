@@ -189,14 +189,18 @@ public:
         dir.cd("qt6");
 #endif
         addLibraryPath(dir.absolutePath());
-        setOrganizationName("Meltytech");
+        // Patti'studio branding (see docs/architecture/ADR-0001-technical-foundation.md).
+        // Technical identifiers stay ASCII ("pattistudio") so settings, AppData and
+        // temporary file paths never contain a typographic apostrophe.
+        setOrganizationName("Pattistudio");
 #if defined(Q_OS_UNIX) && !defined(Q_OS_MAC)
-        setOrganizationDomain("shotcut.org");
-        setDesktopFileName("org.shotcut.Shotcut");
+        setOrganizationDomain("pattistudio.local");
+        setDesktopFileName("pattistudio");
 #else
-        setOrganizationDomain("meltytech.com");
+        setOrganizationDomain("pattistudio.local");
 #endif
-        setApplicationName("Shotcut");
+        setApplicationName("pattistudio");
+        setApplicationDisplayName(QString::fromUtf8("Patti\u2019studio"));
         setApplicationVersion(SHOTCUT_VERSION);
 
         // Process command line options.

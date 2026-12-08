@@ -360,6 +360,13 @@ if(BUILD_MINIMAL_MEDIA_BACKEND)
   target_compile_definitions(shotcut PRIVATE BUILD_MINIMAL_MEDIA_BACKEND)
 endif()
 
+if(NOT APPLE)
+  # Patti'studio: technical executable name (ASCII, no apostrophe).
+  set_target_properties(shotcut PROPERTIES OUTPUT_NAME "pattistudio")
+endif()
+# Patti'studio: updates are manual (DES-123); never contact the Shotcut update server.
+target_compile_definitions(shotcut PRIVATE SHOTCUT_NOUPGRADE)
+
 if(WIN32)
   # Windows resource
   string(REPLACE . , PRODUCT_VERSION ${PROJECT_VERSION})

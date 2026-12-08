@@ -19,12 +19,12 @@ VS_VERSION_INFO VERSIONINFO
 		BEGIN
 			BLOCK "040904b0"
 			BEGIN
-				VALUE "CompanyName", "Meltytech, LLC\0"
-				VALUE "FileDescription", "Shotcut video editor\0"
+				VALUE "CompanyName", "Pattistudio (personal build, based on Shotcut by Meltytech, LLC)\0"
+				VALUE "FileDescription", "Pattistudio video editor\0"
                 VALUE "FileVersion", "${SHOTCUT_VERSION}\0"
-                VALUE "LegalCopyright", "Copyright (C) 2011-2026 Meltytech, LLC. All rights reserved.\0"
-				VALUE "OriginalFilename", "shotcut.exe\0"
-				VALUE "ProductName", "Shotcut\0"
+                VALUE "LegalCopyright", "Based on Shotcut, Copyright (C) 2011-2026 Meltytech, LLC. GPL-3.0-or-later.\0"
+				VALUE "OriginalFilename", "pattistudio.exe\0"
+				VALUE "ProductName", "Pattistudio\0"
                 VALUE "ProductVersion", "${SHOTCUT_VERSION}\0"
 			END
 		END

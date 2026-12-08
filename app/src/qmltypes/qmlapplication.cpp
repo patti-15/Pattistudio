@@ -356,7 +356,7 @@ bool QmlApplication::confirmOutputFilter()
     bool result = true;
     if (MAIN.filterController()->isOutputTrackSelected() && Settings.askOutputFilter()) {
         QMessageBox dialog(QMessageBox::Warning,
-                           qApp->applicationName(),
+                           QGuiApplication::applicationDisplayName(),
                            tr("<p>Do you really want to add filters to <b>Output</b>?</p>"
                               "<p><b>Timeline > Output</b> is currently selected. "
                               "Adding filters to <b>Output</b> affects ALL clips in the "

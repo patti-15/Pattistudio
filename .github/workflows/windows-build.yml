@@ -1,0 +1,122 @@
+name: Windows build
+
+# Builds the portable Patti'studio Windows folder with MSYS2 UCRT64,
+# runs the upstream unit tests and the engine render test, and uploads
+# the portable build as a workflow artifact.
+
+on:
+  push:
+    branches: [main, develop, "claude/**", "feature/**", "fix/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-cc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-qt6-declarative
+            mingw-w64-ucrt-x86_64-qt6-multimedia
+            mingw-w64-ucrt-x86_64-qt6-charts
+            mingw-w64-ucrt-x86_64-qt6-websockets
+            mingw-w64-ucrt-x86_64-qt6-5compat
+            mingw-w64-ucrt-x86_64-qt6-svg
+            mingw-w64-ucrt-x86_64-qt6-imageformats
+            mingw-w64-ucrt-x86_64-qt6-tools
+            mingw-w64-ucrt-x86_64-qt6-translations
+            mingw-w64-ucrt-x86_64-mlt
+            mingw-w64-ucrt-x86_64-ffmpeg
+            mingw-w64-ucrt-x86_64-fftw
+            mingw-w64-ucrt-x86_64-frei0r-plugins
+
+      - name: Record toolchain versions
+        run: |
+          mkdir -p artifacts
+          {
+            echo "commit: $GITHUB_SHA"
+            pacman -Q | grep -E 'qt6-base|qt6-declarative|mlt|ffmpeg|frei0r|gcc |cmake'
+          } | tee artifacts/versions.txt
+
+      - name: Configure
+        run: |
+          cmake -S app -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PWD/install" \
+            -DWINDOWS_DEPLOY=OFF \
+            -DSHOTCUT_BUILD_TESTS=ON \
+            -DCLANG_FORMAT=OFF \
+            -DSHOTCUT_VERSION="0.1.$GITHUB_RUN_NUMBER"
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Upstream unit tests
+        run: ctest --test-dir build --output-on-failure
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+      - name: Install
+        run: cmake --install build
+
+      - name: Package portable folder
+        run: scripts/windows/package-msys2.sh install dist/Pattistudio
+
+      - name: Engine render test (bundled melt)
+        run: |
+          python3 tests/engine/test_render_pipeline.py \
+            --melt dist/Pattistudio/bin/melt.exe \
+            --ffmpeg ffmpeg --ffprobe ffprobe \
+            --workdir "$PWD/engine-test" 2>&1 | grep -v '^+' | tee artifacts/engine-test.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Launch smoke test
+        run: |
+          # Start the GUI headless for 20 s with an isolated settings folder; it must
+          # still be running (no crash, no missing DLL/QML) when we stop it.
+          export QT_QPA_PLATFORM=offscreen
+          ./dist/Pattistudio/bin/pattistudio.exe --appdata "$PWD/smoke-appdata" --noupgrade \
+            > artifacts/smoke-stdout.txt 2>&1 &
+          pid=$!
+          sleep 20
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "pattistudio.exe still running after 20 s: OK" | tee artifacts/smoke-result.txt
+            kill "$pid" || true
+          else
+            code=0; wait "$pid" || code=$?
+            echo "pattistudio.exe exited early with code $code" | tee artifacts/smoke-result.txt
+            find smoke-appdata -name '*.txt' -o -name '*.log' | xargs -r tail -n 60
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: artifacts/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pattistudio-windows-portable
+          path: dist/Pattistudio
+          retention-days: 30

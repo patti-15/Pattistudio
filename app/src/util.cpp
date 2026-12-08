@@ -923,7 +923,7 @@ void Util::offerSingleFileConversion(QString &message, Mlt::Producer *producer, 
         }
     } else if (MLT.isHDR() && Settings.showHdrPlayerWarning()) {
         QMessageBox warning(QMessageBox::Warning,
-                            QApplication::applicationName(),
+                            QGuiApplication::applicationDisplayName(),
                             QObject::tr(
                                 "<p>The embedded player does not accurately display HDR.</p>"
                                 "<p>Use <b>Player > External Monitor > Preview Window (HDR)</b> "
@@ -999,7 +999,7 @@ bool Util::installFlatpakWrappers(QWidget *parent)
     if (!Settings.askFlatpakWrappers())
         return false;
     QMessageBox dialog(QMessageBox::Question,
-                       qApp->applicationName(),
+                       QGuiApplication::applicationDisplayName(),
                        parent->tr(
                            "<p>Do you want use a Flatpak?</p>"
                            "<p>Click <b>Yes</b> to install/update the Flatpak wrapper scripts "

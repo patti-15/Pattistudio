@@ -760,7 +760,7 @@ void GlaxnimateIpcServer::launch(const Mlt::Producer &producer,
 #endif
         QMessageBox
             dialog(QMessageBox::Information,
-                   qApp->applicationName(),
+                   QGuiApplication::applicationDisplayName(),
                    tr("The <b><a href=\"https://glaxnimate.org\">Glaxnimate</a></b> program "
                       "was not found.\n\n"
                       "Click OK to open a file dialog to choose its location.\n"
