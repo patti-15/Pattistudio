@@ -141,7 +141,7 @@ static bool eventDebugCallback(void **data)
 static constexpr int AUTOSAVE_TIMEOUT_MS = 60000;
 // Bump kDockLayoutVersion whenever a new dock is added to setupAndConnectDocks().
 // This triggers a one-time re-tabification for users upgrading from an older saved state.
-static constexpr int kDockLayoutVersion = 2; // 2: Patti'studio uncluttered default
+static constexpr int kDockLayoutVersion = 3; // 3: Patti'studio Premiere-like default
 static constexpr char kReservedLayoutPrefix[] = "__%1";
 static constexpr char kLayoutSwitcherName[] = "layoutSwitcherGrid";
 static QRegularExpression kBackupFileRegex("^(.+) "
@@ -437,21 +437,21 @@ void MainWindow::centerLayoutInRemainingToolbarSpace()
     ui->mainToolBar->insertWidget(ui->dummyAction, spacer);
     // Collapsible side panels: hide the left (media) or right (properties)
     // column so the player gets the space, then bring the same panels back.
-    auto leftPanel = new QAction(QIcon::fromTheme("pattistudio-panel-left"), tr("Media Panel"), this);
+    auto leftPanel = new QAction(QIcon::fromTheme("pattistudio-panel-left"), tr("Left Panels"), this);
     leftPanel->setCheckable(true);
     leftPanel->setChecked(true);
     leftPanel->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_F7));
-    leftPanel->setToolTip(tr("Show or hide the left panels (Shift+F7)"));
+    leftPanel->setToolTip(tr("Show or hide the left panels: media and effect controls (Shift+F7)"));
     connect(leftPanel, &QAction::toggled, this, [this](bool on) {
         setSidePanelVisible(Qt::LeftDockWidgetArea, on);
     });
     auto rightPanel = new QAction(QIcon::fromTheme("pattistudio-panel-right"),
-                                  tr("Properties Panel"),
+                                  tr("Audio Meter Panel"),
                                   this);
     rightPanel->setCheckable(true);
     rightPanel->setChecked(true);
     rightPanel->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_F8));
-    rightPanel->setToolTip(tr("Show or hide the right panels to enlarge the preview (Shift+F8)"));
+    rightPanel->setToolTip(tr("Show or hide the right panel (audio meter) (Shift+F8)"));
     connect(rightPanel, &QAction::toggled, this, [this](bool on) {
         setSidePanelVisible(Qt::RightDockWidgetArea, on);
     });
@@ -1099,7 +1099,7 @@ void MainWindow::setupAndConnectDocks()
 
     // Patti'studio panel names (editor-style wording).
     m_playlistDock->setWindowTitle(tr("Media"));
-    m_filtersDock->setWindowTitle(tr("Effects"));
+    m_filtersDock->setWindowTitle(tr("Effect Controls")); // Premiere name
 }
 
 void MainWindow::setupMenuFile()
@@ -2422,71 +2422,73 @@ void MainWindow::resetDockCorners()
     setCorner(Qt::BottomRightCorner, Qt::BottomDockWidgetArea);
 }
 
-// Patti'studio default editing layout (UI-002): media library on the left,
-// player in the center, clip properties and effects on the right, and the
-// timeline across the bottom. Built in code so it does not depend on an opaque
-// saved QMainWindow state blob.
+// Patti'studio default editing layout (UI-002, owner reference: Premiere Pro):
+//   top left: Media / Stickers        | top right: Program monitor (player)
+//   bottom left: Effect Controls /    | bottom right: Timeline | audio meter
+//                Properties           |
+// The left column and the audio meter own the bottom corners so the timeline
+// sits under the monitor only. Panels that are only needed sometimes keep a
+// place but start hidden: Keyframes opens from Effect Controls, Export from the
+// Export button, Jobs when an export starts, the rest from the View menu.
+// Built in code so it does not depend on an opaque saved QMainWindow state.
 void MainWindow::applyPattistudioEditingLayout()
 {
-    // Premiere/CapCut-like default: Media on the left, Properties and Effects
-    // on the right, only the Timeline at the bottom. Every other panel keeps a
-    // place (so it opens in the right spot) but starts hidden: Keyframes opens
-    // from Effects, Export from the Export button, Jobs when an export starts,
-    // Markers/History/Files/Audio meter from the View menu.
     auto audioMeterDock = findChild<QDockWidget *>("AudioPeakMeterDock");
-    const QList<QDockWidget *> left = {m_playlistDock, m_elementsDock, m_filesDock};
-    const QList<QDockWidget *> right = {m_propertiesDock,
-                                        m_filtersDock,
-                                        m_encodeDock,
-                                        m_historyDock,
-                                        m_jobsDock};
+    const QList<QDockWidget *> topLeft = {m_playlistDock, m_elementsDock, m_filesDock};
+    const QList<QDockWidget *> bottomLeft = {m_filtersDock,
+                                             m_propertiesDock,
+                                             m_encodeDock,
+                                             m_historyDock,
+                                             m_jobsDock};
     const QList<QDockWidget *> bottom = {m_timelineDock, m_keyframesDock, m_markersDock};
     const QList<QDockWidget *> hidden = {m_filesDock,
                                          m_encodeDock,
                                          m_historyDock,
                                          m_jobsDock,
                                          m_keyframesDock,
-                                         m_markersDock,
-                                         audioMeterDock};
+                                         m_markersDock};
 
     resetDockCorners();
+    setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
+    setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
     for (auto dock : findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
         dock->setFloating(false);
         dock->hide();
     }
-    auto place = [this](Qt::DockWidgetArea area, const QList<QDockWidget *> &docks) {
-        QDockWidget *previous = nullptr;
-        for (auto dock : docks) {
-            if (!dock)
-                continue;
-            if (previous)
-                tabifyDockWidget(previous, dock);
-            else if (dockWidgetArea(dock) != area)
-                addDockWidget(area, dock);
-            dock->show();
-            previous = dock;
+    auto tabs = [this](const QList<QDockWidget *> &docks) {
+        for (int i = 1; i < docks.size(); ++i) {
+            if (docks[i]) {
+                tabifyDockWidget(docks[0], docks[i]);
+                docks[i]->show();
+            }
         }
     };
-    place(Qt::LeftDockWidgetArea, left);
-    // Split the audio meter off before tabifying, otherwise the split pulls the
-    // first dock out of the tab group.
-    addDockWidget(Qt::RightDockWidgetArea, m_propertiesDock);
+    addDockWidget(Qt::LeftDockWidgetArea, m_playlistDock);
+    m_playlistDock->show();
+    addDockWidget(Qt::LeftDockWidgetArea, m_filtersDock);
+    m_filtersDock->show();
+    splitDockWidget(m_playlistDock, m_filtersDock, Qt::Vertical);
+    tabs(topLeft);
+    tabs(bottomLeft);
+    addDockWidget(Qt::BottomDockWidgetArea, m_timelineDock);
+    m_timelineDock->show();
+    tabs(bottom);
     if (audioMeterDock) {
         addDockWidget(Qt::RightDockWidgetArea, audioMeterDock);
-        splitDockWidget(m_propertiesDock, audioMeterDock, Qt::Horizontal);
         audioMeterDock->show();
     }
-    place(Qt::RightDockWidgetArea, right);
-    place(Qt::BottomDockWidgetArea, bottom);
     for (auto dock : hidden) {
         if (dock)
             dock->hide();
     }
     m_playlistDock->raise();
-    m_propertiesDock->raise();
+    m_filtersDock->raise();
     m_timelineDock->raise();
-    resizeDocks({m_playlistDock, m_propertiesDock}, {340, 470}, Qt::Horizontal);
-    resizeDocks({m_timelineDock}, {360}, Qt::Vertical);
+    resizeDocks({m_playlistDock}, {560}, Qt::Horizontal);
+    resizeDocks({m_playlistDock, m_filtersDock}, {420, 480}, Qt::Vertical);
+    resizeDocks({m_timelineDock}, {440}, Qt::Vertical);
+    if (audioMeterDock)
+        resizeDocks({audioMeterDock}, {70}, Qt::Horizontal);
 }
 
 void MainWindow::setSidePanelVisible(Qt::DockWidgetArea area, bool visible)
@@ -2509,10 +2511,11 @@ void MainWindow::setSidePanelVisible(Qt::DockWidgetArea area, bool visible)
             dock->hide();
     } else {
         if (memory.isEmpty()) {
-            if (area == Qt::LeftDockWidgetArea)
-                memory << m_playlistDock;
-            else
-                memory << m_propertiesDock;
+            if (area == Qt::LeftDockWidgetArea) {
+                memory << m_propertiesDock << m_filtersDock << m_playlistDock;
+            } else if (auto meter = findChild<QDockWidget *>("AudioPeakMeterDock")) {
+                memory << meter;
+            }
         }
         for (auto dock : std::as_const(memory)) {
             dock->show();

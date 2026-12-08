@@ -290,26 +290,16 @@ jobs:
           Start-Sleep -Seconds 35
           if ($p.HasExited) { "pattistudio.exe exited early with code $($p.ExitCode)"; exit 1 }
           # Click the first timeline clip so the Properties panel shows clip settings.
-          [W.U]::SetCursorPos(330, 600) | Out-Null
+          [W.U]::SetCursorPos(640, 620) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 4
           Shot "SCREENSHOT"
-          # Effects tab of the right panel (filters of the selected clip, Keyframes button).
-          [W.U]::SetCursorPos(739, 415) | Out-Null
-          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
-          Start-Sleep -Seconds 3
-          Shot "SCREENSHOT1B"
-          # Keyframes button (right end of the Effects toolbar) opens the hidden Keyframes panel.
-          [W.U]::SetCursorPos(907, 315) | Out-Null
-          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
-          Start-Sleep -Seconds 3
-          Shot "SCREENSHOT1C"
-          # Click the "Properties Panel" toolbar toggle to collapse the right panels.
-          [W.U]::SetCursorPos(899, 76) | Out-Null
-          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          # Shift+F7 = hide the left panels (media, effect controls).
+          [W.U]::keybd_event(0x10, 0, 0, 0); [W.U]::keybd_event(0x76, 0, 0, 0)
+          [W.U]::keybd_event(0x76, 0, 2, 0); [W.U]::keybd_event(0x10, 0, 2, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT2"
-          # Shift+F9 = Focus Preview: hides the remaining (left) panel too.
+          # Shift+F9 = Focus Preview: hides the remaining (right) panel too.
           [W.U]::keybd_event(0x10, 0, 0, 0); [W.U]::keybd_event(0x78, 0, 0, 0)
           [W.U]::keybd_event(0x78, 0, 2, 0); [W.U]::keybd_event(0x10, 0, 2, 0)
           Start-Sleep -Seconds 3
