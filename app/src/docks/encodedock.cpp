@@ -35,6 +35,7 @@
 #include "util.h"
 
 #include <QFileInfo>
+#include <QHash>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QRegularExpressionValidator>
@@ -106,6 +107,26 @@ static bool loadPattistudioPreset(const QString &name, Mlt::Properties &preset)
     }
     return false;
 }
+// Patti'studio: quick check that a hardware encoder works on this PC (same
+// probe as EncodeDock::detectHardwareEncoders), cached for the session.
+static bool pattistudioEncoderWorks(const QString &codec)
+{
+    static QHash<QString, bool> cache;
+    if (cache.contains(codec))
+        return cache.value(codec);
+    QFileInfo ffmpegPath(qApp->applicationDirPath(), "ffmpeg");
+    QProcess proc;
+    const QStringList args{"-hide_banner", "-f", "lavfi", "-i", "color=s=640x360", "-frames",
+                           "1", "-an", "-c:v", codec, "-f", "rawvideo", "pipe:"};
+    proc.setStandardOutputFile(QProcess::nullDevice());
+    proc.start(ffmpegPath.absoluteFilePath(), args, QIODevice::ReadOnly);
+    const bool ok = proc.waitForStarted(2000) && proc.waitForFinished(6000)
+                    && proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0;
+    LOG_INFO() << "encoder check" << codec << (ok ? "works" : "not available");
+    cache.insert(codec, ok);
+    return ok;
+}
+
 static const QRegularExpression kIsoDateRegex(
     QStringLiteral("^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"));
 static const QRegularExpression kIso639Regex(QStringLiteral("^[A-Za-z]{3}$"));
@@ -2080,6 +2101,14 @@ void EncodeDock::on_presetsTree_clicked(const QModelIndex &index)
         if (loadPattistudioPreset(name, preset)) {
             resetOptions();
             loadPresetFromProperties(preset);
+            const QString vcodec = QString::fromLatin1(preset.get("vcodec"));
+            if (vcodec.endsWith("_nvenc") && !pattistudioEncoderWorks(vcodec)) {
+                MAIN.showStatusMessage(
+                    tr("The NVIDIA encoder (%1) is not available on this PC. "
+                       "Use \"MP4 H.264 High Quality (CPU)\" instead.")
+                        .arg(vcodec),
+                    15);
+            }
         }
         return;
     }

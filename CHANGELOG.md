@@ -33,6 +33,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 - Quieter visuals: panel title pills (Properties, Effects) are dark gray with a thin red outline; home screen cards are gray; selected track heads use dark wine/gray; no empty status dot under the player (UI-001/UI-002).
 - Compact track heads at the default height: per-track gain slider and meter only on tall tracks, volume through the speaker popup (UI-002).
 - Effects panel has a Keyframes button that opens the hidden Keyframes panel (verified on Windows CI, SCREENSHOT1C) (UI-002).
+- Choosing a Patti'studio NVENC export preset checks the NVIDIA encoder once and shows a status message pointing to the CPU preset if it does not work on this PC (RENDER-001).
 - Media panel type filters (video, audio, image, other) are compact icon buttons (UI-002).
 - Windows CI uses a compiler cache (ccache); the version string is only defined on the 3 files that read it so rebuilds can reuse the cache.
 
