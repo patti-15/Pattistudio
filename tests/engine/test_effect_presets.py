@@ -91,7 +91,7 @@ def main():
             failures.append(msg)
 
     sets = load_sets()
-    check(len(sets) >= 7, f"found {len(sets)} Patti'studio effect presets")
+    check(len(sets) >= 10, f"found {len(sets)} Patti'studio effect presets")
     for name, filters in sets:
         services = [f["mlt_service"] for f in filters]
         missing = [s for s in services if s not in available]

@@ -25,6 +25,9 @@ upstream UI then offers its controls for fine-tuning. Verified by `tests/engine/
 | Patti'studio Glow | `frei0r.glow` | blur 0.3 | PASS | PASS |
 | Patti'studio Vignette | `vignette` | radius 0.5, feather 1.2, opacity 0.25, cosine | PASS | PASS |
 | Patti'studio Zoom Punch In | `affine` | 120% → 100% over 0.4 s (smooth) at clip start | PASS (settles by frame 50) | pending |
+| Patti'studio Title Center | `dynamictext` | 120 px bold white, dark outline, centered | PASS | pending |
+| Patti'studio Lower Third | `dynamictext` | white on brand red bar, bottom left | PASS | pending |
+| Patti'studio Caption | `dynamictext` | white on 60% black, bottom center | PASS | pending |
 | Patti'studio Flash In | `brightness` | level 2 → 1 over 0.25 s at clip start | PASS (settles by frame 50) | pending |
 
 ## Transitions (FX-002)
