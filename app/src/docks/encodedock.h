@@ -177,6 +177,7 @@ private:
     double m_hdrMinLuminance{0.01};
 
     void loadPresets();
+    void expandPresetsTree();
     Mlt::Properties *collectProperties(int realtime, bool includeProfile = false);
     void collectProperties(QDomElement &node, int realtime);
     void setSubtitleProperties(QDomElement &node, Mlt::Producer *service);

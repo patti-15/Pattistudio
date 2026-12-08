@@ -750,7 +750,19 @@ void EncodeDock::loadPresets()
         }
     }
     m_presetsModel.sort(0);
+    expandPresetsTree();
+}
+
+// Patti'studio: open the short Patti'studio and Custom lists; the long Stock
+// list stays collapsed until the user opens it or searches.
+void EncodeDock::expandPresetsTree()
+{
     ui->presetsTree->expandAll();
+    for (int row = 0; row < m_presetsModel.rowCount(); ++row) {
+        const auto index = m_presetsModel.index(row, 0);
+        if (m_presetsModel.data(index).toString() == tr("Stock"))
+            ui->presetsTree->collapse(index);
+    }
 }
 
 template<typename T>
@@ -2600,6 +2612,8 @@ void EncodeDock::on_presetsSearch_textChanged(const QString &search)
 {
     m_presetsModel.setFilterFixedString(search);
     if (search.isEmpty())
+        expandPresetsTree();
+    else
         ui->presetsTree->expandAll();
 }
 
