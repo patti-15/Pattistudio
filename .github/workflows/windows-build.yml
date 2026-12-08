@@ -294,6 +294,11 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 4
           Shot "SCREENSHOT"
+          # Effects tab of the right panel (filters of the selected clip, Keyframes button).
+          [W.U]::SetCursorPos(739, 415) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT1B"
           # Click the "Properties Panel" toolbar toggle to collapse the right panels.
           [W.U]::SetCursorPos(899, 76) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
