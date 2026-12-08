@@ -478,10 +478,13 @@ void MainWindow::centerLayoutInRemainingToolbarSpace()
         button->setAutoRaise(true);
         button->setIconSize(QSize(20, 20));
         button->setObjectName("pattistudioPanelToggle");
-        button->setStyleSheet("QToolButton#pattistudioPanelToggle { border: none; padding: 4px; }"
-                              "QToolButton#pattistudioPanelToggle:hover { background: #2a2a2e; }"
-                              "QToolButton#pattistudioPanelToggle:checked { background: transparent; }"
-                              "QToolButton#pattistudioPanelToggle:checkable:!checked { background: #3a121a; }");
+        // A closed panel shows a dark red button; the focus button has no state.
+        QString style = "QToolButton#pattistudioPanelToggle { border: none; padding: 4px; }"
+                        "QToolButton#pattistudioPanelToggle:hover { background: #2a2a2e; }"
+                        "QToolButton#pattistudioPanelToggle:checked { background: transparent; }";
+        if (a->isCheckable())
+            style += "QToolButton#pattistudioPanelToggle:!checked { background: #3a121a; }";
+        button->setStyleSheet(style);
         ui->mainToolBar->insertWidget(ui->actionEncode, button);
     }
     ui->actionEncode->setIcon(QIcon::fromTheme("document-export", ui->actionEncode->icon()));
