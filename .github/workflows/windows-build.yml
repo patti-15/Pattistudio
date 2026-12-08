@@ -314,6 +314,11 @@ jobs:
           [W.U]::keybd_event(0x78, 0, 2, 0); [W.U]::keybd_event(0x10, 0, 2, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT3"
+          # Export button opens the Export panel (Patti'studio presets on top).
+          [W.U]::SetCursorPos(970, 76) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT4"
           Stop-Process -Id $p.Id -Force
 
       - uses: actions/upload-artifact@v4
