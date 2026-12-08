@@ -26,6 +26,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 - Editing is locked while an export runs, unlocked on finish or stop (RENDER-003).
 - Jobs panel shows measured export speed (fps) and frame count (RENDER-004).
 - Title presets: Title Center, Lower Third, Caption; Patti'studio presets start in Effects favorites.
+- Windows build ships the swh LADSPA audio plugins (112 filters: compressor, limiter, reverb, EQ, pass filters…) (CORE-004).
 
 ### Changed
 - AI API key is stored in Windows Credential Manager instead of the registry; old keys are migrated (AI-001).
