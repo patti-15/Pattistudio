@@ -39,8 +39,8 @@
 #include "widgets/playlisttable.h"
 
 #include <set>
-#include <QBoxLayout>
 #include <QActionGroup>
+#include <QBoxLayout>
 #include <QClipboard>
 #include <QDebug>
 #include <QDir>
