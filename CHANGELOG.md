@@ -16,6 +16,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 - Red / dark red / gray / black theme (UI-004).
 - Premiere-style shortcuts and “Magnetic Timeline” switch (UI-005, TIMELINE-001).
 - Default Editing layout: media left, player center, properties/filters/export right, timeline bottom (UI-002).
+- “Patti’studio” export presets: H.264 High Quality, H.264/H.265 NVIDIA NVENC, Fast Draft (RENDER-001); `tests/engine/test_export_presets.py`.
 
 ### Changed
 - Online upgrade check disabled at compile time (`SHOTCUT_NOUPGRADE`); updates are manual.

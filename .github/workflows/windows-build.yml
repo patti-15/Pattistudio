@@ -115,6 +115,14 @@ jobs:
             --workdir "$PWD/engine-test" 2>&1 | grep -v '^+' | tee artifacts/engine-test.txt
           test "${PIPESTATUS[0]}" -eq 0
 
+      - name: Export preset test (bundled melt + ffmpeg)
+        run: |
+          python3 tests/engine/test_export_presets.py \
+            --melt dist/Pattistudio/bin/melt.exe \
+            --ffmpeg dist/Pattistudio/bin/ffmpeg.exe --ffprobe ffprobe \
+            --workdir "$PWD/preset-test" 2>&1 | tee artifacts/export-presets.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
       - name: Launch smoke test
         run: |
           # Start the GUI headless for 20 s with an isolated settings folder; it must

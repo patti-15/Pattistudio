@@ -21,7 +21,7 @@ All roles are currently held by one Claude session.
 | UI-004 | Red/black/gray theme v1 (owner colors, UI_DESIGN_SYSTEM) | U | P1 | — | REVIEW | Default theme uses palette; CI screenshot; owner review |
 | UI-005 | Premiere-style default shortcuts (KEYBINDINGS.md) | U | P1 | — | REVIEW (Ctrl+K, Ctrl+Shift+K, Q/W, =, Ctrl+Alt+V added; conflicts documented) | Changed defaults work; conflicts none; user rebinding still works |
 | TIMELINE-001 | Free / Magnetic switch in timeline toolbar | U | P1 | — | REVIEW (ripple toggle renamed “Magnetic Timeline” with explanation; Ctrl+R) | Switch toggles ripple mode; state visible |
-| RENDER-001 | Export presets: MP4 H.264 1080p60 default + NVENC variant; validate output | L | P0 | CORE-003 | BACKLOG | Exported file plays in Windows player; ffprobe matches; NVENC tested on RTX 5060 |
+| RENDER-001 | Export presets: MP4 H.264 1080p60 default + NVENC variant; validate output | L | P0 | CORE-003 | REVIEW | Exported file plays in Windows player; ffprobe matches; NVENC tested on RTX 5060 |
 | RENDER-002 | Validate export formats list (H.265, AV1, MOV, WebM, MOV alpha, GIF, MP3, WAV, PNG seq) | L | P2 | RENDER-001 | BACKLOG | One verified file per format, recorded in test results |
 | RENDER-003 | Disable editing during final render | L | P2 | — | BACKLOG | Timeline locked while export job runs; unlocks on finish/cancel |
 | RENDER-004 | Truthful render stats (FPS, frames, CPU, GPU if measurable) | L | P3 | — | BACKLOG | Values come from real counters |
