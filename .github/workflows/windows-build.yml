@@ -82,6 +82,16 @@ jobs:
       - name: Package portable folder
         run: scripts/windows/package-msys2.sh install dist/Pattistudio
 
+      - name: Inventory available MLT services (bundled melt)
+        run: |
+          for t in filters transitions producers consumers; do
+            dist/Pattistudio/bin/melt.exe -query "$t" > "artifacts/mlt-$t.txt" 2>&1 || true
+          done
+          wc -l artifacts/mlt-*.txt
+          grep -c 'frei0r\.' artifacts/mlt-filters.txt || true
+          grep -c 'ladspa\.' artifacts/mlt-filters.txt || true
+          grep -c 'movit\.' artifacts/mlt-filters.txt || true
+
       - name: Engine render test (bundled melt)
         run: |
           python3 tests/engine/test_render_pipeline.py \

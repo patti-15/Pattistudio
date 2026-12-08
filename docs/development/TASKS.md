@@ -1,0 +1,41 @@
+# Task Board
+
+Statuses: BACKLOG · READY · IN_PROGRESS · BLOCKED · REVIEW · DONE (only with verified acceptance criteria).
+Agent column: L = Lead (Claude 1 role), U = UI (Claude 2 role), E = Effects (Codex role).
+All roles are currently held by one Claude session.
+
+## Sprint 1 — Alpha 0.1
+
+| ID | Title | Agent | Pri | Depends | Status | Acceptance criteria / tests |
+|---|---|---|---|---|---|---|
+| CORE-001 | Foundation research + ADR-0001 | L | P0 | — | DONE | ADR accepted by owner 2026-12-08 |
+| CORE-002 | Import Shotcut into `app/`, rebrand (name, exe, settings dir, no auto-update) | L | P0 | CORE-001 | REVIEW | Windows build shows “Patti’studio” title; exe `pattistudio.exe`; settings under `Pattistudio\pattistudio`; no upgrade check. Evidence: CI + owner launch |
+| CORE-003 | Windows CI build + portable package | L | P0 | CORE-002 | IN_PROGRESS | CI green; artifact runs on owner PC from any folder; launch smoke test passes |
+| TEST-001 | Engine render test (1080p60, trims, transition, text, PNG alpha, A/V, non-destructive) | L | P0 | — | DONE (Linux) / IN_PROGRESS (Windows CI) | `tests/engine/test_render_pipeline.py` 8/8 pass on Linux MLT 7.43; Windows run in CI |
+| TEST-002 | MLT service inventory on Windows (frei0r, LADSPA, movit, OpenCV, codecs) | L | P0 | CORE-003 | IN_PROGRESS | `mlt-*.txt` artifacts reviewed; gaps listed in KNOWN_ISSUES |
+| CORE-004 | Package missing effect plugins on Windows (LADSPA swh, OpenCV tracker, movit if available) | L | P1 | TEST-002 | BACKLOG | Upstream filters for reverb/delay/limiter/compressor/EQ and motion tracker load on Windows |
+| TEST-003 | Alpha acceptance run (28-step checklist) on owner PC | L+U+E | P0 | CORE-003 | BACKLOG | `ACCEPTANCE_CRITERIA.md` filled with results |
+| UI-001 | Home screen: New Project (presets list), Open Project, Recent Projects | U | P0 | CORE-002 | BACKLOG | Launch shows home screen; presets 1080p60/30/24, 2160p60, 1080×1920p60, 1080×1080p30, manual |
+| UI-002 | Default Patti’studio layout (library left, preview center, properties right, timeline bottom, Export button) | U | P1 | CORE-002 | BACKLOG | Fresh profile opens in this layout; reset layout restores it |
+| UI-003 | Remaining user-visible “Shotcut” strings → Patti’studio (keep upstream credits in About) | U | P1 | CORE-002 | BACKLOG | grep of UI strings; About shows Shotcut/MLT credits + GPL |
+| UI-004 | Dark premium theme v1 (tokens from UI_DESIGN_SYSTEM) | U | P2 | UI-002 | BACKLOG | Screenshot review by owner |
+| UI-005 | Premiere-style default shortcuts (KEYBINDINGS.md) | U | P1 | — | BACKLOG | Changed defaults work; conflicts none; user rebinding still works |
+| TIMELINE-001 | Free / Magnetic switch in timeline toolbar | U | P1 | — | BACKLOG | Switch toggles ripple mode; state visible |
+| RENDER-001 | Export presets: MP4 H.264 1080p60 default + NVENC variant; validate output | L | P0 | CORE-003 | BACKLOG | Exported file plays in Windows player; ffprobe matches; NVENC tested on RTX 5060 |
+| RENDER-002 | Validate export formats list (H.265, AV1, MOV, WebM, MOV alpha, GIF, MP3, WAV, PNG seq) | L | P2 | RENDER-001 | BACKLOG | One verified file per format, recorded in test results |
+| RENDER-003 | Disable editing during final render | L | P2 | — | BACKLOG | Timeline locked while export job runs; unlocks on finish/cancel |
+| RENDER-004 | Truthful render stats (FPS, frames, CPU, GPU if measurable) | L | P3 | — | BACKLOG | Values come from real counters |
+| FX-001 | Verify priority effects available on Windows; build initial Patti’studio effect category with 5 presets (Camera Shake, RGB Split, Glitch, Glow, Vignette) | E | P1 | TEST-002 | BACKLOG | Each applies in one click, 2–5 controls, renders in engine test |
+| FX-002 | Basic transitions set (dissolve, wipe L/R, zoom, flash) checked | E | P1 | — | BACKLOG | Drag between clips; export verified |
+| ANIM-001 | Verify keyframe easing list; 3 entrance + 3 exit animation presets as keyframe writers | E | P2 | — | BACKLOG | Applied preset produces editable keyframes |
+| AUDIO-001 | Volume, fades, normalize, limiter verified on Windows | E | P1 | CORE-004 | BACKLOG | Render test with measured loudness change |
+| AI-001 | Store AI API key in Windows Credential Manager instead of QSettings | L | P2 | — | BACKLOG | Key not present in registry/INI; unit test for storage wrapper |
+| DOC-001 | Project documentation set | L | P0 | — | DONE | Files listed in AGENTS.md exist and match implementation |
+
+## Backlog (later versions; not exhaustive)
+TIMELINE-002 tool modes (Selection/Razor/Hand/Zoom) · TIMELINE-003 Rolling/Slip/Slide tools (reference: Kdenlive) ·
+TIMELINE-004 effect tracks + colored track kinds · TIMELINE-010 Nest (behavior in TIMELINE_MODEL.md) ·
+TOOLS-001 beat detection + markers · TOOLS-002 scene/silence/black detection (FFmpeg filters, suggest only) ·
+TOOLS-003 timer source-time mode · TOOLS-004 privacy blur area · FX-010 effect library browser (favorites/recent/search) ·
+FX-011 Radial Blur, Motion Blur (new) · ANIM-010 35-animation library · AUDIO-010 audio filter presets (radio, telephone, underwater, robot) ·
+AUDIO-011 SFX library (needs licensed assets) · RENDER-010 performance baseline on owner PC · AI-010 AI help panel scope.
