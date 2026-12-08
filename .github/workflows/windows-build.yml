@@ -21,6 +21,11 @@ jobs:
     defaults:
       run:
         shell: msys2 {0}
+    env:
+      # Compiler cache kept between runs; cuts the C++ build time on rebuilds.
+      CCACHE_DIR: ${{ github.workspace }}\.ccache
+      CCACHE_MAXSIZE: 2G
+      CCACHE_BASEDIR: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
 
@@ -32,6 +37,7 @@ jobs:
             git
             mingw-w64-ucrt-x86_64-cc
             mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ccache
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-python
@@ -60,6 +66,13 @@ jobs:
             gettext-devel
             perl-XML-Parser
 
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-ucrt64-${{ github.sha }}
+          restore-keys: ccache-ucrt64-
+
       - name: Record toolchain versions
         run: |
           mkdir -p artifacts
@@ -71,6 +84,7 @@ jobs:
       - name: Configure
         run: |
           cmake -S app -B build -G Ninja \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$PWD/install" \
             -DWINDOWS_DEPLOY=OFF \
@@ -79,7 +93,10 @@ jobs:
             -DSHOTCUT_VERSION="0.1.$GITHUB_RUN_NUMBER"
 
       - name: Build
-        run: cmake --build build --parallel
+        run: |
+          ccache -z
+          cmake --build build --parallel
+          ccache -s
 
       - name: Upstream unit tests
         run: |
@@ -124,6 +141,7 @@ jobs:
                    PLACEBO PLUS PLUSGPL QT6 RESAMPLE RTAUDIO RUBBERBAND RNNOISE SDL2 SOX VIDSTAB \
                    VORBIS XINE; do off="$off -DMOD_$m=OFF"; done
           cmake -S mlt-src -B mlt-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_INSTALL_PREFIX="$PWD/mlt-opencv" -DCLANG_FORMAT=OFF -DMOD_OPENCV=ON $off
           cmake --build mlt-build --target mltopencv
           mkdir -p opencv-out/lib opencv-out/share

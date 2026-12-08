@@ -348,7 +348,10 @@ file(GLOB_RECURSE QML_SRC "qml/*")
 target_sources(shotcut PRIVATE ${QML_SRC})
 
 target_include_directories(shotcut PRIVATE ${CMAKE_SOURCE_DIR}/CuteLogger/include)
-target_compile_definitions(shotcut PRIVATE SHOTCUT_VERSION="${SHOTCUT_VERSION}")
+# Patti'studio: only the files that read the version get the define, so a new
+# version string does not invalidate the compiler cache for every file.
+set_source_files_properties(main.cpp mltcontroller.cpp mltxmlchecker.cpp
+  PROPERTIES COMPILE_DEFINITIONS SHOTCUT_VERSION="${SHOTCUT_VERSION}")
 
 # Add compile definitions when certain custom cache variables are ON
 if(EXTERNAL_LAUNCHERS)
