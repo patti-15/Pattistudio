@@ -19,6 +19,7 @@
 #include "ui_newprojectfolder.h"
 
 #include "Logger.h"
+#include "actions.h"
 #include "dialogs/customprofiledialog.h"
 #include "dialogs/listselectiondialog.h"
 #include "mainwindow.h"
@@ -46,6 +47,26 @@ NewProjectFolder::NewProjectFolder(QWidget *parent)
     connect(m_profileGroup, SIGNAL(triggered(QAction *)), SLOT(onProfileTriggered(QAction *)));
     ui->label->setToolTip(ui->projectsFolderButton->toolTip());
     ui->label_2->setToolTip(ui->projectNameLineEdit->toolTip());
+
+    // Patti'studio home (owner reference: Premiere Pro Home): New Project form
+    // with a prominent Start button and an Open Project button on the left,
+    // a wider Recent list on the right.
+    ui->newProjectLabel_2->setText(tr("Recent"));
+    ui->gridLayout_2->setColumnStretch(0, 2);
+    ui->gridLayout_2->setColumnStretch(1, 3);
+    ui->startButton->setText(tr("New Project"));
+    ui->startButton->setStyleSheet(
+        "QPushButton { background-color: #c8102e; color: white; font-weight: bold;"
+        " border: none; border-radius: 6px; padding: 6px 18px; }"
+        "QPushButton:hover { background-color: #e01f3d; }"
+        "QPushButton:disabled { background-color: #4a2a30; color: #a0a0a8; }");
+    auto openButton = new QPushButton(tr("Open Project..."), this);
+    openButton->setToolTip(tr("Open a project or media file"));
+    connect(openButton, &QPushButton::clicked, this, []() {
+        if (auto action = Actions["actionOpen"])
+            action->trigger();
+    });
+    ui->horizontalLayout->insertWidget(1, openButton);
 }
 
 NewProjectFolder::~NewProjectFolder()
