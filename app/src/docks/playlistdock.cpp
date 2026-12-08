@@ -39,6 +39,7 @@
 #include "widgets/playlisttable.h"
 
 #include <set>
+#include <QBoxLayout>
 #include <QActionGroup>
 #include <QClipboard>
 #include <QDebug>
@@ -516,7 +517,14 @@ PlaylistDock::PlaylistDock(QWidget *parent)
     connect(m_searchField, &QLineEdit::textChanged, this, [=](const QString &search) {
         m_proxyModel->setFilterFixedString(search);
     });
-    ui->filtersLayout->addWidget(m_searchField, 1);
+    // Patti'studio: the search field gets its own full-width row under the
+    // filter buttons so it stays usable in a narrow Media panel.
+    if (auto column = qobject_cast<QBoxLayout *>(ui->filtersLayout->parent())) {
+        column->insertWidget(column->indexOf(ui->filtersLayout) + 1, m_searchField);
+        m_searchField->setPlaceholderText(tr("Search media"));
+    } else {
+        ui->filtersLayout->addWidget(m_searchField, 1);
+    }
 
     ui->stackedWidget->setCurrentIndex(0);
 
