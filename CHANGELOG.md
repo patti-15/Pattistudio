@@ -17,6 +17,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 - Premiere-style shortcuts and “Magnetic Timeline” switch (UI-005, TIMELINE-001).
 - Default Editing layout: media left, player center, properties/filters/export right, timeline bottom (UI-002).
 - “Patti’studio” export presets: H.264 High Quality, H.264/H.265 NVIDIA NVENC, Fast Draft (RENDER-001); `tests/engine/test_export_presets.py`.
+- Five one-click effect presets (Filters panel, “Patti'studio …”): Camera Shake, RGB Split, Glitch, Glow, Vignette (FX-001); `tests/engine/test_effect_presets.py`.
 
 ### Changed
 - AI API key is stored in Windows Credential Manager instead of the registry; old keys are migrated (AI-001).

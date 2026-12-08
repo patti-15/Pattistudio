@@ -10,6 +10,21 @@ Status keys: **UPSTREAM** = exists in Shotcut source (UI + MLT service) ·
 **NEW** = custom implementation needed · Availability in our Windows build is
 confirmed only after the CI service inventory (`artifacts/mlt-filters.txt`).
 
+## Patti’studio one-click presets (FX-001)
+
+Stock filter sets in `app/filter-sets/` (installed to `share/shotcut/filter-sets`). They appear in the
+Filters panel under their name; applying one adds the upstream filter with tuned values, and the
+upstream UI then offers its controls for fine-tuning. Verified by `tests/engine/test_effect_presets.py`
+(service present + visible change vs. unfiltered render).
+
+| Preset | Service | Values | Linux dev check | Windows CI |
+|---|---|---|---|---|
+| Patti'studio Camera Shake | `frei0r.camerashake` | amp X/Y 0.04 (≈20 px), rotation 0.01, zoom 0.02, speed 0.12 | SKIP (frei0r too old) | pending |
+| Patti'studio RGB Split | `frei0r.rgbsplit0r` | vertical 0.5 (none), horizontal 0.55 (≈12 px at 1080p) | PASS | pending |
+| Patti'studio Glitch | `frei0r.glitch0r` | frequency 0.3, block 0.4, shift 0.3, color 0.3 | PASS | pending |
+| Patti'studio Glow | `frei0r.glow` | blur 0.3 | PASS | pending |
+| Patti'studio Vignette | `vignette` | radius 0.5, feather 1.2, opacity 0.25, cosine | PASS | pending |
+
 ## Priority effects (owner list)
 
 | Effect | Category | Upstream basis (filter dir → MLT service) | Status | Notes |

@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Effect preset checks for Patti'studio (FX-001).
+
+For every stock filter set named "Patti'studio *" in `app/filter-sets/`:
+
+* every MLT service it uses must exist in the bundled MLT (`melt -query filters`);
+* the filters are attached to a 1080p60 test clip and rendered with `melt`;
+* frame 30 of the result must differ visibly from the unfiltered render
+  (mean absolute RGB difference above a small threshold), so a filter that
+  loads but does nothing is reported as a failure.
+
+Usage:
+    python3 tests/engine/test_effect_presets.py [--melt melt] [--ffmpeg ffmpeg]
+        [--workdir DIR] [--allow-missing]
+
+--allow-missing turns "service not installed" into SKIP (for dev machines
+whose frei0r is older than the Windows build). CI does not use it.
+Exit code 0 = no failures.
+"""
+import argparse
+import glob
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SETS = os.path.join(ROOT, "app", "filter-sets")
+SIZE = (1920, 1080)
+THRESHOLD = 1.0  # mean absolute difference per channel, 0..255
+
+
+def load_sets():
+    result = []
+    for path in sorted(glob.glob(os.path.join(SETS, "Patti'studio *"))):
+        producer = ET.parse(path).getroot().find("producer")
+        filters = []
+        for f in producer.findall("filter"):
+            props = {p.get("name"): (p.text or "") for p in f.findall("property")}
+            filters.append(props)
+        result.append((os.path.basename(path), filters))
+    return result
+
+
+def frame_rgb(ffmpeg, path, n=30):
+    return subprocess.run(
+        [ffmpeg, "-loglevel", "error", "-i", path, "-vf", f"select=eq(n\\,{n}),format=rgb24",
+         "-frames:v", "1", "-f", "rawvideo", "-"],
+        check=True, capture_output=True).stdout
+
+
+def render(melt, src, out, filters):
+    cmd = [melt, "-quiet", "-profile", "atsc_1080p_60", src]
+    for props in filters:
+        cmd += ["-attach-cut", props["mlt_service"]]
+        cmd += [f"{k}={v}" for k, v in props.items()
+                if k != "mlt_service" and not k.startswith("shotcut:")]
+    cmd += ["-consumer", "avformat:" + out, "vcodec=libx264", "crf=12", "preset=veryfast",
+            "an=1", "real_time=-2", "terminate_on_pause=1"]
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--melt", default=shutil.which("melt") or "melt")
+    ap.add_argument("--ffmpeg", default="ffmpeg")
+    ap.add_argument("--workdir")
+    ap.add_argument("--allow-missing", action="store_true")
+    a = ap.parse_args()
+
+    d = a.workdir or tempfile.mkdtemp(prefix="pattistudio-fx-")
+    os.makedirs(d, exist_ok=True)
+    src = os.path.join(d, "src.mp4")
+    subprocess.run([a.ffmpeg, "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                    f"testsrc2=s={SIZE[0]}x{SIZE[1]}:r=60:d=1", "-c:v", "libx264",
+                    "-pix_fmt", "yuv420p", src], check=True)
+    base = os.path.join(d, "baseline.mp4")
+    render(a.melt, src, base, [])
+    base_px = frame_rgb(a.ffmpeg, base)
+
+    q = subprocess.run([a.melt, "-query", "filters"], capture_output=True, text=True)
+    available = {line.strip()[2:].strip() for line in (q.stdout + q.stderr).splitlines()
+                 if line.strip().startswith("- ")}
+    failures = []
+
+    def check(cond, msg):
+        print(("PASS " if cond else "FAIL ") + msg, flush=True)
+        if not cond:
+            failures.append(msg)
+
+    sets = load_sets()
+    check(len(sets) >= 5, f"found {len(sets)} Patti'studio effect presets")
+    for name, filters in sets:
+        services = [f["mlt_service"] for f in filters]
+        missing = [s for s in services if s not in available]
+        if missing:
+            if a.allow_missing:
+                print(f"SKIP [{name}] services not installed here: {', '.join(missing)}")
+                continue
+            check(False, f"[{name}] services available: missing {', '.join(missing)}")
+            continue
+        out = os.path.join(d, name.replace("'", "").replace(" ", "_") + ".mp4")
+        try:
+            render(a.melt, src, out, filters)
+        except subprocess.CalledProcessError as e:
+            check(False, f"[{name}] melt render (exit {e.returncode})")
+            continue
+        px = frame_rgb(a.ffmpeg, out)
+        if len(px) != len(base_px):
+            check(False, f"[{name}] frame size {len(px)} bytes vs baseline {len(base_px)}")
+            continue
+        diff = sum(abs(x - y) for x, y in zip(px[::7], base_px[::7])) / len(px[::7])
+        check(diff > THRESHOLD, f"[{name}] visible change vs. unfiltered (mean diff {diff:.2f})")
+
+    print(f"\n{len(failures)} failure(s); workdir: {d}")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
