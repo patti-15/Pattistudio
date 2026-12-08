@@ -18,6 +18,7 @@
 #include "jobqueue.h"
 
 #include "Logger.h"
+#include "jobs/meltjob.h"
 
 #include <QtWidgets>
 #ifdef Q_OS_WIN
@@ -103,6 +104,14 @@ void JobQueue::onProgressUpdated(QStandardItem *standardItem, int percent)
                 if (percent > 2)
                     remaining = time.toString();
                 remaining = QStringLiteral("%1% (%2)").arg(percent).arg(remaining);
+                if (auto melt = qobject_cast<MeltJob *>(job)) {
+                    if (melt->currentFrame() > 0 && melt->measuredFps() > 0) {
+                        remaining += QStringLiteral("  %1 fps").arg(melt->measuredFps(), 0, 'f', 1);
+                        standardItem->setToolTip(tr("Frame %1, %2 frames per second (measured)")
+                                                     .arg(melt->currentFrame())
+                                                     .arg(melt->measuredFps(), 0, 'f', 1));
+                    }
+                }
             } else if (percent < 0) {
                 remaining = QTime(0, 0).addSecs(-percent).toString();
             }
@@ -142,6 +151,13 @@ void JobQueue::onFinished(AbstractJob *job, bool isSuccess, QString time)
             const QTime &time = QTime::fromMSecsSinceStartOfDay(job->time().elapsed());
             item->setText(time.toString());
             item->setToolTip(tr("Elapsed Hours:Minutes:Seconds"));
+            if (auto melt = qobject_cast<MeltJob *>(job)) {
+                if (melt->currentFrame() > 0 && melt->measuredFps() > 0)
+                    item->setToolTip(tr("Elapsed Hours:Minutes:Seconds\n"
+                                        "%1 frames, average %2 frames per second (measured)")
+                                         .arg(melt->currentFrame())
+                                         .arg(melt->measuredFps(), 0, 'f', 1));
+            }
             icon = QIcon(":/icons/oxygen/32x32/status/task-complete.png");
         } else if (job->stopped()) {
             item->setText(tr("stopped"));

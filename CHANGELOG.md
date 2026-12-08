@@ -24,6 +24,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 - “Peak Limiter” audio filter (FFmpeg alimiter) so a limiter exists on Windows (AUDIO-001); `tests/engine/test_audio.py` (volume, fades, normalize, limiter).
 - `tests/engine/test_export_formats.py`: H.264, H.265, AV1, ProRes, VP9 WebM, ProRes 4444 alpha, GIF, MP3, WAV, PNG sequence (RENDER-002).
 - Editing is locked while an export runs, unlocked on finish or stop (RENDER-003).
+- Jobs panel shows measured export speed (fps) and frame count (RENDER-004).
 
 ### Changed
 - AI API key is stored in Windows Credential Manager instead of the registry; old keys are migrated (AI-001).

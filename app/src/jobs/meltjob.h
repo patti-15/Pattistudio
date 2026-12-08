@@ -27,6 +27,13 @@ class MeltJob : public AbstractJob
 {
     Q_OBJECT
 public:
+    // RENDER-004: real counters parsed from melt progress output.
+    int currentFrame() const { return m_currentFrame; }
+    double measuredFps() const
+    {
+        const auto ms = time().elapsed();
+        return ms > 0 ? m_currentFrame * 1000.0 / ms : 0.0;
+    }
     MeltJob(const QString &name,
             const QString &xml,
             int frameRateNum,
@@ -63,7 +70,7 @@ private:
     bool m_isStreaming;
     int m_previousPercent;
     QStringList m_args;
-    int m_currentFrame;
+    int m_currentFrame{0};
     Mlt::Profile m_profile;
     bool m_useMultiConsumer;
     int m_in{-1};

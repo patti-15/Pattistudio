@@ -21,6 +21,7 @@ Keep this list current; it is the checklist for `git subtree pull`.
 | `app/icons/pattistudio/` (new), `app/icons/resources.qrc`, `app/src/mainwindow.cpp` (`changeTheme`, toolbar style) | Minimal Lucide line icon theme `pattistudio` (inherits `dark`); compact icon+label toolbar; Export uses upload icon | UI-004 |
 | `app/src/qml/filters/audio_limiter_av/` (new) | “Peak Limiter” audio filter on FFmpeg `alimiter` (upstream Limiter needs swh LADSPA, absent on Windows) | AUDIO-001 |
 | `app/src/mainwindow.{h,cpp}` (`updateExportLock`) | Timeline, Keyframes, Effects, Properties, Media panels and Undo/Redo disabled while an export (EncodeJob) runs | RENDER-003 |
+| `app/src/jobs/meltjob.h`, `app/src/jobqueue.cpp` | Jobs panel shows measured frames-per-second and frame count for export jobs | RENDER-004 |
 | `app/src/settings.cpp` | Default video mode `atsc_1080p_60` | UI-001 |
 | `app/src/**` (≈15 .cpp, 4 .ui, 1 .qml) | “Shotcut” → “Patti’studio” inside translatable UI strings; About dialog heading + Shotcut credit | UI-003 |
 | `app/src/**` (10 files) | `qApp->applicationName()` → `QGuiApplication::applicationDisplayName()` in user-visible titles | CORE-002 |

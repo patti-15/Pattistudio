@@ -24,7 +24,7 @@ All roles are currently held by one Claude session.
 | RENDER-001 | Export presets: MP4 H.264 1080p60 default + NVENC variant; validate output | L | P0 | CORE-003 | REVIEW | Exported file plays in Windows player; ffprobe matches; NVENC tested on RTX 5060 |
 | RENDER-002 | Validate export formats list (H.265, AV1, MOV, WebM, MOV alpha, GIF, MP3, WAV, PNG seq) | L | P2 | RENDER-001 | REVIEW | One verified file per format, recorded in test results |
 | RENDER-003 | Disable editing during final render | L | P2 | — | REVIEW | Timeline locked while export job runs; unlocks on finish/cancel |
-| RENDER-004 | Truthful render stats (FPS, frames, CPU, GPU if measurable) | L | P3 | — | BACKLOG | Values come from real counters |
+| RENDER-004 | Truthful render stats (FPS, frames, CPU, GPU if measurable) | L | P3 | — | REVIEW (frames + measured fps from melt progress; CPU/GPU not shown: no reliable per-job counter yet) | Values come from real counters |
 | FX-001 | Verify priority effects available on Windows; build initial Patti’studio effect category with 5 presets (Camera Shake, RGB Split, Glitch, Glow, Vignette) | E | P1 | TEST-002 | REVIEW | Each applies in one click, 2–5 controls, renders in engine test |
 | FX-002 | Basic transitions set (dissolve, wipe L/R, zoom, flash) checked | E | P1 | — | REVIEW | Drag between clips; export verified |
 | ANIM-001 | Verify keyframe easing list; 3 entrance + 3 exit animation presets as keyframe writers | E | P2 | — | REVIEW | Applied preset produces editable keyframes |
