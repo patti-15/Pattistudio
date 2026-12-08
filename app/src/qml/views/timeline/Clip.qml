@@ -44,6 +44,9 @@ Rectangle {
     property bool adjustGainEnabled: true
     property int trackIndex
     property int originalTrackIndex: trackIndex
+    // Patti'studio: -1 = drop on a new video track above the top track,
+    // 1 = drop on a new audio track below the bottom track, 0 = normal move.
+    property int newTrackDirection: 0
     property int originalClipIndex: index
     readonly property int readonlyClipIndex: index
     property int originalX: x
@@ -349,10 +352,25 @@ Rectangle {
             // since drag.axis is XAxis and purely vertical moves never activate drag.
             if (mouse.y < 0 && trackIndex > 0) {
                 dragActivated = true;
+                clipRoot.newTrackDirection = 0;
                 parent.draggedToTrack(clipRoot, -1);
             } else if (mouse.y > height && (trackIndex + 1) < root.trackCount) {
                 dragActivated = true;
+                clipRoot.newTrackDirection = 0;
                 parent.draggedToTrack(clipRoot, 1);
+            } else if (mouse.y < -height / 2 && trackIndex === 0 && !isAudio) {
+                // Dragged above the top video track: offer a new track (Premiere-like).
+                if (clipRoot.newTrackDirection !== -1)
+                    application.showStatusMessage(qsTr('Release to put the clip on a new video track'), 3);
+                dragActivated = true;
+                clipRoot.newTrackDirection = -1;
+            } else if (mouse.y > height * 1.5 && (trackIndex + 1) === root.trackCount && isAudio) {
+                if (clipRoot.newTrackDirection !== 1)
+                    application.showStatusMessage(qsTr('Release to put the clip on a new audio track'), 3);
+                dragActivated = true;
+                clipRoot.newTrackDirection = 1;
+            } else if (mouse.y >= 0 && mouse.y <= height) {
+                clipRoot.newTrackDirection = 0;
             }
             // Ignore horizontal movement below the drag threshold. Otherwise magnet
             // snap can nudge clip.x during a click-to-select, and at default zoom a
@@ -379,7 +397,7 @@ Rectangle {
                 // Require a real drag so click-to-select cannot commit a frame nudge.
                 var startFrame = Math.round(startX / multitrack.scaleFactor);
                 var frame = Math.round(parent.x / multitrack.scaleFactor);
-                if (trackIndex !== originalTrackIndex || (dragActivated && (Math.abs(delta) >= 1 || frame !== startFrame))) {
+                if (trackIndex !== originalTrackIndex || clipRoot.newTrackDirection !== 0 || (dragActivated && (Math.abs(delta) >= 1 || frame !== startFrame))) {
                     parent.moved(clipRoot);
                     originalX = parent.x;
                     originalTrackIndex = trackIndex;

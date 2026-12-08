@@ -180,6 +180,17 @@ Rectangle {
                     // Remove the visual-only placeholder to resync DelegateModel before model mutation
                     trackModel.items.remove(clip.originalClipIndex);
                 }
+                if (clip.newTrackDirection !== 0) {
+                    // Patti'studio: dropped above the top / below the bottom track.
+                    const above = clip.newTrackDirection < 0;
+                    clip.newTrackDirection = 0;
+                    if (!timeline.moveClipToNewTrack(fromTrack, clipIndex, frame, above)) {
+                        clip.x = clip.originalX;
+                        clip.trackIndex = clip.originalTrackIndex;
+                        multitrack.reload(true);
+                    }
+                    return;
+                }
                 if (!timeline.moveClip(fromTrack, toTrack, clipIndex, frame, settings.timelineRipple)) {
                     clip.x = clip.originalX;
                     clip.trackIndex = clip.originalTrackIndex;

@@ -160,6 +160,7 @@ public slots:
     void setTrackLock(int trackIndex, bool lock);
     bool setTrackGain(int trackIndex, double gain);
     bool moveClip(int fromTrack, int toTrack, int clipIndex, int position, bool ripple);
+    bool moveClipToNewTrack(int fromTrack, int clipIndex, int position, bool above);
     void onClipMoved(int fromTrack, int toTrack, int clipIndex, int position, bool ripple);
     bool trimClipIn(
         int trackIndex, int clipIndex, int oldClipIndex, int delta, bool ripple, bool roll);
@@ -248,6 +249,7 @@ private:
     int m_position{-1};
     std::unique_ptr<Timeline::UpdateCommand> m_updateCommand;
     bool m_ignoreNextPositionChange{false};
+    bool m_moveClipSynchronously{false}; // Patti'studio: moveClipToNewTrack
     struct Selection
     {
         QList<QPoint> selectedClips; // x is the clip index, y is the track index

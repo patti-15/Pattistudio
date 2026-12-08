@@ -4070,6 +4070,40 @@ void TimelineDock::setTrackLock(int trackIndex, bool lock)
     If \a ripple is \c true, downstream clips shift to fill the gap. Returns \c true on success.
 */
 
+/*!
+    \qmlmethod bool TimelineDock::moveClipToNewTrack(int fromTrack, int clipIndex, int position, bool above)
+    \brief Patti'studio: moves a clip onto a new video track added above the top
+    track (\a above) or a new audio track added below the bottom track, as one
+    undo step. Returns false and undoes the new track if the move fails.
+*/
+
+bool TimelineDock::moveClipToNewTrack(int fromTrack, int clipIndex, int position, bool above)
+{
+    if (fromTrack < 0 || fromTrack >= m_model.trackList().size() || clipIndex < 0)
+        return false;
+    MAIN.undoStack()->beginMacro(above ? tr("Move clip to new video track")
+                                       : tr("Move clip to new audio track"));
+    int toTrack;
+    if (above) {
+        addVideoTrack(); // inserted at the top, so the source track index moves down by one
+        toTrack = 0;
+        fromTrack += 1;
+    } else {
+        toTrack = addAudioTrack();
+    }
+    // The move command is built from the selection: select only this clip at
+    // its index after the new track was added, and build it right away so it
+    // lands inside the macro.
+    setSelection({QPoint(clipIndex, fromTrack)});
+    m_moveClipSynchronously = true;
+    const bool ok = moveClip(fromTrack, toTrack, clipIndex, position, false);
+    m_moveClipSynchronously = false;
+    MAIN.undoStack()->endMacro();
+    if (!ok)
+        MAIN.undoStack()->undo();
+    return ok;
+}
+
 bool TimelineDock::moveClip(int fromTrack, int toTrack, int clipIndex, int position, bool ripple)
 {
     if (toTrack >= 0 && clipIndex >= 0) {
@@ -4128,7 +4162,10 @@ bool TimelineDock::moveClip(int fromTrack, int toTrack, int clipIndex, int posit
 
         // Workaround bug #326 moving clips between tracks stops allowing drag-n-drop
         // into Timeline, which appeared with Qt 5.6 upgrade.
-        emit clipMoved(fromTrack, toTrack, clipIndex, position, ripple);
+        if (m_moveClipSynchronously)
+            onClipMoved(fromTrack, toTrack, clipIndex, position, ripple);
+        else
+            emit clipMoved(fromTrack, toTrack, clipIndex, position, ripple);
         if (m_updateCommand)
             m_updateCommand->setPosition(toTrack, clipIndex, position);
     }

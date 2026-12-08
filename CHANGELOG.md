@@ -39,6 +39,8 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 - Premiere-like default layout: Media/Stickers top left, Effect Controls/Properties bottom left, Program monitor top right, Timeline under the monitor, audio meter at the right (layout version 3) (UI-002).
 - Speed field shows 1 / 1.5 / 2 instead of 1.000000 and accepts 1,5 or 1.5 (UI-002).
 - Clip menu: Unlink Audio (was Detach Audio) near the top; rarely used commands under More (UI-002).
+- Dragging a video clip above the top video track (or an audio clip below the bottom audio track) and releasing puts it on a new track, as one undo step (UI-002).
+- Home screen: red New Project button, Open Project button, wider Recent list (UI-001).
 - Media panel type filters (video, audio, image, other) are compact icon buttons (UI-002).
 - Windows CI uses a compiler cache (ccache); the version string is only defined on the 3 files that read it so rebuilds can reuse the cache.
 
