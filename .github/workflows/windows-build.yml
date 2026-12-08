@@ -214,6 +214,13 @@ jobs:
             --workdir "$PWD/transition-test" 2>&1 | tee artifacts/transitions.txt
           test "${PIPESTATUS[0]}" -eq 0
 
+      - name: Basic 3D filter test (bundled melt)
+        run: |
+          python3 tests/engine/test_basic3d.py \
+            --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg \
+            --workdir "$PWD/basic3d-test" 2>&1 | tee artifacts/basic3d.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
       - name: Export format test (bundled melt)
         run: |
           python3 tests/engine/test_export_formats.py \

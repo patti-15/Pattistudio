@@ -28,6 +28,7 @@ All roles are currently held by one Claude session.
 | RENDER-004 | Truthful render stats (FPS, frames, CPU, GPU if measurable) | L | P3 | — | REVIEW (frames + measured fps from melt progress; CPU/GPU not shown: no reliable per-job counter yet) | Values come from real counters |
 | FX-001 | Verify priority effects available on Windows; build initial Patti’studio effect category with 5 presets (Camera Shake, RGB Split, Glitch, Glow, Vignette) | E | P1 | TEST-002 | REVIEW | Each applies in one click, 2–5 controls, renders in engine test |
 | FX-002 | Basic transitions set (dissolve, wipe L/R, zoom, flash) checked | E | P1 | — | REVIEW | Drag between clips; export verified |
+| FX-003 | Basic 3D filter (swivel, tilt, distance) — owner request 2026-12-09 | U+E | P1 | FX-001 | REVIEW | Filter in the Effects list; 0/0/0 keeps the picture; turned picture leaves transparent corners (`test_basic3d.py`) |
 | ANIM-001 | Verify keyframe easing list; 3 entrance + 3 exit animation presets as keyframe writers | E | P2 | — | REVIEW | Applied preset produces editable keyframes |
 | AUDIO-001 | Volume, fades, normalize, limiter verified on Windows | E | P1 | CORE-004 | REVIEW (volume, fades, normalize, Peak Limiter verified on Windows CI) | Render test with measured loudness change |
 | AI-001 | Store AI API key in Windows Credential Manager instead of QSettings | L | P2 | — | REVIEW | Key not present in registry/INI; unit test for storage wrapper |

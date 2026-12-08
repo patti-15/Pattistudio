@@ -35,6 +35,10 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 - Effects panel has a Keyframes button that opens the hidden Keyframes panel (verified on Windows CI, SCREENSHOT1C) (UI-002).
 - Choosing a Patti'studio NVENC export preset checks the NVIDIA encoder once and shows a status message pointing to the CPU preset if it does not work on this PC (RENDER-001).
 - Export panel opens with only the Patti'studio and Custom presets expanded; the long Stock list is collapsed until opened or searched (UI-002).
+- Basic 3D video filter (Swivel, Tilt, Distance to Image), Premiere-style, built on frei0r Corner Pin; `tests/engine/test_basic3d.py` (FX-003).
+- Premiere-like default layout: Media/Stickers top left, Effect Controls/Properties bottom left, Program monitor top right, Timeline under the monitor, audio meter at the right (layout version 3) (UI-002).
+- Speed field shows 1 / 1.5 / 2 instead of 1.000000 and accepts 1,5 or 1.5 (UI-002).
+- Clip menu: Unlink Audio (was Detach Audio) near the top; rarely used commands under More (UI-002).
 - Media panel type filters (video, audio, image, other) are compact icon buttons (UI-002).
 - Windows CI uses a compiler cache (ccache); the version string is only defined on the 3 files that read it so rebuilds can reuse the cache.
 
