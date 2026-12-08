@@ -19,11 +19,13 @@ upstream UI then offers its controls for fine-tuning. Verified by `tests/engine/
 
 | Preset | Service | Values | Linux dev check | Windows CI |
 |---|---|---|---|---|
-| Patti'studio Camera Shake | `frei0r.camerashake` | amp X/Y 0.04 (≈20 px), rotation 0.01, zoom 0.02, speed 0.12 | SKIP (frei0r too old) | pending |
-| Patti'studio RGB Split | `frei0r.rgbsplit0r` | vertical 0.5 (none), horizontal 0.55 (≈12 px at 1080p) | PASS | pending |
-| Patti'studio Glitch | `frei0r.glitch0r` | frequency 0.3, block 0.4, shift 0.3, color 0.3 | PASS | pending |
-| Patti'studio Glow | `frei0r.glow` | blur 0.3 | PASS | pending |
-| Patti'studio Vignette | `vignette` | radius 0.5, feather 1.2, opacity 0.25, cosine | PASS | pending |
+| Patti'studio Camera Shake | `frei0r.camerashake` | amp X/Y 0.04 (≈20 px), rotation 0.01, zoom 0.02, speed 0.12 | SKIP (frei0r too old) | PASS |
+| Patti'studio RGB Split | `frei0r.rgbsplit0r` | vertical 0.5 (none), horizontal 0.55 (≈12 px at 1080p) | PASS | PASS |
+| Patti'studio Glitch | `frei0r.glitch0r` | frequency 0.3, block 0.4, shift 0.3, color 0.3 | PASS | PASS |
+| Patti'studio Glow | `frei0r.glow` | blur 0.3 | PASS | PASS |
+| Patti'studio Vignette | `vignette` | radius 0.5, feather 1.2, opacity 0.25, cosine | PASS | PASS |
+| Patti'studio Zoom Punch In | `affine` | 120% → 100% over 0.4 s (smooth) at clip start | PASS (settles by frame 50) | pending |
+| Patti'studio Flash In | `brightness` | level 2 → 1 over 0.25 s at clip start | PASS (settles by frame 50) | pending |
 
 ## Transitions (FX-002)
 
@@ -33,12 +35,12 @@ and 24 stock wipes (`widgets/lumamixtransition.*`, MLT `luma` + `mix`). Checked 
 
 | Transition | Panel name | MLT | Linux dev check | Windows CI |
 |---|---|---|---|---|
-| Dissolve | Dissolve | `luma` (no resource) | PASS (blend 121,0,122) | pending |
-| Wipe left/right | Bar Horizontal | `luma` `%luma01.pgm` | PASS | pending |
-| Wipe top/bottom | Bar Vertical | `luma` `%luma02.pgm` | PASS | pending |
-| Iris | Iris Circle | `luma` `%luma19.pgm` | PASS | pending |
-| Zoom | — | not in upstream panel | **GAP** (NEW, needs affine-based transition) | — |
-| Flash (dip to white) | — | not in upstream panel | **GAP** (NEW, white color clip + two dissolves works manually) | — |
+| Dissolve | Dissolve | `luma` (no resource) | PASS (blend 121,0,122) | PASS |
+| Wipe left/right | Bar Horizontal | `luma` `%luma01.pgm` | PASS | PASS |
+| Wipe top/bottom | Bar Vertical | `luma` `%luma02.pgm` | PASS | PASS |
+| Iris | Iris Circle | `luma` `%luma19.pgm` | PASS | PASS |
+| Zoom | — | not in upstream transition panel; use the **Patti'studio Zoom Punch In** effect on the incoming clip | covered by effect preset | — |
+| Flash | — | not in upstream transition panel; use the **Patti'studio Flash In** effect on the incoming clip | covered by effect preset | — |
 
 ## Priority effects (owner list)
 

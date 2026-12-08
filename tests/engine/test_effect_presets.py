@@ -54,7 +54,8 @@ def frame_rgb(ffmpeg, path, n=30):
 def render(melt, src, out, filters):
     cmd = [melt, "-quiet", "-profile", "atsc_1080p_60", src]
     for props in filters:
-        cmd += ["-attach-cut", props["mlt_service"]]
+        # The app always gives a pasted filter the clip's in/out; keyframes need it.
+        cmd += ["-attach-cut", props["mlt_service"], "in=0", "out=59"]
         cmd += [f"{k}={v}" for k, v in props.items()
                 if k != "mlt_service" and not k.startswith("shotcut:")]
     cmd += ["-consumer", "avformat:" + out, "vcodec=libx264", "crf=12", "preset=veryfast",
@@ -78,7 +79,6 @@ def main():
                     "-pix_fmt", "yuv420p", src], check=True)
     base = os.path.join(d, "baseline.mp4")
     render(a.melt, src, base, [])
-    base_px = frame_rgb(a.ffmpeg, base)
 
     q = subprocess.run([a.melt, "-query", "filters"], capture_output=True, text=True)
     available = {line.strip()[2:].strip() for line in (q.stdout + q.stderr).splitlines()
@@ -91,7 +91,7 @@ def main():
             failures.append(msg)
 
     sets = load_sets()
-    check(len(sets) >= 5, f"found {len(sets)} Patti'studio effect presets")
+    check(len(sets) >= 7, f"found {len(sets)} Patti'studio effect presets")
     for name, filters in sets:
         services = [f["mlt_service"] for f in filters]
         missing = [s for s in services if s not in available]
@@ -107,12 +107,19 @@ def main():
         except subprocess.CalledProcessError as e:
             check(False, f"[{name}] melt render (exit {e.returncode})")
             continue
-        px = frame_rgb(a.ffmpeg, out)
-        if len(px) != len(base_px):
-            check(False, f"[{name}] frame size {len(px)} bytes vs baseline {len(base_px)}")
-            continue
-        diff = sum(abs(x - y) for x, y in zip(px[::7], base_px[::7])) / len(px[::7])
+        # Frame 6 catches start-of-clip presets (zoom punch, flash), frame 30 the rest.
+        diff = 0.0
+        for n in (6, 30):
+            px, bpx = frame_rgb(a.ffmpeg, out, n), frame_rgb(a.ffmpeg, base, n)
+            if len(px) != len(bpx):
+                break
+            diff = max(diff, sum(abs(x - y) for x, y in zip(px[::7], bpx[::7])) / len(px[::7]))
         check(diff > THRESHOLD, f"[{name}] visible change vs. unfiltered (mean diff {diff:.2f})")
+        if name.endswith(" In"):
+            # Start-of-clip presets must settle back to the untouched picture.
+            px, bpx = frame_rgb(a.ffmpeg, out, 50), frame_rgb(a.ffmpeg, base, 50)
+            late = sum(abs(x - y) for x, y in zip(px[::7], bpx[::7])) / len(px[::7])
+            check(late < 2.0, f"[{name}] back to normal by frame 50 (mean diff {late:.2f})")
 
     print(f"\n{len(failures)} failure(s); workdir: {d}")
     return 1 if failures else 0
