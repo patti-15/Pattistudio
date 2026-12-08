@@ -49,6 +49,13 @@ jobs:
             mingw-w64-ucrt-x86_64-ffmpeg
             mingw-w64-ucrt-x86_64-fftw
             mingw-w64-ucrt-x86_64-frei0r-plugins
+            mingw-w64-ucrt-x86_64-libebur128
+            mingw-w64-ucrt-x86_64-libsamplerate
+            mingw-w64-ucrt-x86_64-rtaudio
+            mingw-w64-ucrt-x86_64-rubberband
+            mingw-w64-ucrt-x86_64-sox
+            mingw-w64-ucrt-x86_64-rnnoise
+            mingw-w64-ucrt-x86_64-sdl2
 
       - name: Record toolchain versions
         run: |
@@ -72,7 +79,15 @@ jobs:
         run: cmake --build build --parallel
 
       - name: Upstream unit tests
-        run: ctest --test-dir build --output-on-failure
+        run: |
+          # On Windows MLT ignores MLT_REPOSITORY and loads modules from
+          # <exe dir>\..\lib\mlt (MSYS2 build uses NODEPLOY). Test executables live in
+          # build/tests, so mirror the MLT modules and data into build/.
+          mkdir -p build/lib build/share
+          cp -r "$MINGW_PREFIX/lib/mlt" build/lib/
+          cp -r "$MINGW_PREFIX/share/mlt" build/share/
+          export PATH="$PWD/build/CuteLogger:$PATH"
+          ctest --test-dir build --output-on-failure
         env:
           QT_QPA_PLATFORM: offscreen
 
