@@ -68,7 +68,9 @@ StatusLabelWidget::StatusLabelWidget(QWidget *parent)
 
     const auto highlight = QPalette().color(QPalette::Highlight).name();
     const auto text = QPalette().color(QPalette::HighlightedText).name();
-    const QString style = QString("QWidget {"
+    // Patti'studio: style only the message pill; styling the container too
+    // left an empty red dot next to the player tabs when there is no message.
+    const QString style = QString("QPushButton {"
                                   " background-color: %1;"
                                   " color: %2;"
                                   " border-radius: 12px;"
