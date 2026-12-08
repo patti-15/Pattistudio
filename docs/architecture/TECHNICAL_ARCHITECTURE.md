@@ -43,6 +43,10 @@ See `EFFECT_SYSTEM.md`.
 - Export: `avformat` consumer; codecs from FFmpeg; hardware encoders (NVENC/QSV/AMF) through presets.
 - GPU effects: MLT `movit` (OpenGL) and `placebo` modules exist upstream; availability in the Windows
   build is **unverified** — CPU path is the baseline. GPU claims require measurement (PERFORMANCE_BASELINE.md).
+- 2026-12-08 decision (CORE-004): the Alpha ships **without movit**. MSYS2's MLT package is built with
+  `MOD_MOVIT=OFF` and MSYS2 has no movit package, so it would need a from-source build of movit and the
+  MLT module; upstream labels GPU processing experimental. Selecting GPU mode without movit falls back to
+  CPU (`MainWindow::onGpuNotSupported`). GPU encoding (NVENC) is separate and stays available.
 - Preview scaling and proxies reduce preview cost without affecting export.
 
 ## Serialization
