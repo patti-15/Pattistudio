@@ -108,8 +108,11 @@ def main():
             check(False, f"[{name}] melt render (exit {e.returncode})")
             continue
         # Frame 6 catches start-of-clip presets (zoom punch, flash), frame 30 the rest.
+        # Glitch is random by design (glitch0r fires on some frames only), so it
+        # is sampled across the whole clip and must change at least one frame.
+        frames = range(3, 60, 3) if "glitch" in name.lower() else (6, 30)
         diff = 0.0
-        for n in (6, 30):
+        for n in frames:
             px, bpx = frame_rgb(a.ffmpeg, out, n), frame_rgb(a.ffmpeg, base, n)
             if len(px) != len(bpx):
                 break
