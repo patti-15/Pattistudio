@@ -179,6 +179,11 @@ void FilterController::loadFilterMetadata()
                          || mltProducers->get_data("glaxnimate"))
                         && (version.isEmpty() || meta->isMltVersion(version))) {
                         LOG_DEBUG() << "added filter" << meta->name();
+                        // Patti'studio: Premiere essentials start in Favorites.
+                        static const QStringList kDefaultFavorites{"cropRectangle", "basic3d"};
+                        if (kDefaultFavorites.contains(meta->objectName())
+                            || meta->mlt_service() == QLatin1String("crop"))
+                            meta->setDefaultFavorite(true);
                         meta->loadSettings();
                         meta->setPath(subdir);
                         meta->setParent(0);
