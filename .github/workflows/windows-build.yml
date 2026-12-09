@@ -569,6 +569,14 @@ jobs:
           [W.U]::keybd_event(0x44, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT32"
+          # Stickers panel (left tab next to Media): look at the item grid.
+          [W.U]::SetCursorPos(161, 104) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT33A"
+          [W.U]::SetCursorPos(104, 104) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
           # Playback resolution (Program monitor): open the menu, pick 1/4 (Down x3, Enter).
           [W.U]::SetCursorPos(561, 347) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
