@@ -641,6 +641,7 @@ void PlaylistDock::setupActions()
 
     action = new QAction(tr("Import Media..."), this);
     action->setToolTip(tr("Import media files into the project"));
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_I)); // Patti'studio: Premiere Import
     icon = QIcon::fromTheme("list-add-files",
                             QIcon(":/icons/oxygen/32x32/actions/list-add-files.png"));
     action->setIcon(icon);
@@ -756,7 +757,7 @@ void PlaylistDock::setupActions()
     Actions.add("playlistRemoveAllAction", action);
 
     action = new QAction(tr("Select All"), this);
-    action->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_A));
+    // Patti'studio: Ctrl+Shift+A is Deselect All in the timeline (Premiere); no default key.
     connect(action, &QAction::triggered, this, &PlaylistDock::onSelectAllActionTriggered);
     action->setEnabled(m_proxyModel->rowCount() > 0);
     Actions.add("playlistSelectAllAction", action);

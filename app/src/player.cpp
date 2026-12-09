@@ -535,7 +535,7 @@ void Player::setupActions()
     Actions.add("playerPlayPauseAction", action);
 
     action = new QAction(tr("Loop"), this);
-    action->setShortcut(QKeySequence(Qt::Key_Backslash));
+    // Patti'studio: Backslash is Zoom to Sequence in the timeline (Premiere); no default key.
     action->setIcon(
         QIcon::fromTheme("media-playback-loop",
                          QIcon(":/icons/oxygen/32x32/actions/media-playback-loop.png")));
@@ -603,7 +603,7 @@ void Player::setupActions()
     Actions.add("playerLoopRangeAroundAction", action);
 
     action = new QAction(tr("Skip Next"), this);
-    action->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Right));
+    action->setShortcut(QKeySequence(Qt::Key_Down)); // Patti'studio: Premiere next/previous edit
     icon = QIcon::fromTheme("media-skip-forward",
                             QIcon(":/icons/oxygen/32x32/actions/media-skip-forward.png"));
     action->setIcon(icon);
@@ -626,7 +626,7 @@ void Player::setupActions()
     Actions.add("playerSkipNextAction", action);
 
     action = new QAction(tr("Skip Previous"), this);
-    action->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Left));
+    action->setShortcut(QKeySequence(Qt::Key_Up)); // Patti'studio: Premiere next/previous edit
     icon = QIcon::fromTheme("media-skip-backward",
                             QIcon(":/icons/oxygen/32x32/actions/media-skip-backward.png"));
     action->setIcon(icon);

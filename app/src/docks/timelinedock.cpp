@@ -591,7 +591,7 @@ void TimelineDock::setupActions()
     Actions.add("timelineAddAudioTrackAction", action);
 
     action = new QAction(tr("Add Video Track"), this);
-    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_I));
+    // Patti'studio: Ctrl+I is Import (Premiere); no default key.
     connect(action, &QAction::triggered, this, [&]() {
         show();
         raise();
@@ -669,7 +669,7 @@ void TimelineDock::setupActions()
     Actions.add("timelineToggleOtherTracksHiddenAction", action);
 
     action = new QAction(tr("Lock/Unlock Selected Track"), this);
-    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
+    // Patti'studio: Ctrl+L is Link/Unlink (Premiere); no default key.
     connect(action, &QAction::triggered, this, [&]() {
         if (!isMultitrackValid())
             return;
@@ -682,9 +682,9 @@ void TimelineDock::setupActions()
     action = new QAction(tr("Mute/Unmute Selected Track"), this);
 #ifdef Q_OS_MAC
     // macOS uses Cmd+M to minimize an app.
-    action->setShortcut(QKeySequence(Qt::META | Qt::Key_M));
+    // Patti'studio: Ctrl+M is Export Media (Premiere); no default key.
 #else
-    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_M));
+    // Patti'studio: Ctrl+M is Export Media (Premiere); no default key.
 #endif
     connect(action, &QAction::triggered, this, [&]() {
         if (!isMultitrackValid())
@@ -773,7 +773,8 @@ void TimelineDock::setupActions()
     Actions.add("timelineSelectAllOnTrackAction", action);
 
     action = new QAction(tr("Select None"), this);
-    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_D));
+    // Patti'studio: Premiere default keys.
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_A));
     connect(action, &QAction::triggered, this, [&]() {
         if (!isMultitrackValid())
             return;
@@ -785,7 +786,8 @@ void TimelineDock::setupActions()
     Actions.add("timelineSelectNoneAction", action);
 
     action = new QAction(tr("Select Next Clip"), this);
-    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Right));
+    // Patti'studio: Premiere default keys.
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Down));
     connect(action, &QAction::triggered, this, [&]() {
         if (!isMultitrackValid() || !isVisible())
             return;
@@ -800,7 +802,8 @@ void TimelineDock::setupActions()
     Actions.add("timelineSelectNextClipAction", action);
 
     action = new QAction(tr("Select Previous Clip"), this);
-    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Left));
+    // Patti'studio: Premiere default keys.
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Up));
     connect(action, &QAction::triggered, this, [&]() {
         if (!isMultitrackValid() || !isVisible())
             return;
@@ -815,7 +818,7 @@ void TimelineDock::setupActions()
     Actions.add("timelineSelectPrevClipAction", action);
 
     action = new QAction(tr("Select Clip Above"), this);
-    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Up));
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_Up));
     connect(action, &QAction::triggered, this, [&]() {
         if (!isMultitrackValid() || !isVisible())
             return;
@@ -838,7 +841,7 @@ void TimelineDock::setupActions()
     Actions.add("timelineSelectClipAboveAction", action);
 
     action = new QAction(tr("Select Clip Below"), this);
-    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Down));
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_Down));
     connect(action, &QAction::triggered, this, [&]() {
         if (!isMultitrackValid() || !isVisible())
             return;
@@ -861,7 +864,7 @@ void TimelineDock::setupActions()
     Actions.add("timelineSelectClipBelowAction", action);
 
     action = new QAction(tr("Set Current Track Above"), this);
-    action->setShortcut(QKeySequence(Qt::Key_Up));
+    // Patti'studio: Up / Down go to the previous / next edit (Premiere); no default key.
     action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     connect(action, &QAction::triggered, this, [&]() {
         if (!isMultitrackValid() || !isVisible())
@@ -872,7 +875,7 @@ void TimelineDock::setupActions()
     Actions.add("timelineCurrentTrackAboveAction", action);
 
     action = new QAction(tr("Set Current Track Below"), this);
-    action->setShortcut(QKeySequence(Qt::Key_Down));
+    // Patti'studio: Up / Down go to the previous / next edit (Premiere); no default key.
     action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     connect(action, &QAction::triggered, this, [&]() {
         if (!isMultitrackValid() || !isVisible())
@@ -884,6 +887,7 @@ void TimelineDock::setupActions()
 
     action = new QAction(tr("Select Clip Under Playhead"), this);
     QList<QKeySequence> clipUnderPlayheadShortcuts;
+    clipUnderPlayheadShortcuts << QKeySequence(Qt::Key_D); // Patti'studio: Premiere
     clipUnderPlayheadShortcuts << QKeySequence(Qt::CTRL | Qt::Key_Space);
 #ifdef Q_OS_MAC
     // Spotlight defaults to Cmd+Space, so also accept Ctrl+Space.
@@ -963,7 +967,8 @@ void TimelineDock::setupActions()
     Actions.add("timelinePasteAction", action);
 
     action = new QAction(tr("Nudge Forward"), this);
-    action->setShortcut(QKeySequence(Qt::Key_Period));
+    // Patti'studio: Premiere default keys.
+    action->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Right));
     action->setEnabled(false);
     action->setWhatsThis("https://forum.shotcut.org/t/nudge-tool/43158/1");
     connect(action, &QAction::triggered, this, [&]() {
@@ -1001,7 +1006,8 @@ void TimelineDock::setupActions()
     Actions.add("timelineNudgeForwardAction", action);
 
     action = new QAction(tr("Nudge Backward"), this);
-    action->setShortcut(QKeySequence(Qt::Key_Comma));
+    // Patti'studio: Premiere default keys.
+    action->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Left));
     action->setEnabled(false);
     action->setWhatsThis("https://forum.shotcut.org/t/nudge-tool/43158/1");
     connect(action, &QAction::triggered, this, [&]() {
@@ -1046,7 +1052,7 @@ void TimelineDock::setupActions()
 
     action = new QAction(tr("Ripple Delete"), this);
     QList<QKeySequence> deleteShortcuts;
-    deleteShortcuts << QKeySequence(Qt::Key_X);
+    deleteShortcuts << QKeySequence(Qt::Key_Apostrophe); // Patti'studio: Extract (Premiere)
     deleteShortcuts << QKeySequence(Qt::SHIFT | Qt::Key_Backspace);
     deleteShortcuts << QKeySequence(Qt::SHIFT | Qt::Key_Delete);
     action->setShortcuts(deleteShortcuts);
@@ -1062,8 +1068,9 @@ void TimelineDock::setupActions()
     Actions.add("timelineDeleteAction", action);
 
     action = new QAction(tr("Lift"), this);
-    // Patti'studio: Z is the Zoom Tool (Premiere). Lift keeps Delete and
-    // Backspace in the timeline, as Premiere's Clear does.
+    // Patti'studio: ";" is Lift in Premiere. Delete / Backspace (Clear) also
+    // lift in the timeline; Z is the Zoom Tool.
+    action->setShortcut(QKeySequence(Qt::Key_Semicolon));
     icon = QIcon::fromTheme("lift", QIcon(":/icons/oxygen/32x32/actions/lift.png"));
     action->setIcon(icon);
     connect(action, &QAction::triggered, this, [&]() {
@@ -1084,7 +1091,8 @@ void TimelineDock::setupActions()
     connect(action, &QAction::triggered, Actions["timelineLiftAction"], &QAction::trigger);
 
     action = new QAction(tr("Overwrite"), this);
-    // Patti'studio: B is the Ripple Edit Tool (Premiere); Overwrite keeps the menu.
+    // Patti'studio: Premiere default key ("." = Overwrite; B is the Ripple Edit Tool).
+    action->setShortcut(QKeySequence(Qt::Key_Period));
     icon = QIcon::fromTheme("overwrite", QIcon(":/icons/oxygen/32x32/actions/overwrite.png"));
     action->setIcon(icon);
     connect(action, &QAction::triggered, this, [&]() {
@@ -1098,7 +1106,7 @@ void TimelineDock::setupActions()
 
     action = new QAction(tr("Split At Playhead"), this);
     // Patti'studio: Premiere-style Ctrl+K first, upstream S kept (docs/design/KEYBINDINGS.md).
-    action->setShortcuts({QKeySequence(Qt::CTRL | Qt::Key_K), QKeySequence(Qt::Key_S)});
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_K)); // S is Snap (Premiere)
     icon = QIcon::fromTheme("slice", QIcon(":/icons/oxygen/32x32/actions/slice.png"));
     action->setIcon(icon);
     connect(action, &QAction::triggered, this, [&]() {
@@ -1164,7 +1172,7 @@ void TimelineDock::setupActions()
     action = new QAction(tr("Split All Tracks At Playhead"), this);
     // Patti'studio: Premiere-style Ctrl+Shift+K, upstream Shift+S kept.
     action->setShortcuts(
-        {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_K), QKeySequence(Qt::SHIFT | Qt::Key_S)});
+        {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_K)});
     connect(action, &QAction::triggered, this, [&]() {
         if (!isMultitrackValid())
             return;
@@ -1231,7 +1239,8 @@ void TimelineDock::setupActions()
     Actions.add("timelineMarkerAction", action);
 
     action = new QAction(tr("Previous Marker"), this);
-    action->setShortcut(QKeySequence(Qt::Key_Less));
+    // Patti'studio: Premiere default keys.
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M));
     action->setWhatsThis("https://forum.shotcut.org/t/timeline-markers/30535/1");
     icon = QIcon::fromTheme("format-indent-less",
                             QIcon(":/icons/oxygen/32x32/actions/format-indent-less.png"));
@@ -1246,7 +1255,8 @@ void TimelineDock::setupActions()
     Actions.add("timelinePrevMarkerAction", action);
 
     action = new QAction(tr("Next Marker"), this);
-    action->setShortcut(QKeySequence(Qt::Key_Greater));
+    // Patti'studio: Premiere default keys.
+    action->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_M));
     action->setWhatsThis("https://forum.shotcut.org/t/timeline-markers/30535/1");
     icon = QIcon::fromTheme("format-indent-more",
                             QIcon(":/icons/oxygen/32x32/actions/format-indent-more.png"));
@@ -1261,7 +1271,8 @@ void TimelineDock::setupActions()
     Actions.add("timelineNextMarkerAction", action);
 
     action = new QAction(tr("Delete Marker"), this);
-    action->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M));
+    // Patti'studio: Premiere default keys.
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_M));
     connect(action, &QAction::triggered, this, [&]() {
         if (!isMultitrackValid())
             return;
@@ -1272,7 +1283,7 @@ void TimelineDock::setupActions()
     Actions.add("timelineDeleteMarkerAction", action);
 
     action = new QAction(tr("Cycle Marker Color"), this);
-    action->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_M));
+    // Patti'studio: Ctrl+Alt+M is Clear Marker (Premiere); no default key.
     connect(action, &QAction::triggered, this, [&]() {
         int markerIndex = m_markersModel.markerIndexForPosition(m_position);
         if (markerIndex >= 0) {
@@ -1344,7 +1355,8 @@ void TimelineDock::setupActions()
     Actions.add("timelineAllowTransitionsAction", action);
 
     action = new QAction(tr("Snap"), this);
-    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_P));
+    // Patti'studio: Premiere default keys.
+    action->setShortcut(QKeySequence(Qt::Key_S));
     icon = QIcon::fromTheme("snap", QIcon(":/icons/oxygen/32x32/actions/snap.png"));
     action->setIcon(icon);
     action->setCheckable(true);
@@ -1490,7 +1502,8 @@ void TimelineDock::setupActions()
     action->setToolTip(tr("Magnetic Timeline (on): moving, trimming and deleting clips shifts the "
                           "following clips and closes gaps.\nFree Timeline (off): clips stay where "
                           "you put them."));
-    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
+    // Patti'studio: Ctrl+R is Speed/Duration (Premiere).
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_R));
     icon = QIcon::fromTheme("target", QIcon(":/icons/oxygen/32x32/actions/target.png"));
     action->setIcon(icon);
     action->setCheckable(true);
@@ -1535,7 +1548,7 @@ void TimelineDock::setupActions()
     Actions.add("timelineRippleMarkersAction", action);
 
     action = new QAction(tr("Toggle Ripple And All Tracks"), this);
-    action->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_R));
+    // Patti'studio: Ctrl+Shift+R is the Magnetic Timeline switch; no default key.
     connect(action, &QAction::triggered, this, [&]() {
         Settings.setTimelineRippleAllTracks(!Settings.timelineRipple());
         Settings.setTimelineRipple(!Settings.timelineRipple());
@@ -1703,7 +1716,8 @@ void TimelineDock::setupActions()
     Actions.add("timelineZoomInAction", action);
 
     action = new QAction(tr("Zoom Timeline To Fit"), this);
-    action->setShortcut(QKeySequence(Qt::Key_0));
+    // Patti'studio: Premiere default keys.
+    action->setShortcuts({QKeySequence(Qt::Key_Backslash), QKeySequence(Qt::Key_0)});
     icon = QIcon::fromTheme("zoom-fit-best",
                             QIcon(":/icons/oxygen/32x32/actions/zoom-fit-best.png"));
     action->setIcon(icon);
@@ -1804,6 +1818,7 @@ void TimelineDock::setupActions()
     connect(this, &TimelineDock::selectionChanged, action, [=]() {
         action->setEnabled(!blankIsSelected());
     });
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R)); // Patti'studio: Premiere
     Actions.add("timelineSpeedDurationAction", action);
 
     action = new QAction(tr("Rejoin With Next Clip"), this);
@@ -1823,6 +1838,7 @@ void TimelineDock::setupActions()
     Actions.add("timelineMergeWithNextAction", action);
 
     action = new QAction(tr("Unlink Audio"), this);
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L)); // Patti'studio: Premiere Link/Unlink
     action->setToolTip(tr("Put the clip's audio on its own audio track (Premiere: Unlink)"));
     action->setEnabled(false);
     connect(action, &QAction::triggered, this, [&]() {
@@ -1991,7 +2007,7 @@ void TimelineDock::setupActions()
 
     action = new QAction(tr("Ripple Trim Clip In"), this);
     // Patti'studio: Premiere-style Q added.
-    action->setShortcuts({QKeySequence(Qt::Key_Q), QKeySequence(Qt::SHIFT | Qt::Key_I)});
+    action->setShortcut(QKeySequence(Qt::Key_Q)); // Shift+I is Go to In (Premiere)
     connect(action, &QAction::triggered, this, [&]() {
         trimClipAtPlayhead(TimelineDock::TrimInPoint, true);
     });
@@ -1999,14 +2015,14 @@ void TimelineDock::setupActions()
 
     action = new QAction(tr("Ripple Trim Clip Out"), this);
     // Patti'studio: Premiere-style W added.
-    action->setShortcuts({QKeySequence(Qt::Key_W), QKeySequence(Qt::SHIFT | Qt::Key_O)});
+    action->setShortcut(QKeySequence(Qt::Key_W)); // Shift+O is Go to Out (Premiere)
     connect(action, &QAction::triggered, this, [&]() {
         trimClipAtPlayhead(TimelineDock::TrimOutPoint, true);
     });
     Actions.add("timelineRippleTrimClipOutAction", action);
 
     action = new QAction(tr("Group/Ungroup"), this);
-    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_G));
+    action->setShortcuts({QKeySequence(Qt::CTRL | Qt::Key_G), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_G)});
     action->setEnabled(false);
     connect(action, &QAction::triggered, this, [&]() {
         auto selectedClips = selection();

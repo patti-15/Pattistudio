@@ -466,7 +466,8 @@ void MainWindow::centerLayoutInRemainingToolbarSpace()
     ui->menuView->insertAction(rightPanel, leftPanel);
     // Focus mode: hide both side columns at once (or bring both back).
     auto focus = new QAction(QIcon::fromTheme("pattistudio-focus"), tr("Focus Preview"), this);
-    focus->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_F9));
+    // Patti'studio: ` is Maximize Frame in Premiere.
+    focus->setShortcuts({QKeySequence(Qt::Key_QuoteLeft), QKeySequence(Qt::SHIFT | Qt::Key_F9)});
     focus->setToolTip(tr("Hide or show both side panels to enlarge the preview (Shift+F9)"));
     connect(focus, &QAction::triggered, this, [leftPanel, rightPanel]() {
         const bool show = !leftPanel->isChecked() && !rightPanel->isChecked();

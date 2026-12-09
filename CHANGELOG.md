@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Default shortcuts now follow Premiere Pro (Windows): Export Ctrl+M, Import Ctrl+I, New Project Ctrl+Alt+N, Speed/Duration Ctrl+R, Snap S, Lift ;, Extract ', Overwrite ., Unlink Ctrl+L, Deselect All Ctrl+Shift+A, next/previous edit Down/Up, nudge Alt+arrows, markers Shift+M / Ctrl+Shift+M, Zoom to Sequence \\, Select Clip at Playhead D, Maximize Frame `. Full list and what moved: docs/design/KEYBINDINGS.md.
 - Shortcuts follow Premiere: A = Track Select Forward Tool, B = Ripple Edit Tool. Append and Overwrite stay in the Timeline menu without a key.
 - Timeline: Slide Tool (U, Premiere): drag a clip along the track; the clip before it gets longer or shorter and the clip after it starts earlier or later, so nothing else moves. A white frame previews the new place. Needs clips or gaps on both sides (no transitions).
 - Timeline: Slip Tool (Y, Premiere): drag a clip to change which part of its source it shows; position and length stay. One undo step. Clip effects keep their place on the timeline.

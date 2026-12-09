@@ -1128,7 +1128,8 @@ void KeyframesDock::setupActions()
     Actions.add("keyframesSeekNextAction", action);
 
     action = new QAction(tr("Toggle Keyframe At Playhead"), this);
-    action->setShortcut(QKeySequence(Qt::Key_Semicolon));
+    // Patti'studio: ";" is Lift (Premiere).
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_K));
     action->setEnabled(m_qmlProducer && m_filter);
     connect(action, &QAction::triggered, this, [&]() {
         if (m_qmlProducer && m_filter && currentParameter() >= 0) {
