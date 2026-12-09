@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Fixed: after removing a track (for example undoing a drag to a new track) the timeline clips could stay scrolled out of line with the track headers.
 - Redo also responds to Ctrl+Shift+Z on Windows (Premiere Pro habit); Ctrl+Y still works.
 - Clip right-click menu: Speed/Duration... (Premiere name) opens Properties with the Speed box focused.
 - Effect Controls toolbar: Move Up / Move Down buttons hidden; effects are reordered by dragging them in the list (less clutter).

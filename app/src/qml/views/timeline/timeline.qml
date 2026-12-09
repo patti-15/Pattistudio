@@ -612,6 +612,14 @@ Rectangle {
                     interactive: false
                     contentWidth: tracksContainer.width + headerWidth
                     contentHeight: trackHeaders.height + 30 // 30 is padding
+                    // Patti'studio: when tracks are removed (e.g. undo of a new
+                    // track), keep the vertical scroll in range; otherwise the
+                    // clips stay scrolled while the track headers snap back.
+                    onContentHeightChanged: {
+                        const maxY = Logic.scrollMax().y;
+                        if (contentY > maxY)
+                            contentY = maxY;
+                    }
 
                     Item {
                         id: tracksLayers
