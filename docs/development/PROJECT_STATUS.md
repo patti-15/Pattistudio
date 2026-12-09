@@ -21,6 +21,7 @@
   (Shift+F7/F8/F9), Keyframes opens on use, quiet gray title pills, compact track heads. Verified with Windows CI
   screenshots; owner review pending.
 - UI-002 revision (owner references 2026-12-09, Premiere Home / Edit / Effect Controls): Premiere layout
+- TIMELINE-002 (2026-12-09): Selection, Razor, Track Select Forward, Hand and Zoom tools; Program monitor playback resolution Full / 1/2 / 1/4 / 1/8. All verified by Windows CI screenshots.
   (layout version 5), Premiere-like Home, Timeline panel locked (right-click title > Unlock Panel),
   drag a clip above/below to add a track, Unlink Audio in the clip menu, Speed shows "1 x", quick effects
   (Motion, Opacity, Crop, Basic 3D), Source/Program tabs, meter beside the timeline. Each verified by a
