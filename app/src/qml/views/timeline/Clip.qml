@@ -393,6 +393,30 @@ Rectangle {
         }
     }
 
+    // Patti'studio: badge while a drag will put the clip on a new track.
+    Rectangle {
+        visible: clipRoot.newTrackDirection !== 0 && mouseArea.pressed
+        z: 101
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: clipRoot.newTrackDirection < 0 ? parent.top : undefined
+        anchors.bottom: clipRoot.newTrackDirection > 0 ? parent.bottom : undefined
+        anchors.margins: 4
+        width: newTrackLabel.implicitWidth + 14
+        height: newTrackLabel.implicitHeight + 8
+        radius: 4
+        color: application.playheadColor
+        border.color: 'white'
+
+        Text {
+            id: newTrackLabel
+
+            anchors.centerIn: parent
+            color: 'white'
+            font.bold: true
+            text: clipRoot.newTrackDirection < 0 ? qsTr('\u2191 New video track') : qsTr('\u2193 New audio track')
+        }
+    }
+
     // Patti'studio Slide Tool (U): drag a clip along the track; the clips
     // before and after it get longer / shorter so nothing else moves.
     MouseArea {
@@ -503,13 +527,15 @@ Rectangle {
                 dragActivated = true;
                 clipRoot.newTrackDirection = 0;
                 parent.draggedToTrack(clipRoot, 1);
-            } else if (mouse.y < -height / 2 && trackIndex === 0 && !isAudio) {
+            } else if (mouse.y < -6 && trackIndex === 0 && !isAudio) {
+                // Any drag above the top video track (even onto the ruler) asks
+                // for a new track; tall tracks made a half-height limit unreachable.
                 // Dragged above the top video track: offer a new track (Premiere-like).
                 if (clipRoot.newTrackDirection !== -1)
                     application.showStatusMessage(qsTr('Release to put the clip on a new video track'), 3);
                 dragActivated = true;
                 clipRoot.newTrackDirection = -1;
-            } else if (mouse.y > height * 1.5 && (trackIndex + 1) === root.trackCount && isAudio) {
+            } else if (mouse.y > height + 6 && (trackIndex + 1) === root.trackCount && isAudio) {
                 if (clipRoot.newTrackDirection !== 1)
                     application.showStatusMessage(qsTr('Release to put the clip on a new audio track'), 3);
                 dragActivated = true;

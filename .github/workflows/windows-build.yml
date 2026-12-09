@@ -344,8 +344,10 @@ jobs:
           # Drag the clip above the top video track: a new track (V2) is created.
           [W.U]::SetCursorPos(800, 560) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0)
-          foreach ($y in 550, 530, 500, 470, 440, 420) { Start-Sleep -Milliseconds 150; [W.U]::SetCursorPos(805, $y) | Out-Null }
-          Start-Sleep -Milliseconds 500
+          # Only a short drag onto the ruler (tall tracks used to need half a track height).
+          foreach ($y in 550, 535, 520, 512, 508) { Start-Sleep -Milliseconds 150; [W.U]::SetCursorPos(805, $y) | Out-Null }
+          Start-Sleep -Milliseconds 700
+          Shot "SCREENSHOT5A"
           [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT5"

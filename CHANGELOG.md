@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Timeline: dragging a clip a little above the top video track (onto the ruler is enough) now puts it on a new video track, and a badge on the clip says "New video track" before you let go. Before, tall tracks needed a drag of half a track height. The same goes for audio below the bottom track.
 - Left side is one panel; pick Media, Effect Controls, Properties or Stickers from the tabs on top (owner request). Panel tabs everywhere are on top, as in Premiere. Layout version 6 applies this once.
 - Fixed: double-clicking a sound in Stickers could freeze the app: the preview output now closes before the sound opens in the player.
 - Default shortcuts now follow Premiere Pro (Windows): Export Ctrl+M, Import Ctrl+I, New Project Ctrl+Alt+N, Speed/Duration Ctrl+R, Snap S, Lift ;, Extract ', Overwrite ., Unlink Ctrl+L, Deselect All Ctrl+Shift+A, next/previous edit Down/Up, nudge Alt+arrows, markers Shift+M / Ctrl+Shift+M, Zoom to Sequence \\, Select Clip at Playhead D, Maximize Frame `. Full list and what moved: docs/design/KEYBINDINGS.md.
