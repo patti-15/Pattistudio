@@ -4954,10 +4954,28 @@ int MultitrackModel::slipClip(int trackIndex, int clipIndex, int delta)
         delta = sourceLength - 1 - info->frame_out;
     if (delta == 0)
         return 0;
-    const int filterIn = MLT.filterIn(playlist, clipIndex);
-    const int filterOut = MLT.filterOut(playlist, clipIndex);
     playlist.resize_clip(clipIndex, info->frame_in + delta, info->frame_out + delta);
-    MLT.adjustClipFilters(*info->producer, filterIn, filterOut, delta, -delta, delta);
+    // Clip filters use source frame numbers. Move every filter (fades included)
+    // with the source window so effects keep their place in the clip; keyframes
+    // are relative to the filter in point and need no change.
+    Mlt::Producer &producer = *info->producer;
+    for (int j = 0; j < producer.filter_count(); j++) {
+        QScopedPointer<Mlt::Filter> filter(producer.filter(j));
+        // Hidden/loader filters and unbounded ones (in = out = 0) stay as they are.
+        if (!Util::isUserFilter(filter.data()) || (!filter->get_in() && !filter->get_out()))
+            continue;
+        filter->set_in_and_out(filter->get_in() + delta, filter->get_out() + delta);
+        emit MAIN.serviceInChanged(delta, filter.data());
+        emit MAIN.serviceOutChanged(-delta, filter.data());
+    }
+    if (producer.type() == mlt_service_chain_type) {
+        Mlt::Chain chain(producer);
+        for (int j = 0; j < chain.link_count(); j++) {
+            QScopedPointer<Mlt::Link> link(chain.link(j));
+            if (Util::isUserLink(link.data()) && (link->get_in() || link->get_out()))
+                link->set_in_and_out(link->get_in() + delta, link->get_out() + delta);
+        }
+    }
     QModelIndex modelIndex = createIndex(clipIndex, 0, trackIndex);
     emit dataChanged(modelIndex, modelIndex, QVector<int>() << InPointRole << OutPointRole);
     AudioLevelsTask::start(*info->producer, this, modelIndex);
