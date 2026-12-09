@@ -311,6 +311,7 @@ Rectangle {
                             isComposite: model.composite
                             isLocked: model.locked
                             isVideo: !model.audio
+                            trackKind: typeof model.trackKind !== 'undefined' && model.trackKind ? model.trackKind : (model.audio ? 'audio' : 'video')
                             isFiltered: model.filtered
                             isTopVideo: model.isTopVideo
                             isBottomVideo: model.isBottomVideo

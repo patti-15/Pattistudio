@@ -36,7 +36,7 @@ All roles are currently held by one Claude session.
 
 ## Backlog (later versions; not exhaustive)
 TIMELINE-002 tool modes (Selection/Razor/Track Select Forward/Hand/Zoom done 2026-12-09, REVIEW) · TIMELINE-003 Rolling/Slip/Slide tools (Ripple, Rolling Edit, Slip, Slide done 2026-12-09, REVIEW; reference: Kdenlive) ·
-TIMELINE-004 effect tracks + colored track kinds · TIMELINE-010 Nest (behavior in TIMELINE_MODEL.md) ·
+TIMELINE-004 effect tracks + colored track kinds (kinds, colors, Add Graphics/Effects Track done 2026-12-09, REVIEW) · TIMELINE-010 Nest (behavior in TIMELINE_MODEL.md) ·
 TOOLS-001 beat detection + markers · TOOLS-002 scene/silence/black detection (FFmpeg filters, suggest only; scene, silence and black frames done 2026-12-09 as markers, REVIEW) ·
 TOOLS-003 timer source-time mode · TOOLS-004 privacy blur area · FX-010 effect library browser (favorites/recent/search) ·
 FX-011 Radial Blur, Motion Blur (new) · ANIM-010 35-animation library · AUDIO-010 audio filter presets (radio, telephone, underwater, robot; done 2026-12-09 as filter sets, REVIEW) ·

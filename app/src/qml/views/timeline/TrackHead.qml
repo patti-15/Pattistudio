@@ -29,6 +29,8 @@ Rectangle {
     property bool isComposite
     property bool isLocked
     property bool isVideo
+    // Patti'studio TIMELINE-004: video, graphics, effects or audio; shown as a color strip.
+    property string trackKind: isVideo ? 'video' : 'audio'
     property bool isFiltered
     property bool isTopVideo
     property bool isBottomVideo
@@ -283,6 +285,17 @@ Rectangle {
             if (mouse.button === Qt.RightButton)
                 root.timelineRightClicked();
         }
+    }
+
+    Rectangle {
+        id: trackKindStrip
+
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: 4
+        z: 1
+        color: trackHeadRoot.trackKind === 'effects' ? '#d4475a' : trackHeadRoot.trackKind === 'graphics' ? '#d98a1f' : trackHeadRoot.trackKind === 'audio' ? '#6a6a74' : '#9e1b32'
     }
 
     Column {

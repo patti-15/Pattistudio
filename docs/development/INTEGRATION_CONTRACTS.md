@@ -33,4 +33,4 @@ Keep this list current; it is the checklist for `git subtree pull`.
   `EFFECT_SYSTEM.md`). Effects never change the timeline model.
 - **Effect controls** (Effects ↔ UI): 2–5 controls using upstream QML controls; category + keywords in `meta.qml`.
 - **Project metadata**: Patti’studio properties use the `pattistudio:` prefix (`PROJECT_FORMAT.md`).
-- **Track kinds**: `pattistudio:track_kind` ∈ {video, audio, graphics, effects} (planned, TIMELINE-004).
+- **Track kinds**: `pattistudio:track_kind` on a video track's playlist ∈ {graphics, effects}; absent = video. Audio tracks are always audio (TIMELINE-004, implemented; model role `trackKind`).

@@ -262,6 +262,23 @@ private:
     AudioTrackRole m_oldRole;
 };
 
+class ChangeTrackKindCommand : public QUndoCommand // Patti'studio TIMELINE-004
+{
+public:
+    ChangeTrackKindCommand(MultitrackModel &model,
+                           int trackIndex,
+                           const QString &kind,
+                           QUndoCommand *parent = 0);
+    void redo();
+    void undo();
+
+private:
+    MultitrackModel &m_model;
+    int m_trackIndex;
+    QString m_kind;
+    QString m_oldKind;
+};
+
 class MergeCommand : public QUndoCommand
 {
 public:

@@ -467,6 +467,8 @@ QVariant MultitrackModel::data(const QModelIndex &index, int role) const
             case NameRole:
             case Qt::DisplayRole:
                 return QString::fromUtf8(track->get(kTrackNameProperty));
+            case TrackKindRole:
+                return getTrackKind(index.row());
             case AudioRoleRole:
                 return track->property_exists(kTrackAudioRoleProperty)
                            ? static_cast<int>(stringToAudioRole(
@@ -613,6 +615,7 @@ QHash<int, QByteArray> MultitrackModel::roleNames() const
     roles[GainRole] = "gain";
     roles[GainEnabledRole] = "gainEnabled";
     roles[AudioRoleRole] = "audioRole";
+    roles[TrackKindRole] = "trackKind";
     return roles;
 }
 
@@ -3836,6 +3839,37 @@ QString MultitrackModel::getTrackName(int trackIndex)
             name = track->get(kTrackNameProperty);
     }
     return name;
+}
+
+QString MultitrackModel::getTrackKind(int trackIndex) const
+{
+    if (trackIndex < 0 || trackIndex >= m_trackList.size())
+        return QString();
+    if (m_trackList.at(trackIndex).type == AudioTrackType)
+        return QStringLiteral("audio");
+    QScopedPointer<Mlt::Producer> track(m_tractor->track(m_trackList.at(trackIndex).mlt_index));
+    const QString kind = track ? QString::fromUtf8(track->get(kTrackKindProperty)) : QString();
+    return (kind == "graphics" || kind == "effects") ? kind : QStringLiteral("video");
+}
+
+/*!
+    \brief Patti'studio TIMELINE-004: tags the video track at \a row as
+    "video", "graphics" or "effects". Audio tracks are always "audio".
+*/
+void MultitrackModel::setTrackKind(int row, const QString &kind)
+{
+    if (row < 0 || row >= m_trackList.size() || m_trackList.at(row).type != VideoTrackType)
+        return;
+    QScopedPointer<Mlt::Producer> track(m_tractor->track(m_trackList.at(row).mlt_index));
+    if (!track)
+        return;
+    if (kind == "graphics" || kind == "effects")
+        track->set(kTrackKindProperty, kind.toUtf8().constData());
+    else
+        track->Mlt::Properties::clear(kTrackKindProperty);
+    QModelIndex modelIndex = index(row, 0);
+    emit dataChanged(modelIndex, modelIndex, {TrackKindRole});
+    emit modified();
 }
 
 AudioTrackRole MultitrackModel::getTrackRole(int trackIndex)

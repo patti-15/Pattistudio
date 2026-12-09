@@ -105,6 +105,7 @@ public:
         GainEnabledRole,   /// track, clip
         IsAdjustmentRole,  /// clip only
         AudioRoleRole,     /// track only
+        TrackKindRole,     /// track only (Patti'studio: video, graphics, effects, audio)
     };
 
     explicit MultitrackModel(QObject *parent = 0);
@@ -156,6 +157,7 @@ public:
     Q_INVOKABLE int clipStart(int trackIndex, int clipIndex);
     QString getTrackName(int trackIndex);
     AudioTrackRole getTrackRole(int trackIndex);
+    QString getTrackKind(int trackIndex) const;
     double getProjectTargetLoudness() const;
     void setProjectTargetLoudness(double loudness);
     int bottomVideoTrackIndex() const;
@@ -193,6 +195,7 @@ public slots:
     void refreshTrackList();
     void setTrackName(int row, const QString &value);
     void setTrackRole(int row, AudioTrackRole role);
+    void setTrackKind(int row, const QString &kind);
     void setTrackMute(int row, bool mute);
     void setTrackHidden(int row, bool hidden);
     void setTrackComposite(int row, bool composite);

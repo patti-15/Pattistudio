@@ -179,6 +179,8 @@ public slots:
     void selectMultitrack();
     void copy(int trackIndex, int clipIndex);
     void setTrackName(int trackIndex, const QString &value);
+    void setTrackKind(int trackIndex, const QString &kind); // Patti'studio TIMELINE-004
+    void addKindTrack(const QString &kind);                 // "graphics" or "effects"
     void toggleTrackMute(int trackIndex);
     void toggleOtherTracksMute(int trackIndex);
     void toggleTrackHidden(int trackIndex);

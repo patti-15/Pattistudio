@@ -42,6 +42,7 @@
 #define kTrackHeaderWidthProperty "shotcut:trackHeaderWidth"
 #define kTrackNameProperty "shotcut:name"
 #define kTrackAudioRoleProperty "shotcut:audioRole"
+#define kTrackKindProperty "pattistudio:track_kind" // Patti'studio TIMELINE-004
 #define kTrackLockProperty "shotcut:lock"
 #define kVideoTrackProperty "shotcut:video"
 #define kShotcutCaptionProperty "shotcut:caption"

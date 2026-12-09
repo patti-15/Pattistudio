@@ -700,6 +700,29 @@ void ChangeTrackRoleCommand::undo()
     m_model.setTrackRole(m_trackIndex, m_oldRole);
 }
 
+ChangeTrackKindCommand::ChangeTrackKindCommand(MultitrackModel &model,
+                                               int trackIndex,
+                                               const QString &kind,
+                                               QUndoCommand *parent)
+    : QUndoCommand(parent)
+    , m_model(model)
+    , m_trackIndex(trackIndex)
+    , m_kind(kind)
+    , m_oldKind(model.getTrackKind(trackIndex))
+{
+    setText(QObject::tr("Change track kind"));
+}
+
+void ChangeTrackKindCommand::redo()
+{
+    m_model.setTrackKind(m_trackIndex, m_kind);
+}
+
+void ChangeTrackKindCommand::undo()
+{
+    m_model.setTrackKind(m_trackIndex, m_oldKind);
+}
+
 MergeCommand::MergeCommand(MultitrackModel &model,
                            int trackIndex,
                            int clipIndex,

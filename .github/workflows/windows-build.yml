@@ -536,6 +536,19 @@ jobs:
           [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
           Start-Sleep -Milliseconds 1500
           Shot "SCREENSHOT30"
+          # TIMELINE-004: Timeline menu > Track Operations > Add Effects Track (Down, Right,
+          # Down x3, Enter): a new top track with a red-pink kind strip. Undo afterwards.
+          [W.U]::SetCursorPos(424, 476) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          foreach ($k in 0x28, 0x27, 0x28, 0x28, 0x28) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 300 }
+          Shot "SCREENSHOT31A"
+          [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT31"
+          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x5A, 0, 0, 0)
+          [W.U]::keybd_event(0x5A, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          Start-Sleep -Seconds 2
           # Playback resolution (Program monitor): open the menu, pick 1/4 (Down x3, Enter).
           [W.U]::SetCursorPos(855, 345) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)

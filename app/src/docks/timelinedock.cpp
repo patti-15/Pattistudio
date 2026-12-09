@@ -249,6 +249,32 @@ TimelineDock::TimelineDock(QWidget *parent)
     QMenu *trackOperationsMenu = new QMenu(tr("Track Operations"), this);
     trackOperationsMenu->addAction(Actions["timelineAddAudioTrackAction"]);
     trackOperationsMenu->addAction(Actions["timelineAddVideoTrackAction"]);
+    trackOperationsMenu->addAction(Actions["timelineAddGraphicsTrackAction"]);
+    trackOperationsMenu->addAction(Actions["timelineAddEffectsTrackAction"]);
+    {
+        // Patti'studio TIMELINE-004: Track Kind of the current video track.
+        QMenu *kindMenu = trackOperationsMenu->addMenu(tr("Track Kind"));
+        auto kindGroup = new QActionGroup(kindMenu);
+        const QList<QPair<QString, QString>> kinds{{"video", tr("Video")},
+                                                   {"graphics", tr("Graphics")},
+                                                   {"effects", tr("Effects")}};
+        for (const auto &k : kinds) {
+            QAction *a = kindMenu->addAction(k.second);
+            a->setCheckable(true);
+            a->setData(k.first);
+            kindGroup->addAction(a);
+            connect(a, &QAction::triggered, this, [this, a]() {
+                setTrackKind(currentTrack(), a->data().toString());
+            });
+        }
+        connect(kindMenu, &QMenu::aboutToShow, this, [this, kindMenu]() {
+            const QString kind = m_model.getTrackKind(currentTrack());
+            for (auto a : kindMenu->actions()) {
+                a->setEnabled(kind != "audio" && !kind.isEmpty());
+                a->setChecked(a->data().toString() == kind);
+            }
+        });
+    }
     trackOperationsMenu->addAction(Actions["timelineInsertTrackAction"]);
     trackOperationsMenu->addAction(Actions["timelineRemoveTrackAction"]);
     trackOperationsMenu->addAction(Actions["timelineMoveTrackUpAction"]);
@@ -611,6 +637,25 @@ void TimelineDock::setupActions()
         addVideoTrack();
     });
     Actions.add("timelineAddVideoTrackAction", action);
+
+    // Patti'studio TIMELINE-004: video tracks tagged by kind, with their own color.
+    action = new QAction(tr("Add Graphics Track"), this);
+    action->setToolTip(tr("Add a video track for titles, stickers and overlays"));
+    connect(action, &QAction::triggered, this, [&]() {
+        show();
+        raise();
+        addKindTrack("graphics");
+    });
+    Actions.add("timelineAddGraphicsTrackAction", action);
+
+    action = new QAction(tr("Add Effects Track"), this);
+    action->setToolTip(tr("Add a track for adjustment clips: their effects apply to all tracks below"));
+    connect(action, &QAction::triggered, this, [&]() {
+        show();
+        raise();
+        addKindTrack("effects");
+    });
+    Actions.add("timelineAddEffectsTrackAction", action);
 
     action = new QAction(tr("Insert Track"), this);
     action->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_I));
@@ -2896,6 +2941,24 @@ int TimelineDock::addAudioTrack()
     \qmlmethod int TimelineDock::addVideoTrack()
     \brief Appends a new video track and returns its track index.
 */
+
+void TimelineDock::addKindTrack(const QString &kind)
+{
+    MAIN.undoStack()->beginMacro(kind == "effects" ? tr("Add effects track")
+                                                   : tr("Add graphics track"));
+    addVideoTrack(); // the new track is the top one, index 0
+    MAIN.undoStack()->push(new Timeline::ChangeTrackKindCommand(m_model, 0, kind));
+    MAIN.undoStack()->endMacro();
+    setCurrentTrack(0);
+}
+
+void TimelineDock::setTrackKind(int trackIndex, const QString &kind)
+{
+    if (trackIndex < 0 || trackIndex >= m_model.trackList().size()
+        || m_model.getTrackKind(trackIndex) == "audio" || m_model.getTrackKind(trackIndex) == kind)
+        return;
+    MAIN.undoStack()->push(new Timeline::ChangeTrackKindCommand(m_model, trackIndex, kind));
+}
 
 int TimelineDock::addVideoTrack()
 {
