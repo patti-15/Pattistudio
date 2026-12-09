@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Fixed: a long player status message (even after fading out) could widen the Program monitor past the window edge on small screens.
 - Media panel empty state reads "Import media to start" with a one-line hint (Premiere Project panel style) instead of four paragraphs of playlist help.
 - Home Recent list shows each project's last modified date and time under its name (Premiere Home style).
 - Effect Controls stacks the effect list above the selected effect's settings (Premiere style) unless the panel is at least 700 px wide, so settings are no longer cut off in the narrow left column.

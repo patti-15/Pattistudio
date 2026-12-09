@@ -37,7 +37,10 @@ StatusLabelWidget::StatusLabelWidget(QWidget *parent)
 
     m_label = new QPushButton();
     m_label->setFlat(true);
-    m_label->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::Preferred);
+    // Patti'studio: the message width must never set the player's minimum
+    // width (a long message, even faded out, pushed the monitor off screen).
+    m_label->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
+    m_label->setMinimumWidth(1);
     m_label->setAutoFillBackground(true);
     m_layout->addWidget(m_label);
     m_layout->addStretch(1);
