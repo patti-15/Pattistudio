@@ -526,12 +526,12 @@ jobs:
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT29"
           # TOOLS-002: right-click the clip > More > Detect Scene Changes (Up wraps to the
-          # last entries: Up Up = More, then in More Up Up = Detect Scene Changes).
+          # last entries: Up Up = More, then in More Up x3 = Detect Scene Changes).
           [W.U]::keybd_event(0x1B, 0, 0, 0); [W.U]::keybd_event(0x1B, 0, 2, 0)
           [W.U]::SetCursorPos(780, 620) | Out-Null
           [W.U]::mouse_event(8, 0, 0, 0, 0); [W.U]::mouse_event(16, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
-          foreach ($k in 0x26, 0x26, 0x27, 0x26, 0x26) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 300 }
+          foreach ($k in 0x26, 0x26, 0x27, 0x26, 0x26, 0x26) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 300 }
           Shot "SCREENSHOT30A"
           [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
           Start-Sleep -Milliseconds 1500

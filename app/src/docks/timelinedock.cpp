@@ -320,6 +320,7 @@ TimelineDock::TimelineDock(QWidget *parent)
     markerMenu->addAction(Actions["timelineMarkSelectedClipAction"]);
     markerMenu->addAction(Actions["timelineDetectScenesAction"]);
     markerMenu->addAction(Actions["timelineDetectSilenceAction"]);
+    markerMenu->addAction(Actions["timelineDetectBlackAction"]);
     markerMenu->addAction(Actions["timelineCycleMarkerColorAction"]);
     m_mainMenu->addMenu(markerMenu);
     Actions.loadFromMenu(m_mainMenu);
@@ -349,6 +350,7 @@ TimelineDock::TimelineDock(QWidget *parent)
     moreMenu->addAction(Actions["timelineRebuildAudioWaveformAction"]);
     moreMenu->addAction(Actions["timelineDetectScenesAction"]);
     moreMenu->addAction(Actions["timelineDetectSilenceAction"]);
+    moreMenu->addAction(Actions["timelineDetectBlackAction"]);
     m_clipMenu->addSeparator();
     m_clipMenu->addAction(Actions["timelinePropertiesAction"]);
     Actions.loadFromMenu(m_clipMenu);
@@ -1324,13 +1326,18 @@ void TimelineDock::setupActions()
     // selected clip's source and the results become markers; nothing is cut.
     action = new QAction(tr("Detect Scene Changes"), this);
     action->setToolTip(tr("Add a marker at every scene change in the selected clip"));
-    connect(action, &QAction::triggered, this, [&]() { detectInSelectedClip(false); });
+    connect(action, &QAction::triggered, this, [&]() { detectInSelectedClip(0); });
     Actions.add("timelineDetectScenesAction", action);
 
     action = new QAction(tr("Detect Silence"), this);
     action->setToolTip(tr("Add a range marker over every silent part of the selected clip"));
-    connect(action, &QAction::triggered, this, [&]() { detectInSelectedClip(true); });
+    connect(action, &QAction::triggered, this, [&]() { detectInSelectedClip(1); });
     Actions.add("timelineDetectSilenceAction", action);
+
+    action = new QAction(tr("Detect Black Frames"), this);
+    action->setToolTip(tr("Add a range marker over every black part of the selected clip"));
+    connect(action, &QAction::triggered, this, [&]() { detectInSelectedClip(2); });
+    Actions.add("timelineDetectBlackAction", action);
 
     action = new QAction(tr("Rectangle Selection"), this);
     action->setCheckable(true);
@@ -3937,8 +3944,11 @@ void TimelineDock::createOrEditMarker()
     \brief Creates a range marker spanning the current clip selection, or edits the existing one.
 */
 
-void TimelineDock::detectInSelectedClip(bool silence)
+void TimelineDock::detectInSelectedClip(int mode)
 {
+    // mode: 0 = scene changes, 1 = silence, 2 = black frames
+    const bool silence = mode == 1;
+    const bool black = mode == 2;
     if (m_detectProcess) {
         emit showStatusMessage(tr("Detection is already running"));
         return;
@@ -3963,8 +3973,7 @@ void TimelineDock::detectInSelectedClip(bool silence)
     if (resource.isEmpty())
         resource = QString::fromUtf8(info->producer->get("resource"));
     if (resource.isEmpty() || !QFileInfo::exists(resource) || speed != 1.0) {
-        emit showStatusMessage(silence ? tr("Detect Silence needs a media file clip at normal speed")
-                                       : tr("Detect Scene Changes needs a media file clip at normal speed"));
+        emit showStatusMessage(tr("Detection needs a media file clip at normal speed"));
         return;
     }
     const double fps = MLT.profile().fps();
@@ -3976,6 +3985,8 @@ void TimelineDock::detectInSelectedClip(bool silence)
                      "-t", QString::number(length / fps, 'f', 3), "-i", resource};
     if (silence)
         args << "-vn" << "-sn" << "-af" << "silencedetect=noise=-35dB:duration=0.5";
+    else if (black)
+        args << "-an" << "-sn" << "-vf" << "blackdetect=d=0.1:pix_th=0.10";
     else
         args << "-an" << "-sn" << "-vf" << "select='gt(scene,0.35)',showinfo";
     args << "-f" << "null" << "-";
@@ -3998,9 +4009,13 @@ void TimelineDock::detectInSelectedClip(bool silence)
                     return qBound(clipStart, clipStart + qRound(seconds * fps), clipStart + length - 1);
                 };
                 QList<Markers::Marker> found;
-                if (silence) {
-                    static const QRegularExpression startRe("silence_start: (-?[0-9.]+)");
-                    static const QRegularExpression endRe("silence_end: (-?[0-9.]+)");
+                if (silence || black) {
+                    static const QRegularExpression silenceStartRe("silence_start: (-?[0-9.]+)");
+                    static const QRegularExpression silenceEndRe("silence_end: (-?[0-9.]+)");
+                    static const QRegularExpression blackStartRe("black_start:(-?[0-9.]+)");
+                    static const QRegularExpression blackEndRe("black_end:(-?[0-9.]+)");
+                    const auto &startRe = black ? blackStartRe : silenceStartRe;
+                    const auto &endRe = black ? blackEndRe : silenceEndRe;
                     auto starts = startRe.globalMatch(log);
                     auto ends = endRe.globalMatch(log);
                     while (starts.hasNext()) {
@@ -4008,8 +4023,9 @@ void TimelineDock::detectInSelectedClip(bool silence)
                         m.start = toFrame(qMax(0.0, starts.next().captured(1).toDouble()));
                         m.end = ends.hasNext() ? toFrame(ends.next().captured(1).toDouble())
                                                : clipStart + length - 1;
-                        m.text = tr("Silence %1").arg(found.size() + 1);
-                        m.color = QColor(0x80, 0x80, 0x80);
+                        m.text = black ? tr("Black %1").arg(found.size() + 1)
+                                       : tr("Silence %1").arg(found.size() + 1);
+                        m.color = black ? QColor(0x20, 0x20, 0x20) : QColor(0x80, 0x80, 0x80);
                         if (m.end > m.start)
                             found << m;
                     }
@@ -4030,18 +4046,23 @@ void TimelineDock::detectInSelectedClip(bool silence)
                     found = found.mid(0, limit);
                 if (found.isEmpty()) {
                     emit showStatusMessage(silence ? tr("No silence found in the clip")
+                                           : black ? tr("No black frames found in the clip")
                                                    : tr("No scene changes found in the clip"));
                     return;
                 }
                 MAIN.undoStack()->beginMacro(silence ? tr("Detect silence")
+                                             : black ? tr("Detect black frames")
                                                      : tr("Detect scene changes"));
                 for (const auto &m : found)
                     m_markersModel.append(m);
                 MAIN.undoStack()->endMacro();
                 emit showStatusMessage(silence ? tr("Added %n silence marker(s)", nullptr, found.size())
+                                       : black ? tr("Added %n black frame marker(s)", nullptr, found.size())
                                                : tr("Added %n scene marker(s)", nullptr, found.size()));
             });
-    emit showStatusMessage(silence ? tr("Detecting silence...") : tr("Detecting scene changes..."));
+    emit showStatusMessage(silence ? tr("Detecting silence...")
+                           : black ? tr("Detecting black frames...")
+                                   : tr("Detecting scene changes..."));
     m_detectProcess->start(QFileInfo(qApp->applicationDirPath(), "ffmpeg").absoluteFilePath(), args);
 }
 

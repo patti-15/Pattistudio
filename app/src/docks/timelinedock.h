@@ -229,7 +229,7 @@ public slots:
     void replace(int trackIndex, int clipIndex, const QString &xml = QString());
     void createOrEditMarker();
     void createOrEditSelectionMarker();
-    void detectInSelectedClip(bool silence); // Patti'studio TOOLS-002
+    void detectInSelectedClip(int mode); // Patti'studio TOOLS-002
     void createMarker();
     void editMarker(int markerIndex);
     void deleteMarker(int markerIndex = -1);
