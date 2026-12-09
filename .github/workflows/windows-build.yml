@@ -222,6 +222,7 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
 
       - name: Export format test (bundled melt)
+        timeout-minutes: 20
         run: |
           python3 tests/engine/test_export_formats.py \
             --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg --ffprobe ffprobe \

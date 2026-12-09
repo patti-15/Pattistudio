@@ -71,9 +71,13 @@ def main():
             subprocess.run([a.melt, "-quiet", "-profile", "atsc_1080p_60", src,
                             "-consumer", "avformat:" + out, *props,
                             "real_time=-2", "terminate_on_pause=1"],
-                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                           timeout=300)
         except subprocess.CalledProcessError as e:
             check(False, f"[{name}] melt render (exit {e.returncode})")
+            continue
+        except subprocess.TimeoutExpired:
+            check(False, f"[{name}] melt render timed out after 300 s")
             continue
         if exp.get("seq"):
             n = len(glob.glob(os.path.join(d, "png", "frame-*.png")))
