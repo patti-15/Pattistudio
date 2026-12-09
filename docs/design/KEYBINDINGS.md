@@ -17,13 +17,15 @@ change **defaults**, not to build a new system (task UI-005).
 | Mark In / Out | I / O | I / O | OK |
 | Split at playhead (Add Edit) | Ctrl+K | S | **Done**: Ctrl+K, S |
 | Split all tracks | Ctrl+Shift+K | Shift+S | **Done**: Ctrl+Shift+K, Shift+S |
-| Selection tool | V | — (no tool modes) | Needs tool modes (TIMELINE-004) |
-| Razor tool | C | — | Needs tool modes |
+| Selection tool | V | — (no tool modes) | **Done** (TIMELINE-002) |
+| Razor tool | C | — | **Done** (TIMELINE-002) |
+| Hand tool | H | — | **Done** (TIMELINE-002) |
+| Zoom tool | Z | — | **Done** (TIMELINE-002); Lift loses Z |
 | Ripple trim previous/next edit to playhead | Q / W | Shift+I / Shift+O | **Done**: Q, Shift+I / W, Shift+O |
 | Magnetic / Free timeline toggle | — (Patti’studio switch) | Ctrl+R (“Ripple”) | **Done**: renamed “Magnetic Timeline”, Ctrl+R |
 | Add video / audio track | — | Ctrl+I / Ctrl+U | Keep unless Import needs Ctrl+I |
 | Ripple delete | Shift+Delete | Shift+Delete, Shift+Backspace, X | OK |
-| Delete (lift) | Delete / Backspace | Delete / Backspace, Z | OK |
+| Delete (lift) | Delete / Backspace | Delete / Backspace, Z | **Done**: Delete / Backspace (Z is the Zoom Tool) |
 | Add marker | M | M | OK |
 | Next/previous marker | Shift+M / Ctrl+Shift+M | `<` / `>`, Ctrl+Shift+M … | Review |
 | Zoom in / out timeline | = / - | + / - | **Done**: +, = / - |
@@ -49,3 +51,5 @@ before code changes; users can always rebind in the shortcut editor.
 | Focus preview: hide or show both side panels | Shift+F9 | Added (UI-002) |
 | Selection Tool | V | Added (TIMELINE-002) |
 | Razor Tool: click a clip to cut it | C | Added (TIMELINE-002); plain C / V no longer copy / paste (Ctrl+C / Ctrl+V do) |
+| Hand Tool: drag to scroll the timeline | H | Added (TIMELINE-002) |
+| Zoom Tool: click to zoom in, Alt+click to zoom out | Z | Added (TIMELINE-002); Lift keeps Delete / Backspace |

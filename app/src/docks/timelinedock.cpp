@@ -375,6 +375,8 @@ TimelineDock::TimelineDock(QWidget *parent)
     }
     toolbar->addAction(Actions["timelineSelectionToolAction"]);
     toolbar->addAction(Actions["timelineRazorToolAction"]);
+    toolbar->addAction(Actions["timelineHandToolAction"]);
+    toolbar->addAction(Actions["timelineZoomToolAction"]);
     toolbar->addSeparator();
     toolbar->addAction(Actions["timelineSplitAction"]);
     toolbar->addAction(Actions["timelineDeleteAction"]);
@@ -1037,7 +1039,8 @@ void TimelineDock::setupActions()
     Actions.add("timelineDeleteAction", action);
 
     action = new QAction(tr("Lift"), this);
-    action->setShortcut(QKeySequence(Qt::Key_Z));
+    // Patti'studio: Z is the Zoom Tool (Premiere). Lift keeps Delete and
+    // Backspace in the timeline, as Premiere's Clear does.
     icon = QIcon::fromTheme("lift", QIcon(":/icons/oxygen/32x32/actions/lift.png"));
     action->setIcon(icon);
     connect(action, &QAction::triggered, this, [&]() {
@@ -1341,7 +1344,7 @@ void TimelineDock::setupActions()
     action->setCheckable(true);
     action->setChecked(true);
     action->setActionGroup(toolGroup);
-    connect(action, &QAction::triggered, this, [this]() { setRazorTool(false); });
+    connect(action, &QAction::triggered, this, [this]() { setToolMode(SelectionTool); });
     Actions.add("timelineSelectionToolAction", action);
     auto selectionTool = action;
 
@@ -1352,12 +1355,38 @@ void TimelineDock::setupActions()
                                      QIcon(":/icons/oxygen/32x32/actions/edit-cut.png")));
     action->setCheckable(true);
     action->setActionGroup(toolGroup);
-    connect(action, &QAction::triggered, this, [this]() { setRazorTool(true); });
-    connect(this, &TimelineDock::razorToolChanged, action, [=](bool enabled) {
-        action->setChecked(enabled);
-        selectionTool->setChecked(!enabled);
-    });
+    connect(action, &QAction::triggered, this, [this]() { setToolMode(RazorTool); });
+    auto razorTool = action;
     Actions.add("timelineRazorToolAction", action);
+
+    action = new QAction(tr("Hand Tool"), this);
+    action->setToolTip(tr("Hand Tool: drag to scroll the timeline"));
+    action->setShortcut(QKeySequence(Qt::Key_H));
+    action->setIcon(QIcon::fromTheme("pattistudio-tool-hand",
+                                     QIcon(":/icons/oxygen/32x32/actions/transform-move.png")));
+    action->setCheckable(true);
+    action->setActionGroup(toolGroup);
+    connect(action, &QAction::triggered, this, [this]() { setToolMode(HandTool); });
+    auto handTool = action;
+    Actions.add("timelineHandToolAction", action);
+
+    action = new QAction(tr("Zoom Tool"), this);
+    action->setToolTip(tr("Zoom Tool: click to zoom in, Alt+click to zoom out"));
+    action->setShortcut(QKeySequence(Qt::Key_Z));
+    action->setIcon(QIcon::fromTheme("pattistudio-tool-zoom",
+                                     QIcon(":/icons/oxygen/32x32/actions/zoom-in.png")));
+    action->setCheckable(true);
+    action->setActionGroup(toolGroup);
+    connect(action, &QAction::triggered, this, [this]() { setToolMode(ZoomTool); });
+    auto zoomTool = action;
+    Actions.add("timelineZoomToolAction", action);
+
+    connect(this, &TimelineDock::toolModeChanged, this, [=](int mode) {
+        selectionTool->setChecked(mode == SelectionTool);
+        razorTool->setChecked(mode == RazorTool);
+        handTool->setChecked(mode == HandTool);
+        zoomTool->setChecked(mode == ZoomTool);
+    });
 
     action = new QAction(tr("Scrub While Dragging"), this);
     icon = QIcon::fromTheme("scrub_drag", QIcon(":/icons/oxygen/32x32/actions/scrub_drag.png"));
@@ -3124,12 +3153,31 @@ void TimelineDock::lift(int trackIndex, int clipIndex, bool ignoreTransition)
 
 void TimelineDock::setRazorTool(bool enabled)
 {
-    if (m_razorTool == enabled)
+    setToolMode(enabled ? RazorTool : SelectionTool);
+}
+
+void TimelineDock::setToolMode(int mode)
+{
+    if (m_toolMode == mode)
         return;
-    m_razorTool = enabled;
-    emit razorToolChanged(enabled);
-    if (enabled)
+    const bool wasRazor = razorTool();
+    m_toolMode = mode;
+    if (wasRazor != razorTool())
+        emit razorToolChanged(razorTool());
+    emit toolModeChanged(mode);
+    switch (mode) {
+    case RazorTool:
         emit showStatusMessage(tr("Razor Tool: click a clip to cut it. Press V for the Selection Tool."));
+        break;
+    case HandTool:
+        emit showStatusMessage(tr("Hand Tool: drag to scroll the timeline. Press V for the Selection Tool."));
+        break;
+    case ZoomTool:
+        emit showStatusMessage(tr("Zoom Tool: click to zoom in, Alt+click to zoom out. Press V for the Selection Tool."));
+        break;
+    default:
+        break;
+    }
 }
 
 bool TimelineDock::split(int trackIndex, int clipIndex, int position)

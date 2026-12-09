@@ -723,6 +723,49 @@ Rectangle {
                         anchors.bottomMargin: -16
                     }
                 }
+
+                // Patti'studio: Hand (H) and Zoom (Z) tools. The overlay only
+                // exists while one of those tools is active, so the Selection
+                // and Razor tools keep the normal clip mouse handling.
+                MouseArea {
+                    id: toolOverlay
+
+                    property real pressX: 0
+                    property real pressY: 0
+                    property real startContentX: 0
+                    property real startContentY: 0
+
+                    x: tracksFlickable.x
+                    y: tracksFlickable.y
+                    width: tracksFlickable.width
+                    height: tracksFlickable.height
+                    z: 10
+                    visible: timeline.handTool || timeline.zoomTool
+                    enabled: visible
+                    acceptedButtons: Qt.LeftButton
+                    hoverEnabled: true
+                    cursorShape: timeline.handTool ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.CrossCursor
+                    onPressed: mouse => {
+                        pressX = mouse.x;
+                        pressY = mouse.y;
+                        startContentX = tracksFlickable.contentX;
+                        startContentY = tracksFlickable.contentY;
+                    }
+                    onPositionChanged: mouse => {
+                        if (!pressed || !timeline.handTool)
+                            return;
+                        const max = Logic.scrollMax();
+                        tracksFlickable.contentX = Logic.clamp(startContentX - (mouse.x - pressX), 0, max.x);
+                        tracksFlickable.contentY = Logic.clamp(startContentY - (mouse.y - pressY), 0, max.y);
+                    }
+                    onClicked: mouse => {
+                        if (!timeline.zoomTool)
+                            return;
+                        const by = (mouse.modifiers & Qt.AltModifier) ? -0.0625 : 0.0625;
+                        adjustZoom(by, tracksFlickable.contentX + mouse.x);
+                    }
+                    onWheel: wheel => Logic.onMouseWheel(wheel)
+                }
             }
 
             CornerSelectionShadow {

@@ -99,3 +99,5 @@ pattistudio-media-other file
 pattistudio-focus maximize
 pattistudio-tool-select mouse-pointer-2
 pattistudio-tool-razor scissors
+pattistudio-tool-hand hand
+pattistudio-tool-zoom zoom-in

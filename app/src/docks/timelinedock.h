@@ -50,6 +50,8 @@ class TimelineDock : public QDockWidget
     Q_PROPERTY(int loopEnd READ loopEnd NOTIFY loopChanged)
     // Patti'studio: Premiere-like tools. Razor: clicking a clip splits it there.
     Q_PROPERTY(bool razorTool READ razorTool WRITE setRazorTool NOTIFY razorToolChanged)
+    Q_PROPERTY(bool handTool READ handTool NOTIFY toolModeChanged)
+    Q_PROPERTY(bool zoomTool READ zoomTool NOTIFY toolModeChanged)
 
 public:
     explicit TimelineDock(QWidget *parent = 0);
@@ -94,8 +96,13 @@ public:
     Q_INVOKABLE void recordAudio();
     Q_INVOKABLE void stopRecording();
     bool isRecording() const { return m_isRecording; }
-    bool razorTool() const { return m_razorTool; }
+    // Patti'studio: Premiere tool modes.
+    enum ToolMode { SelectionTool, RazorTool, HandTool, ZoomTool };
+    bool razorTool() const { return m_toolMode == RazorTool; }
+    bool handTool() const { return m_toolMode == HandTool; }
+    bool zoomTool() const { return m_toolMode == ZoomTool; }
     void setRazorTool(bool enabled);
+    void setToolMode(int mode);
     int addTrackIfNeeded(TrackType trackType);
     void getSelectionRange(int *start, int *end);
     int loopStart() const { return m_loopStart; }
@@ -104,6 +111,7 @@ public:
 
 signals:
     void razorToolChanged(bool enabled);
+    void toolModeChanged(int mode);
     void currentTrackChanged();
     void selectionChanged();
     void seeked(int position);
@@ -255,7 +263,7 @@ private:
     std::unique_ptr<Timeline::UpdateCommand> m_updateCommand;
     bool m_ignoreNextPositionChange{false};
     bool m_moveClipSynchronously{false}; // Patti'studio: moveClipToNewTrack
-    bool m_razorTool{false};             // Patti'studio: Razor tool (C)
+    int m_toolMode{SelectionTool};       // Patti'studio: V/C/H/Z tools
     struct Selection
     {
         QList<QPoint> selectedClips; // x is the clip index, y is the track index

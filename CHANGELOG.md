@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Timeline tools (Premiere): Hand Tool (H) drags to scroll the timeline; Zoom Tool (Z) zooms in where you click, Alt+click zooms out. Lift no longer uses Z; it keeps Delete / Backspace.
 - The main window opens maximized on first launch (as Premiere does) and when the saved window no longer fits the screen. Fixes the Program monitor running past the right edge on 1024 px screens: the default window was wider than the screen.
 - Clip menu: "Apply Copied Filters" is now "Paste Attributes" (Ctrl+Alt+V, as in Premiere). It also works after copying a clip with Ctrl+C: the effects of the copied clip are applied to the selected clips.
 - Timeline tools (Premiere): Selection Tool (V) and Razor Tool (C) in the timeline toolbar. With the Razor Tool, clicking a clip cuts it at that point (a white line previews the cut). Plain C / V no longer copy / paste; Ctrl+C / Ctrl+V do.
