@@ -5,6 +5,8 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Fixed (owner report): a Stickers graphic, text or transition dropped on a video clip went into the video's own track as a separate clip. It now goes above the video as an overlay (the nearest free video track above, or a new one), and a sound goes to a free audio track.
+- Effects can be dragged from the effect list (Effect Controls > +) onto a clip in the timeline; the effect is applied to that clip, as in Premiere.
 - Properties for media clips: Speed and Media are folding sections like Transform (owner reference); Speed starts open, the media details (codec, resolution, tracks) start folded.
 - Timeline (owner reference): audio clips are dark red with bright red waveforms, and the waveform under video clips is light, so sound is easy to see. The red timecode is no longer cut off.
 - Top bar after the owner reference: workspace tabs in the middle (Editing, Color, Effects, Audio; they switch the existing layouts, the active one is underlined in red) and the Patti'studio mark left of the menus. The monitor's playhead timecode is red, larger and without a box.

@@ -194,16 +194,25 @@ Rectangle {
     DropArea {
         anchors.fill: parent
         onEntered: drag => {
-            if (drag.formats.indexOf('application/vnd.mlt+xml') >= 0 || drag.hasUrls)
+            if (drag.formats.indexOf('application/vnd.mlt+xml') >= 0 || drag.hasUrls || drag.formats.indexOf('application/x-pattistudio-filter') >= 0)
                 drag.acceptProposedAction();
         }
         onExited: Logic.dropped()
         onPositionChanged: drag => {
-            if (drag.formats.indexOf('application/vnd.mlt+xml') >= 0 || drag.hasUrls)
+            if (drag.formats.indexOf('application/x-pattistudio-filter') >= 0)
+                Logic.dragging(drag, 1);
+            else if (drag.formats.indexOf('application/vnd.mlt+xml') >= 0 || drag.hasUrls)
                 Logic.dragging(drag, drag.hasUrls ? 0 : parseInt(drag.text));
         }
         onDropped: drop => {
-            if (drop.formats.indexOf('application/vnd.mlt+xml') >= 0) {
+            if (drop.formats.indexOf('application/x-pattistudio-filter') >= 0) {
+                // Patti'studio: effect dropped on a clip.
+                if (timeline.currentTrack >= 0) {
+                    let position = Math.round((drop.x + tracksFlickable.contentX - headerWidth) / multitrack.scaleFactor);
+                    timeline.applyFilterAt(timeline.currentTrack, position, drop.getDataAsString('application/x-pattistudio-filter'));
+                    drop.acceptProposedAction();
+                }
+            } else if (drop.formats.indexOf('application/vnd.mlt+xml') >= 0) {
                 if (timeline.currentTrack >= 0) {
                     Logic.acceptDrop(drop.getDataAsString('application/vnd.mlt+xml'));
                     drop.acceptProposedAction();

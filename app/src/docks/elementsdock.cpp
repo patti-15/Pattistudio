@@ -710,6 +710,9 @@ Mlt::Producer *ElementsDock::copyAndCreateProducer(const QString &sourcePath,
         return nullptr;
     }
 
+    // Patti'studio: lets the timeline put a sticker above the video it is
+    // dropped on (an overlay) and a sound on an audio track.
+    producer->set("pattistudio:element", isSoundEffect ? "sound" : "overlay");
     if (isSoundEffect) {
         producer->set("video_index", -1);
         Mlt::Filter volumeFilter(MLT.profile(), "volume");

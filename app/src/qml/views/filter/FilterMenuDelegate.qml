@@ -84,10 +84,27 @@ Rectangle {
                 verticalAlignment: Text.AlignVCenter
             }
 
+            // Patti'studio: drag an effect from the list onto a clip in the
+            // timeline to apply it there (Premiere behavior).
+            Item {
+                id: dragProxy
+
+                width: 1
+                height: 1
+                Drag.active: mouseArea.drag.active && pluginType !== Shotcut.Metadata.Link
+                Drag.dragType: Drag.Automatic
+                Drag.supportedActions: Qt.CopyAction
+                Drag.mimeData: {
+                    "application/x-pattistudio-filter": metadatamodel.get(index) ? metadatamodel.get(index).objectName : ""
+                }
+            }
+
             MouseArea {
                 id: mouseArea
 
                 anchors.fill: parent
+                drag.target: dragProxy
+                drag.threshold: 8
                 hoverEnabled: wrapper.height > 0
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onClicked: mouse => {

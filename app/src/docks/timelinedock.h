@@ -180,6 +180,7 @@ public slots:
     void copy(int trackIndex, int clipIndex);
     void setTrackName(int trackIndex, const QString &value);
     void setTrackKind(int trackIndex, const QString &kind); // Patti'studio TIMELINE-004
+    void applyFilterAt(int trackIndex, int position, const QString &filterId); // Patti'studio
     void addKindTrack(const QString &kind);                 // "graphics" or "effects"
     void toggleTrackMute(int trackIndex);
     void toggleOtherTracksMute(int trackIndex);
@@ -269,6 +270,7 @@ private:
     void reportSelectionChange();
     void applyCopiedFiltersToSelectdClips();
     void insertOrOverwriteDrop(int trackIndex, int position, const QString &xml);
+    bool isRangeFree(int trackIndex, int position, int length); // Patti'studio
     void freezeFrame();
     void addGenerator(QWidget *widget);
 

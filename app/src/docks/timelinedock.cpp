@@ -21,6 +21,8 @@
 #include "abstractproducerwidget.h"
 #include "actions.h"
 #include "commands/timelinecommands.h"
+#include "controllers/filtercontroller.h"
+#include "models/attachedfiltersmodel.h"
 #include "dialogs/alignaudiodialog.h"
 #include "dialogs/audiomixingassistantdialog.h"
 #include "dialogs/durationdialog.h"
@@ -4380,8 +4382,115 @@ void TimelineDock::handleDrop(int trackIndex, int position, QString xmlOrUrls)
     }
 }
 
+/*!
+    \qmlmethod void TimelineDock::applyFilterAt(int trackIndex, int position, string filterId)
+    \brief Patti'studio: applies the effect \a filterId to the clip under
+    \a position on \a trackIndex (drag an effect onto a clip).
+*/
+void TimelineDock::applyFilterAt(int trackIndex, int position, const QString &filterId)
+{
+    if (filterId.isEmpty() || trackIndex < 0 || trackIndex >= m_model.trackList().size())
+        return;
+    QScopedPointer<Mlt::Producer> track(
+        m_model.tractor()->track(m_model.trackList().at(trackIndex).mlt_index));
+    if (!track || !track->is_valid())
+        return;
+    Mlt::Playlist playlist(*track);
+    const int clipIndex = playlist.get_clip_index_at(qMax(0, position));
+    if (clipIndex < 0 || clipIndex >= playlist.count() || isBlank(trackIndex, clipIndex)
+        || isTransition(trackIndex, clipIndex)) {
+        emit showStatusMessage(tr("Drop the effect on a clip"));
+        return;
+    }
+    setSelection({QPoint(clipIndex, trackIndex)});
+    // The clip's filters load into Effect Controls after the selection change.
+    QTimer::singleShot(150, this, [this, filterId]() {
+        auto model = MAIN.filterController()->attachedModel();
+        if (model && model->producer() && model->producer()->is_valid()) {
+            model->addById(filterId);
+            if (auto dock = MAIN.findChild<QDockWidget *>("FiltersDock")) {
+                dock->show();
+                dock->raise();
+            }
+        }
+    });
+}
+
+bool TimelineDock::isRangeFree(int trackIndex, int position, int length)
+{
+    if (trackIndex < 0 || trackIndex >= m_model.trackList().size())
+        return false;
+    QScopedPointer<Mlt::Producer> track(
+        m_model.tractor()->track(m_model.trackList().at(trackIndex).mlt_index));
+    if (!track || !track->is_valid())
+        return false;
+    Mlt::Playlist playlist(*track);
+    const int count = playlist.count();
+    int start = playlist.get_clip_index_at(position);
+    int end = playlist.get_clip_index_at(position + qMax(1, length) - 1);
+    if (start >= count || position >= playlist.get_playtime())
+        return true; // past the end of the track
+    for (int i = qMax(0, start); i <= qMin(end, count - 1); ++i) {
+        if (!playlist.is_blank(i))
+            return false;
+    }
+    return true;
+}
+
 void TimelineDock::insertOrOverwriteDrop(int trackIndex, int position, const QString &xml)
 {
+    // Patti'studio (owner report 2026-12-09): a Stickers graphic, text or
+    // transition dropped onto a video clip goes above it as an overlay
+    // (Premiere: the track above), not into the video's own track; a sound
+    // goes to an audio track.
+    if (xml.contains("pattistudio:element") && trackIndex >= 0
+        && trackIndex < m_model.trackList().size()) {
+        Mlt::Producer dropped(MLT.profile(), "xml-string", xml.toUtf8().constData());
+        const int length = dropped.is_valid() ? dropped.get_playtime() : 1;
+        const bool sound = xml.contains(">sound</property>");
+        const bool onAudio = m_model.trackList().at(trackIndex).type == AudioTrackType;
+        int target = trackIndex;
+        if (sound && !onAudio) {
+            target = -1;
+            for (int i = 0; i < m_model.trackList().size(); ++i) {
+                if (m_model.trackList().at(i).type == AudioTrackType && isRangeFree(i, position, length)) {
+                    target = i;
+                    break;
+                }
+            }
+            if (target < 0)
+                target = addAudioTrack();
+        } else if (!sound && (onAudio || !isRangeFree(trackIndex, position, length))) {
+            // Nearest free video track above (lower index = higher track).
+            int start = trackIndex;
+            if (onAudio) {
+                start = -1;
+                for (int i = m_model.trackList().size() - 1; i >= 0; --i) {
+                    if (m_model.trackList().at(i).type == VideoTrackType) {
+                        start = i + 1;
+                        break;
+                    }
+                }
+            }
+            target = -1;
+            for (int i = start - 1; i >= 0; --i) {
+                if (m_model.trackList().at(i).type == VideoTrackType && isRangeFree(i, position, length)) {
+                    target = i;
+                    break;
+                }
+            }
+            if (target < 0) {
+                addVideoTrack(); // new top track, index 0
+                target = 0;
+            }
+        }
+        if (target != trackIndex) {
+            setCurrentTrack(target);
+            emit showStatusMessage(sound ? tr("Sound placed on an audio track")
+                                         : tr("Placed above the video as an overlay"));
+        }
+        trackIndex = target;
+    }
     auto autoAddTracks = Settings.timelineAutoAddTracks();
     auto emptyTimeline = m_model.trackList().size() == 0;
     Settings.setTimelineAutoAddTracks(false);
