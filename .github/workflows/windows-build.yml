@@ -396,12 +396,18 @@ jobs:
           # Zoom Tool (Z): two clicks zoom in around the pointer.
           [W.U]::keybd_event(0x5A, 0, 0, 0); [W.U]::keybd_event(0x5A, 0, 2, 0)
           Start-Sleep -Seconds 1
+          Shot "SCREENSHOT14A"
           [W.U]::SetCursorPos(700, 620) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
-          Start-Sleep -Milliseconds 600
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT14B"
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          $zt = Get-Date
           Start-Sleep -Seconds 5
           Shot "SCREENSHOT14"
+          Start-Sleep -Seconds 10
+          Shot "SCREENSHOT14C"
+          "Zoom responsiveness: app responding = $((Get-Process -Id $p.Id).Responding) after $([int]((Get-Date) - $zt).TotalSeconds) s"
           # Hand Tool (H): drag left 250 px to scroll the timeline, then back to Selection (V).
           [W.U]::keybd_event(0x48, 0, 0, 0); [W.U]::keybd_event(0x48, 0, 2, 0)
           Start-Sleep -Seconds 1
@@ -411,6 +417,19 @@ jobs:
           [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT15"
+          [W.U]::keybd_event(0x56, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          # Track Select Forward: open the tools menu arrow, pick the first entry, click a clip.
+          [W.U]::SetCursorPos(558, 475) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT18"
+          foreach ($k in 0x28, 0x0D) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 200 }
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(650, 620) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT19"
           [W.U]::keybd_event(0x56, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 2, 0)
           Start-Sleep -Seconds 1
           # Playback resolution (Program monitor): open the menu, pick 1/4 (Down x3, Enter).
