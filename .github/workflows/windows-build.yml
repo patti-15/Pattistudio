@@ -363,6 +363,18 @@ jobs:
           Start-Sleep -Seconds 35
           if ($p.HasExited) { "pattistudio.exe (reopen) exited early with code $($p.ExitCode)"; exit 1 }
           Shot "SCREENSHOT10"
+          # Razor Tool (C): click the clip to cut it there, then back to Selection (V).
+          [W.U]::SetCursorPos(760, 600) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::keybd_event(0x43, 0, 0, 0); [W.U]::keybd_event(0x43, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(700, 600) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT12"
+          [W.U]::keybd_event(0x56, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 2, 0)
+          Start-Sleep -Seconds 1
           # Shift+F7 = hide the left panels (media, effect controls).
           [W.U]::keybd_event(0x10, 0, 0, 0); [W.U]::keybd_event(0x76, 0, 0, 0)
           [W.U]::keybd_event(0x76, 0, 2, 0); [W.U]::keybd_event(0x10, 0, 2, 0)

@@ -373,6 +373,9 @@ TimelineDock::TimelineDock(QWidget *parent)
         if (auto a = Actions[key])
             addAction(a);
     }
+    toolbar->addAction(Actions["timelineSelectionToolAction"]);
+    toolbar->addAction(Actions["timelineRazorToolAction"]);
+    toolbar->addSeparator();
     toolbar->addAction(Actions["timelineSplitAction"]);
     toolbar->addAction(Actions["timelineDeleteAction"]);
     toolbar->addSeparator();
@@ -894,7 +897,6 @@ void TimelineDock::setupActions()
     action = new QAction(tr("&Copy"), this);
     QList<QKeySequence> copyShortcuts;
     copyShortcuts << QKeySequence(Qt::CTRL | Qt::Key_C);
-    copyShortcuts << QKeySequence(Qt::Key_C);
     action->setShortcuts(copyShortcuts);
     action->setWhatsThis("https://forum.shotcut.org/t/cut-copy-and-paste-editing/12981/1");
     icon = QIcon::fromTheme("edit-copy", QIcon(":/icons/oxygen/32x32/actions/edit-copy.png"));
@@ -924,7 +926,6 @@ void TimelineDock::setupActions()
     action = new QAction(tr("&Paste"), this);
     QList<QKeySequence> pasteShortcuts;
     pasteShortcuts << QKeySequence(Qt::CTRL | Qt::Key_V);
-    pasteShortcuts << QKeySequence(Qt::Key_V);
     action->setShortcuts(pasteShortcuts);
     action->setWhatsThis("https://forum.shotcut.org/t/cut-copy-and-paste-editing/12981/1");
     icon = QIcon::fromTheme("edit-paste", QIcon(":/icons/oxygen/32x32/actions/edit-paste.png"));
@@ -1329,6 +1330,34 @@ void TimelineDock::setupActions()
         action->setChecked(Settings.timelineSnap());
     });
     Actions.add("timelineSnapAction", action);
+
+    // Patti'studio: Premiere tools. V = Selection, C = Razor (click a clip to cut it).
+    auto toolGroup = new QActionGroup(this);
+    action = new QAction(tr("Selection Tool"), this);
+    action->setToolTip(tr("Selection Tool: select, move and trim clips"));
+    action->setShortcut(QKeySequence(Qt::Key_V));
+    action->setIcon(QIcon::fromTheme("pattistudio-tool-select",
+                                     QIcon(":/icons/oxygen/32x32/actions/edit-select.png")));
+    action->setCheckable(true);
+    action->setChecked(true);
+    action->setActionGroup(toolGroup);
+    connect(action, &QAction::triggered, this, [this]() { setRazorTool(false); });
+    Actions.add("timelineSelectionToolAction", action);
+    auto selectionTool = action;
+
+    action = new QAction(tr("Razor Tool"), this);
+    action->setToolTip(tr("Razor Tool: click a clip to cut it at that point"));
+    action->setShortcut(QKeySequence(Qt::Key_C));
+    action->setIcon(QIcon::fromTheme("pattistudio-tool-razor",
+                                     QIcon(":/icons/oxygen/32x32/actions/edit-cut.png")));
+    action->setCheckable(true);
+    action->setActionGroup(toolGroup);
+    connect(action, &QAction::triggered, this, [this]() { setRazorTool(true); });
+    connect(this, &TimelineDock::razorToolChanged, action, [=](bool enabled) {
+        action->setChecked(enabled);
+        selectionTool->setChecked(!enabled);
+    });
+    Actions.add("timelineRazorToolAction", action);
 
     action = new QAction(tr("Scrub While Dragging"), this);
     icon = QIcon::fromTheme("scrub_drag", QIcon(":/icons/oxygen/32x32/actions/scrub_drag.png"));
@@ -3080,6 +3109,16 @@ void TimelineDock::lift(int trackIndex, int clipIndex, bool ignoreTransition)
     \brief Splits the clip at (\a trackIndex, \a clipIndex) at the absolute timeline
     frame \a position. Returns \c true if the split was performed.
 */
+
+void TimelineDock::setRazorTool(bool enabled)
+{
+    if (m_razorTool == enabled)
+        return;
+    m_razorTool = enabled;
+    emit razorToolChanged(enabled);
+    if (enabled)
+        emit showStatusMessage(tr("Razor Tool: click a clip to cut it. Press V for the Selection Tool."));
+}
 
 bool TimelineDock::split(int trackIndex, int clipIndex, int position)
 {

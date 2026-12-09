@@ -321,6 +321,31 @@ Rectangle {
         }
     }
 
+    // Patti'studio Razor Tool (C): click a clip to cut it at the mouse position.
+    MouseArea {
+        id: razorArea
+
+        anchors.fill: parent
+        z: 100
+        enabled: timeline.razorTool && !isBlank && !isTransition
+        visible: enabled
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton
+        cursorShape: Qt.SplitHCursor
+        onClicked: mouse => {
+            timeline.split(trackIndex, index, Math.round((clipRoot.x + mouse.x) / multitrack.scaleFactor));
+        }
+
+        Rectangle {
+            // cut line preview
+            visible: razorArea.containsMouse
+            x: razorArea.mouseX
+            width: 1
+            height: parent.height
+            color: 'white'
+        }
+    }
+
     MouseArea {
         id: mouseArea
 

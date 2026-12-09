@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Timeline tools (Premiere): Selection Tool (V) and Razor Tool (C) in the timeline toolbar. With the Razor Tool, clicking a clip cuts it at that point (a white line previews the cut). Plain C / V no longer copy / paste; Ctrl+C / Ctrl+V do.
 - Fixed: after removing a track (for example undoing a drag to a new track) the timeline clips could stay scrolled out of line with the track headers.
 - Redo also responds to Ctrl+Shift+Z on Windows (Premiere Pro habit); Ctrl+Y still works.
 - Clip right-click menu: Speed/Duration... (Premiere name) opens Properties with the Speed box focused.
