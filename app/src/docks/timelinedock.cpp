@@ -3273,6 +3273,15 @@ bool TimelineDock::slipClip(int trackIndex, int clipIndex, int delta)
     }
     if (isBlank(trackIndex, clipIndex) || isTransition(trackIndex, clipIndex))
         return false;
+    auto info = m_model.getClipInfo(trackIndex, clipIndex);
+    if (!info)
+        return false;
+    // Clamp to the source media so the undo step matches what happens.
+    delta = qBound(-info->frame_in, delta, info->length - 1 - info->frame_out);
+    if (delta == 0) {
+        emit showStatusMessage(tr("Slip: the clip already uses all of its source media."));
+        return false;
+    }
     MAIN.undoStack()->push(new Timeline::SlipCommand(m_model, trackIndex, clipIndex, delta));
     return true;
 }

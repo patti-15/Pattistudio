@@ -433,6 +433,7 @@ jobs:
           [W.U]::keybd_event(0x56, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 2, 0)
           Start-Sleep -Seconds 1
           # Slip Tool (Y): drag clipB left 60 px; the label shows the new source In while dragging.
+          # clipB uses its whole source, so the slip is refused with a status message (SCREENSHOT21).
           [W.U]::keybd_event(0x59, 0, 0, 0); [W.U]::keybd_event(0x59, 0, 2, 0)
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(700, 620) | Out-Null
