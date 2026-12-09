@@ -383,6 +383,7 @@ TimelineDock::TimelineDock(QWidget *parent)
         auto moreMenu = new QMenu(moreTools);
         for (auto name : {"timelineRippleToolAction",
                           "timelineRollingToolAction",
+                          "timelineSlipToolAction",
                           "timelineTrackSelectToolAction",
                           "timelineHandToolAction",
                           "timelineZoomToolAction"}) {
@@ -1436,6 +1437,17 @@ void TimelineDock::setupActions()
     auto rollingTool = action;
     Actions.add("timelineRollingToolAction", action);
 
+    action = new QAction(tr("Slip Tool"), this);
+    action->setToolTip(tr("Slip Tool: drag a clip to change its source in and out points; it stays in place"));
+    action->setShortcut(QKeySequence(Qt::Key_Y));
+    action->setIcon(QIcon::fromTheme("pattistudio-tool-slip",
+                                     QIcon(":/icons/oxygen/32x32/actions/ripple-all.png")));
+    action->setCheckable(true);
+    action->setActionGroup(toolGroup);
+    connect(action, &QAction::triggered, this, [this]() { setToolMode(SlipTool); });
+    auto slipTool = action;
+    Actions.add("timelineSlipToolAction", action);
+
     connect(this, &TimelineDock::toolModeChanged, this, [=](int mode) {
         selectionTool->setChecked(mode == SelectionTool);
         razorTool->setChecked(mode == RazorTool);
@@ -1444,6 +1456,7 @@ void TimelineDock::setupActions()
         trackSelectTool->setChecked(mode == TrackSelectTool);
         rippleTool->setChecked(mode == RippleTool);
         rollingTool->setChecked(mode == RollingTool);
+        slipTool->setChecked(mode == SlipTool);
     });
 
     action = new QAction(tr("Scrub While Dragging"), this);
@@ -3239,12 +3252,29 @@ void TimelineDock::setToolMode(int mode)
     case RollingTool:
         emit showStatusMessage(tr("Rolling Edit: drag a cut; both clips change, nothing moves."));
         break;
+    case SlipTool:
+        emit showStatusMessage(tr("Slip: drag a clip to change which part of the source it shows."));
+        break;
     case TrackSelectTool:
         emit showStatusMessage(tr("Track Select Forward: click selects to the end; Shift+click: one track."));
         break;
     default:
         break;
     }
+}
+
+bool TimelineDock::slipClip(int trackIndex, int clipIndex, int delta)
+{
+    if (!m_model.trackList().count() || trackIndex < 0 || clipIndex < 0 || delta == 0)
+        return false;
+    if (isTrackLocked(trackIndex)) {
+        emit warnTrackLocked(trackIndex);
+        return false;
+    }
+    if (isBlank(trackIndex, clipIndex) || isTransition(trackIndex, clipIndex))
+        return false;
+    MAIN.undoStack()->push(new Timeline::SlipCommand(m_model, trackIndex, clipIndex, delta));
+    return true;
 }
 
 bool TimelineDock::split(int trackIndex, int clipIndex, int position)

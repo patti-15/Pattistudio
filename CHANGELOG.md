@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Timeline: Slip Tool (Y, Premiere): drag a clip to change which part of its source it shows; position and length stay. One undo step. Clip effects keep their place on the timeline.
 - Timeline tools: Ripple Edit Tool (trim an edge, later clips follow) and Rolling Edit Tool (N; move a cut between two clips, nothing else moves). They use the existing Shift / Ctrl trim behaviour, so the tools only save holding a key. In the tools menu button with Track Select, Hand and Zoom.
 - Program monitor: Premiere-style playback resolution button (Full, 1/2, 1/4, 1/8) for smoother preview on heavy footage. It only changes the preview; export always uses the project resolution. The Player > Preview Scaling menu still offers fixed sizes.
 - Timeline tools: Track Select Forward Tool (Premiere): click a clip to select it and everything after it on all tracks; Shift+click keeps to one track. No default key yet (A is Append). Track Select, Hand and Zoom share one toolbar button with a menu, so the toolbar stays short.

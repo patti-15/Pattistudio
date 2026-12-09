@@ -432,6 +432,19 @@ jobs:
           Shot "SCREENSHOT19"
           [W.U]::keybd_event(0x56, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 2, 0)
           Start-Sleep -Seconds 1
+          # Slip Tool (Y): drag clipB left 60 px; the label shows the new source In while dragging.
+          [W.U]::keybd_event(0x59, 0, 0, 0); [W.U]::keybd_event(0x59, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(700, 620) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          for ($i = 1; $i -le 6; $i++) { [W.U]::SetCursorPos(700 - 10 * $i, 620) | Out-Null; Start-Sleep -Milliseconds 80 }
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT20"
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT21"
+          [W.U]::keybd_event(0x56, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 2, 0)
+          Start-Sleep -Seconds 1
           # Playback resolution (Program monitor): open the menu, pick 1/4 (Down x3, Enter).
           [W.U]::SetCursorPos(855, 345) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)

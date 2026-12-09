@@ -218,6 +218,7 @@ public slots:
     void liftClip(int trackIndex, int clipIndex, bool consolidate = true);
     void consolidateBlanks(int trackIndex);
     void splitClip(int trackIndex, int clipIndex, int position);
+    int slipClip(int trackIndex, int clipIndex, int delta); // Patti'studio Slip tool
     void joinClips(int trackIndex, int clipIndex);
     void changeGain(int trackIndex, int clipIndex, double gain);
     void fadeIn(int trackIndex, int clipIndex, int duration);

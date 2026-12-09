@@ -346,6 +346,53 @@ Rectangle {
         }
     }
 
+    // Patti'studio Slip Tool (Y): drag a clip to change which part of the
+    // source it shows; it keeps its place and length. Dragging right shows
+    // earlier source frames (as in Premiere).
+    MouseArea {
+        id: slipArea
+
+        property real startX: 0
+        property int slipFrames: 0
+
+        anchors.fill: parent
+        z: 100
+        enabled: timeline.slipTool && !isBlank && !isTransition
+        visible: enabled
+        acceptedButtons: Qt.LeftButton
+        cursorShape: Qt.SizeHorCursor
+        onPressed: mouse => {
+            startX = mouse.x;
+            slipFrames = 0;
+        }
+        onPositionChanged: mouse => {
+            if (pressed)
+                slipFrames = Math.round((startX - mouse.x) / multitrack.scaleFactor);
+        }
+        onReleased: {
+            if (slipFrames !== 0)
+                timeline.slipClip(trackIndex, index, slipFrames);
+            slipFrames = 0;
+        }
+
+        Rectangle {
+            visible: slipArea.pressed && slipArea.slipFrames !== 0
+            anchors.centerIn: parent
+            width: slipLabel.implicitWidth + 12
+            height: slipLabel.implicitHeight + 6
+            radius: 3
+            color: '#cc000000'
+
+            Text {
+                id: slipLabel
+
+                anchors.centerIn: parent
+                color: 'white'
+                text: qsTr('In %1').arg(application.timeFromFrames(Math.max(0, inPoint + slipArea.slipFrames)))
+            }
+        }
+    }
+
     // Patti'studio Track Select Forward Tool: click selects this clip and
     // everything after it (all tracks); Shift+click keeps to this track.
     MouseArea {

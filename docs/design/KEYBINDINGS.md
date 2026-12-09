@@ -56,3 +56,4 @@ before code changes; users can always rebind in the shortcut editor.
 | Track Select Forward Tool (Shift+click: one track) | — (Premiere uses A; A is Append here) | Added (TIMELINE-002); key pending owner decision |
 | Ripple Edit Tool | — (Premiere uses B; B is Overwrite here) | Added (TIMELINE-003); key pending owner decision |
 | Rolling Edit Tool | N | Added (TIMELINE-003) |
+| Slip Tool | Y | Added (TIMELINE-003) |

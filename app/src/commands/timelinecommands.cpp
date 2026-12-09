@@ -1591,6 +1591,41 @@ void SplitCommand::undo()
     MAIN.filterController()->resumeUndoTracking();
 }
 
+SlipCommand::SlipCommand(
+    MultitrackModel &model, int trackIndex, int clipIndex, int delta, QUndoCommand *parent)
+    : QUndoCommand(parent)
+    , m_model(model)
+    , m_trackIndex(trackIndex)
+    , m_clipIndex(clipIndex)
+    , m_delta(delta)
+    , m_undoHelper(m_model)
+{
+    setText(QObject::tr("Slip clip"));
+    m_undoHelper.setText(text());
+}
+
+void SlipCommand::redo()
+{
+    LOG_DEBUG() << "trackIndex" << m_trackIndex << "clipIndex" << m_clipIndex << "delta" << m_delta;
+    MAIN.filterController()->pauseUndoTracking();
+    if (auto info = m_model.getClipInfo(m_trackIndex, m_clipIndex)) {
+        if (info->producer && info->producer->is_valid())
+            m_undoHelper.storeXmlForClip(MLT.ensureHasUuid(*info->producer));
+    }
+    m_undoHelper.recordBeforeState(QSet<int>{m_trackIndex});
+    m_model.slipClip(m_trackIndex, m_clipIndex, m_delta);
+    m_undoHelper.recordAfterState();
+    MAIN.filterController()->resumeUndoTracking();
+}
+
+void SlipCommand::undo()
+{
+    LOG_DEBUG() << "trackIndex" << m_trackIndex << "clipIndex" << m_clipIndex << "delta" << m_delta;
+    MAIN.filterController()->pauseUndoTracking();
+    m_undoHelper.undoChanges();
+    MAIN.filterController()->resumeUndoTracking();
+}
+
 FadeInCommand::FadeInCommand(
     MultitrackModel &model, int trackIndex, int clipIndex, int duration, QUndoCommand *parent)
     : QUndoCommand(parent)

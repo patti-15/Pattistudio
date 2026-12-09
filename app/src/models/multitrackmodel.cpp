@@ -4926,3 +4926,41 @@ void MultitrackModel::removeBlankPlaceholder(Mlt::Playlist &playlist, int trackI
         }
     }
 }
+
+/*!
+    \brief Patti'studio Slip tool: moves the source in and out points of the
+    clip at (\a trackIndex, \a clipIndex) by \a delta frames. The clip keeps
+    its timeline position and duration. Returns the frames actually slipped
+    (clamped to the available source media).
+*/
+int MultitrackModel::slipClip(int trackIndex, int clipIndex, int delta)
+{
+    if (trackIndex < 0 || trackIndex >= m_trackList.count())
+        return 0;
+    QScopedPointer<Mlt::Producer> track(m_tractor->track(m_trackList.at(trackIndex).mlt_index));
+    if (!track)
+        return 0;
+    Mlt::Playlist playlist(*track);
+    if (!playlist.is_valid() || clipIndex < 0 || clipIndex >= playlist.count()
+        || playlist.is_blank(clipIndex))
+        return 0;
+    QScopedPointer<Mlt::ClipInfo> info(playlist.clip_info(clipIndex));
+    if (!info || !info->producer)
+        return 0;
+    const int sourceLength = info->length;
+    if (info->frame_in + delta < 0)
+        delta = -info->frame_in;
+    if (info->frame_out + delta > sourceLength - 1)
+        delta = sourceLength - 1 - info->frame_out;
+    if (delta == 0)
+        return 0;
+    const int filterIn = MLT.filterIn(playlist, clipIndex);
+    const int filterOut = MLT.filterOut(playlist, clipIndex);
+    playlist.resize_clip(clipIndex, info->frame_in + delta, info->frame_out + delta);
+    MLT.adjustClipFilters(*info->producer, filterIn, filterOut, delta, -delta, delta);
+    QModelIndex modelIndex = createIndex(clipIndex, 0, trackIndex);
+    emit dataChanged(modelIndex, modelIndex, QVector<int>() << InPointRole << OutPointRole);
+    AudioLevelsTask::start(*info->producer, this, modelIndex);
+    emit modified();
+    return delta;
+}

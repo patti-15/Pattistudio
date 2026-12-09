@@ -35,7 +35,7 @@ All roles are currently held by one Claude session.
 | DOC-001 | Project documentation set | L | P0 | — | DONE | Files listed in AGENTS.md exist and match implementation |
 
 ## Backlog (later versions; not exhaustive)
-TIMELINE-002 tool modes (Selection/Razor/Track Select Forward/Hand/Zoom done 2026-12-09, REVIEW) · TIMELINE-003 Rolling/Slip/Slide tools (Ripple + Rolling Edit done 2026-12-09, REVIEW; Slip/Slide open; reference: Kdenlive) ·
+TIMELINE-002 tool modes (Selection/Razor/Track Select Forward/Hand/Zoom done 2026-12-09, REVIEW) · TIMELINE-003 Rolling/Slip/Slide tools (Ripple, Rolling Edit, Slip done 2026-12-09, REVIEW; Slide open; reference: Kdenlive) ·
 TIMELINE-004 effect tracks + colored track kinds · TIMELINE-010 Nest (behavior in TIMELINE_MODEL.md) ·
 TOOLS-001 beat detection + markers · TOOLS-002 scene/silence/black detection (FFmpeg filters, suggest only) ·
 TOOLS-003 timer source-time mode · TOOLS-004 privacy blur area · FX-010 effect library browser (favorites/recent/search) ·
