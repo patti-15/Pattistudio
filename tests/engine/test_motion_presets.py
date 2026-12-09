@@ -40,6 +40,12 @@ CASES = [
     ("Camera shake", "affine",
      {**AFFINE, "transition.rect": ";".join(f"{f}={rect(1.04, 2 * (-1) ** f, 2 * (-1) ** (f // 2))}"
                                             for f in range(0, 50, 2))}, 10, "changed"),
+    ("Cinematic bars after the slide-in", "qtcrop",
+     {"rect": "0h=0 0 1920 1080;20=0 154 1920 772", "color": "#ff000000", "radius": "0"}, 24, "changed"),
+    ("Swing tilt", "affine",
+     {**AFFINE, "transition.rect": rect(1.06), "transition.fix_rotate_x": "0c=2;12c=-2;24c=2;36c=-2"}, 12, "changed"),
+    ("Spin in, rotated first frame", "affine",
+     {**AFFINE, "transition.rect": f"0h={rect(0.75)};12={rect(1)}", "transition.fix_rotate_x": "0h=-90;12=0"}, 0, "changed"),
     ("White flash in, bright first frame", "brightness", {"level": "0e=3.00;12=1"}, 0, "brighter"),
     ("White flash in, normal after", "brightness", {"level": "0e=3.00;12=1"}, 20, "same"),
     ("Blur in, blurred first frame", "frei0r.IIRblur", {"1": "0.99", "0": "0e=0.450;12=0"}, 0, "changed"),

@@ -30,6 +30,7 @@ Item {
     property bool usesDuration: true
     property real defaultStrength: 50
     property real defaultSeconds: 0.5
+    property string hint
 
     function fps() {
         return profile.fps > 0 ? profile.fps : 25;
@@ -86,6 +87,39 @@ Item {
         case 'impact':
             filter.set('transition.rect', shake(n, 6 * s, true));
             break;
+        case 'beatloop': {
+            // A pulse every Duration seconds, for the whole clip.
+            let keys = [];
+            const half = Math.max(1, Math.round(n * 0.3));
+            for (let f = 0; f + n <= end; f += n) {
+                keys.push(f + 'e=' + rect(1, 0, 0));
+                keys.push((f + half) + 'b=' + rect(1 + 0.12 * s, 0, 0));
+            }
+            keys.push(end + '=' + rect(1, 0, 0));
+            filter.set('transition.rect', keys.join(';'));
+            break;
+        }
+        case 'spin':
+            filter.set('transition.rect', '0h=' + rect(1 - 0.5 * s, 0, 0) + ';' + n + '=' + rect(1, 0, 0));
+            filter.set('transition.fix_rotate_x', '0h=' + (-180 * s).toFixed(1) + ';' + n + '=0');
+            break;
+        case 'swing': {
+            // Gentle back-and-forth tilt for the whole clip, zoomed in to hide the corners.
+            let keys = [];
+            const period = Math.max(4, n * 2);
+            for (let f = 0, i = 0; f <= end; f += period / 2, i++)
+                keys.push(Math.round(f) + 'c=' + ((i % 2 ? -1 : 1) * 4 * s).toFixed(2));
+            filter.set('transition.rect', rect(1 + 0.12 * s, 0, 0));
+            filter.set('transition.fix_rotate_x', keys.join(';'));
+            break;
+        }
+        case 'bars': {
+            // Cinematic black bars that slide in at the start.
+            const W = profile.width, H = profile.height;
+            const bar = Math.round(H * (0.04 + 0.12 * s));
+            filter.set('rect', '0h=0 0 ' + W + ' ' + H + ';' + n + '=0 ' + bar + ' ' + W + ' ' + (H - 2 * bar));
+            break;
+        }
         case 'flashin':
             filter.set('level', '0e=' + (1 + 4 * s).toFixed(2) + ';' + n + '=1');
             break;
@@ -107,6 +141,10 @@ Item {
     height: 110
     Component.onCompleted: {
         if (filter.isNew) {
+            if (kind === 'bars') {
+                filter.set('color', '#ff000000');
+                filter.set('radius', 0);
+            }
             if (kind === 'blurin' || kind === 'blurout')
                 filter.set('1', '0.99'); // IIR blur type: Gaussian
             if (filter.get('mlt_service') === 'affine') {
@@ -169,7 +207,7 @@ Item {
             wrapMode: Text.WordWrap
             color: '#8a8a92'
             font.pointSize: 9
-            text: root.usesDuration ? qsTr('Plays at the start or end of the clip. Trim the clip or the effect to move it.') : qsTr('Runs for the whole clip.')
+            text: root.hint ? root.hint : root.usesDuration ? qsTr('Plays at the start or end of the clip. Trim the clip or the effect to move it.') : qsTr('Runs for the whole clip.')
         }
 
         Item {

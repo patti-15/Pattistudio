@@ -5,7 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
-- Trending effects (owner request: effects used in modern short-form edits): Zoom: Punch In, Zoom: Pulse (Beat), Zoom: Out Reveal, Zoom: Slow Push (Ken Burns), Camera Shake, Shake: Impact, Flash: White In / Out and Blur: In / Out. They are the first folder of the Effects panel; each has only Strength and Duration, and the keyframes are written for you (the Duration ones play at the start or end of the clip).
+- Trending effects (owner request: effects used in modern short-form edits): Zoom: Punch In, Zoom: Pulse (Beat), Zoom: Out Reveal, Zoom: Slow Push (Ken Burns), Camera Shake, Shake: Impact, Flash: White In / Out, Blur: In / Out, Zoom: Beat Loop (a pulse on every beat), Zoom: Spin In, Swing (Tilt) and Cinematic Bars. They are the first folder of the Effects panel; each has only Strength and Duration, and the keyframes are written for you (the Duration ones play at the start or end of the clip).
 - Scrubby numbers like Premiere (owner request): press on a number (Position, Scale, Rotation, Color values, and the number boxes in Effect Controls) and drag right to raise it or left to lower it; Shift is 10x faster, Ctrl is finer. A click without a drag still lets you type.
 - Timeline magnet (owner report: snapping was unreliable): a dragged clip now snaps its nearer edge to the nearest clip edge on any track, the playhead, a marker or the start, and a yellow guide line shows where it snapped. Trimming snaps from a little farther away. Alt while dragging still turns snapping off.
 - Lighter playback (owner report): the monitor previews at 540p by default (Player > Preview Scaling changes it); exports are always full resolution.
