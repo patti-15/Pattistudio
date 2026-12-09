@@ -50,7 +50,9 @@ Rectangle {
     }
 
     function _setLayout() {
-        if (height > width - attachedFilters.minimumWidth)
+        // Patti'studio: stack the effect list over its settings (Premiere Effect
+        // Controls) unless the panel is wide enough for both side by side.
+        if (width < 700 || height > width - attachedFilters.minimumWidth)
             root.state = "portrait";
         else
             root.state = "landscape";
@@ -98,7 +100,7 @@ Rectangle {
             PropertyChanges {
                 target: attachedContainer
                 width: titleBackground.width
-                height: 165
+                height: 140
             }
         }
     ]
