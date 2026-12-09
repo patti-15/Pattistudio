@@ -661,6 +661,8 @@ int main(int argc, char **argv)
             a.mainWindow->openMultiple(ls);
         } else {
             a.mainWindow->open(a.mainWindow->untitledFileName());
+            // Patti'studio (UI-006): start on Home when no file was given.
+            QTimer::singleShot(0, a.mainWindow, &MainWindow::showHome);
         }
 
         result = a.exec();

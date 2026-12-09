@@ -72,8 +72,11 @@ SimpleExportDialog::SimpleExportDialog(QWidget *parent)
         QSize size = dar >= 16.0 / 9.0 ? QSize(320, qRound(320 / dar))
                                        : QSize(qRound(180 * dar), 180);
         size = QSize(size.width() & ~1, size.height() & ~1);
-        QImage image = MLT.image(*MLT.producer(), MLT.producer()->position(), size.width(),
-                                 size.height());
+        // A copy of the timeline, so the player's own producer is not moved.
+        Mlt::Producer copy(MLT.profile(), "xml-string", MLT.XML().toUtf8().constData());
+        QImage image;
+        if (copy.is_valid())
+            image = MLT.image(copy, MLT.producer()->position(), size.width(), size.height());
         if (!image.isNull())
             preview->setPixmap(QPixmap::fromImage(image));
     }

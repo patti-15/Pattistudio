@@ -39,6 +39,7 @@ class MainWindow;
 class Player;
 class RecentDock;
 class EncodeDock;
+class HomeScreen;
 class JobsDock;
 class PlaylistDock;
 class QUndoStack;
@@ -200,6 +201,7 @@ private:
     Player *m_player;
     QDockWidget *m_propertiesDock;
     RecentDock *m_recentDock;
+    HomeScreen *m_homeScreen{nullptr};
     EncodeDock *m_encodeDock;
     JobsDock *m_jobsDock;
     PlaylistDock *m_playlistDock;
@@ -251,6 +253,8 @@ private:
     bool m_syncingZoom{false};
 
 public slots:
+    void showSimpleExport(); // Patti'studio UI-007
+    void showHome();         // Patti'studio UI-006
     bool isCompatibleWithProcessingMode(MltXmlChecker &checker, QString &fileName, bool &converted);
     bool isXmlRepaired(MltXmlChecker &checker, QString &fileName);
     bool open(QString url,
@@ -289,7 +293,6 @@ private slots:
     void onProducerChanged();
     bool on_actionSave_As_triggered();
     void onEncodeTriggered(bool checked = true);
-    void showSimpleExport(); // Patti'studio UI-007
     void onCaptureStateChanged(bool started);
     void onJobsDockTriggered(bool = true);
     void onRecentDockTriggered(bool checked = true);

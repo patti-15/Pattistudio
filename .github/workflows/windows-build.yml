@@ -315,6 +315,13 @@ jobs:
           Start-Sleep -Seconds 30
           if ($h.HasExited) { "pattistudio.exe (home) exited early with code $($h.ExitCode)"; exit 1 }
           Shot "SCREENSHOT0"
+          # UI-006: Home > New Project opens the shape / resolution / fps window.
+          [W.U]::SetCursorPos(125, 106) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT0B"
+          [W.U]::keybd_event(0x1B, 0, 0, 0); [W.U]::keybd_event(0x1B, 0, 2, 0)
+          Start-Sleep -Seconds 1
           Stop-Process -Id $h.Id -Force
           Start-Sleep -Seconds 3
           $p = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\shot-appdata", '--noupgrade', "$PWD\engine-test\demo.mlt" -PassThru

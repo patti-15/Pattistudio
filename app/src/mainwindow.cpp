@@ -95,6 +95,7 @@
 #include "widgets/toneproducerwidget.h"
 #include "widgets/trackpropertieswidget.h"
 #include "dialogs/simpleexportdialog.h"
+#include "widgets/homescreen.h"
 #include "widgets/adjustsection.h"
 #include "widgets/transformsection.h"
 #include "widgets/video4linuxwidget.h"
@@ -255,6 +256,12 @@ MainWindow::MainWindow()
         brand->setContentsMargins(8, 0, 6, 0);
         brand->setToolTip(QStringLiteral("Patti\u2019studio"));
         ui->menuBar->setCornerWidget(brand, Qt::TopLeftCorner);
+        // File > Home: back to the project launcher (UI-006).
+        auto home = new QAction(QIcon::fromTheme("go-home"), tr("Home"), this);
+        home->setToolTip(tr("Show the Home screen with recent projects"));
+        connect(home, &QAction::triggered, this, &MainWindow::showHome);
+        ui->menuFile->insertAction(ui->actionNew, home);
+        brand->setToolTip(tr("Patti'studio - File > Home shows recent projects"));
     }
 
 #ifndef SHOTCUT_NOUPGRADE
@@ -4355,6 +4362,14 @@ QUndoStack *MainWindow::undoStack() const
     return m_undoStack;
 }
 
+void MainWindow::showHome()
+{
+    if (!m_homeScreen) {
+        m_homeScreen = new HomeScreen(this);
+    }
+    m_homeScreen->showHome();
+}
+
 void MainWindow::showSimpleExport()
 {
     if (!MLT.producer() || !MLT.producer()->is_valid()) {
@@ -4731,6 +4746,10 @@ bool MainWindow::saveXML(const QString &filename, bool withRelativePaths)
         Mlt::Playlist playlist(MLT.profile());
         result = MLT.saveXML(filename, &playlist, withRelativePaths, nullptr, false, notes);
     }
+    // Patti'studio (UI-006): thumbnail for Home's recent projects (not for autosave).
+    if (result && !QDir::fromNativeSeparators(filename).startsWith(
+                      QDir::fromNativeSeparators(Settings.appDataLocation())))
+        HomeScreen::saveThumbnail(filename);
     return result;
 }
 
