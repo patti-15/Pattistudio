@@ -127,6 +127,7 @@ class QmlMetadata : public QObject
     Q_PROPERTY(PluginType type READ type WRITE setType NOTIFY changed)
     Q_PROPERTY(QString name READ name WRITE setName NOTIFY changed)
     Q_PROPERTY(QString mlt_service READ mlt_service WRITE set_mlt_service NOTIFY changed)
+    Q_PROPERTY(QString uniqueId READ uniqueId NOTIFY changed) // Patti'studio: effect drag
     Q_PROPERTY(bool needsGPU READ needsGPU WRITE setNeedsGPU NOTIFY changed)
     Q_PROPERTY(QString qml READ qmlFileName WRITE setQmlFileName NOTIFY changed)
     Q_PROPERTY(QString vui READ vuiFileName WRITE setVuiFileName NOTIFY changed)

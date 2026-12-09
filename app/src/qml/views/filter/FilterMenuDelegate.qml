@@ -95,7 +95,7 @@ Rectangle {
                 Drag.dragType: Drag.Automatic
                 Drag.supportedActions: Qt.CopyAction
                 Drag.mimeData: {
-                    "application/x-pattistudio-filter": metadatamodel.get(index) ? metadatamodel.get(index).objectName : ""
+                    "application/x-pattistudio-filter": metadatamodel.get(index) ? metadatamodel.get(index).uniqueId : ""
                 }
             }
 
