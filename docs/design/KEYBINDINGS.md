@@ -53,3 +53,4 @@ before code changes; users can always rebind in the shortcut editor.
 | Razor Tool: click a clip to cut it | C | Added (TIMELINE-002); plain C / V no longer copy / paste (Ctrl+C / Ctrl+V do) |
 | Hand Tool: drag to scroll the timeline | H | Added (TIMELINE-002) |
 | Zoom Tool: click to zoom in, Alt+click to zoom out | Z | Added (TIMELINE-002); Lift keeps Delete / Backspace |
+| Track Select Forward Tool (Shift+click: one track) | — (Premiere uses A; A is Append here) | Added (TIMELINE-002); key pending owner decision |

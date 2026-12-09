@@ -346,6 +346,20 @@ Rectangle {
         }
     }
 
+    // Patti'studio Track Select Forward Tool: click selects this clip and
+    // everything after it (all tracks); Shift+click keeps to this track.
+    MouseArea {
+        anchors.fill: parent
+        z: 100
+        enabled: timeline.trackSelectTool && !isTransition
+        visible: enabled
+        acceptedButtons: Qt.LeftButton
+        cursorShape: Qt.SizeHorCursor
+        onClicked: mouse => {
+            timeline.selectForward(trackIndex, clipStart, !(mouse.modifiers & Qt.ShiftModifier));
+        }
+    }
+
     MouseArea {
         id: mouseArea
 

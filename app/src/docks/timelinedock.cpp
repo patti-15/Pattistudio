@@ -375,8 +375,27 @@ TimelineDock::TimelineDock(QWidget *parent)
     }
     toolbar->addAction(Actions["timelineSelectionToolAction"]);
     toolbar->addAction(Actions["timelineRazorToolAction"]);
-    toolbar->addAction(Actions["timelineHandToolAction"]);
-    toolbar->addAction(Actions["timelineZoomToolAction"]);
+    {
+        // Patti'studio: the less used tools share one button with a menu
+        // (MASTER_DESIGN: rare tools in an expandable menu). The button shows
+        // the last tool picked from it.
+        auto moreTools = new QToolButton(toolbar);
+        auto moreMenu = new QMenu(moreTools);
+        for (auto name : {"timelineTrackSelectToolAction",
+                          "timelineHandToolAction",
+                          "timelineZoomToolAction"}) {
+            auto toolAction = Actions[name];
+            addAction(toolAction); // keeps H / Z working while not on the button
+            moreMenu->addAction(toolAction);
+            connect(toolAction, &QAction::triggered, moreTools, [=]() {
+                moreTools->setDefaultAction(toolAction);
+            });
+        }
+        moreTools->setMenu(moreMenu);
+        moreTools->setDefaultAction(Actions["timelineHandToolAction"]);
+        moreTools->setPopupMode(QToolButton::MenuButtonPopup);
+        toolbar->addWidget(moreTools);
+    }
     toolbar->addSeparator();
     toolbar->addAction(Actions["timelineSplitAction"]);
     toolbar->addAction(Actions["timelineDeleteAction"]);
@@ -1381,11 +1400,24 @@ void TimelineDock::setupActions()
     auto zoomTool = action;
     Actions.add("timelineZoomToolAction", action);
 
+    action = new QAction(tr("Track Select Forward Tool"), this);
+    action->setToolTip(
+        tr("Track Select Forward Tool: click to select all clips from there to the end; Shift+click for one track"));
+    // No default key: A (Premiere) is Append here; users can bind one.
+    action->setIcon(QIcon::fromTheme("pattistudio-tool-track-select",
+                                     QIcon(":/icons/oxygen/32x32/actions/go-next.png")));
+    action->setCheckable(true);
+    action->setActionGroup(toolGroup);
+    connect(action, &QAction::triggered, this, [this]() { setToolMode(TrackSelectTool); });
+    auto trackSelectTool = action;
+    Actions.add("timelineTrackSelectToolAction", action);
+
     connect(this, &TimelineDock::toolModeChanged, this, [=](int mode) {
         selectionTool->setChecked(mode == SelectionTool);
         razorTool->setChecked(mode == RazorTool);
         handTool->setChecked(mode == HandTool);
         zoomTool->setChecked(mode == ZoomTool);
+        trackSelectTool->setChecked(mode == TrackSelectTool);
     });
 
     action = new QAction(tr("Scrub While Dragging"), this);
@@ -3175,6 +3207,9 @@ void TimelineDock::setToolMode(int mode)
     case ZoomTool:
         emit showStatusMessage(tr("Zoom Tool: click to zoom in, Alt+click to zoom out. Press V for the Selection Tool."));
         break;
+    case TrackSelectTool:
+        emit showStatusMessage(tr("Track Select Forward Tool: click to select everything from there to the end. Shift+click: this track only."));
+        break;
     default:
         break;
     }
@@ -3641,6 +3676,30 @@ void TimelineDock::selectAll()
         }
     }
     setSelection(selection);
+}
+
+/*!
+    \qmlmethod void TimelineDock::selectForward(int trackIndex, int position, bool allTracks)
+    \brief Patti'studio Track Select Forward Tool: selects every clip that starts at
+    or after frame \a position, on all unlocked tracks or only on \a trackIndex.
+*/
+
+void TimelineDock::selectForward(int trackIndex, int position, bool allTracks)
+{
+    QList<QPoint> selection;
+    for (int y = 0; y < m_model.rowCount(); y++) {
+        if ((!allTracks && y != trackIndex) || isTrackLocked(y))
+            continue;
+        const auto trackModelIndex = m_model.index(y);
+        for (int x = 0; x < m_model.rowCount(trackModelIndex); x++) {
+            if (isBlank(y, x))
+                continue;
+            const int start = m_model.data(m_model.index(x, 0, trackModelIndex), MultitrackModel::StartRole).toInt();
+            if (start >= position)
+                selection << QPoint(x, y);
+        }
+    }
+    setSelection(selection, trackIndex);
 }
 
 /*!

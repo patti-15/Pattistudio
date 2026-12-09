@@ -788,6 +788,7 @@
         <file>pattistudio/32x32/pattistudio-focus.png</file>
         <file>pattistudio/32x32/pattistudio-tool-select.png</file>
         <file>pattistudio/32x32/pattistudio-tool-razor.png</file>
+        <file>pattistudio/32x32/pattistudio-tool-track-select.png</file>
         <file>pattistudio/32x32/pattistudio-tool-hand.png</file>
         <file>pattistudio/32x32/pattistudio-tool-zoom.png</file>
         <file>pattistudio/32x32/pattistudio-media-video.png</file>
@@ -799,6 +800,7 @@
         <file>pattistudio/64x64/pattistudio-focus.png</file>
         <file>pattistudio/64x64/pattistudio-tool-select.png</file>
         <file>pattistudio/64x64/pattistudio-tool-razor.png</file>
+        <file>pattistudio/64x64/pattistudio-tool-track-select.png</file>
         <file>pattistudio/64x64/pattistudio-tool-hand.png</file>
         <file>pattistudio/64x64/pattistudio-tool-zoom.png</file>
         <file>pattistudio/64x64/pattistudio-media-video.png</file>

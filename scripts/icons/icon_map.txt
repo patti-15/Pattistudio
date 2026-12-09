@@ -101,3 +101,4 @@ pattistudio-tool-select mouse-pointer-2
 pattistudio-tool-razor scissors
 pattistudio-tool-hand hand
 pattistudio-tool-zoom zoom-in
+pattistudio-tool-track-select arrow-right-from-line
