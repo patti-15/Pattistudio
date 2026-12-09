@@ -96,6 +96,7 @@
 #include "widgets/trackpropertieswidget.h"
 #include "dialogs/simpleexportdialog.h"
 #include "widgets/homescreen.h"
+#include "updatechecker.h"
 #include "widgets/adjustsection.h"
 #include "widgets/transformsection.h"
 #include "widgets/video4linuxwidget.h"
@@ -120,6 +121,7 @@
 #include <QTimer>
 #include <QVersionNumber>
 #include <QWhatsThis>
+#include <memory>
 #include <QtConcurrent/QtConcurrentRun>
 #include <QtNetwork>
 #include <QtWidgets>
@@ -317,6 +319,47 @@ MainWindow::MainWindow()
         if (child->whatsThis().isEmpty() && !child->toolTip().isEmpty())
             child->setWhatsThis(child->toolTip());
     }
+
+#ifdef Q_OS_WIN
+    // Patti'studio (DIST-001): automatic updates from GitHub Releases.
+    if (!Settings.noUpgrade() && !qApp->property("noupgrade").toBool()) {
+        auto updater = new UpdateChecker(this);
+        auto installNow = std::make_shared<bool>(false);
+        connect(updater, &UpdateChecker::updateReady, this, [this, installNow](const QString &version) {
+            auto box = new QMessageBox(QMessageBox::Information,
+                                       tr("Update ready"),
+                                       tr("Patti'studio %1 is downloaded.\n\n"
+                                          "Install it now? Patti'studio closes, updates and "
+                                          "opens again. Your projects and settings are not "
+                                          "changed.")
+                                           .arg(version),
+                                       QMessageBox::NoButton,
+                                       this);
+            auto now = box->addButton(tr("Install now"), QMessageBox::AcceptRole);
+            box->addButton(tr("When I close Patti'studio"), QMessageBox::RejectRole);
+            box->setAttribute(Qt::WA_DeleteOnClose);
+            box->setWindowModality(Qt::NonModal);
+            connect(box, &QMessageBox::buttonClicked, this, [this, now, installNow](QAbstractButton *b) {
+                if (b == now) {
+                    *installNow = true;
+                    QTimer::singleShot(0, this, &QWidget::close);
+                }
+            });
+            box->show();
+        });
+        connect(updater, &UpdateChecker::updateAvailable, this, [this](const QString &version, const QString &) {
+            showStatusMessage(tr("Patti'studio %1 is available. The installed version updates "
+                                 "itself; this portable copy does not.")
+                                  .arg(version),
+                              15);
+        });
+        connect(this, &MainWindow::aboutToShutDown, updater, [updater, installNow]() {
+            if (updater->hasPendingInstall())
+                updater->startInstaller(*installNow);
+        });
+        updater->checkSoon();
+    }
+#endif
 
     LOG_DEBUG() << "end";
 }
