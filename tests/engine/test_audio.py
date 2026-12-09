@@ -13,7 +13,9 @@ audio filters the app uses, then measures the result with FFmpeg:
 Usage: python3 tests/engine/test_audio.py [--melt melt] [--ffmpeg ffmpeg] [--workdir DIR]
 """
 import argparse
+import glob
 import os
+import xml.etree.ElementTree as ET
 import re
 import shutil
 import subprocess
@@ -42,6 +44,28 @@ def astats(ffmpeg, path, start=None, dur=None):
     rms = float(re.findall(r"RMS level dB: (-?[\d.]+|-inf)", err)[-1].replace("-inf", "-200"))
     peak = float(re.findall(r"Peak level dB: (-?[\d.]+|-inf)", err)[-1].replace("-inf", "-200"))
     return rms, peak
+
+
+def band_rms(ffmpeg, path, band, start=2, dur=1):
+    """RMS (dBFS) of `path` after the FFmpeg filter chain `band`."""
+    err = subprocess.run([ffmpeg, "-hide_banner", "-nostats", "-ss", str(start), "-t", str(dur),
+                          "-i", path, "-af", band + ",astats=measure_overall=RMS_level:measure_perchannel=none",
+                          "-f", "null", "-"], capture_output=True, text=True).stderr
+    return float(re.findall(r"RMS level dB: (-?[\d.]+|-inf)", err)[-1].replace("-inf", "-200"))
+
+
+def voice_sets():
+    """The "Patti'studio Voice *" filter sets (AUDIO-010) as melt -attach arguments."""
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    result = {}
+    for path in sorted(glob.glob(os.path.join(root, "app", "filter-sets", "Patti'studio Voice *"))):
+        filters = []
+        for f in ET.parse(path).getroot().find("producer").findall("filter"):
+            props = {q.get("name"): (q.text or "") for q in f.findall("property")}
+            svc = props.pop("mlt_service")
+            filters.append([svc] + [f"{k}={v}" for k, v in props.items() if not k.startswith("shotcut:")])
+        result[os.path.basename(path).split(" Voice ")[1]] = filters
+    return result
 
 
 def loudness(ffmpeg, path, start=0):
@@ -122,6 +146,43 @@ def main():
             render(a.melt, src, out("ladspa_limit"), [["ladspa.1913", "0=20", "1=-6", "2=0.05"]])
             _, tp = loudness(a.ffmpeg, out("ladspa_limit"))
             check(tp <= -5.0, f"LADSPA limiter (+20 dB in, -6 dB limit): true peak {tp:.2f} dBFS")
+
+    if a.require_ladspa:
+        # AUDIO-010 voice presets, measured on pink noise (all frequencies present).
+        noise = os.path.join(d, "noise.wav")
+        subprocess.run([a.ffmpeg, "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                        "anoisesrc=c=pink:d=6:r=48000:a=0.3", "-ac", "2", noise], check=True)
+        render(a.melt, noise, out("noise_plain"), [])
+        low = "lowpass=f=120,lowpass=f=120,lowpass=f=120"
+        high = "highpass=f=7000,highpass=f=7000,highpass=f=7000"
+        mid = "bandpass=f=1000:width_type=q:w=1"
+        base = {k: band_rms(a.ffmpeg, out("noise_plain"), v) for k, v in
+                (("low", low), ("high", high), ("mid", mid))}
+        sets = voice_sets()
+        check(set(sets) >= {"Radio", "Telephone", "Underwater", "Robot"},
+              f"voice presets found: {', '.join(sorted(sets))}")
+        for name, filters in sorted(sets.items()):
+            src_for = src if name == "Robot" else noise
+            try:
+                render(a.melt, src_for, out("voice_" + name), filters)
+            except subprocess.CalledProcessError as e:
+                check(False, f"voice {name}: melt render (exit {e.returncode})")
+                continue
+            o = out("voice_" + name)
+            if name == "Robot":
+                # Pitch down a quarter octave: little energy left at the 440 Hz input tone.
+                at440 = band_rms(a.ffmpeg, o, "bandpass=f=440:width_type=q:w=30,bandpass=f=440:width_type=q:w=30")
+                ref = band_rms(a.ffmpeg, out("plain"), "bandpass=f=440:width_type=q:w=30,bandpass=f=440:width_type=q:w=30")
+                check(ref - at440 > 10, f"voice Robot: 440 Hz tone moved away ({ref - at440:.1f} dB less at 440 Hz)")
+                continue
+            got = {k: band_rms(a.ffmpeg, o, v) for k, v in (("low", low), ("high", high), ("mid", mid))}
+            drop = {k: base[k] - got[k] for k in got}
+            info = ", ".join(f"{k} -{drop[k]:.1f} dB" for k in ("low", "mid", "high"))
+            if name == "Underwater":
+                ok = drop["high"] > 30 and drop["mid"] > 10
+            else:  # Radio / Telephone: band-limited voice, the middle stays
+                ok = drop["low"] > 10 and drop["high"] > 10 and drop["mid"] < 6
+            check(ok, f"voice {name}: {info}")
 
     print(f"\n{len(failures)} failure(s); workdir: {d}")
     return 1 if failures else 0

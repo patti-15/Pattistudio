@@ -40,6 +40,8 @@ def load_sets():
         for f in producer.findall("filter"):
             props = {p.get("name"): (p.text or "") for p in f.findall("property")}
             filters.append(props)
+        if " Voice " in os.path.basename(path):
+            continue  # audio presets: tests/engine/test_audio.py (AUDIO-010)
         result.append((os.path.basename(path), filters))
     return result
 

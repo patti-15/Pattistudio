@@ -30,6 +30,19 @@ upstream UI then offers its controls for fine-tuning. Verified by `tests/engine/
 | Patti'studio Caption | `dynamictext` | white on 60% black, bottom center | PASS | pending |
 | Patti'studio Flash In | `brightness` | level 2 → 1 over 0.25 s at clip start | PASS (settles by frame 50) | pending |
 
+## Voice presets (AUDIO-010)
+
+Audio filter sets in `app/filter-sets/`, built from upstream filters that have a Patti'studio UI, so
+every value stays editable. Checked by `tests/engine/test_audio.py` on pink noise (band energy below
+120 Hz, around 1 kHz and above 7 kHz vs. the unfiltered render) and, for Robot, on a 440 Hz tone.
+
+| Preset | Filters | Values | Pass condition |
+|---|---|---|---|
+| Patti'studio Voice Radio | High Pass + Low Pass | 300 Hz / 4.5 kHz, rolloff 2 | low and high −10 dB, middle within 6 dB |
+| Patti'studio Voice Telephone | High Pass + Low Pass | 400 Hz / 3 kHz, rolloff 4 | same as Radio |
+| Patti'studio Voice Underwater | Low Pass + Reverb | 450 Hz rolloff 4; reverb room 6, time 15 s | high −30 dB, middle −10 dB |
+| Patti'studio Voice Robot | Pitch + Delay | −0.25 octave; 12 ms delay, −3 dB feedback, 50% wet | 10 dB less at 440 Hz |
+
 ## Transitions (FX-002)
 
 Timeline transitions are made by overlapping clips; the Properties panel then offers Dissolve, Cut

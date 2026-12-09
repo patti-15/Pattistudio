@@ -21,7 +21,7 @@ All roles are currently held by one Claude session.
 | UI-003 | Remaining user-visible “Shotcut” strings → Patti’studio (keep upstream credits in About) | U | P1 | CORE-002 | REVIEW (strings in tr()/.ui/qsTr replaced; About credits Shotcut) | grep of UI strings; About shows Shotcut/MLT credits + GPL |
 | UI-004 | Red/black/gray theme v1 (owner colors, UI_DESIGN_SYSTEM) | U | P1 | — | REVIEW | Default theme uses palette; CI screenshot; owner review |
 | UI-005 | Premiere-style default shortcuts (KEYBINDINGS.md) | U | P1 | — | REVIEW (Ctrl+K, Ctrl+Shift+K, Q/W, =, Ctrl+Alt+V added; conflicts documented) | Changed defaults work; conflicts none; user rebinding still works |
-| TIMELINE-001 | Free / Magnetic switch in timeline toolbar | U | P1 | — | REVIEW (ripple toggle renamed “Magnetic Timeline” with explanation; Ctrl+R) | Switch toggles ripple mode; state visible |
+| TIMELINE-001 | Free / Magnetic switch in timeline toolbar | U | P1 | — | REVIEW (ripple toggle renamed “Magnetic Timeline” with explanation; Ctrl+Shift+R since the Premiere keys) | Switch toggles ripple mode; state visible |
 | RENDER-001 | Export presets: MP4 H.264 1080p60 default + NVENC variant; validate output | L | P0 | CORE-003 | REVIEW | Exported file plays in Windows player; ffprobe matches; NVENC tested on RTX 5060 |
 | RENDER-002 | Validate export formats list (H.265, AV1, MOV, WebM, MOV alpha, GIF, MP3, WAV, PNG seq) | L | P2 | RENDER-001 | REVIEW (10/10 formats verified on Windows CI, 2026-12-08) | One verified file per format, recorded in test results |
 | RENDER-003 | Disable editing during final render | L | P2 | — | REVIEW | Timeline locked while export job runs; unlocks on finish/cancel |
@@ -39,5 +39,5 @@ TIMELINE-002 tool modes (Selection/Razor/Track Select Forward/Hand/Zoom done 202
 TIMELINE-004 effect tracks + colored track kinds · TIMELINE-010 Nest (behavior in TIMELINE_MODEL.md) ·
 TOOLS-001 beat detection + markers · TOOLS-002 scene/silence/black detection (FFmpeg filters, suggest only) ·
 TOOLS-003 timer source-time mode · TOOLS-004 privacy blur area · FX-010 effect library browser (favorites/recent/search) ·
-FX-011 Radial Blur, Motion Blur (new) · ANIM-010 35-animation library · AUDIO-010 audio filter presets (radio, telephone, underwater, robot) ·
+FX-011 Radial Blur, Motion Blur (new) · ANIM-010 35-animation library · AUDIO-010 audio filter presets (radio, telephone, underwater, robot; done 2026-12-09 as filter sets, REVIEW) ·
 AUDIO-011 SFX library (needs licensed assets) · RENDER-010 performance baseline on owner PC · AI-010 AI help panel scope.
