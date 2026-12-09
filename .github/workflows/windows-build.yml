@@ -218,6 +218,14 @@ jobs:
             --workdir "$PWD/fx-test" 2>&1 | tee artifacts/effect-presets.txt
           test "${PIPESTATUS[0]}" -eq 0
 
+      - name: Effect audit (every video effect in the Effects panel, informational)
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          python3 tests/engine/audit_effects.py \
+            --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg \
+            --workdir "$PWD/fx-audit" --out artifacts/effect-audit.json 2>&1 | tee artifacts/effect-audit.txt
+
       - name: Premiere-style Crop test (bundled melt, qtcrop)
         run: |
           # Crop 30 % from the right: the left part must stay where it was
