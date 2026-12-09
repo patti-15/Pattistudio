@@ -348,6 +348,11 @@ void MainWindow::setupAndConnectPlayerWidget()
     ui->centralWidget->layout()->addWidget(m_player);
     connect(this, &MainWindow::producerOpened, m_player, &Player::onProducerOpened);
     connect(m_player, SIGNAL(showStatusMessage(QString)), this, SLOT(showStatusMessage(QString)));
+    connect(m_player, &Player::previewScaleRequested, this, [this](int scale) {
+        Settings.setPlayerPreviewScale(scale);
+        setPreviewScale(scale);
+        m_player->showIdleStatus();
+    });
     connect(m_player, SIGNAL(inChanged(int)), this, SLOT(onCutModified()));
     connect(m_player, SIGNAL(outChanged(int)), this, SLOT(onCutModified()));
     connect(m_player, SIGNAL(tabIndexChanged(int)), SLOT(onPlayerTabIndexChanged(int)));
@@ -1451,6 +1456,8 @@ void MainWindow::setupSettingsMenu()
     });
 
     m_previewScaleGroup = new QActionGroup(this);
+    // Patti'studio: allow none checked when a monitor fraction (1/4...) is used.
+    m_previewScaleGroup->setExclusionPolicy(QActionGroup::ExclusionPolicy::ExclusiveOptional);
     m_previewScaleGroup->addAction(ui->actionPreviewNone);
     m_previewScaleGroup->addAction(ui->actionPreview360);
     m_previewScaleGroup->addAction(ui->actionPreview540);
@@ -2399,6 +2406,13 @@ void MainWindow::setPreviewScale(int scale)
         break;
     }
 
+    if (scale > 0 && scale != 360 && scale != 540 && scale != 720 && scale != 1080) {
+        // Patti'studio: a fraction from the Program monitor (for example 1/4);
+        // none of the fixed menu sizes applies.
+        if (auto checked = m_previewScaleGroup->checkedAction())
+            checked->setChecked(false);
+    }
+    m_player->setPreviewScaleLabel(scale);
     const auto changed = scale != Settings.playerPreviewScale();
     MLT.setPreviewScale(scale);
     if (!m_externalGroup->checkedAction()->data().toString().isEmpty()) {

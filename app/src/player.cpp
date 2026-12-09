@@ -394,6 +394,32 @@ Player::Player(QWidget *parent)
     m_gridButton->setCheckable(true);
     m_gridButton->setToolTip(tr("Toggle grid display on the player"));
     m_optionsToolBar->addWidget(m_gridButton);
+    // Patti'studio: Premiere-style playback resolution (Full, 1/2, 1/4, 1/8).
+    // It only lowers the preview; export always uses the project resolution.
+    m_resolutionButton = new QToolButton;
+    m_resolutionButton->setObjectName("playbackResolutionButton");
+    m_resolutionButton->setToolTip(tr("Playback resolution (preview only; export uses full resolution)"));
+    m_resolutionButton->setPopupMode(QToolButton::InstantPopup);
+    m_resolutionButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    {
+        auto resolutionMenu = new QMenu(m_resolutionButton);
+        const QList<QPair<QString, int>> fractions{{tr("Full"), 1},
+                                                   {QStringLiteral("1/2"), 2},
+                                                   {QStringLiteral("1/4"), 4},
+                                                   {QStringLiteral("1/8"), 8}};
+        for (const auto &fraction : fractions) {
+            const int divisor = fraction.second;
+            resolutionMenu->addAction(fraction.first, this, [this, divisor]() {
+                int scale = 0;
+                if (divisor > 1)
+                    scale = qMax(2, (MLT.profile().height() / divisor) & ~1);
+                emit previewScaleRequested(scale);
+            });
+        }
+        m_resolutionButton->setMenu(resolutionMenu);
+    }
+    m_optionsToolBar->addWidget(m_resolutionButton);
+    setPreviewScaleLabel(Settings.playerPreviewScale());
     // Add volume control to toolbar.
     m_volumeButton = new QToolButton;
     m_volumeButton->setObjectName(QString::fromUtf8("volumeButton"));
@@ -1551,4 +1577,20 @@ void Player::toggleGrid(bool checked)
         if (!action)
             m_gridDefaultAction->trigger();
     }
+}
+
+void Player::setPreviewScaleLabel(int scale)
+{
+    if (!m_resolutionButton)
+        return;
+    const int height = MLT.profile().height();
+    QString text = tr("Full");
+    if (scale > 0 && scale < height) {
+        text = tr("%1p").arg(scale);
+        for (int divisor : {2, 4, 8}) {
+            if (qAbs(height / divisor - scale) <= 1)
+                text = QStringLiteral("1/%1").arg(divisor);
+        }
+    }
+    m_resolutionButton->setText(text);
 }

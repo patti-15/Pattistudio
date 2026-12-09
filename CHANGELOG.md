@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Program monitor: Premiere-style playback resolution button (Full, 1/2, 1/4, 1/8) for smoother preview on heavy footage. It only changes the preview; export always uses the project resolution. The Player > Preview Scaling menu still offers fixed sizes.
 - Timeline tools: Track Select Forward Tool (Premiere): click a clip to select it and everything after it on all tracks; Shift+click keeps to one track. No default key yet (A is Append). Track Select, Hand and Zoom share one toolbar button with a menu, so the toolbar stays short.
 - Timeline tools (Premiere): Hand Tool (H) drags to scroll the timeline; Zoom Tool (Z) zooms in where you click, Alt+click zooms out. Lift no longer uses Z; it keeps Delete / Backspace.
 - The main window opens maximized on first launch (as Premiere does) and when the saved window no longer fits the screen. Fixes the Program monitor running past the right edge on 1024 px screens: the default window was wider than the screen.

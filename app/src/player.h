@@ -64,6 +64,7 @@ public:
     TabIndex tabIndex() const;
 
 signals:
+    void previewScaleRequested(int scale); // Patti'studio: 0 = Full
     void endOfStream();
     void showStatusMessage(QString);
     void inChanged(int delta);
@@ -89,6 +90,7 @@ signals:
     void toggleVuiRequested();
 
 public slots:
+    void setPreviewScaleLabel(int scale);
     void play(double speed = 1.0);
     void pause(int position = -1);
     void stop();
@@ -152,6 +154,7 @@ private:
     QScrollBar *m_verticalScroll;
     QToolButton *m_zoomButton;
     QToolButton *m_gridButton;
+    QToolButton *m_resolutionButton{nullptr};
     QActionGroup *m_gridActionGroup;
     QAction *m_gridDefaultAction;
     QToolButton *m_volumeButton;

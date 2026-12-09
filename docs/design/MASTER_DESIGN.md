@@ -194,7 +194,7 @@ Version tags: A1 = Alpha 0.1, A2 = Alpha 0.2, B = Beta, V1 = 1.0.
 
 | Requirement | Status | Ver |
 |---|---|---|
-| Preview resolution Full, 1/2, 1/4, 1/8; never affects export | M | A2 |
+| Preview resolution Full, 1/2, 1/4, 1/8; never affects export | M | A2 (done 2026-12-09: Program monitor button) |
 | Manual proxies; automatic proxy recommendation; export uses originals | M | B |
 | HW decode, HW encode, GPU effects, CPU/GPU distribution — each verified separately | M | B |
 | Manual pre-render; idle-time caching | M / C | B |
