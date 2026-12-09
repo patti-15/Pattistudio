@@ -68,16 +68,18 @@ StatusLabelWidget::StatusLabelWidget(QWidget *parent)
     }
     setLayout(m_layout);
 
-    const auto highlight = QPalette().color(QPalette::Highlight).name();
-    const auto text = QPalette().color(QPalette::HighlightedText).name();
+    const auto text = QPalette().color(QPalette::WindowText).name();
     // Patti'studio: style only the message pill; styling the container too
     // left an empty red dot next to the player tabs when there is no message.
+    // Quiet gray pill with a thin dark red edge, like the panel title pills.
     const QString style = QString("QPushButton {"
-                                  " background-color: %1;"
-                                  " color: %2;"
+                                  " background-color: #26262b;"
+                                  " border: 1px solid #8a0f22;"
+                                  " color: %1;"
                                   " border-radius: 12px;"
+                                  " padding: 2px 10px;"
                                   "}")
-                              .arg(highlight, text);
+                              .arg(text);
     setStyleSheet(style);
 }
 
