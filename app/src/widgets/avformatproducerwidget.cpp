@@ -148,6 +148,19 @@ AvformatProducerWidget::AvformatProducerWidget(QWidget *parent)
 
         ui->verticalLayout_2->removeWidget(ui->label);
         ui->verticalLayout_2->removeWidget(ui->notesTextEdit);
+
+        // Speed and Media as folding sections (owner reference: Audio / Speed /
+        // Color rows). Speed stays open; media details start folded.
+        const int speedIndex = ui->verticalLayout_2->indexOf(ui->gridLayout_1);
+        ui->verticalLayout_2->removeItem(ui->gridLayout_1);
+        ui->gridLayout_1->setParent(nullptr);
+        auto speedBody = new QWidget;
+        speedBody->setLayout(ui->gridLayout_1);
+        ui->verticalLayout_2->insertWidget(speedIndex, speedBody);
+        ui->verticalLayout_2->insertWidget(speedIndex, makeSectionToggle(tr("Speed"), speedBody, true));
+        const int mediaIndex = ui->verticalLayout_2->indexOf(ui->tabWidget);
+        ui->verticalLayout_2->insertWidget(mediaIndex,
+                                           makeSectionToggle(tr("Media"), ui->tabWidget, false));
         ui->label->hide();
         m_notesToggle = makeSectionToggle(tr("Notes"), ui->notesTextEdit, false);
         ui->verticalLayout_2->addWidget(m_notesToggle);

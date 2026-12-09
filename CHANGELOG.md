@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Properties for media clips: Speed and Media are folding sections like Transform (owner reference); Speed starts open, the media details (codec, resolution, tracks) start folded.
 - Timeline (owner reference): audio clips are dark red with bright red waveforms, and the waveform under video clips is light, so sound is easy to see. The red timecode is no longer cut off.
 - Top bar after the owner reference: workspace tabs in the middle (Editing, Color, Effects, Audio; they switch the existing layouts, the active one is underlined in red) and the Patti'studio mark left of the menus. The monitor's playhead timecode is red, larger and without a box.
 - Design language (owner reference): the panel with keyboard focus shows a red line on its title; text boxes, number boxes, drop-downs and buttons are flat (dark fill, thin border, red when focused) instead of classic Windows controls; group boxes and table headers lose their frames.
