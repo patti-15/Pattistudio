@@ -634,6 +634,12 @@ void MainWindow::setupAndConnectDocks()
                 &QWidget::customContextMenuRequested,
                 this,
                 [this, lockAction](const QPoint &pos) {
+                    // Only the panel title bar: right-clicks inside the timeline
+                    // (clips, tracks) have their own menus and also reach here.
+                    if (auto content = m_timelineDock->widget()) {
+                        if (pos.y() >= content->geometry().top())
+                            return;
+                    }
                     QMenu menu(this);
                     auto toggle = menu.addAction(lockAction->isChecked() ? tr("Unlock Panel")
                                                                          : tr("Lock Panel"));
@@ -2518,11 +2524,11 @@ void MainWindow::applyPattistudioEditingLayout()
     m_playlistDock->raise();
     m_filtersDock->raise();
     m_timelineDock->raise();
-    // Left column: 560 px, but at most 40% of the screen so small screens keep
+    // Left column: 560 px, but at most 38% of the screen so small screens keep
     // room for the monitor and the timeline.
     int leftWidth = 560;
     if (auto s = screen())
-        leftWidth = qMin(leftWidth, int(s->availableGeometry().width() * 0.4));
+        leftWidth = qMin(leftWidth, int(s->availableGeometry().width() * 0.38));
     resizeDocks({m_playlistDock}, {leftWidth}, Qt::Horizontal);
     resizeDocks({m_playlistDock, m_filtersDock}, {420, 480}, Qt::Vertical);
     resizeDocks({m_timelineDock}, {440}, Qt::Vertical);
