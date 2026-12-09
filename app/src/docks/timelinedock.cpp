@@ -3208,7 +3208,7 @@ void TimelineDock::setToolMode(int mode)
         emit showStatusMessage(tr("Zoom Tool: click to zoom in, Alt+click to zoom out. Press V for the Selection Tool."));
         break;
     case TrackSelectTool:
-        emit showStatusMessage(tr("Track Select Forward Tool: click to select everything from there to the end. Shift+click: this track only."));
+        emit showStatusMessage(tr("Track Select Forward: click selects to the end; Shift+click: one track."));
         break;
     default:
         break;
