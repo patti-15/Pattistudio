@@ -37,7 +37,6 @@ xml = ['<?xml version="1.0" standalone="no"?>\n',
        '  <profile description="HD 1080p 60 fps" width="1920" height="1080" progressive="1" '
        'sample_aspect_num="1" sample_aspect_den="1" display_aspect_num="16" display_aspect_den="9" '
        f'frame_rate_num="{FPS}" frame_rate_den="1" colorspace="709"/>\n',
-       '  <playlist id="main_bin">\n    <property name="xml_retain">1</property>\n  </playlist>\n',
        f'  <producer id="black" in="0" out="{total - 1}">\n'
        f'    <property name="length">{total}</property>\n'
        '    <property name="eof">pause</property>\n'
@@ -49,6 +48,14 @@ xml = ['<?xml version="1.0" standalone="no"?>\n',
 for i, (name, n) in enumerate(clips):
     xml.append(producer(f"producer{i}", name, n))
 xml.append(producer("producer9", music[0], music[1]))
+# The media bin (Project > Media) lists the same files, as after an import.
+bin_items = clips + [music]
+for i, (name, n) in enumerate(bin_items):
+    xml.append(producer(f"bin{i}", name, n))
+xml.append('  <playlist id="main_bin">\n    <property name="xml_retain">1</property>\n')
+for i, (_, n) in enumerate(bin_items):
+    xml.append(f'    <entry producer="bin{i}" in="0" out="{n - 1}"/>\n')
+xml.append('  </playlist>\n')
 xml.append('  <playlist id="playlist0">\n    <property name="shotcut:video">1</property>\n'
            '    <property name="shotcut:name">V1</property>\n')
 for i, (_, n) in enumerate(clips):
