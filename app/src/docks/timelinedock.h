@@ -182,6 +182,7 @@ public slots:
     void setTrackKind(int trackIndex, const QString &kind); // Patti'studio TIMELINE-004
     void applyFilterAt(int trackIndex, int position, const QString &filterId); // Patti'studio
     void addKindTrack(const QString &kind);                 // "graphics" or "effects"
+    bool applyDefaultTransition(int trackIndex = -1, int position = -1); // Patti'studio
     void toggleTrackMute(int trackIndex);
     void toggleOtherTracksMute(int trackIndex);
     void toggleTrackHidden(int trackIndex);

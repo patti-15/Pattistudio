@@ -553,6 +553,15 @@ jobs:
           [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x5A, 0, 0, 0)
           [W.U]::keybd_event(0x5A, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
           Start-Sleep -Seconds 2
+          # Premiere "Apply Default Transition": select the clip, Ctrl+D puts a dissolve
+          # on the nearest cut of its track.
+          [W.U]::SetCursorPos(643, 620) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x44, 0, 0, 0)
+          [W.U]::keybd_event(0x44, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT32"
           # Playback resolution (Program monitor): open the menu, pick 1/4 (Down x3, Enter).
           [W.U]::SetCursorPos(561, 347) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)

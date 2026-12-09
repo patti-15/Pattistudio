@@ -61,6 +61,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QProcess>
+#include <limits>
 #include <QProgressBar>
 #include <QRegularExpression>
 #include <QQmlContext>
@@ -326,6 +327,7 @@ TimelineDock::TimelineDock(QWidget *parent)
     // Patti'studio: in the main menu too, so Ctrl+R and Ctrl+L work as keys
     // (actions only in the right-click menu never get their shortcut).
     editMenu->addAction(Actions["timelineSpeedDurationAction"]);
+    editMenu->addAction(Actions["timelineApplyDefaultTransitionAction"]);
     editMenu->addAction(Actions["timelineDetachAudioAction"]);
     m_mainMenu->addMenu(editMenu);
     QMenu *viewMenu = new QMenu(tr("View"), this);
@@ -368,6 +370,7 @@ TimelineDock::TimelineDock(QWidget *parent)
     m_clipMenu->addAction(Actions["timelineReplaceAction"]);
     m_clipMenu->addAction(Actions["timelineFreezeFrameAction"]);
     m_clipMenu->addAction(Actions["timelineSpeedDurationAction"]);
+    m_clipMenu->addAction(Actions["timelineApplyDefaultTransitionAction"]);
     m_clipMenu->addAction(Actions["timelineApplyCopiedFiltersAction"]);
     QMenu *moreMenu = m_clipMenu->addMenu(tr("More"));
     moreMenu->addAction(Actions["timelineNudgeForwardAction"]);
@@ -1385,6 +1388,14 @@ void TimelineDock::setupActions()
     action->setToolTip(tr("Add a range marker over every black part of the selected clip"));
     connect(action, &QAction::triggered, this, [&]() { detectInSelectedClip(2); });
     Actions.add("timelineDetectBlackAction", action);
+
+    // Patti'studio: Premiere's "Apply Default Transition". A dissolve is
+    // placed on the cut nearest the playhead on the current track.
+    action = new QAction(tr("Apply Default Transition"), this);
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_D));
+    action->setToolTip(tr("Add a dissolve on the cut nearest the playhead"));
+    connect(action, &QAction::triggered, this, [this]() { applyDefaultTransition(); });
+    Actions.add("timelineApplyDefaultTransitionAction", action);
 
     action = new QAction(tr("Rectangle Selection"), this);
     action->setCheckable(true);
@@ -4383,7 +4394,86 @@ void TimelineDock::handleDrop(int trackIndex, int position, QString xmlOrUrls)
 }
 
 /*!
-    \qmlmethod void TimelineDock::applyFilterAt(int trackIndex, int position, string filterId)
+    \qmlmethod bool TimelineDock::applyDefaultTransition(int trackIndex, int position)
+{
+    if (trackIndex < 0)
+        trackIndex = currentTrack();
+    if (position < 0)
+        position = m_position;
+    if (trackIndex < 0 || trackIndex >= m_model.trackList().size() || isTrackLocked(trackIndex)) {
+        emit showStatusMessage(tr("Select an unlocked track first"));
+        return false;
+    }
+    if (!Settings.timelineAllowTransitions()) {
+        emit showStatusMessage(tr("Transitions are turned off in the timeline settings"));
+        return false;
+    }
+    const int count = clipCount(trackIndex);
+    // Every cut between two real clips is a candidate; take the nearest one.
+    int right = -1;
+    int bestDistance = std::numeric_limits<int>::max();
+    for (int candidate = 1; candidate < count; ++candidate) {
+        if (isBlank(trackIndex, candidate) || isBlank(trackIndex, candidate - 1)
+            || isTransition(trackIndex, candidate) || isTransition(trackIndex, candidate - 1))
+            continue;
+        auto info = m_model.getClipInfo(trackIndex, candidate);
+        if (!info)
+            continue;
+        const int distance = qAbs(info->start - position);
+        if (distance < bestDistance) {
+            bestDistance = distance;
+            right = candidate;
+        }
+    }
+    if (right < 0) {
+        emit showStatusMessage(tr("Move the playhead near a cut between two clips"));
+        return false;
+    }
+    const int left = right - 1;
+    auto leftInfo = m_model.getClipInfo(trackIndex, left);
+    auto rightInfo = m_model.getClipInfo(trackIndex, right);
+    if (!leftInfo || !rightInfo)
+        return false;
+    // One second, but never more than half of either clip.
+    int duration = qRound(MLT.profile().fps());
+    duration = qMin(duration, leftInfo->frame_count / 2);
+    duration = qMin(duration, rightInfo->frame_count / 2);
+    if (duration < 2) {
+        emit showStatusMessage(tr("The clips are too short for a transition"));
+        return false;
+    }
+
+    // Prefer unused media after the left clip, then before the right clip;
+    // otherwise overlap the right clip onto the left one (ripple).
+    if (m_model.addTransitionByTrimOutValid(trackIndex, left, -duration)) {
+        MAIN.undoStack()->push(
+            new Timeline::AddTransitionByTrimOutCommand(m_model, trackIndex, left, -duration, 0));
+        m_model.notifyClipIn(trackIndex, left + 2);
+    } else if (m_model.addTransitionByTrimInValid(trackIndex, right, -duration)) {
+        MAIN.undoStack()->push(
+            new Timeline::AddTransitionByTrimInCommand(*this, trackIndex, right, -duration, 0));
+        m_model.notifyClipOut(trackIndex, left);
+    } else {
+        auto command = new Timeline::AddTransitionCommand(*this,
+                                                          trackIndex,
+                                                          right,
+                                                          rightInfo->start - duration,
+                                                          true);
+        MAIN.undoStack()->push(command);
+        if (command->getTransitionIndex() < 0) {
+            emit showStatusMessage(tr("Could not add a transition here"));
+            return false;
+        }
+    }
+    // The new transition sits between the two clips.
+    if (isTransition(trackIndex, left + 1))
+        setSelection(QList<QPoint>() << QPoint(left + 1, trackIndex));
+    emit showStatusMessage(tr("Dissolve added (%1 frames). Select it to change the type.")
+                               .arg(duration));
+    return true;
+}
+
+void TimelineDock::applyFilterAt(int trackIndex, int position, string filterId)
     \brief Patti'studio: applies the effect \a filterId to the clip under
     \a position on \a trackIndex (drag an effect onto a clip).
 */
