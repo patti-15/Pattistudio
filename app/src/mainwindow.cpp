@@ -323,7 +323,9 @@ void MainWindow::setupAndConnectUndoStack()
     redoAction->setIconText(tr("Redo"));
     undoAction->setShortcut(QString::fromLatin1("Ctrl+Z"));
 #ifdef Q_OS_WIN
-    redoAction->setShortcut(QString::fromLatin1("Ctrl+Y"));
+    // Patti'studio: Ctrl+Shift+Z too, as in Premiere Pro.
+    redoAction->setShortcuts({QKeySequence(QString::fromLatin1("Ctrl+Y")),
+                              QKeySequence(QString::fromLatin1("Ctrl+Shift+Z"))});
 #else
     redoAction->setShortcut(QString::fromLatin1("Ctrl+Shift+Z"));
 #endif

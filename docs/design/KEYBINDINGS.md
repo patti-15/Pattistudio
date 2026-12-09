@@ -11,7 +11,7 @@ change **defaults**, not to build a new system (task UI-005).
 | Action | Premiere-style target | Current (Shotcut) | Status |
 |---|---|---|---|
 | Undo | Ctrl+Z | Ctrl+Z | OK |
-| Redo | Ctrl+Y (also Ctrl+Shift+Z) | Ctrl+Y on Windows | OK |
+| Redo | Ctrl+Y (also Ctrl+Shift+Z) | Ctrl+Y and Ctrl+Shift+Z on Windows (Patti'studio adds Ctrl+Shift+Z) | OK |
 | Play/Pause | Space | Space | OK |
 | Shuttle reverse/stop/forward | J / K / L | J / K / L | OK |
 | Mark In / Out | I / O | I / O | OK |

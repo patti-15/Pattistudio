@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Redo also responds to Ctrl+Shift+Z on Windows (Premiere Pro habit); Ctrl+Y still works.
 - Clip right-click menu: Speed/Duration... (Premiere name) opens Properties with the Speed box focused.
 - Effect Controls toolbar: Move Up / Move Down buttons hidden; effects are reordered by dragging them in the list (less clutter).
 - Fixed: a long player status message (even after fading out) could widen the Program monitor past the window edge on small screens.
