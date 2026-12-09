@@ -1800,8 +1800,10 @@ void TimelineDock::setupActions()
     });
     Actions.add("timelineAudioMixingAssistantAction", action);
 
-    action = new QAction(tr("Apply Copied Filters"), this);
-    // Patti'studio: Premiere-style Paste Attributes shortcut.
+    // Patti'studio: Premiere "Paste Attributes": pastes the effects of a clip copied
+    // with Ctrl+C, or effects copied in Effect Controls.
+    action = new QAction(tr("Paste Attributes"), this);
+    action->setToolTip(tr("Apply the effects of the copied clip to the selected clips"));
     action->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_V));
     action->setEnabled(false);
     connect(action, &QAction::triggered, this, [&]() {
@@ -1820,7 +1822,7 @@ void TimelineDock::setupActions()
         }
         if (enabled) {
             auto s = QGuiApplication::clipboard()->text();
-            enabled = s.contains(kShotcutFiltersClipboard);
+            enabled = s.contains(kShotcutFiltersClipboard) || MLT.isMltXml(s);
         }
         action->setEnabled(enabled);
     });
@@ -2772,6 +2774,16 @@ void TimelineDock::showAudioMixingAssistantDialog()
 void TimelineDock::applyCopiedFiltersToSelectdClips()
 {
     QString xmlToUse = QGuiApplication::clipboard()->text();
+    if (MLT.isMltXml(xmlToUse) && !xmlToUse.contains(kShotcutFiltersClipboard)) {
+        // Patti'studio Paste Attributes: a clip copied with Ctrl+C. Take its effects.
+        Mlt::Producer copied(MLT.profile(), "xml-string", xmlToUse.toUtf8().constData());
+        if (!copied.is_valid() || copied.filter_count() == 0) {
+            emit showStatusMessage(tr("The copied clip has no effects to paste."));
+            return;
+        }
+        MLT.copyFilters(&copied, MLT.FILTER_INDEX_ALL);
+        xmlToUse = MLT.filtersClipboardXML();
+    }
     if (MLT.isMltXml(xmlToUse) && xmlToUse.contains(kShotcutFiltersClipboard)) {
         if (!Settings.proxyEnabled()) {
             ProxyManager::filterXML(xmlToUse, "");

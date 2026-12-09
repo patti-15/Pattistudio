@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Clip menu: "Apply Copied Filters" is now "Paste Attributes" (Ctrl+Alt+V, as in Premiere). It also works after copying a clip with Ctrl+C: the effects of the copied clip are applied to the selected clips.
 - Timeline tools (Premiere): Selection Tool (V) and Razor Tool (C) in the timeline toolbar. With the Razor Tool, clicking a clip cuts it at that point (a white line previews the cut). Plain C / V no longer copy / paste; Ctrl+C / Ctrl+V do.
 - Fixed: after removing a track (for example undoing a drag to a new track) the timeline clips could stay scrolled out of line with the track headers.
 - Redo also responds to Ctrl+Shift+Z on Windows (Premiere Pro habit); Ctrl+Y still works.
