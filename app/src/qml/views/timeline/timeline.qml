@@ -205,6 +205,7 @@ Rectangle {
                 Logic.dragging(drag, drag.hasUrls ? 0 : parseInt(drag.text));
         }
         onDropped: drop => {
+            console.log('timeline drop formats', drop.formats, 'track', timeline.currentTrack);
             if (drop.formats.indexOf('application/x-pattistudio-filter') >= 0) {
                 // Patti'studio: effect dropped on a clip.
                 if (timeline.currentTrack >= 0) {

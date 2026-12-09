@@ -4479,6 +4479,7 @@ bool TimelineDock::applyDefaultTransition(int trackIndex, int position)
 */
 void TimelineDock::applyFilterAt(int trackIndex, int position, const QString &filterId)
 {
+    LOG_INFO() << "applyFilterAt" << trackIndex << position << filterId;
     if (filterId.isEmpty() || trackIndex < 0 || trackIndex >= m_model.trackList().size())
         return;
     QScopedPointer<Mlt::Producer> track(
@@ -4489,6 +4490,7 @@ void TimelineDock::applyFilterAt(int trackIndex, int position, const QString &fi
     const int clipIndex = playlist.get_clip_index_at(qMax(0, position));
     if (clipIndex < 0 || clipIndex >= playlist.count() || isBlank(trackIndex, clipIndex)
         || isTransition(trackIndex, clipIndex)) {
+        LOG_INFO() << "applyFilterAt: no clip at" << position << "index" << clipIndex;
         emit showStatusMessage(tr("Drop the effect on a clip"));
         return;
     }
@@ -4496,6 +4498,8 @@ void TimelineDock::applyFilterAt(int trackIndex, int position, const QString &fi
     // The clip's filters load into Effect Controls after the selection change.
     QTimer::singleShot(150, this, [this, filterId]() {
         auto model = MAIN.filterController()->attachedModel();
+        LOG_INFO() << "applyFilterAt: adding" << filterId << "producer valid"
+                   << (model && model->producer() && model->producer()->is_valid());
         if (model && model->producer() && model->producer()->is_valid()) {
             model->addById(filterId);
             if (auto dock = MAIN.findChild<QDockWidget *>("FiltersDock")) {
