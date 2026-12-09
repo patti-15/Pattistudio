@@ -280,7 +280,11 @@ Rectangle {
                 // Non-slider scroll area for the track headers.
                 contentY: tracksFlickable.contentY
                 width: headerWidth
-                height: trackHeaders.height
+                // Patti'studio: same scroll range as tracksFlickable. With the old
+                // height (all headers) the range was 0, so when a track was removed
+                // the headers snapped to the top while the clips stayed scrolled.
+                height: tracksFlickable.height
+                contentHeight: tracksFlickable.contentHeight + 14
                 interactive: false
 
                 Column {
