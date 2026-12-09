@@ -141,7 +141,7 @@ static bool eventDebugCallback(void **data)
 static constexpr int AUTOSAVE_TIMEOUT_MS = 60000;
 // Bump kDockLayoutVersion whenever a new dock is added to setupAndConnectDocks().
 // This triggers a one-time re-tabification for users upgrading from an older saved state.
-static constexpr int kDockLayoutVersion = 4; // 4: audio meter beside the timeline (Premiere)
+static constexpr int kDockLayoutVersion = 5; // 5: audio meter beside the timeline (Premiere)
 static constexpr char kReservedLayoutPrefix[] = "__%1";
 static constexpr char kLayoutSwitcherName[] = "layoutSwitcherGrid";
 static QRegularExpression kBackupFileRegex("^(.+) "
@@ -2503,13 +2503,14 @@ void MainWindow::applyPattistudioEditingLayout()
     tabs(bottomLeft);
     addDockWidget(Qt::BottomDockWidgetArea, m_timelineDock);
     m_timelineDock->show();
-    tabs(bottom);
     if (audioMeterDock) {
         // Premiere: the audio meter sits beside the timeline, not beside the monitor.
+        // Split before tabifying: splitting a tabbed dock adds a tab instead.
         addDockWidget(Qt::BottomDockWidgetArea, audioMeterDock);
         splitDockWidget(m_timelineDock, audioMeterDock, Qt::Horizontal);
         audioMeterDock->show();
     }
+    tabs(bottom);
     for (auto dock : hidden) {
         if (dock)
             dock->hide();
