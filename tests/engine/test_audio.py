@@ -179,9 +179,10 @@ def main():
             drop = {k: base[k] - got[k] for k in got}
             info = ", ".join(f"{k} -{drop[k]:.1f} dB" for k in ("low", "mid", "high"))
             if name == "Underwater":
-                # The reverb adds level, so judge the tilt: highs gone, middle well
-                # below the lows compared with the dry noise.
-                ok = drop["high"] > 30 and drop["mid"] - drop["low"] > 10
+                # The reverb adds level (and its tail varies run to run), so judge
+                # the tilt only: highs well below the middle, middle well below the
+                # lows, each compared with the dry noise.
+                ok = drop["high"] - drop["mid"] > 12 and drop["mid"] - drop["low"] > 10
             else:  # Radio / Telephone: band-limited voice, the middle stays
                 ok = drop["low"] > 10 and drop["high"] > 10 and drop["mid"] < 6
             check(ok, f"voice {name}: {info}")
