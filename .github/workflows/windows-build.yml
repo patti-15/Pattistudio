@@ -574,6 +574,16 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT33A"
+          # Drag the first sticker onto the video clip on V1: it must land above
+          # the video (V2 or a new track), not inside V1.
+          [W.U]::SetCursorPos(140, 320) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          for ($i = 1; $i -le 20; $i++) { [W.U]::SetCursorPos(140 + 26 * $i, 320 + 18 * $i) | Out-Null; Start-Sleep -Milliseconds 60 }
+          Start-Sleep -Milliseconds 500
+          Shot "SCREENSHOT33B"
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT33"
           [W.U]::SetCursorPos(104, 104) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
