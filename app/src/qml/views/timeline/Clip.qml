@@ -91,7 +91,7 @@ Rectangle {
         const last = Math.min(Math.ceil(clipPxW / waveformMaxWidth), Math.ceil(Math.max(localRight, 0) / waveformMaxWidth));
         return Math.min(8, Math.max(0, last - waveformFirstTile));
     }
-    property color clipColor: isBlank ? 'transparent' : isTransition ? '#6e6e78' : isAudio ? '#4b4b52' : isAdjustment ? root.adjustmentClipColor : root.videoClipColor
+    property color clipColor: isBlank ? 'transparent' : isTransition ? '#6e6e78' : isAudio ? '#3a161c' : isAdjustment ? root.adjustmentClipColor : root.videoClipColor
     readonly property real _cornerRadius: settings.timelineRoundedCorners ? 6 : 0
     property real _roundLeft: {
         if (isBlank || !trackRoot || trackRoot.clipCount === 0)
@@ -666,7 +666,7 @@ Rectangle {
         anchors.leftMargin: leftOffset
         anchors.rightMargin: rightOffset
         anchors.bottomMargin: parent.border.width
-        opacity: isTrackMute ? 0.2 : 0.7
+        opacity: isTrackMute ? 0.2 : 0.9
 
         Repeater {
             id: waveformRepeater
@@ -682,7 +682,8 @@ Rectangle {
                 x: tileIndex * waveformMaxWidth
                 width: Math.min(waveformMaxWidth, waveform.availableWidth - x)
                 height: waveform.height
-                fillColor: clipColor
+                // Patti'studio (owner reference): clearly visible waveforms, red on audio.
+                fillColor: isAudio ? '#e0283f' : Qt.lighter(clipColor, 2.2)
                 inPoint: Math.round((clipRoot.inPoint + tileIndex * waveformMaxWidth / timeScale) * speed) * channels
                 outPoint: inPoint + Math.round(width / timeScale * speed) * channels
                 active: ((clipRoot.x + x + width) > tracksFlickable.contentX) && ((clipRoot.x + x) < tracksFlickable.contentX + tracksFlickable.width) && ((trackRoot.y + y + height) > tracksFlickable.contentY) && ((trackRoot.y + y) < tracksFlickable.contentY + tracksFlickable.height)
