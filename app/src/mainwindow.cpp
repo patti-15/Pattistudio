@@ -3086,6 +3086,14 @@ void MainWindow::readWindowSettings()
         applyPattistudioEditingLayout();
         Settings.setDockLayoutVersion(kDockLayoutVersion);
     }
+    // Patti'studio: start maximized on first launch (as Premiere does), and when
+    // the saved window no longer fits the screen. The default window size was
+    // wider than a 1024 px screen, which pushed the monitor past the edge.
+    if (auto s = screen()) {
+        const bool firstLaunch = Settings.windowGeometry().isEmpty();
+        if (firstLaunch || !s->availableGeometry().contains(frameGeometry()))
+            setWindowState(windowState() | Qt::WindowMaximized);
+    }
     LOG_DEBUG() << "end";
 }
 
