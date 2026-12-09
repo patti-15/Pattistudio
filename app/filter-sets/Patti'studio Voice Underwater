@@ -8,12 +8,6 @@
     <property name="mlt_service">color</property>
     <property name="shotcut:filtersClipboard">1</property>
     <filter id="filter0" out="00:09:59.960">
-      <property name="mlt_service">ladspa.1891</property>
-      <property name="0">450</property>
-      <property name="1">4</property>
-      <property name="wetness">1</property>
-    </filter>
-    <filter id="filter1" out="00:09:59.960">
       <property name="mlt_service">ladspa.1216</property>
       <property name="0">6</property>
       <property name="1">15</property>
@@ -22,6 +16,12 @@
       <property name="4">-10</property>
       <property name="5">-10</property>
       <property name="6">-10</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">ladspa.1891</property>
+      <property name="0">350</property>
+      <property name="1">4</property>
+      <property name="wetness">1</property>
     </filter>
   </producer>
 </mlt>

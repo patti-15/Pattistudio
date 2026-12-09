@@ -40,7 +40,7 @@ every value stays editable. Checked by `tests/engine/test_audio.py` on pink nois
 |---|---|---|---|
 | Patti'studio Voice Radio | High Pass + Low Pass | 300 Hz / 4.5 kHz, rolloff 2 | low and high −10 dB, middle within 6 dB |
 | Patti'studio Voice Telephone | High Pass + Low Pass | 400 Hz / 3 kHz, rolloff 4 | same as Radio |
-| Patti'studio Voice Underwater | Low Pass + Reverb | 450 Hz rolloff 4; reverb room 6, time 15 s | high −30 dB, middle −10 dB |
+| Patti'studio Voice Underwater | Reverb, then Low Pass | reverb room 6, time 15 s; 350 Hz rolloff 4 (after the reverb, so the echo is muffled too) | high −30 dB, middle −10 dB |
 | Patti'studio Voice Robot | Pitch + Delay | −0.25 octave; 12 ms delay, −3 dB feedback, 50% wet | 10 dB less at 440 Hz |
 
 ## Transitions (FX-002)
