@@ -1355,7 +1355,11 @@ void Player::showIdleStatus()
                        nullptr,
                        QPalette::AlternateBase);
     } else if (Settings.playerPreviewScale() > 0) {
-        setStatusLabel(tr("Preview scaling is ON at %1p").arg(Settings.playerPreviewScale()),
+        // Patti'studio: name it as the Program monitor button does (1/4 = 270p).
+        const QString fraction = m_resolutionButton ? m_resolutionButton->text() : QString();
+        setStatusLabel(fraction.startsWith(QLatin1String("1/"))
+                           ? tr("Playback resolution: %1 (%2p)").arg(fraction).arg(Settings.playerPreviewScale())
+                           : tr("Playback resolution: %1p").arg(Settings.playerPreviewScale()),
                        -1,
                        nullptr,
                        QPalette::AlternateBase);
