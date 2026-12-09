@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Top bar after the owner reference: workspace tabs in the middle (Editing, Color, Effects, Audio; they switch the existing layouts, the active one is underlined in red) and the Patti'studio mark left of the menus. The monitor's playhead timecode is red, larger and without a box.
 - Design language (owner reference): the panel with keyboard focus shows a red line on its title; text boxes, number boxes, drop-downs and buttons are flat (dark fill, thin border, red when focused) instead of classic Windows controls; group boxes and table headers lose their frames.
 - Properties panel: Transform (Position, Scale, Rotation) and Opacity on top for a video clip in the timeline, as in the owner's reference. Values in red can be typed; the first change adds the Size, Position & Rotate effect to the clip, so Effect Controls shows the same values, and every change is one undo step. Animated (keyframed) transforms are shown but edited in Effect Controls.
 - New default layout after the owner's reference image (layout version 7, applied once): an icon rail on the left edge (Project, Effects, Stickers, Files, Export, History) brings that panel to the front; Project panels on the left, Properties and Effect Controls on the right, the Program monitor in the middle and the timeline across the whole bottom with the audio meter at its right.

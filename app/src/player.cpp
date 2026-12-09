@@ -213,6 +213,12 @@ Player::Player(QWidget *parent)
     m_positionSpinner->setToolTip(tr("Current position"));
     m_positionSpinner->setEnabled(false);
     m_positionSpinner->setKeyboardTracking(false);
+    // Patti'studio (owner reference): playhead timecode in red, larger, no frame.
+    m_positionSpinner->setStyleSheet(
+        "QAbstractSpinBox { color: #ff3b52; font-size: 15px; font-weight: bold;"
+        " background: transparent; border: none; }"
+        " QAbstractSpinBox:disabled { color: #6a6a72; }");
+    m_positionSpinner->setButtonSymbols(QAbstractSpinBox::NoButtons);
     m_currentDurationToolBar->addWidget(m_positionSpinner);
     m_currentDurationToolBar->addWidget(new QLabel(" / "));
     m_durationLabel = new QLabel(this);

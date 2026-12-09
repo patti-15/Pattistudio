@@ -244,6 +244,16 @@ MainWindow::MainWindow()
     Settings.restoreCustomColors();
 
     centerLayoutInRemainingToolbarSpace();
+    {
+        // Patti'studio brand mark left of the menus (owner reference).
+        auto brand = new QLabel;
+        brand->setObjectName("pattistudioBrand");
+        const int size = 18;
+        brand->setPixmap(QIcon(":/icons/pattistudio-logo-256.png").pixmap(size, size));
+        brand->setContentsMargins(8, 0, 6, 0);
+        brand->setToolTip(QStringLiteral("Patti\u2019studio"));
+        ui->menuBar->setCornerWidget(brand, Qt::TopLeftCorner);
+    }
 
 #ifndef SHOTCUT_NOUPGRADE
     if (Settings.noUpgrade() || qApp->property("noupgrade").toBool())
@@ -466,6 +476,45 @@ void MainWindow::centerLayoutInRemainingToolbarSpace()
     auto spacer = new QWidget;
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     ui->mainToolBar->insertWidget(ui->dummyAction, spacer);
+    {
+        // Patti'studio (owner reference): workspaces as tabs in the middle of
+        // the top bar. They switch the existing layouts (View > Layout).
+        auto workspaces = new QWidget;
+        workspaces->setObjectName("pattistudioWorkspaces");
+        workspaces->setStyleSheet(
+            "#pattistudioWorkspaces QToolButton { background: transparent; color: #9a9aa2;"
+            " border: none; border-bottom: 2px solid transparent; border-radius: 0;"
+            " padding: 6px 12px; font-size: 13px; }"
+            " #pattistudioWorkspaces QToolButton:hover { color: #e6e6e9; }"
+            " #pattistudioWorkspaces QToolButton:checked { color: #ffffff;"
+            " border-bottom: 2px solid #e01f3d; background: transparent; }");
+        auto row = new QHBoxLayout(workspaces);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(2);
+        const QList<QPair<QString, QAction *>> entries{{tr("Editing"), ui->actionLayoutEditing},
+                                                       {tr("Color"), ui->actionLayoutColor},
+                                                       {tr("Effects"), ui->actionLayoutEffects},
+                                                       {tr("Audio"), ui->actionLayoutAudio}};
+        for (const auto &entry : entries) {
+            auto button = new QToolButton;
+            button->setText(entry.first);
+            button->setCheckable(true);
+            button->setChecked(entry.second->isChecked());
+            button->setToolTip(entry.second->toolTip());
+            QAction *action = entry.second;
+            connect(button, &QToolButton::clicked, action, [action, button]() {
+                if (!action->isChecked())
+                    action->trigger();
+                button->setChecked(action->isChecked());
+            });
+            connect(action, &QAction::toggled, button, &QToolButton::setChecked);
+            row->addWidget(button);
+        }
+        ui->mainToolBar->insertWidget(ui->dummyAction, workspaces);
+        auto spacer2 = new QWidget;
+        spacer2->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        ui->mainToolBar->insertWidget(ui->dummyAction, spacer2);
+    }
     // Collapsible side panels: hide the left (media) or right (properties)
     // column so the player gets the space, then bring the same panels back.
     auto leftPanel = new QAction(QIcon::fromTheme("pattistudio-panel-left"), tr("Left Panels"), this);
