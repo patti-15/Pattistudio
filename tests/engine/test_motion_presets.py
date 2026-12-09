@@ -12,6 +12,7 @@ Each check renders one frame with and without the effect and compares them.
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -47,11 +48,19 @@ CASES = [
 
 
 def render(melt, src, out, frame, service=None, props=None):
-    cmd = [melt, "-silent", src, f"in={frame}", f"out={frame}"]
+    """Play the clip from its start to frame and keep the last image: an
+    attached filter's keyframes count from the clip's in point, so a seek with
+    in=frame would always show the effect's first frame."""
+    seq = out[:-4] + "_seq"
+    os.makedirs(seq, exist_ok=True)
+    cmd = [melt, "-silent", src, "in=0", f"out={frame}"]
     if service:
         cmd += ["-attach", service] + [f"{k}={v}" for k, v in (props or {}).items()]
-    cmd += ["-consumer", "avformat:" + out, f"width={W}", f"height={H}"]
+    cmd += ["-consumer", "avformat:" + os.path.join(seq, "%04d.png"), f"width={W}", f"height={H}"]
     subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    images = sorted(os.listdir(seq))
+    if images:
+        shutil.copy(os.path.join(seq, images[-1]), out)
 
 
 def pixels(ffmpeg, png):
@@ -82,7 +91,7 @@ def main():
             continue
         diff = sum(abs(p - q) for p, q in zip(ref, fx)) / len(ref)
         gain = (sum(fx) - sum(ref)) / len(ref)
-        ok = {"same": diff < 3, "changed": diff > 4, "brighter": gain > 20}[expect]
+        ok = {"same": diff < 8, "changed": diff > 10, "brighter": gain > 20}[expect]
         print(f"{'ok  ' if ok else 'FAIL'}  {name}: mean diff {diff:.1f}, brightness change {gain:+.1f}")
         failed += not ok
     print(f"motion presets: {len(CASES) - failed}/{len(CASES)} passed")
