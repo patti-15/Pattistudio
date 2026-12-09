@@ -38,7 +38,8 @@ WizardStyle=modern
 SetupIconFile=..\app\packaging\windows\pattistudio.ico
 UninstallDisplayIcon={app}\bin\pattistudio.exe
 UninstallDisplayName=Patti'studio
-LicenseFile=..\app\COPYING
+; GPL v3: using the program needs no acceptance, so there is no "I accept"
+; page. The license is installed as COPYING.txt and shown in Help > About.
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir={#OutputDir}
