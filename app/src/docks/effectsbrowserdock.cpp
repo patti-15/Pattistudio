@@ -277,18 +277,26 @@ void EffectsBrowserDock::refreshList()
     };
     if (!search.isEmpty()) {
         // Search: one flat list of matches, best first (name starts with it).
-        QList<const Entry *> starts, contains;
+        // Video effects before audio effects; audio ones are marked.
+        QList<const Entry *> found[4];
+        const QString audio = tr("Audio");
         for (const auto &entry : std::as_const(m_entries)) {
             const QString name = entry.name.toLower();
+            const int group = entry.category == audio ? 2 : 0;
             if (name.startsWith(search))
-                starts << &entry;
+                found[group] << &entry;
             else if (name.contains(search) || entry.keywords.contains(search))
-                contains << &entry;
+                found[group + 1] << &entry;
         }
-        for (auto entry : std::as_const(starts))
-            addEffect(nullptr, *entry);
-        for (auto entry : std::as_const(contains))
-            addEffect(nullptr, *entry);
+        for (const auto &list : found) {
+            for (auto entry : list) {
+                addEffect(nullptr, *entry);
+                if (entry->category == audio) {
+                    auto item = m_list->topLevelItem(m_list->topLevelItemCount() - 1);
+                    item->setText(0, tr("%1 (audio)").arg(entry->name));
+                }
+            }
+        }
         if (m_list->topLevelItemCount() > 0)
             m_list->setCurrentItem(m_list->topLevelItem(0));
         return;

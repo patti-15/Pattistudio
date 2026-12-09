@@ -683,11 +683,11 @@ jobs:
           Shot "SCREENSHOT33"
           # Owner report: double-clicking a sound froze the app. Sounds tab, then
           # double-click the first sound; the app must still respond.
-          [W.U]::SetCursorPos(188, 185) | Out-Null
+          [W.U]::SetCursorPos(178, 215) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT41A"
-          [W.U]::SetCursorPos(140, 300) | Out-Null
+          [W.U]::SetCursorPos(160, 350) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Milliseconds 120
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
