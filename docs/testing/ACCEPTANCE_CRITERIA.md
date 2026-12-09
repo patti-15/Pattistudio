@@ -15,7 +15,7 @@ Engine-level evidence (automated) is listed where it exists, but the manual resu
 | 8 | Seek to a specific frame | NOT RUN | |
 | 9 | Trim a clip | NOT RUN | engine: in=30/out=329 |
 | 10 | Split a clip | NOT RUN | |
-| 11 | Move clips | NOT RUN | |
+| 11 | Move clips | NOT RUN | CI UI: drag clip above V1 creates V2 (SCREENSHOT5) |
 | 12 | Delete clips | NOT RUN | |
 | 13 | Ripple delete | NOT RUN | |
 | 14 | Adjust video position and scale | NOT RUN | engine: affine keyframes |
@@ -24,11 +24,11 @@ Engine-level evidence (automated) is listed where it exists, but the manual resu
 | 17 | Add a transition | NOT RUN | engine: luma dissolve |
 | 18 | Add a visual effect | NOT RUN | engine: blur |
 | 19 | Create keyframes / basic animation | NOT RUN | engine: keyframed rect |
-| 20 | Undo and redo | NOT RUN | |
-| 21 | Save the project | NOT RUN | |
-| 22 | Close the application | NOT RUN | |
-| 23 | Reopen the project | NOT RUN | |
-| 24 | Verify saved editing state | NOT RUN | |
+| 20 | Undo and redo | NOT RUN | CI UI: Ctrl+Z / Ctrl+Shift+Z on the new-track move (SCREENSHOT11) |
+| 21 | Save the project | NOT RUN | CI UI: Ctrl+S, saved MLT has the new track |
+| 22 | Close the application | NOT RUN | CI UI: process closed |
+| 23 | Reopen the project | NOT RUN | CI UI: relaunch with the project (SCREENSHOT10) |
+| 24 | Verify saved editing state | NOT RUN | CI UI: V2 with clipA after reopen (SCREENSHOT10) |
 | 25 | Export 1080p60 MP4 | NOT RUN | engine: 1920×1080, 60/1, 570 frames |
 | 26 | Play result outside the app | NOT RUN | |
 | 27 | Verify A/V sync | NOT RUN | engine: duration delta 14 ms (Linux) |
