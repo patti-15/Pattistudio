@@ -24,8 +24,11 @@ Distribution is personal; if a build is shared, include source per LICENSE_REGIS
   `gh api -X POST repos/patti-15/Pattistudio/actions/workflows/windows-build.yml/dispatches -f ref=<branch>`).
   Only manual runs create the GitHub release `v0.1.<run>` with the setup and
   its `.sha256`.
-- The app (`app/src/updatechecker.cpp`) asks
-  `api.github.com/repos/patti-15/Pattistudio/releases/latest` 8 s after start.
+- The app (`app/src/updatechecker.cpp`) asks the latest release of every
+  source 8 s after start: `patti-15/pattistudio-releases` and
+  `patti-15/Pattistudio` (setting `updates/sources`, comma-separated
+  owner/name). The newest release wins; a missing or private source is
+  skipped.
   It downloads only when the release is newer, verifies size and SHA-256,
   and runs the setup with `/VERYSILENT` when the user picks Install now
   (with `/RELAUNCH`) or when the app closes. Portable copies (no
@@ -37,3 +40,24 @@ Distribution is personal; if a build is shared, include source per LICENSE_REGIS
 - Not code-signed yet: Windows SmartScreen shows "unknown publisher" for the
   first manual install. Silent updates started by the app are not blocked.
 - Turn updates off: `--noupgrade` or the `noupgrade` setting.
+
+### Making the main repository private later
+
+The updater reads releases without signing in, so a private repository is
+invisible to it. A token inside the app is not an option (anyone could pull
+it out of the exe). Instead, setups also go to a public repository that holds
+only release files:
+
+1. Create the public repository `patti-15/pattistudio-releases` on GitHub
+   with a README (a release needs at least one commit).
+2. Create a fine-grained personal access token with **Contents: Read and
+   write** on that repository only, and store it in the main repository as the
+   Actions secret `RELEASES_TOKEN` (Settings > Secrets and variables > Actions).
+   Never put it in a file.
+3. Run the workflow by hand once. It publishes to both repositories.
+4. Make sure the installed copy has updated to a build that knows both
+   sources (any build from 2026-12-09 on). Then the main repository can go
+   private; updates keep coming from the releases repository.
+5. GPL: when setups are given to other people, they must be able to get the
+   matching source code (for example on request, or a source zip attached to
+   the same release).

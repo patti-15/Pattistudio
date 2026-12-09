@@ -19,12 +19,17 @@
 #define UPDATECHECKER_H
 
 #include <QObject>
+#include <QJsonObject>
 #include <QString>
+#include <QStringList>
 
 class QNetworkAccessManager;
 class QNetworkReply;
 
 // Patti'studio (DIST-001): looks for a newer release on GitHub at start,
+// in every source repository (by default the public releases-only repository
+// and the main repository; the newest release wins, so the main repository
+// can become private later without breaking updates),
 // downloads its setup in the background, checks its size and SHA-256, and
 // installs it silently when the app closes (or at once, after the user
 // agrees). Only the public release list is read; nothing is sent about the
@@ -50,10 +55,15 @@ signals:
 private:
     void check();
     void onReleaseReply(QNetworkReply *reply);
+    void finishCheck();
+    static QStringList sources();
     void download(const QString &url, const QString &fileName, qint64 size);
     void verifyAndFinish(const QString &path);
 
     QNetworkAccessManager *m_network;
+    int m_pendingReplies{0};
+    QString m_bestTag;
+    QJsonObject m_bestRelease;
     QString m_version;
     QString m_sha256Url;
     QString m_expectedSha256;

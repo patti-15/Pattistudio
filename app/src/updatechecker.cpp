@@ -30,12 +30,16 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QProcess>
+#include <QRegularExpression>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QVersionNumber>
 
-static const char *kLatestReleaseUrl
-    = "https://api.github.com/repos/patti-15/Pattistudio/releases/latest";
+// Release sources, newest release wins. The releases-only repository stays
+// public when the main repository becomes private (docs/development/RELEASE_GUIDE.md).
+// Override with the setting updates/sources (comma-separated owner/name).
+static const char *kDefaultSources = "patti-15/pattistudio-releases,patti-15/Pattistudio";
 
 static QNetworkRequest makeRequest(const QUrl &url)
 {
@@ -65,6 +69,20 @@ void UpdateChecker::checkSoon()
     QTimer::singleShot(8000, this, &UpdateChecker::check);
 }
 
+QStringList UpdateChecker::sources()
+{
+    QStringList result;
+    const QString value = QSettings().value("updates/sources", kDefaultSources).toString();
+    for (auto source : value.split(',', Qt::SkipEmptyParts)) {
+        source = source.trimmed();
+        // owner/name only: letters, digits, '-', '_' and '.'.
+        static const QRegularExpression valid("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$");
+        if (valid.match(source).hasMatch())
+            result << source;
+    }
+    return result;
+}
+
 void UpdateChecker::check()
 {
     const auto current = QVersionNumber::fromString(QCoreApplication::applicationVersion());
@@ -73,22 +91,43 @@ void UpdateChecker::check()
         LOG_INFO() << "update check skipped for version" << QCoreApplication::applicationVersion();
         return;
     }
-    auto reply = m_network->get(makeRequest(QUrl(kLatestReleaseUrl)));
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() { onReleaseReply(reply); });
+    m_bestTag.clear();
+    m_bestRelease = QJsonObject();
+    const auto list = sources();
+    m_pendingReplies = list.size();
+    for (const auto &source : list) {
+        const QUrl url(QStringLiteral("https://api.github.com/repos/%1/releases/latest").arg(source));
+        auto reply = m_network->get(makeRequest(url));
+        connect(reply, &QNetworkReply::finished, this, [this, reply]() { onReleaseReply(reply); });
+    }
 }
 
 void UpdateChecker::onReleaseReply(QNetworkReply *reply)
 {
     reply->deleteLater();
-    if (reply->error() != QNetworkReply::NoError) {
-        LOG_INFO() << "update check failed:" << reply->errorString();
-        return;
+    if (reply->error() == QNetworkReply::NoError) {
+        const QJsonObject release = QJsonDocument::fromJson(reply->readAll()).object();
+        QString tag = release.value("tag_name").toString();
+        if (tag.startsWith('v'))
+            tag.remove(0, 1);
+        const auto version = QVersionNumber::fromString(tag);
+        if (!version.isNull()
+            && (m_bestTag.isEmpty() || version > QVersionNumber::fromString(m_bestTag))) {
+            m_bestTag = tag;
+            m_bestRelease = release;
+        }
+    } else {
+        // A missing or private repository answers 404; that is not an error here.
+        LOG_INFO() << "update source" << reply->url().path() << reply->errorString();
     }
-    const QJsonObject release = QJsonDocument::fromJson(reply->readAll()).object();
-    QString tag = release.value("tag_name").toString();
-    if (tag.startsWith('v'))
-        tag.remove(0, 1);
-    const auto latest = QVersionNumber::fromString(tag);
+    if (--m_pendingReplies <= 0)
+        finishCheck();
+}
+
+void UpdateChecker::finishCheck()
+{
+    const QJsonObject release = m_bestRelease;
+    const auto latest = QVersionNumber::fromString(m_bestTag);
     const auto current = QVersionNumber::fromString(QCoreApplication::applicationVersion());
     LOG_INFO() << "update check: current" << current.toString() << "latest" << latest.toString();
     if (latest.isNull() || latest <= current)
