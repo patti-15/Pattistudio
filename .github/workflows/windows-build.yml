@@ -334,6 +334,16 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT6"
+          # Effect list (+ in Effect Controls): open it and search "invert".
+          [W.U]::SetCursorPos(645, 343) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT34A"
+          foreach ($k in 0x49, 0x4E, 0x56, 0x45, 0x52, 0x54) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT34B"
+          [W.U]::keybd_event(0x1B, 0, 0, 0); [W.U]::keybd_event(0x1B, 0, 2, 0)
+          Start-Sleep -Seconds 1
           # Properties tab: clip settings with the compact Speed box (1 instead of 1.000000).
           [W.U]::SetCursorPos(661, 106) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
