@@ -532,7 +532,7 @@ PlaylistDock::PlaylistDock(QWidget *parent)
                        "<p style='font-size:15px; font-weight:600'>%1</p>"
                        "<p style='color:#a0a0a8'>%2</p></div>")
             .arg(tr("Import media to start"),
-                 tr("Drag files here, or use Import Media in the toolbar below.")));
+                 tr("Click Import Media in the toolbar below to add files.")));
 
     m_iconsView = new PlaylistIconView(this);
     ui->listView->parentWidget()->layout()->addWidget(m_iconsView);
