@@ -4393,8 +4393,7 @@ void TimelineDock::handleDrop(int trackIndex, int position, QString xmlOrUrls)
     }
 }
 
-/*!
-    \qmlmethod bool TimelineDock::applyDefaultTransition(int trackIndex, int position)
+bool TimelineDock::applyDefaultTransition(int trackIndex, int position)
 {
     if (trackIndex < 0)
         trackIndex = currentTrack();
@@ -4473,7 +4472,8 @@ void TimelineDock::handleDrop(int trackIndex, int position, QString xmlOrUrls)
     return true;
 }
 
-void TimelineDock::applyFilterAt(int trackIndex, int position, string filterId)
+/*!
+    \qmlmethod void TimelineDock::applyFilterAt(int trackIndex, int position, string filterId)
     \brief Patti'studio: applies the effect \a filterId to the clip under
     \a position on \a trackIndex (drag an effect onto a clip).
 */
