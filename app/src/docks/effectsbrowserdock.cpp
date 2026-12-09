@@ -22,7 +22,14 @@
 #include "models/attachedfiltersmodel.h"
 #include "models/metadatamodel.h"
 #include "qmltypes/qmlmetadata.h"
+#include "mltcontroller.h"
 #include "settings.h"
+
+#include <MltFilter.h>
+#include <MltProducer.h>
+#include <QFutureWatcher>
+#include <QPixmap>
+#include <QtConcurrent/QtConcurrentRun>
 
 #include <QApplication>
 #include <algorithm>
@@ -174,6 +181,23 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
                           " QTreeWidget#effectsBrowserList::item:selected { background: #3a1018;"
                           " color: white; }");
     m_list->viewport()->installEventFilter(this);
+    // Preview of the selected effect on the current monitor frame (owner
+    // request: see an effect before using it).
+    m_preview = new QLabel(listPage);
+    m_preview->setAlignment(Qt::AlignCenter);
+    m_preview->setMinimumHeight(90);
+    m_preview->setMaximumHeight(200);
+    m_preview->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    m_preview->setStyleSheet("background: #0e0e10; border: 1px solid #2a2a30; border-radius: 4px;"
+                             " color: #8a8a92; font-size: 11px;");
+    m_preview->setText(tr("Select an effect to preview it on the current frame"));
+    m_preview->setWordWrap(true);
+    listLayout->addWidget(m_preview);
+    m_previewTimer = new QTimer(this);
+    m_previewTimer->setSingleShot(true);
+    m_previewTimer->setInterval(250);
+    connect(m_previewTimer, &QTimer::timeout, this, &EffectsBrowserDock::requestPreview);
+    connect(m_list, &QTreeWidget::currentItemChanged, m_previewTimer, qOverload<>(&QTimer::start));
     connect(m_list, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *item) {
         applyItem(item);
     });
@@ -377,4 +401,59 @@ void EffectsBrowserDock::startDrag()
     auto drag = new QDrag(m_list);
     drag->setMimeData(mime);
     drag->exec(Qt::CopyAction);
+}
+
+void EffectsBrowserDock::requestPreview()
+{
+    const int generation = ++m_previewGeneration;
+    auto item = m_list->currentItem();
+    const QString id = item ? item->data(0, kIdRole).toString() : QString();
+    if (id.isEmpty()) {
+        m_preview->setPixmap(QPixmap());
+        m_preview->setText(tr("Select an effect to preview it on the current frame"));
+        return;
+    }
+    QmlMetadata *meta = m_filters->metadata(id);
+    if (!meta)
+        return;
+    if (meta->isAudio()) {
+        m_preview->setPixmap(QPixmap());
+        m_preview->setText(tr("%1 is an audio effect: add it and play to hear it.").arg(meta->name()));
+        return;
+    }
+    if (!MLT.producer() || !MLT.producer()->is_valid()) {
+        m_preview->setPixmap(QPixmap());
+        m_preview->setText(tr("Open a clip or project to preview effects."));
+        return;
+    }
+    const QString xml = MLT.XML();
+    const int position = MLT.producer()->position();
+    const QByteArray service = meta->mlt_service().toUtf8();
+    const int width = 320;
+    const int height = qMax(2, qRound(320.0 * MLT.profile().height() / qMax(1, MLT.profile().width())));
+    m_preview->setText(tr("Rendering preview..."));
+    auto watcher = new QFutureWatcher<QImage>(this);
+    connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher, generation]() {
+        watcher->deleteLater();
+        if (generation != m_previewGeneration)
+            return; // another effect was selected meanwhile
+        const QImage image = watcher->result();
+        if (image.isNull()) {
+            m_preview->setText(tr("No preview for this effect."));
+            return;
+        }
+        const QSize box(m_preview->width() - 4, m_preview->maximumHeight() - 4);
+        m_preview->setPixmap(QPixmap::fromImage(image).scaled(box, Qt::KeepAspectRatio,
+                                                              Qt::SmoothTransformation));
+    });
+    watcher->setFuture(QtConcurrent::run([xml, position, service, width, height]() {
+        Mlt::Producer producer(MLT.profile(), "xml-string", xml.toUtf8().constData());
+        if (!producer.is_valid())
+            return QImage();
+        Mlt::Filter filter(MLT.profile(), service.constData());
+        if (!filter.is_valid())
+            return QImage();
+        producer.attach(filter);
+        return MLT.image(producer, position, width, height);
+    }));
 }

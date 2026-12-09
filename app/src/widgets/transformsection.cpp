@@ -174,8 +174,14 @@ void TransformSection::apply()
     if (!model || !model->producer() || !model->producer()->is_valid())
         return;
     const bool existed = !QScopedPointer<Mlt::Filter>(findFilter()).isNull();
-    // Adds the filter, or selects it when the clip already has one.
-    model->addById(kFilterId);
+    // Select the clip's existing filter, or add one. (addById would add a
+    // second copy of filters that allow several, and the new copy's panel
+    // then reset the value: owner report, Opacity jumped back to 100 %.)
+    const int existingRow = existed ? model->rowForId(kFilterId) : -1;
+    if (existingRow >= 0)
+        MAIN.filterController()->setCurrentFilter(existingRow);
+    else
+        model->addById(kFilterId);
     const double w = MLT.profile().width();
     const double h = MLT.profile().height();
     const double scale = m_scale->value() / 100.0;
@@ -199,7 +205,7 @@ void TransformSection::apply()
         reload();
     };
     // A new filter's own panel sets its defaults when it opens; write after it.
-    if (existed)
+    if (existingRow >= 0)
         write();
     else
         QTimer::singleShot(700, this, write);

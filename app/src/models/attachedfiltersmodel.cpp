@@ -556,6 +556,15 @@ void AttachedFiltersModel::doMoveService(Mlt::Producer &producer, int fromRow, i
     Returns the row index of the newly added filter.
 */
 
+int AttachedFiltersModel::rowForId(const QString &id) const
+{
+    for (int i = 0; i < m_metaList.count(); ++i) {
+        if (m_metaList[i] && m_metaList[i]->uniqueId() == id)
+            return i;
+    }
+    return -1;
+}
+
 int AttachedFiltersModel::addById(const QString &id)
 {
     QString realId = id;

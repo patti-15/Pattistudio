@@ -69,6 +69,7 @@ private:
     void applyItem(QTreeWidgetItem *item);
     void showPage(bool stickers);
     void startDrag();
+    void requestPreview();
     static QString categoryFor(const QmlMetadata *meta);
     static QStringList categories();
 
@@ -78,6 +79,9 @@ private:
     QStackedWidget *m_stack{nullptr};
     QTreeWidget *m_list{nullptr};
     QLabel *m_hint{nullptr};
+    QLabel *m_preview{nullptr};
+    QTimer *m_previewTimer{nullptr};
+    int m_previewGeneration{0};
     FilterController *m_filters{nullptr};
     QDockWidget *m_stickers{nullptr};
     QTimer *m_rebuildTimer{nullptr};

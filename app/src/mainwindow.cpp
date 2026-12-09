@@ -149,7 +149,7 @@ static bool eventDebugCallback(void **data)
 static constexpr int AUTOSAVE_TIMEOUT_MS = 60000;
 // Bump kDockLayoutVersion whenever a new dock is added to setupAndConnectDocks().
 // This triggers a one-time re-tabification for users upgrading from an older saved state.
-static constexpr int kDockLayoutVersion = 8; // 8: 2026-12-09 one left panel (Media, Effects, Properties, Effect Controls), monitor right
+static constexpr int kDockLayoutVersion = 9; // 9: roomier left panel, shorter timeline; 8: 2026-12-09 one left panel (Media, Effects, Properties, Effect Controls), monitor right
 static constexpr char kReservedLayoutPrefix[] = "__%1";
 static constexpr char kLayoutSwitcherName[] = "layoutSwitcherGrid";
 static QRegularExpression kBackupFileRegex("^(.+) "
@@ -686,6 +686,48 @@ void MainWindow::setupAndConnectDocks()
     QScrollArea *scroll = new QScrollArea;
     scroll->setWidgetResizable(true);
     m_propertiesDock->setWidget(scroll);
+    {
+        // Patti'studio (owner request 2026-12-09): the clip name sits in the
+        // Properties title bar, next to "Properties", and can be edited there.
+        m_propertiesHeader = new QWidget(m_propertiesDock);
+        m_propertiesHeader->setObjectName("propertiesHeader");
+        auto row = new QHBoxLayout(m_propertiesHeader);
+        row->setContentsMargins(8, 3, 4, 3);
+        row->setSpacing(8);
+        auto title = new QLabel(tr("Properties"), m_propertiesHeader);
+        row->addWidget(title);
+        m_propertiesName = new QLineEdit(m_propertiesHeader);
+        m_propertiesName->setObjectName("propertiesClipName");
+        m_propertiesName->setToolTip(tr("Clip name (press Enter to rename)"));
+        m_propertiesName->setStyleSheet("QLineEdit#propertiesClipName { border: 1px solid #8a1a2c;"
+                                        " border-radius: 10px; padding: 1px 10px; background: #1a1a1d;"
+                                        " font-weight: bold; }"
+                                        " QLineEdit#propertiesClipName:focus { border-color: #e01f3d; }");
+        m_propertiesName->hide();
+        connect(m_propertiesName, &QLineEdit::editingFinished, this, [this]() {
+            auto name = m_propertiesNameSource;
+            if (name && name->text() != m_propertiesName->text()) {
+                name->setText(m_propertiesName->text());
+                emit name->editingFinished();
+            }
+        });
+        row->addWidget(m_propertiesName, 1);
+        row->addStretch(0);
+        auto floatButton = new QToolButton(m_propertiesHeader);
+        floatButton->setAutoRaise(true);
+        floatButton->setIcon(style()->standardIcon(QStyle::SP_TitleBarNormalButton));
+        floatButton->setToolTip(tr("Open in New Window"));
+        connect(floatButton, &QToolButton::clicked, this, [this]() {
+            m_propertiesDock->setFloating(!m_propertiesDock->isFloating());
+        });
+        row->addWidget(floatButton);
+        auto closeButton = new QToolButton(m_propertiesHeader);
+        closeButton->setAutoRaise(true);
+        closeButton->setIcon(style()->standardIcon(QStyle::SP_TitleBarCloseButton));
+        connect(closeButton, &QToolButton::clicked, m_propertiesDock, &QDockWidget::close);
+        row->addWidget(closeButton);
+        m_propertiesDock->setTitleBarWidget(m_propertiesHeader);
+    }
     ui->menuView->addAction(m_propertiesDock->toggleViewAction());
     connect(m_propertiesDock->toggleViewAction(),
             SIGNAL(triggered(bool)),
@@ -2719,8 +2761,16 @@ void MainWindow::applyPattistudioEditingLayout()
     int screenWidth = 1920;
     if (auto s = screen())
         screenWidth = s->availableGeometry().width();
-    resizeDocks({m_playlistDock}, {qMin(560, int(screenWidth * 0.32))}, Qt::Horizontal);
-    resizeDocks({m_timelineDock}, {380}, Qt::Vertical);
+    int screenHeight = 1080;
+    if (auto s = screen())
+        screenHeight = s->availableGeometry().height();
+    resizeDocks({m_playlistDock}, {qMin(620, int(screenWidth * 0.34))}, Qt::Horizontal);
+    // 2026-12-09 (owner: panels felt cramped): a third of the height for the
+    // timeline, so Properties and Effect Controls get more room above it.
+    // Very small screens (768 px) keep the old 380 px timeline.
+    resizeDocks({m_timelineDock},
+                {screenHeight < 800 ? 380 : qBound(250, int(screenHeight * 0.34), 420)},
+                Qt::Vertical);
     if (audioMeterDock)
         resizeDocks({audioMeterDock}, {70}, Qt::Horizontal);
 }
@@ -5307,6 +5357,24 @@ QWidget *MainWindow::loadProducerWidget(Mlt::Producer *producer)
         } else {
             scrollArea->setWidget(w);
         }
+        // The clip name moves to the Properties title bar.
+        m_propertiesNameSource = w->findChild<QLineEdit *>("filenameLabel");
+        m_propertiesName->setVisible(!m_propertiesNameSource.isNull());
+        if (auto name = m_propertiesNameSource.data()) {
+            name->hide();
+            m_propertiesName->setText(name->text());
+            m_propertiesName->setCursorPosition(0);
+            connect(name, &QLineEdit::textChanged, m_propertiesName, [this](const QString &text) {
+                if (!m_propertiesName->hasFocus())
+                    m_propertiesName->setText(text);
+            });
+            connect(name, &QObject::destroyed, m_propertiesName, [this]() {
+                QTimer::singleShot(0, m_propertiesName, [this]() {
+                    if (!m_propertiesNameSource)
+                        m_propertiesName->hide();
+                });
+            });
+        }
         onProducerChanged();
     } else if (scrollArea->widget()) {
         scrollArea->widget()->deleteLater();
@@ -6163,11 +6231,12 @@ void MainWindow::on_actionRestoreLayout_triggered()
 
 void MainWindow::on_actionShowTitleBars_triggered(bool checked)
 {
-    QList<QDockWidget *> docks = findChildren<QDockWidget *>();
+    QList<QDockWidget *> docks = findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly);
     for (int i = 0; i < docks.count(); i++) {
         QDockWidget *dock = docks.at(i);
         if (checked) {
-            dock->setTitleBarWidget(0);
+            // Patti'studio: Properties keeps its own title bar with the clip name.
+            dock->setTitleBarWidget(dock == m_propertiesDock ? m_propertiesHeader : nullptr);
         } else {
             if (!dock->isFloating()) {
                 dock->setTitleBarWidget(new QWidget);

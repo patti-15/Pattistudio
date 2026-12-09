@@ -170,7 +170,7 @@ Rectangle {
             model: [
                 { "label": qsTr("Motion"), "id": "affineSizePosition", "tip": qsTr("Position, scale and rotation") },
                 { "label": qsTr("Opacity"), "id": "brightnessOpacity", "tip": qsTr("Opacity (transparency)") },
-                { "label": qsTr("Crop"), "id": "cropRectangle", "tip": qsTr("Crop the picture") },
+                { "label": qsTr("Crop"), "id": "cropEdges", "tip": qsTr("Crop the edges; the picture stays in place") },
                 { "label": qsTr("Basic 3D"), "id": "basic3d", "tip": qsTr("Swivel, tilt and distance") }
             ]
 
@@ -251,7 +251,8 @@ Rectangle {
             enabled: selectedIndex > Shotcut.Filter.NoCurrentFilter
             opacity: enabled ? 1 : 0.5
             onClicked: {
-                attachedfiltersmodel.remove(selectedIndex);
+                // Patti'studio: removes every selected effect.
+                attachedFilters.removeSelected();
             }
 
             Shotcut.HoverTip {

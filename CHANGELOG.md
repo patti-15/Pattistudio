@@ -5,6 +5,12 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Fixed (owner report): lowering Opacity (or Position, Scale, Rotation, Brightness, Contrast, Saturation, Volume) in Properties jumped back to the old value. Each change added another copy of the effect whose panel then reset it; now the clip's existing effect is changed.
+- Effect Controls: Delete (or Backspace) removes the selected effects; Ctrl+click, Shift+click or dragging over the list selects several. Press and hold an effect to reorder it. The remove button removes all selected effects.
+- Crop works like Premiere (owner report): the new Crop effect (also the Crop button in Effect Controls) cuts Left, Top, Right and Bottom in percent and the picture stays where it is; the cut edges are transparent. The old "Crop: Source" (which re-centers the picture) stays in the effect list.
+- Effects panel: selecting an effect shows a preview of it on the current monitor frame before it is added.
+- Properties: the clip name is in the panel's title bar next to "Properties" and can be renamed there.
+- Roomier panels: the left panel is a bit wider and, on screens taller than 800 px, the timeline takes a third of the height so Properties and Effect Controls have more room (layout version 9 applies this once).
 - Left panel reworked after owner feedback (2026-12-09): the rail has Media (all clips, sounds and images of the project; drag them to the timeline), Effects, Properties and Effect Controls. Only one of them is open at a time, so panels no longer pile up; right-click a rail button and pick "Open in New Window" to keep a second panel open in its own window ("Put Back in the Left Panel" docks it again). The monitor moves right of the left panel; the right column is gone. Files, Export and History left the rail (still in the View menu, Export stays on the red button).
 - Effects panel: an Effects | Stickers switch on top. Effects are in folders by kind (Text & Titles, Particles & Noise, Light & Glow, Color, Blur & Sharpen, Frame & Crop, Masks & Keying, Stylize & Distort, Motion & Time, Visualizers, Other, Audio), like the Premiere effects bin; search shows one flat list, and Enter adds the first match to the selected clip. Drag an effect onto a clip or double-click it. Stickers (emojis, sounds, text, transitions, graphics) are behind the switch.
 - Project menu next to File: Home, New, Open, Save, Save As, Show Project Folder, Export Video, Close.

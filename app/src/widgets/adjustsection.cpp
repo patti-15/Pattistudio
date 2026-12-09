@@ -198,8 +198,14 @@ void AdjustSection::apply(int index)
     const bool existed = !QScopedPointer<Mlt::Filter>(findFilter(row.filterId)).isNull();
     if (!existed && qFuzzyCompare(value + 1000.0, row.defaultValue + 1000.0))
         return; // nothing to change
-    // Adds the filter, or selects it when the clip already has one.
-    model->addById(row.filterId);
+    // Select the clip's existing filter, or add one. (addById would add a
+    // second copy of filters that allow several, and the new copy's panel
+    // then reset the value: owner report, Opacity jumped back to 100 %.)
+    const int existingRow = existed ? model->rowForId(row.filterId) : -1;
+    if (existingRow >= 0)
+        MAIN.filterController()->setCurrentFilter(existingRow);
+    else
+        model->addById(row.filterId);
     auto write = [this, row, value]() {
         QmlFilter *filter = MAIN.filterController()->currentFilter();
         if (!filter || filterId(filter->service()) != row.filterId) {
@@ -213,7 +219,7 @@ void AdjustSection::apply(int index)
         reload();
     };
     // A new filter's own panel sets its defaults when it opens; write after it.
-    if (existed)
+    if (existingRow >= 0)
         write();
     else
         QTimer::singleShot(700, this, write);

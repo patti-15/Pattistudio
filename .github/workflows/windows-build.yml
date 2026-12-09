@@ -353,6 +353,23 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT6"
+          # Effect Controls: add Basic 3D, click it in the list and press Delete;
+          # only the effect goes away (not the clip).
+          [W.U]::SetCursorPos(423, 171) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(200, 235) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT44A"
+          [W.U]::keybd_event(0x2E, 0, 0, 0); [W.U]::keybd_event(0x2E, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT44"
+          # Crop quick effect (Premiere-style edges).
+          [W.U]::SetCursorPos(327, 171) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT43"
           # Effects panel (rail): select clipB, search "invert", Enter adds it to clipB.
           [W.U]::SetCursorPos(760, 560) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
@@ -415,6 +432,15 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT35"
+          # Opacity: two clicks on the slider track (page steps down). It must
+          # stay changed, not jump back to 100 % (owner report).
+          foreach ($n in 1, 2) {
+            [W.U]::SetCursorPos(150, 284) | Out-Null
+            [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+            Start-Sleep -Milliseconds 1500
+          }
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT42"
           [W.U]::SetCursorPos(245, 513) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
@@ -458,6 +484,7 @@ jobs:
           Start-Sleep -Seconds 3
           # Effects applied in the UI must be in the saved project and in a render.
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "applyFilterAt|timeline drop|quick effect" | ForEach-Object { "first run: $($_.Line)" } }
+          Select-String -Path "engine-test\demo.mlt" -Pattern 'name="transition.rect">([^<]+)<' -AllMatches | ForEach-Object { $_.Matches } | ForEach-Object { "Saved transform rect: $($_.Groups[1].Value)" }
           "Saved project filter services:"
           Select-String -Path "engine-test\demo.mlt" -Pattern 'name="mlt_service">([^<]+)<' -AllMatches | ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Group-Object | ForEach-Object { "  $($_.Name) x$($_.Count)" }
           & "dist\Pattistudio\bin\melt.exe" -silent "engine-test\demo.mlt" in=480 out=480 -consumer "avformat:$PWD\artifacts\render-480.png" 2>&1 | Select-Object -Last 3

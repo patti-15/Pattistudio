@@ -23,6 +23,7 @@
 
 #include <QDateTime>
 #include <QMainWindow>
+#include <QPointer>
 #include <QMutex>
 #include <QNetworkAccessManager>
 #include <QScopedPointer>
@@ -42,6 +43,7 @@ class EncodeDock;
 class HomeScreen;
 class JobsDock;
 class PlaylistDock;
+class QLineEdit;
 class QUndoStack;
 class QActionGroup;
 class FilterController;
@@ -253,6 +255,9 @@ private:
     ElementsDock *m_elementsDock;
     EffectsBrowserDock *m_effectsBrowser{nullptr}; // Patti'studio: Effects + Stickers
     QList<QDockWidget *> m_railDocks;
+    QWidget *m_propertiesHeader{nullptr}; // title bar: Properties + clip name
+    QLineEdit *m_propertiesName{nullptr};
+    QPointer<QLineEdit> m_propertiesNameSource; // the clip panel's own name box
     ScreenCapture *m_screenCapture;
     HdrPreviewWindow *m_hdrPreviewWindow{nullptr};
     bool m_syncingZoom{false};

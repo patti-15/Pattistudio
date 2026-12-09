@@ -24,8 +24,46 @@ Rectangle {
     id: attachedFilters
     property bool selectedCanMoveUp: false
     property bool selectedCanMoveDown: false
+    // Patti'studio (owner request): several effects can be selected with
+    // Ctrl+click, Shift+click or by dragging over them, and Delete removes them.
+    property var selectedRows: []
+    property int selectionAnchor: -1
 
     signal filterClicked(int index)
+
+    function selectOnly(index) {
+        selectedRows = index >= 0 ? [index] : [];
+        selectionAnchor = index;
+    }
+
+    function toggleSelected(index) {
+        let rows = selectedRows.slice();
+        const at = rows.indexOf(index);
+        if (at >= 0)
+            rows.splice(at, 1);
+        else
+            rows.push(index);
+        selectedRows = rows;
+        selectionAnchor = index;
+    }
+
+    function selectRange(from, to) {
+        if (from < 0 || to < 0)
+            return;
+        let rows = [];
+        for (let i = Math.min(from, to); i <= Math.max(from, to); i++)
+            rows.push(i);
+        selectedRows = rows;
+    }
+
+    function removeSelected() {
+        let rows = selectedRows.length > 0 ? selectedRows.slice() : [attachedFiltersView.currentIndex];
+        rows = rows.filter(r => r >= 0 && r < attachedFiltersView.count && !attachedfiltersmodel.isTrackVolumeFilter(r));
+        rows.sort((a, b) => b - a);
+        selectedRows = [];
+        for (let i = 0; i < rows.length; i++)
+            attachedfiltersmodel.remove(rows[i]);
+    }
 
     function setCurrentFilter(index) {
         indexDelay.index = index;
@@ -60,7 +98,7 @@ Rectangle {
 
             height: filterDelegateText.implicitHeight
             width: parent ? parent.width : undefined
-            color: "transparent"
+            color: attachedFilters.selectedRows.indexOf(model.index) >= 0 && _currentIndex !== model.index ? Qt.darker(activePalette.highlight, 1.6) : "transparent"
             border.width: 2
             border.color: _dragTarget === model.index ? activePalette.highlight : "transparent"
 
@@ -206,10 +244,23 @@ Rectangle {
                 positionViewAtIndex(currentIndex, ListView.Contain);
                 updateMobility();
             }
-            onCountChanged: possiblySelectFirstFilter()
+            onCountChanged: {
+                attachedFilters.selectedRows = [];
+                possiblySelectFirstFilter();
+            }
+            Keys.onShortcutOverride: event => {
+                event.accepted = (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace);
+            }
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) {
+                    attachedFilters.removeSelected();
+                    event.accepted = true;
+                }
+            }
 
             MouseArea {
                 property int oldIndex: -1
+                property int pressIndex: -1
                 property point grabPos: Qt.point(0, 0)
                 property string grabSection: ""
 
@@ -253,11 +304,21 @@ Rectangle {
                 propagateComposedEvents: true
                 anchors.fill: attachedFiltersView.contentItem
                 z: 1
+                onPressed: mouse => {
+                    attachedFiltersView.forceActiveFocus();
+                    pressIndex = attachedFiltersView.indexAt(mouseX, mouseY);
+                }
                 onClicked: mouse => {
                     let index = attachedFiltersView.indexAt(mouseX, mouseY);
                     if (index < 0) {
                         return;
                     }
+                    if (mouse.modifiers & Qt.ControlModifier)
+                        attachedFilters.toggleSelected(index);
+                    else if ((mouse.modifiers & Qt.ShiftModifier) && attachedFilters.selectionAnchor >= 0)
+                        attachedFilters.selectRange(attachedFilters.selectionAnchor, index);
+                    else
+                        attachedFilters.selectOnly(index);
                     filterClicked(index);
                     mouse.accepted = false;
                 }
@@ -277,8 +338,13 @@ Rectangle {
                     mouse.accepted = true;
                 }
                 onPositionChanged: {
-                    if (oldIndex === -1)
-                        beginDrag();
+                    // Dragging selects a range; press and hold first to reorder.
+                    if (oldIndex === -1) {
+                        const index = attachedFiltersView.indexAt(mouseX, mouseY);
+                        if (pressIndex >= 0 && index >= 0)
+                            attachedFilters.selectRange(pressIndex, index);
+                        return;
+                    }
                     updateDragTarget();
                 }
                 onCanceled: endDrag()

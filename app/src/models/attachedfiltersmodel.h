@@ -51,6 +51,8 @@ public:
     Q_INVOKABLE bool isTrackVolumeFilter(int row) const;
     // Patti'studio quick effects: add a filter by its metadata id (objectName).
     Q_INVOKABLE int addById(const QString &id);
+    // Row of the first attached filter with this metadata id, or -1.
+    int rowForId(const QString &id) const;
     int trackVolumeFilterIndex() const;
 
     // The below are used by QUndoCommands
