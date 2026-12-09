@@ -849,6 +849,26 @@ jobs:
           Start-Sleep -Seconds 4
           Shot "SCREENSHOT45"
           "Overlay open: app responding = $($p.Responding), exited = $($p.HasExited)"
+          # Trending effect: select a V1 clip, search "punch", Enter adds Zoom: Punch In,
+          # then Effect Controls shows its Strength / Duration panel.
+          [W.U]::SetCursorPos(800, 640) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(40, 185) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(240, 172) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          foreach ($k in 0x50, 0x55, 0x4E, 0x43, 0x48) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT47A"
+          [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(40, 310) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT47"
           # Layout diagnostics (PATTISTUDIO_LAYOUT_DEBUG) from the app log.
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "layout |applyFilterAt|timeline drop|quick effect" | ForEach-Object { $_.Line } }
           # Shift+F7 = hide the left panels (media, effect controls).
