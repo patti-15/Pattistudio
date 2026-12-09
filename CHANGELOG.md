@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Clip right-click menu: Speed/Duration... (Premiere name) opens Properties with the Speed box focused.
 - Effect Controls toolbar: Move Up / Move Down buttons hidden; effects are reordered by dragging them in the list (less clutter).
 - Fixed: a long player status message (even after fading out) could widen the Program monitor past the window edge on small screens.
 - Media panel empty state reads "Import media to start" with a one-line hint (Premiere Project panel style) instead of four paragraphs of playlist help.

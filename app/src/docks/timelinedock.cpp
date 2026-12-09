@@ -53,6 +53,7 @@
 #include <QActionGroup>
 #include <QClipboard>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QGuiApplication>
 #include <QMenu>
 #include <QMessageBox>
@@ -61,6 +62,7 @@
 #include <QQuickItem>
 #include <QQuickWidget>
 #include <QSlider>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -327,6 +329,7 @@ TimelineDock::TimelineDock(QWidget *parent)
     m_clipMenu->addSeparator();
     m_clipMenu->addAction(Actions["timelineReplaceAction"]);
     m_clipMenu->addAction(Actions["timelineFreezeFrameAction"]);
+    m_clipMenu->addAction(Actions["timelineSpeedDurationAction"]);
     m_clipMenu->addAction(Actions["timelineApplyCopiedFiltersAction"]);
     QMenu *moreMenu = m_clipMenu->addMenu(tr("More"));
     moreMenu->addAction(Actions["timelineNudgeForwardAction"]);
@@ -1639,6 +1642,27 @@ void TimelineDock::setupActions()
         action->setEnabled(!blankIsSelected());
     });
     Actions.add("timelinePropertiesAction", action);
+
+    // Patti'studio (Premiere "Speed/Duration..."): open Properties with the
+    // Speed box focused, ready to type 1.5 or 2.
+    action = new QAction(tr("Speed/Duration..."), this);
+    action->setToolTip(tr("Change the clip speed in Properties"));
+    connect(action, &QAction::triggered, this, [&]() {
+        openProperties();
+        QTimer::singleShot(0, this, []() {
+            for (auto box : MAIN.findChildren<QDoubleSpinBox *>("speedSpinBox")) {
+                if (box->isVisible() && box->isEnabled()) {
+                    box->setFocus(Qt::OtherFocusReason);
+                    box->selectAll();
+                    break;
+                }
+            }
+        });
+    });
+    connect(this, &TimelineDock::selectionChanged, action, [=]() {
+        action->setEnabled(!blankIsSelected());
+    });
+    Actions.add("timelineSpeedDurationAction", action);
 
     action = new QAction(tr("Rejoin With Next Clip"), this);
     action->setEnabled(false);
