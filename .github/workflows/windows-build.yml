@@ -8,6 +8,11 @@ on:
   push:
     branches: [main, develop]
   pull_request:
+    # Windows minutes are limited: skip the build when only docs or notes change.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'assets/icons/lucide/**'
   workflow_dispatch:
 
 concurrency:
