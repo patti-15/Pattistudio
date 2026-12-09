@@ -342,7 +342,21 @@ jobs:
           foreach ($k in 0x49, 0x4E, 0x56, 0x45, 0x52, 0x54) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
           Start-Sleep -Seconds 1
           Shot "SCREENSHOT34B"
-          [W.U]::keybd_event(0x1B, 0, 0, 0); [W.U]::keybd_event(0x1B, 0, 2, 0)
+          # Drag "Invert Colors" from the list onto the second clip (clipB) in the timeline.
+          [W.U]::SetCursorPos(715, 284) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          for ($i = 1; $i -le 20; $i++) { [W.U]::SetCursorPos(715 + 2 * $i, 284 + 14 * $i) | Out-Null; Start-Sleep -Milliseconds 60 }
+          Start-Sleep -Milliseconds 500
+          Shot "SCREENSHOT34C"
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          # Seek into clipB on the ruler: the Program monitor must show inverted colors.
+          [W.U]::SetCursorPos(755, 513) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT34"
+          [W.U]::SetCursorPos(245, 513) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
           # Properties tab: clip settings with the compact Speed box (1 instead of 1.000000).
           [W.U]::SetCursorPos(661, 106) | Out-Null
@@ -387,6 +401,20 @@ jobs:
           Start-Sleep -Seconds 4
           Stop-Process -Id $p.Id -Force
           Start-Sleep -Seconds 3
+          # Effects applied in the UI must be in the saved project and in a render.
+          "Saved project filter services:"
+          Select-String -Path "engine-test\demo.mlt" -Pattern 'name="mlt_service">([^<]+)<' -AllMatches | ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Group-Object | ForEach-Object { "  $($_.Name) x$($_.Count)" }
+          & "dist\Pattistudio\bin\melt.exe" -silent "engine-test\demo.mlt" in=480 out=480 -consumer "avformat:$PWD\artifacts\render-480.png" 2>&1 | Select-Object -Last 3
+          if (Test-Path "artifacts\render-480.png") {
+            $rb = [System.Drawing.Bitmap]::FromFile("$PWD\artifacts\render-480.png")
+            $ms2 = New-Object System.IO.MemoryStream
+            $rb.Save($ms2, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            $s2 = [Convert]::ToBase64String($ms2.ToArray())
+            "RENDER480-BEGIN"
+            for ($i = 0; $i -lt $s2.Length; $i += 4000) { $s2.Substring($i, [Math]::Min(4000, $s2.Length - $i)) }
+            "RENDER480-END"
+            $rb.Dispose()
+          } else { "render-480.png was not written" }
           $tracks = (Select-String -Path "engine-test\demo.mlt" -Pattern '<track ' -AllMatches).Matches.Count
           "Saved project track entries (incl. background): $tracks"
           $p = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\shot-appdata", '--noupgrade', "$PWD\engine-test\demo.mlt" -PassThru
