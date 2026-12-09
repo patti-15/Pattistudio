@@ -292,6 +292,10 @@ TimelineDock::TimelineDock(QWidget *parent)
     editMenu->addAction(Actions["timelineAudioMixingAssistantAction"]);
     editMenu->addAction(Actions["timelineApplyCopiedFiltersAction"]);
     editMenu->addAction(Actions["timelineFreezeFrameAction"]);
+    // Patti'studio: in the main menu too, so Ctrl+R and Ctrl+L work as keys
+    // (actions only in the right-click menu never get their shortcut).
+    editMenu->addAction(Actions["timelineSpeedDurationAction"]);
+    editMenu->addAction(Actions["timelineDetachAudioAction"]);
     m_mainMenu->addMenu(editMenu);
     QMenu *viewMenu = new QMenu(tr("View"), this);
     viewMenu->addAction(Actions["timelineZoomOutAction"]);
