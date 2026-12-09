@@ -313,6 +313,7 @@ Rectangle {
 
         // separator
         Shotcut.Button {
+            visible: false
             enabled: false
             implicitWidth: 1
             implicitHeight: 20
@@ -320,6 +321,7 @@ Rectangle {
 
         Shotcut.Button {
             id: moveUpButton
+            visible: false // Patti'studio: reorder by dragging in the list
 
             implicitWidth: height
             enabled: attachedFilters.selectedCanMoveUp && !attachedfiltersmodel.isTrackVolumeFilter(selectedIndex)
@@ -340,6 +342,7 @@ Rectangle {
 
         Shotcut.Button {
             id: moveDownButton
+            visible: false // Patti'studio: reorder by dragging in the list
 
             implicitWidth: height
             enabled: attachedFilters.selectedCanMoveDown && !attachedfiltersmodel.isTrackVolumeFilter(selectedIndex)
