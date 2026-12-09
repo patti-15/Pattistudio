@@ -119,6 +119,7 @@
 #include <QtConcurrent/QtConcurrentRun>
 #include <QtNetwork>
 #include <QtWidgets>
+#include <tuple>
 
 #include <algorithm>
 
@@ -141,7 +142,7 @@ static bool eventDebugCallback(void **data)
 static constexpr int AUTOSAVE_TIMEOUT_MS = 60000;
 // Bump kDockLayoutVersion whenever a new dock is added to setupAndConnectDocks().
 // This triggers a one-time re-tabification for users upgrading from an older saved state.
-static constexpr int kDockLayoutVersion = 6; // 6: one left panel group, tabs on top (Premiere)
+static constexpr int kDockLayoutVersion = 7; // 7: owner reference 2026-12-09: rail, project left, properties right
 static constexpr char kReservedLayoutPrefix[] = "__%1";
 static constexpr char kLayoutSwitcherName[] = "layoutSwitcherGrid";
 static QRegularExpression kBackupFileRegex("^(.+) "
@@ -249,6 +250,7 @@ MainWindow::MainWindow()
         delete ui->actionUpgrade;
 
     setupAndConnectDocks();
+    setupPanelRail();
     setupOpenOtherMenu();
     setupMenuFile();
     setupMenuView();
@@ -2490,16 +2492,17 @@ void MainWindow::resetDockCorners()
 void MainWindow::applyPattistudioEditingLayout()
 {
     auto audioMeterDock = findChild<QDockWidget *>("AudioPeakMeterDock");
-    // Patti'studio (owner request 2026-12-09): one left panel; its pages are
-    // tabs on top (Media, Effect Controls, Properties, Stickers, ...).
+    // Patti'studio (owner reference image 2026-12-09): project panels on the
+    // left (picked from the icon rail or the tabs on top), Properties and
+    // Effect Controls on the right, the monitor in the middle and the timeline
+    // across the bottom.
     const QList<QDockWidget *> left = {m_playlistDock,
-                                       m_filtersDock,
-                                       m_propertiesDock,
                                        m_elementsDock,
                                        m_filesDock,
                                        m_encodeDock,
                                        m_historyDock,
                                        m_jobsDock};
+    const QList<QDockWidget *> right = {m_propertiesDock, m_filtersDock};
     const QList<QDockWidget *> bottom = {m_timelineDock, m_keyframesDock, m_markersDock};
     const QList<QDockWidget *> hidden = {m_filesDock,
                                          m_encodeDock,
@@ -2509,7 +2512,7 @@ void MainWindow::applyPattistudioEditingLayout()
                                          m_markersDock};
 
     resetDockCorners();
-    setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
+    setCorner(Qt::BottomLeftCorner, Qt::BottomDockWidgetArea);
     setCorner(Qt::BottomRightCorner, Qt::BottomDockWidgetArea);
     for (auto dock : findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
         dock->setFloating(false);
@@ -2526,6 +2529,9 @@ void MainWindow::applyPattistudioEditingLayout()
     addDockWidget(Qt::LeftDockWidgetArea, m_playlistDock);
     m_playlistDock->show();
     tabs(left);
+    addDockWidget(Qt::RightDockWidgetArea, m_propertiesDock);
+    m_propertiesDock->show();
+    tabs(right);
     addDockWidget(Qt::BottomDockWidgetArea, m_timelineDock);
     m_timelineDock->show();
     if (audioMeterDock) {
@@ -2541,16 +2547,66 @@ void MainWindow::applyPattistudioEditingLayout()
             dock->hide();
     }
     m_playlistDock->raise();
+    m_propertiesDock->raise();
     m_timelineDock->raise();
-    // Left column: 560 px, but at most 38% of the screen so small screens keep
-    // room for the monitor and the timeline.
-    int leftWidth = 560;
+    // Side columns: about a quarter of the screen each, so the monitor keeps
+    // the middle (reference: 22% / 50% / 28%).
+    int screenWidth = 1920;
     if (auto s = screen())
-        leftWidth = qMin(leftWidth, int(s->availableGeometry().width() * 0.38));
-    resizeDocks({m_playlistDock}, {leftWidth}, Qt::Horizontal);
-    resizeDocks({m_timelineDock}, {440}, Qt::Vertical);
+        screenWidth = s->availableGeometry().width();
+    resizeDocks({m_playlistDock, m_propertiesDock},
+                {qMin(440, int(screenWidth * 0.24)), qMin(420, int(screenWidth * 0.24))},
+                Qt::Horizontal);
+    resizeDocks({m_timelineDock}, {380}, Qt::Vertical);
     if (audioMeterDock)
         resizeDocks({audioMeterDock}, {70}, Qt::Horizontal);
+}
+
+void MainWindow::setupPanelRail()
+{
+    // Patti'studio: Premiere-style icon rail on the left edge. Each button
+    // brings its panel to the front (showing it if it was closed).
+    auto rail = new QToolBar(tr("Panels"), this);
+    rail->setObjectName("pattistudioPanelRail");
+    rail->setOrientation(Qt::Vertical);
+    rail->setMovable(false);
+    rail->setFloatable(false);
+    rail->setIconSize(QSize(22, 22));
+    rail->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    rail->setStyleSheet("QToolBar#pattistudioPanelRail { background: #141416; border: none;"
+                        " padding: 6px 2px; spacing: 4px; }"
+                        " QToolBar#pattistudioPanelRail QToolButton { min-width: 58px; padding: 6px 2px;"
+                        " border-radius: 6px; color: #b8b8c0; font-size: 11px; }"
+                        " QToolBar#pattistudioPanelRail QToolButton:checked { background: #3a1018;"
+                        " color: #ffffff; border-left: 2px solid #e01f3d; }"
+                        " QToolBar#pattistudioPanelRail QToolButton:hover { background: #26262b; }");
+    auto group = new QActionGroup(rail);
+    group->setExclusive(true);
+    const QList<std::tuple<QString, QString, QDockWidget *>> entries{
+        {tr("Project"), "pattistudio-rail-project", m_playlistDock},
+        {tr("Effects"), "pattistudio-rail-effects", m_filtersDock},
+        {tr("Stickers"), "pattistudio-rail-stickers", m_elementsDock},
+        {tr("Files"), "pattistudio-rail-files", m_filesDock},
+        {tr("Export"), "pattistudio-rail-export", m_encodeDock},
+        {tr("History"), "pattistudio-rail-history", m_historyDock},
+    };
+    for (const auto &[text, icon, dock] : entries) {
+        if (!dock)
+            continue;
+        QAction *a = rail->addAction(QIcon::fromTheme(icon), text);
+        a->setCheckable(true);
+        a->setToolTip(tr("Show %1").arg(dock->windowTitle()));
+        group->addAction(a);
+        connect(a, &QAction::triggered, this, [dock]() {
+            dock->show();
+            dock->raise();
+        });
+        connect(dock, &QDockWidget::visibilityChanged, a, [a, dock](bool visible) {
+            if (visible && !dock->visibleRegion().isEmpty())
+                a->setChecked(true);
+        });
+    }
+    addToolBar(Qt::LeftToolBarArea, rail);
 }
 
 void MainWindow::setSidePanelVisible(Qt::DockWidgetArea area, bool visible)
@@ -2577,9 +2633,9 @@ void MainWindow::setSidePanelVisible(Qt::DockWidgetArea area, bool visible)
     } else {
         if (memory.isEmpty()) {
             if (area == Qt::LeftDockWidgetArea) {
-                memory << m_propertiesDock << m_filtersDock << m_playlistDock;
-            } else if (auto meter = findChild<QDockWidget *>("AudioPeakMeterDock")) {
-                memory << meter;
+                memory << m_elementsDock << m_playlistDock;
+            } else {
+                memory << m_filtersDock << m_propertiesDock;
             }
         }
         for (auto dock : std::as_const(memory)) {

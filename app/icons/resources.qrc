@@ -788,6 +788,12 @@
         <file>pattistudio/32x32/pattistudio-focus.png</file>
         <file>pattistudio/32x32/pattistudio-tool-select.png</file>
         <file>pattistudio/32x32/pattistudio-tool-razor.png</file>
+        <file>pattistudio/32x32/pattistudio-rail-project.png</file>
+        <file>pattistudio/32x32/pattistudio-rail-stickers.png</file>
+        <file>pattistudio/32x32/pattistudio-rail-files.png</file>
+        <file>pattistudio/32x32/pattistudio-rail-effects.png</file>
+        <file>pattistudio/32x32/pattistudio-rail-export.png</file>
+        <file>pattistudio/32x32/pattistudio-rail-history.png</file>
         <file>pattistudio/32x32/pattistudio-tool-slide.png</file>
         <file>pattistudio/32x32/pattistudio-tool-slip.png</file>
         <file>pattistudio/32x32/pattistudio-tool-ripple.png</file>
@@ -804,6 +810,12 @@
         <file>pattistudio/64x64/pattistudio-focus.png</file>
         <file>pattistudio/64x64/pattistudio-tool-select.png</file>
         <file>pattistudio/64x64/pattistudio-tool-razor.png</file>
+        <file>pattistudio/64x64/pattistudio-rail-project.png</file>
+        <file>pattistudio/64x64/pattistudio-rail-stickers.png</file>
+        <file>pattistudio/64x64/pattistudio-rail-files.png</file>
+        <file>pattistudio/64x64/pattistudio-rail-effects.png</file>
+        <file>pattistudio/64x64/pattistudio-rail-export.png</file>
+        <file>pattistudio/64x64/pattistudio-rail-history.png</file>
         <file>pattistudio/64x64/pattistudio-tool-slide.png</file>
         <file>pattistudio/64x64/pattistudio-tool-slip.png</file>
         <file>pattistudio/64x64/pattistudio-tool-ripple.png</file>

@@ -106,3 +106,9 @@ pattistudio-tool-ripple between-horizontal-start
 pattistudio-tool-rolling move-horizontal
 pattistudio-tool-slip arrow-left-right
 pattistudio-tool-slide gallery-horizontal
+pattistudio-rail-project folder-open
+pattistudio-rail-stickers sticker
+pattistudio-rail-files folder-tree
+pattistudio-rail-effects sparkles
+pattistudio-rail-export upload
+pattistudio-rail-history clock

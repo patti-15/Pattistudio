@@ -183,6 +183,7 @@ private:
     void resetVideoModeMenu();
     void resetDockCorners();
     void applyPattistudioEditingLayout();
+    void setupPanelRail(); // Patti'studio: icon rail on the left edge
     void updateExportLock();
     void setSidePanelVisible(Qt::DockWidgetArea area, bool visible);
     void showIncompatibleProjectMessage(const QString &shotcutVersion);

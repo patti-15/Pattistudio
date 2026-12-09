@@ -60,3 +60,12 @@ replace the mixed upstream Oxygen icons, recorded in `LICENSE_REGISTER.md` befor
 Minimal 1.6 px line icons from Lucide (ISC), color `#d9d9de`, rendered to PNG (32 and 64 px) by
 `scripts/icons/build_icons.py` from `scripts/icons/icon_map.txt`. Theme name `pattistudio`, falls back to the
 upstream `dark` theme for unmapped names. To change an icon: edit the map, run the script, update `resources.qrc`.
+
+## Layout version 7 (owner reference image, 2026-12-09)
+
+Reference: `/mnt/project-files/design/reference-ui-2026-12-09.png` (owner-made mockup).
+Icon rail on the left edge (`pattistudioPanelRail`, Lucide icons `pattistudio-rail-*`);
+left dock group: Media (Project), Stickers, Files, Export, History, Jobs; right dock group:
+Properties, Effect Controls; center: Source/Program monitor; bottom (both corners): Timeline +
+audio meter. Next steps from the reference: workspace tabs in the title row, Properties with
+Transform / Opacity / Audio / Speed / Color sections, thumbnail grid in Project, red timecode.
