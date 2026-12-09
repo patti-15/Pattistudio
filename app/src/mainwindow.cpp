@@ -94,6 +94,7 @@
 #include "widgets/timelinepropertieswidget.h"
 #include "widgets/toneproducerwidget.h"
 #include "widgets/trackpropertieswidget.h"
+#include "widgets/adjustsection.h"
 #include "widgets/transformsection.h"
 #include "widgets/video4linuxwidget.h"
 #ifdef Q_OS_WIN
@@ -5107,12 +5108,21 @@ QWidget *MainWindow::loadProducerWidget(Mlt::Producer *producer)
         const bool timelineVideoClip = producer->get(kMultitrackItemProperty)
                                        && !(service.startsWith("avformat")
                                             && producer->get_int("video_index") < 0);
-        if (timelineVideoClip) {
+        // Color and Audio fold under it (Audio also for audio-only clips).
+        const bool timelineClip = producer->get(kMultitrackItemProperty);
+        const bool hasAudio = service.startsWith("avformat")
+                              && producer->get_int("audio_index") >= 0;
+        if (timelineVideoClip || (timelineClip && hasAudio)) {
             auto page = new QWidget(this);
             auto pageLayout = new QVBoxLayout(page);
             pageLayout->setContentsMargins(0, 0, 0, 0);
             pageLayout->setSpacing(0);
-            pageLayout->addWidget(new TransformSection(*producer, page));
+            if (timelineVideoClip) {
+                pageLayout->addWidget(new TransformSection(*producer, page));
+                pageLayout->addWidget(new AdjustSection(AdjustSection::Color, *producer, page));
+            }
+            if (hasAudio)
+                pageLayout->addWidget(new AdjustSection(AdjustSection::Audio, *producer, page));
             pageLayout->addWidget(w);
             scrollArea->setWidget(page);
         } else {

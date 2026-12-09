@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Properties panel (owner reference): folding Color (Brightness, Contrast, Saturation) and Audio (Volume in dB) sections under Transform for timeline clips; Audio also for audio-only clips. A value edits the clip's standard Brightness, Contrast, Saturation or Gain / Volume effect, added on the first change, so Effect Controls shows the same value and every change is one undo step. Both sections start folded and remember being opened.
 - Fixed: dragging an effect from the effect list onto a timeline clip did nothing, because the effect's name was sent empty for most effects (found in the Windows UI test). The drag now carries the effect's id, so the dropped effect is added to that clip.
 - Timeline > Edit > Apply Default Transition (Ctrl+D, also in the clip's right-click menu), as in Premiere: a one-second dissolve on the cut nearest the playhead on the current track. It uses unused media past the cut when there is some; otherwise the right clip slides over the left one. Select the transition to change its type in Properties; one Undo removes it.
 - Fixed (owner report): a Stickers graphic, text or transition dropped on a video clip went into the video's own track as a separate clip. It now goes above the video as an overlay (the nearest free video track above, or a new one), and a sound goes to a free audio track.

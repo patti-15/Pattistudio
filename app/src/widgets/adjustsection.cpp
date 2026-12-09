@@ -1,0 +1,214 @@
+/*
+ * Copyright (c) 2026 Patti'studio contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "adjustsection.h"
+
+#include "Logger.h"
+#include "controllers/filtercontroller.h"
+#include "mainwindow.h"
+#include "mltcontroller.h"
+#include "models/attachedfiltersmodel.h"
+#include "qmltypes/qmlfilter.h"
+#include "settings.h"
+
+#include <QtWidgets>
+
+static bool s_open[2] = {false, false}; // per kind, for this session
+
+static QDoubleSpinBox *makeAdjustBox(double min, double max, const QString &suffix)
+{
+    auto box = new QDoubleSpinBox;
+    box->setRange(min, max);
+    box->setDecimals(1);
+    box->setSuffix(suffix);
+    box->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    box->setKeyboardTracking(false);
+    box->setAlignment(Qt::AlignRight);
+    box->setStyleSheet("QDoubleSpinBox { color: #ff6b7d; background: transparent; border: none;"
+                       " border-bottom: 1px dotted #6a6a72; min-width: 64px; }"
+                       " QDoubleSpinBox:focus { background: #121214; border-bottom: 1px solid #e01f3d; }");
+    return box;
+}
+
+static void setValue(QObject *filter, const char *name, double value)
+{
+    static_cast<QmlFilter *>(filter)->set(QString::fromLatin1(name), value);
+}
+
+AdjustSection::AdjustSection(Kind kind, Mlt::Producer &producer, QWidget *parent)
+    : QWidget(parent)
+    , m_kind(kind)
+    , m_producer(producer)
+{
+    m_toggle = new QToolButton;
+    m_toggle->setText(kind == Color ? tr("Color") : tr("Audio"));
+    m_toggle->setCheckable(true);
+    m_toggle->setChecked(s_open[kind]);
+    m_toggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_toggle->setArrowType(s_open[kind] ? Qt::DownArrow : Qt::RightArrow);
+    m_toggle->setAutoRaise(true);
+    m_toggle->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    m_toggle->setStyleSheet("QToolButton { font-weight: bold; border: none;"
+                            " border-bottom: 1px solid #3a3a40; padding: 4px 0; text-align: left; }");
+
+    m_body = new QWidget;
+    auto grid = new QGridLayout(m_body);
+    grid->setContentsMargins(12, 4, 4, 4);
+    grid->setHorizontalSpacing(10);
+    grid->setColumnStretch(2, 1);
+    m_note = new QLabel(tr("Animated values: change them in Effect Controls."));
+    m_note->setStyleSheet("color: #9a9aa2;");
+    m_note->setWordWrap(true);
+
+    if (kind == Color) {
+        addRow(tr("Brightness"), "brightness", {"level"}, 0, 200, 100, " %",
+               [](Mlt::Filter &f) { return f.get_double("level") * 100.0; },
+               [](QObject *f, double v) { setValue(f, "level", v / 100.0); });
+        // Same mapping as the Contrast filter's own panel: 50 % is unchanged.
+        addRow(tr("Contrast"), "contrast", {"gain_r", "gamma_r"}, 0, 100, 50, " %",
+               [](Mlt::Filter &f) { return f.get_double("gain_r") / 2.0 * 100.0; },
+               [](QObject *f, double v) {
+                   const double x = v / 100.0;
+                   for (auto p : {"gamma_r", "gamma_g", "gamma_b"})
+                       setValue(f, p, (1.0 - x) * 2.0);
+                   for (auto p : {"gain_r", "gain_g", "gain_b"})
+                       setValue(f, p, x * 2.0);
+               });
+        // frei0r.saturat0r: 0.125 is unchanged (100 %).
+        addRow(tr("Saturation"), "frei0r.saturat0r", {"0"}, 0, 300, 100, " %",
+               [](Mlt::Filter &f) { return f.get_double("0") * 800.0; },
+               [](QObject *f, double v) { setValue(f, "0", v / 800.0); });
+    } else {
+        addRow(tr("Volume"), "audioGain", {"level"}, -70, 24, 0, " dB",
+               [](Mlt::Filter &f) { return f.get_double("level"); },
+               [](QObject *f, double v) { setValue(f, "level", v); });
+    }
+    for (int i = 0; i < m_rows.size(); ++i) {
+        grid->addWidget(new QLabel(m_rows[i].label), i, 0);
+        grid->addWidget(m_rows[i].box, i, 1);
+    }
+    grid->addWidget(m_note, m_rows.size(), 0, 1, 3);
+    m_body->setVisible(s_open[kind]);
+
+    auto layout = new QVBoxLayout(this);
+    layout->setContentsMargins(6, 2, 6, 2);
+    layout->setSpacing(2);
+    layout->addWidget(m_toggle);
+    layout->addWidget(m_body);
+
+    connect(m_toggle, &QToolButton::toggled, this, [this](bool open) {
+        s_open[m_kind] = open;
+        m_toggle->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
+        m_body->setVisible(open);
+    });
+    if (auto model = MAIN.filterController()->attachedModel())
+        connect(model, &AttachedFiltersModel::changed, this, &AdjustSection::reload);
+    connect(MAIN.filterController(), &FilterController::filterChanged, this, [this]() { reload(); });
+    reload();
+}
+
+void AdjustSection::addRow(const QString &label,
+                           const QString &filterId,
+                           const QStringList &properties,
+                           double min,
+                           double max,
+                           double defaultValue,
+                           const QString &suffix,
+                           std::function<double(Mlt::Filter &)> read,
+                           std::function<void(QObject *, double)> write)
+{
+    Row row;
+    row.label = label;
+    row.filterId = filterId;
+    row.properties = properties;
+    row.defaultValue = defaultValue;
+    row.read = read;
+    row.write = write;
+    row.box = makeAdjustBox(min, max, suffix);
+    const int index = m_rows.size();
+    connect(row.box, &QDoubleSpinBox::editingFinished, this, [this, index]() { apply(index); });
+    m_rows.append(row);
+}
+
+Mlt::Filter *AdjustSection::findFilter(const QString &id) const
+{
+    auto &producer = const_cast<Mlt::Producer &>(m_producer);
+    for (int i = 0; i < producer.filter_count(); ++i) {
+        Mlt::Filter *f = producer.filter(i);
+        if (f && f->is_valid() && QString::fromUtf8(f->get("shotcut:filter")) == id)
+            return f;
+        delete f;
+    }
+    return nullptr;
+}
+
+void AdjustSection::reload()
+{
+    m_loading = true;
+    bool anyAnimated = false;
+    for (auto &row : m_rows) {
+        double value = row.defaultValue;
+        bool animated = false;
+        QScopedPointer<Mlt::Filter> filter(findFilter(row.filterId));
+        if (filter) {
+            for (const auto &p : row.properties)
+                animated = animated
+                           || QString::fromUtf8(filter->get(p.toUtf8().constData())).contains('=');
+            if (filter->get(row.properties.first().toUtf8().constData()))
+                value = row.read(*filter);
+        }
+        row.box->setValue(value);
+        row.box->setEnabled(!animated && !Settings.playerGPU());
+        anyAnimated = anyAnimated || animated;
+    }
+    m_note->setVisible(anyAnimated);
+    m_loading = false;
+}
+
+void AdjustSection::apply(int index)
+{
+    if (m_loading || index < 0 || index >= m_rows.size())
+        return;
+    auto model = MAIN.filterController()->attachedModel();
+    if (!model || !model->producer() || !model->producer()->is_valid())
+        return;
+    const Row row = m_rows[index];
+    const double value = row.box->value();
+    const bool existed = !QScopedPointer<Mlt::Filter>(findFilter(row.filterId)).isNull();
+    if (!existed && qFuzzyCompare(value + 1000.0, row.defaultValue + 1000.0))
+        return; // nothing to change
+    // Adds the filter, or selects it when the clip already has one.
+    model->addById(row.filterId);
+    auto write = [this, row, value]() {
+        QmlFilter *filter = MAIN.filterController()->currentFilter();
+        if (!filter
+            || QString::fromUtf8(filter->service().get("shotcut:filter")) != row.filterId) {
+            LOG_WARNING() << "AdjustSection: filter is not selected" << row.filterId;
+            reload();
+            return;
+        }
+        filter->startUndoParameterCommand(m_toggle->text());
+        row.write(filter, value);
+        filter->endUndoCommand();
+        reload();
+    };
+    // A new filter's own panel sets its defaults when it opens; write after it.
+    if (existed)
+        write();
+    else
+        QTimer::singleShot(700, this, write);
+}

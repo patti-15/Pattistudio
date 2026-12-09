@@ -261,6 +261,7 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   widgets/toneproducerwidget.ui
   widgets/trackpropertieswidget.cpp widgets/trackpropertieswidget.h
   widgets/transformsection.cpp widgets/transformsection.h
+  widgets/adjustsection.cpp widgets/adjustsection.h
   widgets/trackpropertieswidget.ui
   widgets/video4linuxwidget.cpp widgets/video4linuxwidget.h
   widgets/video4linuxwidget.ui
