@@ -486,6 +486,20 @@ jobs:
           [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT26"
+          # Rolling Edit (N): drag the cut between the two pieces (screen x ~655) 40 px right.
+          [W.U]::keybd_event(0x4E, 0, 0, 0); [W.U]::keybd_event(0x4E, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(650, 620) | Out-Null
+          Start-Sleep -Milliseconds 300
+          [W.U]::SetCursorPos(658, 620) | Out-Null
+          Start-Sleep -Milliseconds 500
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          for ($i = 1; $i -le 8; $i++) { [W.U]::SetCursorPos(658 + 5 * $i, 620) | Out-Null; Start-Sleep -Milliseconds 80 }
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT27"
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT28"
           [W.U]::keybd_event(0x56, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 2, 0)
           Start-Sleep -Seconds 1
           # Playback resolution (Program monitor): open the menu, pick 1/4 (Down x3, Enter).
