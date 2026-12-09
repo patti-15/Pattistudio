@@ -20,6 +20,11 @@
 - UI-002 (owner feedback 2026-12-08): uncluttered Premiere/CapCut-like default layout, collapsible side panels
   (Shift+F7/F8/F9), Keyframes opens on use, quiet gray title pills, compact track heads. Verified with Windows CI
   screenshots; owner review pending.
+- UI-002 revision (owner references 2026-12-09, Premiere Home / Edit / Effect Controls): Premiere layout
+  (layout version 5), Premiere-like Home, Timeline panel locked (right-click title > Unlock Panel),
+  drag a clip above/below to add a track, Unlink Audio in the clip menu, Speed shows "1 x", quick effects
+  (Motion, Opacity, Crop, Basic 3D), Source/Program tabs, meter beside the timeline. Each verified by a
+  Windows CI screenshot; owner review pending. FX-003 Basic 3D: engine test green on Windows.
 - RENDER-001..004, FX-001/002, ANIM-001, AUDIO-001, AI-001, CORE-004 (LADSPA + OpenCV; movit deferred): REVIEW.
 
 ## Known critical issues
