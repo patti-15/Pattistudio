@@ -447,6 +447,8 @@ void MainWindow::setupLayoutSwitcher()
     group->addAction(ui->actionLayoutAudio);
     group->addAction(ui->actionLayoutColor);
     group->addAction(ui->actionLayoutPlayer);
+    if (auto graphics = findChild<QAction *>("actionLayoutGraphics"))
+        group->addAction(graphics);
     switch (Settings.layoutMode()) {
     case LayoutMode::Custom:
         break;
@@ -500,10 +502,26 @@ void MainWindow::centerLayoutInRemainingToolbarSpace()
         auto row = new QHBoxLayout(workspaces);
         row->setContentsMargins(0, 0, 0, 0);
         row->setSpacing(2);
+        // Graphics: the Editing layout with Stickers in front and the effect
+        // list showing text effects (titles, text, shapes).
+        auto graphics = new QAction(tr("Graphics"), this);
+        graphics->setCheckable(true);
+        graphics->setToolTip(tr("Titles, text and stickers"));
+        graphics->setObjectName("actionLayoutGraphics"); // joins the layout group later
+        connect(graphics, &QAction::triggered, this, [this, graphics]() {
+            if (Settings.layoutMode() != LayoutMode::Editing)
+                on_actionLayoutEditing_triggered();
+            graphics->setChecked(true);
+            m_elementsDock->show();
+            m_elementsDock->raise();
+            filterController()->metadataModel()->setFilter(MetadataModel::VideoFilter);
+            filterController()->metadataModel()->setSearch("text");
+        });
         const QList<QPair<QString, QAction *>> entries{{tr("Editing"), ui->actionLayoutEditing},
                                                        {tr("Color"), ui->actionLayoutColor},
                                                        {tr("Effects"), ui->actionLayoutEffects},
-                                                       {tr("Audio"), ui->actionLayoutAudio}};
+                                                       {tr("Audio"), ui->actionLayoutAudio},
+                                                       {tr("Graphics"), graphics}};
         for (const auto &entry : entries) {
             auto button = new QToolButton;
             button->setText(entry.first);
