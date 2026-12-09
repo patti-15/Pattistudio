@@ -393,6 +393,65 @@ Rectangle {
         }
     }
 
+    // Patti'studio Slide Tool (U): drag a clip along the track; the clips
+    // before and after it get longer / shorter so nothing else moves.
+    MouseArea {
+        id: slideArea
+
+        property real startX: 0
+        property int slideFrames: 0
+
+        anchors.fill: parent
+        z: 100
+        enabled: timeline.slideTool && !isBlank && !isTransition
+        visible: enabled
+        acceptedButtons: Qt.LeftButton
+        cursorShape: Qt.SizeHorCursor
+        onPressed: mouse => {
+            startX = mouse.x;
+            slideFrames = 0;
+        }
+        onPositionChanged: mouse => {
+            if (pressed)
+                slideFrames = timeline.slideClamp(trackIndex, index, Math.round((mouse.x - startX) / multitrack.scaleFactor));
+        }
+        onReleased: {
+            if (slideFrames !== 0)
+                timeline.slideClip(trackIndex, index, slideFrames);
+            else if (Math.abs(mouseX - startX) > 2)
+                timeline.slideClip(trackIndex, index, Math.round((mouseX - startX) / multitrack.scaleFactor));
+            slideFrames = 0;
+        }
+
+        Rectangle {
+            // preview of the new clip position
+            visible: slideArea.pressed && slideArea.slideFrames !== 0
+            x: slideArea.slideFrames * multitrack.scaleFactor
+            width: parent.width
+            height: parent.height
+            color: 'transparent'
+            border.color: 'white'
+            border.width: 2
+        }
+
+        Rectangle {
+            visible: slideArea.pressed && slideArea.slideFrames !== 0
+            anchors.centerIn: parent
+            width: slideLabel.implicitWidth + 12
+            height: slideLabel.implicitHeight + 6
+            radius: 3
+            color: '#cc000000'
+
+            Text {
+                id: slideLabel
+
+                anchors.centerIn: parent
+                color: 'white'
+                text: (slideArea.slideFrames > 0 ? '+' : '-') + application.timeFromFrames(Math.abs(slideArea.slideFrames))
+            }
+        }
+    }
+
     // Patti'studio Track Select Forward Tool: click selects this clip and
     // everything after it (all tracks); Shift+click keeps to this track.
     MouseArea {

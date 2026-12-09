@@ -384,6 +384,7 @@ TimelineDock::TimelineDock(QWidget *parent)
         for (auto name : {"timelineRippleToolAction",
                           "timelineRollingToolAction",
                           "timelineSlipToolAction",
+                          "timelineSlideToolAction",
                           "timelineTrackSelectToolAction",
                           "timelineHandToolAction",
                           "timelineZoomToolAction"}) {
@@ -1448,6 +1449,17 @@ void TimelineDock::setupActions()
     auto slipTool = action;
     Actions.add("timelineSlipToolAction", action);
 
+    action = new QAction(tr("Slide Tool"), this);
+    action->setToolTip(tr("Slide Tool: move a clip between its neighbours; they trim to fit"));
+    action->setShortcut(QKeySequence(Qt::Key_U));
+    action->setIcon(QIcon::fromTheme("pattistudio-tool-slide",
+                                     QIcon(":/icons/oxygen/32x32/actions/ripple-all.png")));
+    action->setCheckable(true);
+    action->setActionGroup(toolGroup);
+    connect(action, &QAction::triggered, this, [this]() { setToolMode(SlideTool); });
+    auto slideTool = action;
+    Actions.add("timelineSlideToolAction", action);
+
     connect(this, &TimelineDock::toolModeChanged, this, [=](int mode) {
         selectionTool->setChecked(mode == SelectionTool);
         razorTool->setChecked(mode == RazorTool);
@@ -1457,6 +1469,7 @@ void TimelineDock::setupActions()
         rippleTool->setChecked(mode == RippleTool);
         rollingTool->setChecked(mode == RollingTool);
         slipTool->setChecked(mode == SlipTool);
+        slideTool->setChecked(mode == SlideTool);
     });
 
     action = new QAction(tr("Scrub While Dragging"), this);
@@ -3252,6 +3265,9 @@ void TimelineDock::setToolMode(int mode)
     case RollingTool:
         emit showStatusMessage(tr("Rolling Edit: drag a cut; both clips change, nothing moves."));
         break;
+    case SlideTool:
+        emit showStatusMessage(tr("Slide: drag a clip; its neighbours get longer or shorter to fit."));
+        break;
     case SlipTool:
         emit showStatusMessage(tr("Slip: drag a clip to change which part of the source it shows."));
         break;
@@ -3261,6 +3277,31 @@ void TimelineDock::setToolMode(int mode)
     default:
         break;
     }
+}
+
+int TimelineDock::slideClamp(int trackIndex, int clipIndex, int delta)
+{
+    if (isTrackLocked(trackIndex))
+        return 0;
+    return m_model.slideClamp(trackIndex, clipIndex, delta);
+}
+
+bool TimelineDock::slideClip(int trackIndex, int clipIndex, int delta)
+{
+    if (!m_model.trackList().count() || trackIndex < 0 || clipIndex < 0 || delta == 0)
+        return false;
+    if (isTrackLocked(trackIndex)) {
+        emit warnTrackLocked(trackIndex);
+        return false;
+    }
+    delta = m_model.slideClamp(trackIndex, clipIndex, delta);
+    if (delta == 0) {
+        emit showStatusMessage(tr("Slide: the clip needs room in its neighbours (no transitions, spare media)."));
+        return false;
+    }
+    setSelection(); // Avoid filter views becoming out of sync
+    MAIN.undoStack()->push(new Timeline::SlideCommand(m_model, trackIndex, clipIndex, delta));
+    return true;
 }
 
 bool TimelineDock::slipClip(int trackIndex, int clipIndex, int delta)

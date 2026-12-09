@@ -56,6 +56,7 @@ class TimelineDock : public QDockWidget
     Q_PROPERTY(bool rippleTool READ rippleTool NOTIFY toolModeChanged)
     Q_PROPERTY(bool rollingTool READ rollingTool NOTIFY toolModeChanged)
     Q_PROPERTY(bool slipTool READ slipTool NOTIFY toolModeChanged)
+    Q_PROPERTY(bool slideTool READ slideTool NOTIFY toolModeChanged)
 
 public:
     explicit TimelineDock(QWidget *parent = 0);
@@ -101,7 +102,7 @@ public:
     Q_INVOKABLE void stopRecording();
     bool isRecording() const { return m_isRecording; }
     // Patti'studio: Premiere tool modes.
-    enum ToolMode { SelectionTool, RazorTool, HandTool, ZoomTool, TrackSelectTool, RippleTool, RollingTool, SlipTool };
+    enum ToolMode { SelectionTool, RazorTool, HandTool, ZoomTool, TrackSelectTool, RippleTool, RollingTool, SlipTool, SlideTool };
     bool razorTool() const { return m_toolMode == RazorTool; }
     bool handTool() const { return m_toolMode == HandTool; }
     bool zoomTool() const { return m_toolMode == ZoomTool; }
@@ -109,6 +110,7 @@ public:
     bool rippleTool() const { return m_toolMode == RippleTool; }
     bool rollingTool() const { return m_toolMode == RollingTool; }
     bool slipTool() const { return m_toolMode == SlipTool; }
+    bool slideTool() const { return m_toolMode == SlideTool; }
     void setRazorTool(bool enabled);
     void setToolMode(int mode);
     int addTrackIfNeeded(TrackType trackType);
@@ -167,6 +169,8 @@ public slots:
     void lift(int trackIndex, int clipIndex, bool ignoreTransition = false);
     bool split(int trackIndex, int clipIndex, int position);
     bool slipClip(int trackIndex, int clipIndex, int delta);
+    bool slideClip(int trackIndex, int clipIndex, int delta);
+    int slideClamp(int trackIndex, int clipIndex, int delta);
     void removeSelection(bool withCopy = false);
     void liftSelection();
     void incrementCurrentTrack(int by);

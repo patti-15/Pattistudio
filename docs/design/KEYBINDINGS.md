@@ -57,3 +57,4 @@ before code changes; users can always rebind in the shortcut editor.
 | Ripple Edit Tool | — (Premiere uses B; B is Overwrite here) | Added (TIMELINE-003); key pending owner decision |
 | Rolling Edit Tool | N | Added (TIMELINE-003) |
 | Slip Tool | Y | Added (TIMELINE-003) |
+| Slide Tool | U | Added (TIMELINE-003) |

@@ -105,3 +105,4 @@ pattistudio-tool-track-select arrow-right-from-line
 pattistudio-tool-ripple between-horizontal-start
 pattistudio-tool-rolling move-horizontal
 pattistudio-tool-slip arrow-left-right
+pattistudio-tool-slide gallery-horizontal

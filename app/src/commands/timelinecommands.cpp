@@ -1626,6 +1626,43 @@ void SlipCommand::undo()
     MAIN.filterController()->resumeUndoTracking();
 }
 
+SlideCommand::SlideCommand(
+    MultitrackModel &model, int trackIndex, int clipIndex, int delta, QUndoCommand *parent)
+    : QUndoCommand(parent)
+    , m_model(model)
+    , m_trackIndex(trackIndex)
+    , m_clipIndex(clipIndex)
+    , m_delta(delta)
+    , m_undoHelper(m_model)
+{
+    setText(QObject::tr("Slide clip"));
+    m_undoHelper.setText(text());
+}
+
+void SlideCommand::redo()
+{
+    LOG_DEBUG() << "trackIndex" << m_trackIndex << "clipIndex" << m_clipIndex << "delta" << m_delta;
+    MAIN.filterController()->pauseUndoTracking();
+    for (int i = m_clipIndex - 1; i <= m_clipIndex + 1; i++) {
+        if (auto info = m_model.getClipInfo(m_trackIndex, i)) {
+            if (info->producer && info->producer->is_valid() && !info->producer->is_blank())
+                m_undoHelper.storeXmlForClip(MLT.ensureHasUuid(*info->producer));
+        }
+    }
+    m_undoHelper.recordBeforeState(QSet<int>{m_trackIndex});
+    m_model.slideClip(m_trackIndex, m_clipIndex, m_delta);
+    m_undoHelper.recordAfterState();
+    MAIN.filterController()->resumeUndoTracking();
+}
+
+void SlideCommand::undo()
+{
+    LOG_DEBUG() << "trackIndex" << m_trackIndex << "clipIndex" << m_clipIndex << "delta" << m_delta;
+    MAIN.filterController()->pauseUndoTracking();
+    m_undoHelper.undoChanges();
+    MAIN.filterController()->resumeUndoTracking();
+}
+
 FadeInCommand::FadeInCommand(
     MultitrackModel &model, int trackIndex, int clipIndex, int duration, QUndoCommand *parent)
     : QUndoCommand(parent)

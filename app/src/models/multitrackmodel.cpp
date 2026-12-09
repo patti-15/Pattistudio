@@ -4982,3 +4982,81 @@ int MultitrackModel::slipClip(int trackIndex, int clipIndex, int delta)
     emit modified();
     return delta;
 }
+
+/*!
+    \brief Patti'studio Slide tool: returns how far (in frames) the clip at
+    (\a trackIndex, \a clipIndex) can slide toward \a delta. Both neighbours
+    must be clips or gaps (not transitions); gaps keep at least one frame and
+    clips cannot run past their source media.
+*/
+int MultitrackModel::slideClamp(int trackIndex, int clipIndex, int delta)
+{
+    if (trackIndex < 0 || trackIndex >= m_trackList.count() || delta == 0)
+        return 0;
+    QScopedPointer<Mlt::Producer> track(m_tractor->track(m_trackList.at(trackIndex).mlt_index));
+    if (!track)
+        return 0;
+    Mlt::Playlist playlist(*track);
+    if (!playlist.is_valid() || clipIndex <= 0 || clipIndex >= playlist.count() - 1
+        || playlist.is_blank(clipIndex))
+        return 0;
+    QScopedPointer<Mlt::ClipInfo> prev(playlist.clip_info(clipIndex - 1));
+    QScopedPointer<Mlt::ClipInfo> next(playlist.clip_info(clipIndex + 1));
+    if (!prev || !next || isTransition(playlist, clipIndex - 1) || isTransition(playlist, clipIndex + 1))
+        return 0;
+    const bool prevBlank = playlist.is_blank(clipIndex - 1);
+    const bool nextBlank = playlist.is_blank(clipIndex + 1);
+    // Previous neighbour grows by delta: keep >= 1 frame and within its source.
+    delta = qMax(delta, 1 - prev->frame_count);
+    if (!prevBlank)
+        delta = qMin(delta, prev->length - 1 - prev->frame_out);
+    // Next neighbour shrinks by delta from its start.
+    delta = qMin(delta, next->frame_count - 1);
+    if (!nextBlank)
+        delta = qMax(delta, -next->frame_in);
+    return delta;
+}
+
+/*!
+    \brief Patti'studio Slide tool: moves the clip at (\a trackIndex,
+    \a clipIndex) by \a delta frames between its neighbours. The previous
+    neighbour's out point and the next neighbour's in point change to fill the
+    space, so the track length stays the same. Returns the frames slid.
+*/
+int MultitrackModel::slideClip(int trackIndex, int clipIndex, int delta)
+{
+    delta = slideClamp(trackIndex, clipIndex, delta);
+    if (delta == 0)
+        return 0;
+    QScopedPointer<Mlt::Producer> track(m_tractor->track(m_trackList.at(trackIndex).mlt_index));
+    Mlt::Playlist playlist(*track);
+    // Previous neighbour: extend or shorten its end.
+    {
+        QScopedPointer<Mlt::ClipInfo> info(playlist.clip_info(clipIndex - 1));
+        if (playlist.is_blank(clipIndex - 1)) {
+            playlist.resize_clip(clipIndex - 1, 0, info->frame_count - 1 + delta);
+        } else {
+            const int filterIn = MLT.filterIn(playlist, clipIndex - 1);
+            const int filterOut = MLT.filterOut(playlist, clipIndex - 1);
+            playlist.resize_clip(clipIndex - 1, info->frame_in, info->frame_out + delta);
+            MLT.adjustClipFilters(*info->producer, filterIn, filterOut, 0, -delta, 0);
+        }
+    }
+    // Next neighbour: move its start.
+    {
+        QScopedPointer<Mlt::ClipInfo> info(playlist.clip_info(clipIndex + 1));
+        if (playlist.is_blank(clipIndex + 1)) {
+            playlist.resize_clip(clipIndex + 1, 0, info->frame_count - 1 - delta);
+        } else {
+            const int filterIn = MLT.filterIn(playlist, clipIndex + 1);
+            const int filterOut = MLT.filterOut(playlist, clipIndex + 1);
+            playlist.resize_clip(clipIndex + 1, info->frame_in + delta, info->frame_out);
+            MLT.adjustClipFilters(*info->producer, filterIn, filterOut, delta, 0, delta);
+        }
+    }
+    QModelIndex first = createIndex(clipIndex - 1, 0, trackIndex);
+    QModelIndex last = createIndex(clipIndex + 1, 0, trackIndex);
+    emit dataChanged(first, last, QVector<int>() << StartRole << DurationRole << InPointRole << OutPointRole);
+    emit modified();
+    return delta;
+}

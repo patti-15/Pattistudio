@@ -533,6 +533,22 @@ private:
     UndoHelper m_undoHelper;
 };
 
+// Patti'studio Slide tool: move a clip between its neighbours.
+class SlideCommand : public QUndoCommand
+{
+public:
+    SlideCommand(MultitrackModel &model, int trackIndex, int clipIndex, int delta, QUndoCommand *parent = 0);
+    void redo();
+    void undo();
+
+private:
+    MultitrackModel &m_model;
+    int m_trackIndex;
+    int m_clipIndex;
+    int m_delta;
+    UndoHelper m_undoHelper;
+};
+
 class FadeInCommand : public QUndoCommand
 {
 public:
