@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Home Recent list shows each project's last modified date and time under its name (Premiere Home style).
 - Effect Controls stacks the effect list above the selected effect's settings (Premiere style) unless the panel is at least 700 px wide, so settings are no longer cut off in the narrow left column.
 - Default layout: the audio meter now sits beside the timeline (as in Premiere), so the Program monitor uses the full width of its column. Layout version 4 applies this once.
 - Player tabs use Premiere names: Source and Program (was Project), with tooltips.

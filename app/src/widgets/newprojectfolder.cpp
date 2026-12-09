@@ -32,6 +32,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QListWidgetItem>
+#include <QLocale>
 #include <QMessageBox>
 
 NewProjectFolder::NewProjectFolder(QWidget *parent)
@@ -43,6 +44,7 @@ NewProjectFolder::NewProjectFolder(QWidget *parent)
     setColors();
     ui->actionProfileAutomatic->setData(QString());
     ui->recentListView->setModel(&m_model);
+    ui->recentListView->setSpacing(3);
     m_profileGroup = new QActionGroup(this);
     connect(m_profileGroup, SIGNAL(triggered(QAction *)), SLOT(onProfileTriggered(QAction *)));
     ui->label->setToolTip(ui->projectsFolderButton->toolTip());
@@ -150,7 +152,13 @@ void NewProjectFolder::updateRecentProjects()
     m_model.clear();
     for (auto &s : projects) {
         if (!s.isEmpty()) {
-            QStandardItem *item = new QStandardItem(Util::baseName(s));
+            // Patti'studio (Premiere Home): project name with its last modified time.
+            QString text = Util::baseName(s);
+            const QFileInfo info(s);
+            if (info.exists())
+                text += QStringLiteral("\n")
+                        + QLocale().toString(info.lastModified(), QLocale::ShortFormat);
+            QStandardItem *item = new QStandardItem(text);
             item->setToolTip(QDir::toNativeSeparators(s));
             m_model.appendRow(item);
         }
