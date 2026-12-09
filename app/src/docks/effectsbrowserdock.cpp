@@ -16,6 +16,7 @@
  */
 
 #include "effectsbrowserdock.h"
+#include "elementsdock.h"
 
 #include "Logger.h"
 #include "controllers/filtercontroller.h"
@@ -29,6 +30,9 @@
 #include <MltProducer.h>
 #include <QFutureWatcher>
 #include <QPixmap>
+#include <QDir>
+#include <QFileInfo>
+#include <QMovie>
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <QApplication>
@@ -50,6 +54,8 @@
 
 static const char *kFilterMime = "application/x-pattistudio-filter";
 static const int kIdRole = Qt::UserRole + 1;
+// Overlay elements (fire, smoke, sparks, ...): the item holds the file path.
+static const int kOverlayRole = Qt::UserRole + 2;
 
 // Kind of effect by words in its name or keywords (English metadata).
 // The first matching rule wins, so the specific kinds come first.
@@ -249,6 +255,10 @@ void EffectsBrowserDock::focusSearch()
 void EffectsBrowserDock::rebuild()
 {
     m_entries.clear();
+    m_overlays.clear();
+    const QDir overlays(ElementsDock::overlaysDir());
+    for (const auto &name : overlays.entryList({"*.json"}, QDir::Files, QDir::Name))
+        m_overlays << overlays.filePath(name);
     auto model = m_filters->metadataModel();
     QSet<QString> seen;
     for (int i = 0; i < model->sourceRowCount(); ++i) {
@@ -299,6 +309,12 @@ void EffectsBrowserDock::refreshList()
         item->setToolTip(0, entry.category);
         item->setData(0, kIdRole, entry.id);
     };
+    auto addOverlay = [this](QTreeWidgetItem *parent, const QString &path, const QString &suffix) {
+        auto item = parent ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(m_list);
+        item->setText(0, QFileInfo(path).completeBaseName() + suffix);
+        item->setToolTip(0, tr("Full-frame overlay: drag it onto the timeline above your video"));
+        item->setData(0, kOverlayRole, path);
+    };
     if (!search.isEmpty()) {
         // Search: one flat list of matches, best first (name starts with it).
         // Video effects before audio effects; audio ones are marked.
@@ -321,9 +337,32 @@ void EffectsBrowserDock::refreshList()
                 }
             }
         }
+        for (const auto &path : std::as_const(m_overlays)) {
+            if (QFileInfo(path).completeBaseName().toLower().contains(search)) {
+                addOverlay(nullptr, path, tr(" (overlay)"));
+                // A name that starts with the search goes to the top.
+                if (QFileInfo(path).completeBaseName().toLower().startsWith(search))
+                    m_list->insertTopLevelItem(0, m_list->takeTopLevelItem(
+                                                      m_list->topLevelItemCount() - 1));
+            }
+        }
         if (m_list->topLevelItemCount() > 0)
             m_list->setCurrentItem(m_list->topLevelItem(0));
         return;
+    }
+    // Fire, smoke, sparks and other particle overlays first: they are not
+    // filters but full-frame animations placed above the video.
+    if (!m_overlays.isEmpty()) {
+        auto folder = new QTreeWidgetItem(m_list);
+        folder->setFlags(Qt::ItemIsEnabled);
+        QFont font = folder->font(0);
+        font.setBold(true);
+        folder->setFont(0, font);
+        for (const auto &path : std::as_const(m_overlays))
+            addOverlay(folder, path, QString());
+        folder->setText(0, QStringLiteral("%1  (%2)")
+                               .arg(tr("Fire, Smoke & Particles"))
+                               .arg(folder->childCount()));
     }
     // Folders by kind, like the effects bin in Premiere.
     for (const auto &category : categories()) {
@@ -347,6 +386,14 @@ void EffectsBrowserDock::refreshList()
 
 void EffectsBrowserDock::applyItem(QTreeWidgetItem *item)
 {
+    if (item && !item->data(0, kOverlayRole).toString().isEmpty()) {
+        if (auto elements = qobject_cast<ElementsDock *>(m_stickers)) {
+            elements->openOverlay(item->data(0, kOverlayRole).toString());
+            emit statusMessage(tr("%1 opened in the player: drag it onto a track above your video")
+                                   .arg(item->text(0)));
+        }
+        return;
+    }
     if (!item || item->data(0, kIdRole).toString().isEmpty())
         return;
     auto attached = m_filters->attachedModel();
@@ -394,6 +441,17 @@ void EffectsBrowserDock::startDrag()
 {
     auto item = m_list->itemAt(m_dragStart);
     m_dragStart = QPoint();
+    if (item && !item->data(0, kOverlayRole).toString().isEmpty()) {
+        auto elements = qobject_cast<ElementsDock *>(m_stickers);
+        auto mime = elements ? elements->overlayMimeData(item->data(0, kOverlayRole).toString())
+                             : nullptr;
+        if (mime) {
+            auto drag = new QDrag(m_list);
+            drag->setMimeData(mime);
+            drag->exec(Qt::CopyAction);
+        }
+        return;
+    }
     if (!item || item->data(0, kIdRole).toString().isEmpty())
         return;
     auto mime = new QMimeData;
@@ -407,6 +465,31 @@ void EffectsBrowserDock::requestPreview()
 {
     const int generation = ++m_previewGeneration;
     auto item = m_list->currentItem();
+    if (m_previewMovie) {
+        m_preview->clear();
+        m_previewMovie->stop();
+        m_previewMovie->deleteLater();
+        m_previewMovie = nullptr;
+    }
+    const QString overlay = item ? item->data(0, kOverlayRole).toString() : QString();
+    if (!overlay.isEmpty()) {
+        // Animated thumbnail of the overlay, on a dark background.
+        const QString webp = QFileInfo(overlay).dir().filePath(QFileInfo(overlay).completeBaseName()
+                                                               + ".webp");
+        m_preview->setPixmap(QPixmap());
+        m_previewMovie = new QMovie(webp, QByteArray(), this);
+        if (m_previewMovie->isValid()) {
+            m_previewMovie->setScaledSize(QSize(m_preview->maximumHeight() * 16 / 9 - 8,
+                                                m_preview->maximumHeight() - 8)
+                                              .boundedTo(QSize(m_preview->width() - 4,
+                                                               (m_preview->width() - 4) * 9 / 16)));
+            m_preview->setMovie(m_previewMovie);
+            m_previewMovie->start();
+        } else {
+            m_preview->setText(tr("Overlay: drag it onto the timeline above your video."));
+        }
+        return;
+    }
     const QString id = item ? item->data(0, kIdRole).toString() : QString();
     if (id.isEmpty()) {
         m_preview->setPixmap(QPixmap());

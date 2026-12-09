@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Fire, Smoke & Particles (owner request): eight full-frame overlays made for Patti'studio: Sparks Burst, Explosion, Fire, Smoke, Snow, Confetti, Light Leak and Bokeh Lights. They are the first folder in the Effects panel (with an animated preview) and a new Overlays page in Stickers. Drag one onto a track above the video, or double-click it to open it in the player. The animations are computed by `scripts/elements/make_overlays.py` (no third-party assets) and play with transparency.
 - Fixed (owner report): lowering Opacity (or Position, Scale, Rotation, Brightness, Contrast, Saturation, Volume) in Properties jumped back to the old value. Each change added another copy of the effect whose panel then reset it; now the clip's existing effect is changed.
 - Effect Controls: Delete (or Backspace) removes the selected effects; Ctrl+click, Shift+click or dragging over the list selects several. Press and hold an effect to reorder it. The remove button removes all selected effects.
 - Crop works like Premiere (owner report): the new Crop effect (also the Crop button in Effect Controls) cuts Left, Top, Right and Bottom in percent and the picture stays where it is; the cut edges are transparent. The old "Crop: Source" (which re-centers the picture) stays in the effect list.

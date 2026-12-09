@@ -251,6 +251,33 @@ jobs:
           sys.exit(0 if left_same and right_dark else 1)
           PY
 
+      - name: Overlay elements test (fire, smoke, sparks; bundled melt)
+        run: |
+          # Every overlay must load in the bundled MLT (glaxnimate producer) and
+          # draw something on a transparent frame. A contact sheet goes to the log.
+          mkdir -p ov && i=0 && inputs=() && graph="" && fail=0
+          for f in app/elements/overlays/*.json; do
+            n=$(basename "$f" .json); fr=40
+            case "$n" in "Sparks Burst") fr=12;; Explosion) fr=14;; esac
+            dist/Pattistudio/bin/melt.exe -silent "$f" in=$fr out=$fr \
+              -consumer avformat:"ov/$i.png" vcodec=png pix_fmt=rgba width=1920 height=1080 2>&1 | tail -1
+            if [ ! -s "ov/$i.png" ]; then echo "overlay FAILED to render: $n"; fail=1; continue; fi
+            alpha=$(ffmpeg -loglevel error -i "ov/$i.png" -vf "alphaextract,scale=64:36" -f rawvideo -pix_fmt gray - | od -An -tu1 -v | awk '{for(i=1;i<=NF;i++){s+=$i;c++}} END{printf "%.1f", s/c}')
+            echo "overlay $n: frame $fr, mean alpha $alpha"
+            awk -v a="$alpha" 'BEGIN{exit !(a > 0.5)}' || { echo "overlay EMPTY: $n"; fail=1; }
+            inputs+=(-i "ov/$i.png")
+            graph="$graph[$((i+1)):v]scale=480:270[o$i];color=c=0x303040:s=480x270:d=1[b$i];[b$i][o$i]overlay[v$i];"
+            i=$((i+1))
+          done
+          if [ $i -gt 0 ]; then
+            layout=""; for k in $(seq 0 $((i-1))); do layout="$layout|$(( (k%4)*480 ))_$(( (k/4)*270 ))"; done
+            stack=""; for k in $(seq 0 $((i-1))); do stack="$stack[v$k]"; done
+            ffmpeg -loglevel error -y -f lavfi -i nullsrc=s=16x16:d=1 "${inputs[@]}" \
+              -filter_complex "${graph}${stack}xstack=inputs=$i:layout=${layout#|}:fill=black" \
+              -frames:v 1 -q:v 4 ov/sheet.jpg && { echo "OVERLAYS-BEGIN"; base64 -w 0 ov/sheet.jpg; echo; echo "OVERLAYS-END"; }
+          fi
+          exit $fail
+
       - name: Transition test (bundled melt)
         timeout-minutes: 20
         run: |
@@ -784,6 +811,24 @@ jobs:
           [W.U]::keybd_event(0xBB, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT37"
+          # Effects panel: the "Fire, Smoke & Particles" overlay folder, then
+          # search "fire" (animated preview) and Enter opens it in the player.
+          [W.U]::SetCursorPos(40, 185) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(240, 170) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          [W.U]::keybd_event(0x08, 0, 0, 0); [W.U]::keybd_event(0x08, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT45B"
+          foreach ($k in 0x46, 0x49, 0x52, 0x45) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT45A"
+          [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
+          Start-Sleep -Seconds 4
+          Shot "SCREENSHOT45"
+          "Overlay open: app responding = $($p.Responding), exited = $($p.HasExited)"
           # Layout diagnostics (PATTISTUDIO_LAYOUT_DEBUG) from the app log.
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "layout |applyFilterAt|timeline drop|quick effect" | ForEach-Object { $_.Line } }
           # Shift+F7 = hide the left panels (media, effect controls).

@@ -59,6 +59,7 @@ public:
         Text = 2,
         Transitions = 3,
         Graphics = 4,
+        Overlays = 5,
     };
 
     explicit ElementsDock(QWidget *parent = nullptr);
@@ -74,6 +75,11 @@ public:
                              bool makeUnique = false,
                              QString *destPath = nullptr,
                              bool *didCreate = nullptr);
+
+    /// Patti'studio: used by the Effects panel's overlay folder.
+    void openOverlay(const QString &path);
+    QMimeData *overlayMimeData(const QString &path);
+    static QString overlaysDir();
 
 protected:
     void resizeEvent(QResizeEvent *event) override;

@@ -31,6 +31,7 @@ class QStackedWidget;
 class QTimer;
 class FilterController;
 class QmlMetadata;
+class QMovie;
 
 // Patti'studio (owner request 2026-12-09): the "Effects" panel of the left
 // rail. Only effects, sorted by kind (Light & Color, Blur, Frame & Crop,
@@ -87,6 +88,8 @@ private:
     QTimer *m_rebuildTimer{nullptr};
     QList<Entry> m_entries;
     QPoint m_dragStart;
+    QMovie *m_previewMovie{nullptr};
+    QStringList m_overlays;
 };
 
 #endif // EFFECTSBROWSERDOCK_H
