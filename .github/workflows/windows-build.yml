@@ -402,6 +402,7 @@ jobs:
           Stop-Process -Id $p.Id -Force
           Start-Sleep -Seconds 3
           # Effects applied in the UI must be in the saved project and in a render.
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "applyFilterAt|timeline drop|quick effect" | ForEach-Object { "first run: $($_.Line)" } }
           "Saved project filter services:"
           Select-String -Path "engine-test\demo.mlt" -Pattern 'name="mlt_service">([^<]+)<' -AllMatches | ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Group-Object | ForEach-Object { "  $($_.Name) x$($_.Count)" }
           & "dist\Pattistudio\bin\melt.exe" -silent "engine-test\demo.mlt" in=480 out=480 -consumer "avformat:$PWD\artifacts\render-480.png" 2>&1 | Select-Object -Last 3
