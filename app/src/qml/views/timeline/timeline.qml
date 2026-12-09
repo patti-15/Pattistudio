@@ -33,7 +33,7 @@ Rectangle {
     property alias trackCount: tracksRepeater.count
     property bool stopScrolling: false
     property color shotcutBlue: '#9e1b32'
-    property color videoClipColor: '#5a1823' // Patti'studio: muted wine red clip body
+    property color videoClipColor: '#6f5f92' // Patti'studio: muted lavender video clips (owner reference); audio stays red
     property color adjustmentClipColor: '#d4475a'
     property var dragDelta
     property int inlineAudioControlsThreshold: 160 // Patti'studio: compact heads at the default (Logic.trackHeight() = 2 x 38 = 76); volume via the speaker popup

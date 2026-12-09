@@ -209,8 +209,8 @@ Rectangle {
         }
     }
 
-    border.color: (selected || Drag.active || trackIndex != originalTrackIndex) ? group < 0 ? application.playheadColor : 'white' : 'black'
-    border.width: (isBlank && !selected) ? 0 : 1
+    border.color: (selected || Drag.active || trackIndex != originalTrackIndex) ? group < 0 ? application.playheadColor : 'white' : Qt.darker(clipColor, 1.6)
+    border.width: (isBlank && !selected) ? 0 : (selected && !isBlank) ? 2 : 1
     clip: !offScreen && clipPxW < 4096
     color: clipColor
     gradient: offScreen ? null : clipGradient
@@ -659,14 +659,14 @@ Rectangle {
         readonly property real availableWidth: Math.max(0, clipRoot.width - leftOffset - rightOffset)
 
         visible: !elided && !isBlank && settings.timelineShowWaveforms && hasAudio
-        height: (isAudio || parent.height <= 20) ? parent.height - (_cornerRadius / 2) : parent.height / 2
+        height: (isAudio || parent.height <= 20) ? parent.height - (_cornerRadius / 2) : parent.height * 0.4
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.leftMargin: leftOffset
         anchors.rightMargin: rightOffset
         anchors.bottomMargin: parent.border.width
-        opacity: isTrackMute ? 0.2 : 0.9
+        opacity: isTrackMute ? 0.2 : isAudio ? 0.95 : 0.55
 
         Repeater {
             id: waveformRepeater
@@ -683,8 +683,8 @@ Rectangle {
                 width: Math.min(waveformMaxWidth, waveform.availableWidth - x)
                 height: waveform.height
                 // Patti'studio (owner reference): clearly visible waveforms, red on audio.
-                fillColor: isAudio ? '#ff4d63' : Qt.lighter(clipColor, 2.2)
-                centered: isAudio
+                fillColor: isAudio ? '#ff4d63' : Qt.lighter(clipColor, 1.7)
+                centered: true
                 inPoint: Math.round((clipRoot.inPoint + tileIndex * waveformMaxWidth / timeScale) * speed) * channels
                 outPoint: inPoint + Math.round(width / timeScale * speed) * channels
                 active: ((clipRoot.x + x + width) > tracksFlickable.contentX) && ((clipRoot.x + x) < tracksFlickable.contentX + tracksFlickable.width) && ((trackRoot.y + y + height) > tracksFlickable.contentY) && ((trackRoot.y + y) < tracksFlickable.contentY + tracksFlickable.height)
@@ -774,7 +774,8 @@ Rectangle {
     Rectangle {
         id: leftLabelBackground
 
-        color: 'lightgray'
+        // Patti'studio (owner reference): name on the clip body, no box.
+        color: 'transparent'
         visible: !elided && !isBlank && !isTransition
         opacity: 0.7
         anchors.top: parent.top
@@ -792,7 +793,9 @@ Rectangle {
         visible: !elided && !isBlank && !isTransition
         width: Math.min(implicitWidth, parent.width - leftLabelBackground.anchors.leftMargin - _rightRoundedInset - 2 * parent.border.width)
         font.pointSize: 8
-        color: 'black'
+        color: 'white'
+        style: Text.Raised
+        styleColor: '#99000000'
 
         anchors {
             top: parent.top
@@ -819,9 +822,10 @@ Rectangle {
         id: labelRight
 
         text: clipName
-        visible: !elided && !isBlank && !isTransition && parent.width > (((settings.timelineShowThumbnails && !isAdjustment) ? 2 * outThumbnail.width : 0) + 3 * label.width)
+        // Patti'studio (owner reference): one name per clip, on the left.
+        visible: false
         font.pointSize: 8
-        color: 'black'
+        color: 'white'
 
         anchors {
             top: parent.top
