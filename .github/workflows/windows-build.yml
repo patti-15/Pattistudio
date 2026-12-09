@@ -553,11 +553,18 @@ jobs:
           [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x5A, 0, 0, 0)
           [W.U]::keybd_event(0x5A, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
           Start-Sleep -Seconds 2
-          # Premiere "Apply Default Transition": select the clip, Ctrl+D puts a dissolve
-          # on the nearest cut of its track.
-          [W.U]::SetCursorPos(643, 620) | Out-Null
+          # Premiere "Apply Default Transition": seek on the ruler, select the long clip,
+          # split it (Ctrl+K), then Ctrl+D puts a dissolve on that cut.
+          [W.U]::SetCursorPos(600, 502) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(700, 640) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x4B, 0, 0, 0)
+          [W.U]::keybd_event(0x4B, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT32A"
           [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x44, 0, 0, 0)
           [W.U]::keybd_event(0x44, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
           Start-Sleep -Seconds 2
