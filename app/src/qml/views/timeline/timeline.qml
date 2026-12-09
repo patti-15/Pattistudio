@@ -121,6 +121,69 @@ Rectangle {
         cornerstone.selected = true;
     }
 
+    // Patti'studio magnet: snap the dragged clip's nearer edge to the nearest
+    // edge of any clip on any track, the playhead, a marker or the start,
+    // within kMagnet pixels, and show a guide line where it snapped.
+    readonly property real kMagnet: 12
+    property real snapLineX: -1
+
+    function magnetEdges(clip) {
+        let edges = [0];
+        if (!settings.timelineDragScrub && timeline.position > -1)
+            edges.push(timeline.position * multitrack.scaleFactor);
+        for (let t = 0; t < tracksRepeater.count; t++) {
+            const track = tracksRepeater.itemAt(t);
+            if (!track)
+                continue;
+            for (let i = 0; i < track.clipCount; i++) {
+                const item = track.clipAt(i);
+                if (!item || item === clip || item.isBlank || item.isTransition)
+                    continue;
+                edges.push(item.clipPx, item.clipPx + item.clipPxW);
+            }
+        }
+        const leftFrame = Math.round(clip.x / multitrack.scaleFactor);
+        const rightFrame = Math.round((clip.x + clip.width) / multitrack.scaleFactor);
+        for (const frame of [markers.prevMarkerPosition(leftFrame), markers.nextMarkerPosition(leftFrame), markers.prevMarkerPosition(rightFrame), markers.nextMarkerPosition(rightFrame)]) {
+            if (frame >= 0)
+                edges.push(frame * multitrack.scaleFactor);
+        }
+        return edges;
+    }
+
+    function magnetSnap(clip) {
+        const left = clip.x;
+        const right = clip.x + clip.width;
+        let best = kMagnet + 1;
+        let shift = 0;
+        let edgeX = -1;
+        for (const edge of magnetEdges(clip)) {
+            if (Math.abs(edge - left) < Math.abs(best)) {
+                best = edge - left;
+                edgeX = edge;
+            }
+            if (Math.abs(edge - right) < Math.abs(best)) {
+                best = edge - right;
+                edgeX = edge;
+            }
+        }
+        if (Math.abs(best) <= kMagnet) {
+            // Land on a whole frame so the drop position matches the guide.
+            clip.x = Math.round((left + best) / multitrack.scaleFactor) * multitrack.scaleFactor;
+            snapLineX = edgeX;
+            snapLineTimer.restart();
+        } else {
+            snapLineX = -1;
+        }
+    }
+
+    Timer {
+        id: snapLineTimer
+
+        interval: 700
+        onTriggered: root.snapLineX = -1
+    }
+
     function trackAt(index) {
         return tracksRepeater.itemAt(index);
     }
@@ -824,6 +887,17 @@ Rectangle {
                 }
             }
 
+            // Magnet guide: a bright line where a dragged clip snapped.
+            Rectangle {
+                visible: root.snapLineX >= 0
+                color: "#ffd24a"
+                width: 2
+                height: root.height - horizontalScrollBar.height
+                x: root.snapToDevicePixel(root.snapLineX - tracksFlickable.contentX) - 1
+                y: 0
+                z: 10
+            }
+
             Shotcut.TimelinePlayhead {
                 id: playhead
 
@@ -1002,8 +1076,7 @@ Rectangle {
                 clip.trackIndex = track.DelegateModel.itemsIndex;
             }
             onCheckSnap: clip => {
-                for (let i = 0; i < tracksRepeater.count; i++)
-                    tracksRepeater.itemAt(i).snapClip(clip);
+                root.magnetSnap(clip);
             }
 
             Image {

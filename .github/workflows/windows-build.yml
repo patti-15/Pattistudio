@@ -226,6 +226,9 @@ jobs:
             --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg \
             --workdir "$PWD/fx-audit" --out artifacts/effect-audit.json 2>&1 | tee artifacts/effect-audit.txt
 
+      - name: Motion effects test (punch zoom, shake, flash, blur; bundled melt)
+        run: python3 tests/engine/test_motion_presets.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
+
       - name: Premiere-style Crop test (bundled melt, qtcrop)
         run: |
           # Crop 30 % from the right: the left part must stay where it was
@@ -501,6 +504,13 @@ jobs:
           }
           Start-Sleep -Seconds 1
           Shot "SCREENSHOT42"
+          # Scrubby numbers (owner request): press on Scale and drag right 60 px.
+          [W.U]::SetCursorPos(205, 201) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          for ($i = 1; $i -le 12; $i++) { [W.U]::SetCursorPos(205 + 5 * $i, 201) | Out-Null; Start-Sleep -Milliseconds 40 }
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT46"
           [W.U]::SetCursorPos(245, 513) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1

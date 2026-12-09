@@ -26,14 +26,14 @@
 #include "mltcontroller.h"
 #include "settings.h"
 
-#include <MltFilter.h>
-#include <MltProducer.h>
-#include <QFutureWatcher>
+#include <QFile>
+#include <QProcess>
+#include <QTemporaryDir>
+#include <QUrl>
 #include <QPixmap>
 #include <QDir>
 #include <QFileInfo>
 #include <QMovie>
-#include <QtConcurrent/QtConcurrentRun>
 
 #include <QApplication>
 #include <algorithm>
@@ -68,6 +68,8 @@ struct CategoryRule
 static const QList<CategoryRule> &rules()
 {
     static const QList<CategoryRule> list{
+        // Patti'studio one-click motion effects (punch zoom, shake, flash, ...).
+        {QT_TRANSLATE_NOOP("EffectsBrowserDock", "Trending: Zoom, Shake & Flash"), {"pattistudio"}},
         {QT_TRANSLATE_NOOP("EffectsBrowserDock", "Text & Titles"),
          {"text", "title", "timer", "subtitle", "typewriter", "counter"}},
         {QT_TRANSLATE_NOOP("EffectsBrowserDock", "Particles & Noise"),
@@ -191,8 +193,8 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
     // request: see an effect before using it).
     m_preview = new QLabel(listPage);
     m_preview->setAlignment(Qt::AlignCenter);
-    m_preview->setMinimumHeight(90);
-    m_preview->setMaximumHeight(200);
+    m_preview->setMinimumHeight(170);
+    m_preview->setMaximumHeight(340);
     m_preview->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     m_preview->setStyleSheet("background: #0e0e10; border: 1px solid #2a2a30; border-radius: 4px;"
                              " color: #8a8a92; font-size: 11px;");
@@ -509,34 +511,72 @@ void EffectsBrowserDock::requestPreview()
         m_preview->setText(tr("Open a clip or project to preview effects."));
         return;
     }
-    const QString xml = MLT.XML();
+    // Render in a separate melt process: some effects can crash or hang the
+    // engine, and the app must not go down with them (owner report). It also
+    // keeps the preview work off the app's own engine and threads.
+    if (m_previewProcess) {
+        m_previewProcess->disconnect(this);
+        m_previewProcess->kill();
+        m_previewProcess->deleteLater();
+        m_previewProcess = nullptr;
+    }
+    if (!m_previewDir)
+        m_previewDir.reset(new QTemporaryDir);
+    if (!m_previewDir->isValid()) {
+        m_preview->setText(tr("No preview for this effect."));
+        return;
+    }
+    const QString xmlPath = m_previewDir->filePath("preview.mlt");
+    const QString pngPath = m_previewDir->filePath(QStringLiteral("preview-%1.png").arg(generation));
+    {
+        QFile file(xmlPath);
+        if (!file.open(QIODevice::WriteOnly)) {
+            m_preview->setText(tr("No preview for this effect."));
+            return;
+        }
+        file.write(MLT.XML().toUtf8());
+    }
     const int position = MLT.producer()->position();
-    const QByteArray service = meta->mlt_service().toUtf8();
-    const int width = 320;
-    const int height = qMax(2, qRound(320.0 * MLT.profile().height() / qMax(1, MLT.profile().width())));
+    const int width = 640;
+    const int height = qMax(2, qRound(640.0 * MLT.profile().height() / qMax(1, MLT.profile().width())))
+                       & ~1;
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MAC)
+    const QFileInfo melt(qApp->applicationDirPath(), "melt-7");
+#else
+    const QFileInfo melt(qApp->applicationDirPath(), "melt");
+#endif
+    QStringList args;
+    args << "-silent" << "xml:" + QUrl::toPercentEncoding(xmlPath)
+         << QStringLiteral("in=%1").arg(position) << QStringLiteral("out=%1").arg(position)
+         << "-attach" << meta->mlt_service()
+         << "-consumer" << "avformat:" + pngPath << "vcodec=png"
+         << QStringLiteral("width=%1").arg(width) << QStringLiteral("height=%1").arg(height);
     m_preview->setText(tr("Rendering preview..."));
-    auto watcher = new QFutureWatcher<QImage>(this);
-    connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher, generation]() {
-        watcher->deleteLater();
+    auto process = new QProcess(this);
+    m_previewProcess = process;
+#ifdef Q_OS_WIN
+    process->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *a) {
+        a->flags |= 0x08000000; // CREATE_NO_WINDOW
+    });
+#endif
+    process->setProcessChannelMode(QProcess::MergedChannels);
+    connect(process, &QProcess::finished, this, [this, process, pngPath, generation]() {
+        process->deleteLater();
+        if (m_previewProcess == process)
+            m_previewProcess = nullptr;
         if (generation != m_previewGeneration)
             return; // another effect was selected meanwhile
-        const QImage image = watcher->result();
+        QImage image(pngPath);
+        QFile::remove(pngPath);
         if (image.isNull()) {
             m_preview->setText(tr("No preview for this effect."));
             return;
         }
-        const QSize box(m_preview->width() - 4, m_preview->maximumHeight() - 4);
+        const QSize box(m_preview->width() - 4, m_preview->height() - 4);
         m_preview->setPixmap(QPixmap::fromImage(image).scaled(box, Qt::KeepAspectRatio,
                                                               Qt::SmoothTransformation));
     });
-    watcher->setFuture(QtConcurrent::run([xml, position, service, width, height]() {
-        Mlt::Producer producer(MLT.profile(), "xml-string", xml.toUtf8().constData());
-        if (!producer.is_valid())
-            return QImage();
-        Mlt::Filter filter(MLT.profile(), service.constData());
-        if (!filter.is_valid())
-            return QImage();
-        producer.attach(filter);
-        return MLT.image(producer, position, width, height);
-    }));
+    // Give up on effects that take too long for a preview.
+    QTimer::singleShot(8000, process, [process]() { process->kill(); });
+    process->start(melt.absoluteFilePath(), args);
 }

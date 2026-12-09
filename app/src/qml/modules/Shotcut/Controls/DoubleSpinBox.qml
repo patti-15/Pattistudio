@@ -189,6 +189,46 @@ Item {
                     text = spinbox.textFromValue(spinbox.value, spinbox.locale);
                     _blockTextUpdate = false;
                 }
+                // Patti'studio: Premiere-style scrubbing. Press on the number and
+                // drag right to raise it, left to lower it (Shift = 10x, Ctrl =
+                // 1/10). A click without a drag types a new number.
+                MouseArea {
+                    property real _pressX: 0
+                    property real _startValue: 0
+                    property bool _dragging: false
+
+                    anchors.fill: parent
+                    enabled: !textInput.activeFocus && spinbox.enabled
+                    cursorShape: Qt.SizeHorCursor
+                    preventStealing: true
+                    onPressed: mouse => {
+                        _pressX = mouse.x;
+                        _startValue = spinbox.value;
+                        _dragging = false;
+                    }
+                    onPositionChanged: mouse => {
+                        if (!pressed)
+                            return;
+                        var dx = mouse.x - _pressX;
+                        if (!_dragging && Math.abs(dx) < 3)
+                            return;
+                        _dragging = true;
+                        var factor = (mouse.modifiers & Qt.ShiftModifier) ? 10 : (mouse.modifiers & Qt.ControlModifier) ? 0.1 : 1;
+                        var v = Math.round(_startValue + dx * factor * spinbox.stepSize);
+                        v = Math.max(spinbox.from, Math.min(spinbox.to, v));
+                        if (v !== spinbox.value) {
+                            spinbox.value = v;
+                            root.valueModified();
+                        }
+                    }
+                    onReleased: {
+                        if (!_dragging) {
+                            textInput.forceActiveFocus(Qt.MouseFocusReason);
+                            textInput.selectAll();
+                        }
+                        _dragging = false;
+                    }
+                }
                 Keys.onUpPressed: {
                     spinbox.increaseValue();
                     root.valueModified();

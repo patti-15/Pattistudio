@@ -18,6 +18,7 @@
 #include "adjustsection.h"
 
 #include "Logger.h"
+#include "widgets/scrubbyspinbox.h"
 #include "controllers/filtercontroller.h"
 #include "mainwindow.h"
 #include "mltcontroller.h"
@@ -41,6 +42,7 @@ static QDoubleSpinBox *makeAdjustBox(double min, double max, const QString &suff
     box->setStyleSheet("QDoubleSpinBox { color: #ff6b7d; background: transparent; border: none;"
                        " border-bottom: 1px dotted #6a6a72; min-width: 64px; }"
                        " QDoubleSpinBox:focus { background: #121214; border-bottom: 1px solid #e01f3d; }");
+    ScrubbySpinBox::install(box);
     return box;
 }
 

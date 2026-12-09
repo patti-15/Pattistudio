@@ -15,8 +15,8 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-const SNAP = 10
-const SNAP_TRIM = 4
+const SNAP = 12
+const SNAP_TRIM = 8
 
 // Use exact frame-based coordinates (not device-pixel rounded ones) so that
 // snapping round-trips to the correct frame at low zoom levels.

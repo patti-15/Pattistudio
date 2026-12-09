@@ -263,6 +263,7 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   widgets/toneproducerwidget.cpp widgets/toneproducerwidget.h
   widgets/toneproducerwidget.ui
   widgets/trackpropertieswidget.cpp widgets/trackpropertieswidget.h
+  widgets/scrubbyspinbox.cpp widgets/scrubbyspinbox.h
   widgets/transformsection.cpp widgets/transformsection.h
   widgets/adjustsection.cpp widgets/adjustsection.h
   widgets/homescreen.cpp widgets/homescreen.h

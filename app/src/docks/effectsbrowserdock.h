@@ -19,6 +19,8 @@
 #define EFFECTSBROWSERDOCK_H
 
 #include <QDockWidget>
+#include <QTemporaryDir>
+#include <memory>
 #include <QList>
 #include <QPoint>
 
@@ -32,6 +34,8 @@ class QTimer;
 class FilterController;
 class QmlMetadata;
 class QMovie;
+class QProcess;
+
 
 // Patti'studio (owner request 2026-12-09): the "Effects" panel of the left
 // rail. Only effects, sorted by kind (Light & Color, Blur, Frame & Crop,
@@ -89,6 +93,8 @@ private:
     QList<Entry> m_entries;
     QPoint m_dragStart;
     QMovie *m_previewMovie{nullptr};
+    QProcess *m_previewProcess{nullptr};
+    std::unique_ptr<QTemporaryDir> m_previewDir;
     QStringList m_overlays;
 };
 
