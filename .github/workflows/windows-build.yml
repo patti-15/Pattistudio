@@ -330,7 +330,7 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT6A"
-          [W.U]::SetCursorPos(680, 152) | Out-Null
+          [W.U]::SetCursorPos(680, 194) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT6"
@@ -510,10 +510,10 @@ jobs:
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(394, 620) | Out-Null
           Start-Sleep -Milliseconds 300
-          [W.U]::SetCursorPos(410, 620) | Out-Null
+          [W.U]::SetCursorPos(414, 620) | Out-Null
           Start-Sleep -Milliseconds 500
           [W.U]::mouse_event(2, 0, 0, 0, 0)
-          for ($i = 1; $i -le 8; $i++) { [W.U]::SetCursorPos(410 + 10 * $i, 620) | Out-Null; Start-Sleep -Milliseconds 80 }
+          for ($i = 1; $i -le 8; $i++) { [W.U]::SetCursorPos(414 + 10 * $i, 620) | Out-Null; Start-Sleep -Milliseconds 80 }
           Start-Sleep -Seconds 1
           Shot "SCREENSHOT27"
           [W.U]::mouse_event(4, 0, 0, 0, 0)

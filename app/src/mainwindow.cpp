@@ -252,6 +252,27 @@ MainWindow::MainWindow()
 
     setupAndConnectDocks();
     setupPanelRail();
+    // Patti'studio: mark the panel that has the keyboard focus (red title line).
+    connect(qApp, &QApplication::focusChanged, this, [this](QWidget *, QWidget *now) {
+        QDockWidget *active = nullptr;
+        for (QWidget *w = now; w; w = w->parentWidget()) {
+            if (auto dock = qobject_cast<QDockWidget *>(w)) {
+                active = dock;
+                break;
+            }
+        }
+        if (!active)
+            return;
+        for (auto dock : findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+            const bool on = dock == active;
+            if (dock->property("pattistudioActive").toBool() != on) {
+                dock->setProperty("pattistudioActive", on);
+                dock->style()->unpolish(dock);
+                dock->style()->polish(dock);
+                dock->update();
+            }
+        }
+    });
     setupOpenOtherMenu();
     setupMenuFile();
     setupMenuView();
@@ -4716,7 +4737,26 @@ void MainWindow::changeTheme(const QString &theme)
             "QTabBar::tab:hover:!selected { background: #222226; color: #e6e6e9; }"
             "QTabBar::tab:top:!selected { margin-top: 2px; }"
             "QTabBar::tab:bottom:!selected { margin-bottom: 2px; }"
-            "QDockWidget::title { background: #161618; padding: 4px; }"
+            "QDockWidget::title { background: #161618; padding: 4px; border-top: 2px solid #161618; }"
+            // Patti'studio design language: the active panel gets a red line.
+            "QDockWidget[pattistudioActive=\"true\"]::title { background: #1c1c1f;"
+            " border-top: 2px solid #e01f3d; }"
+            // Flat editor controls instead of classic Windows ones.
+            "QLineEdit, QAbstractSpinBox, QComboBox, QPlainTextEdit, QTextEdit {"
+            " background: #121214; border: 1px solid #2a2a2e; border-radius: 4px; padding: 2px 4px; }"
+            "QLineEdit:focus, QAbstractSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus,"
+            " QTextEdit:focus { border: 1px solid #e01f3d; }"
+            "QComboBox::drop-down { border: none; width: 16px; }"
+            "QPushButton { background: #2a2a2e; border: 1px solid #2a2a2e; border-radius: 5px;"
+            " padding: 4px 12px; }"
+            "QPushButton:hover { background: #34343a; }"
+            "QPushButton:pressed, QPushButton:checked { background: #3a121a; border-color: #8a0f22; }"
+            "QPushButton:disabled { color: #6a6a72; background: #1f1f22; }"
+            "QGroupBox { border: none; border-top: 1px solid #2a2a2e; margin-top: 14px; padding-top: 6px; }"
+            "QGroupBox::title { subcontrol-origin: margin; left: 0; padding: 0 4px; font-weight: bold; }"
+            "QTableView, QTreeView, QListView { gridline-color: #1c1c1f; border: none; }"
+            "QHeaderView::section { background: #161618; border: none;"
+            " border-bottom: 1px solid #2a2a2e; padding: 3px 6px; }"
             "QToolTip { background: #2a2a2e; color: #e6e6e9; border: 1px solid #c8102e; }"
             "QMenu::item:selected { background: #c8102e; color: #ffffff; }"
             "QMenuBar::item:selected { background: #8a0f22; }"
