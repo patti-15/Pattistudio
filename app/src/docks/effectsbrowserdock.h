@@ -22,11 +22,11 @@
 #include <QList>
 #include <QPoint>
 
-class QButtonGroup;
 class QLabel;
 class QLineEdit;
-class QListWidget;
-class QListWidgetItem;
+class QTreeWidget;
+class QTreeWidgetItem;
+class QToolButton;
 class QStackedWidget;
 class QTimer;
 class FilterController;
@@ -45,7 +45,8 @@ public:
     EffectsBrowserDock(FilterController *filters, QDockWidget *stickers, QWidget *parent = nullptr);
 
     void showStickers();
-    void showCategory(const QString &category);
+    void showEffects();
+    void focusSearch();
 
 signals:
     void statusMessage(const QString &message);
@@ -65,21 +66,22 @@ private:
 
     void rebuild();
     void refreshList();
-    void applyItem(QListWidgetItem *item);
+    void applyItem(QTreeWidgetItem *item);
+    void showPage(bool stickers);
     void startDrag();
     static QString categoryFor(const QmlMetadata *meta);
     static QStringList categories();
 
-    QButtonGroup *m_chips{nullptr};
+    QToolButton *m_effectsButton{nullptr};
+    QToolButton *m_stickersButton{nullptr};
     QLineEdit *m_search{nullptr};
     QStackedWidget *m_stack{nullptr};
-    QListWidget *m_list{nullptr};
+    QTreeWidget *m_list{nullptr};
     QLabel *m_hint{nullptr};
     FilterController *m_filters{nullptr};
     QDockWidget *m_stickers{nullptr};
     QTimer *m_rebuildTimer{nullptr};
     QList<Entry> m_entries;
-    QString m_category;
     QPoint m_dragStart;
 };
 

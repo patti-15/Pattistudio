@@ -341,31 +341,48 @@ jobs:
             Start-Sleep -Seconds 2
             Shot $r[1]
           }
-          # Effect Controls (right panel tab) quick effect: Motion adds Size, Position & Rotate.
-          [W.U]::SetCursorPos(748, 106) | Out-Null
+          # Effect Controls (rail) quick effect: Motion adds Size, Position & Rotate.
+          [W.U]::SetCursorPos(473, 560) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(40, 310) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT6A"
-          [W.U]::SetCursorPos(680, 194) | Out-Null
+          [W.U]::SetCursorPos(135, 171) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT6"
-          # Effect list (+ in Effect Controls): open it and search "invert".
-          [W.U]::SetCursorPos(645, 343) | Out-Null
+          # Effects panel (rail): select clipB, search "invert", Enter adds it to clipB.
+          [W.U]::SetCursorPos(760, 560) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(40, 185) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
-          Shot "SCREENSHOT34A"
           foreach ($k in 0x49, 0x4E, 0x56, 0x45, 0x52, 0x54) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
           Start-Sleep -Seconds 1
+          Shot "SCREENSHOT34A"
+          [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
+          Start-Sleep -Seconds 2
           Shot "SCREENSHOT34B"
-          # Drag "Invert Colors" from the list onto the second clip (clipB) in the timeline.
-          [W.U]::SetCursorPos(715, 284) | Out-Null
+          # Drag: search "sepia" and drag the first match onto clipA.
+          [W.U]::SetCursorPos(240, 170) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          foreach ($k in 0x53, 0x45, 0x50, 0x49, 0x41) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(170, 200) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0)
-          for ($i = 1; $i -le 20; $i++) { [W.U]::SetCursorPos(715 + 2 * $i, 284 + 14 * $i) | Out-Null; Start-Sleep -Milliseconds 60 }
+          for ($i = 1; $i -le 20; $i++) { [W.U]::SetCursorPos(170 + 12 * $i, 200 + 18 * $i) | Out-Null; Start-Sleep -Milliseconds 60 }
           Start-Sleep -Milliseconds 500
           Shot "SCREENSHOT34C"
           [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(400, 513) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT34D"
           # Seek into clipB on the ruler: the Program monitor must show inverted colors.
           [W.U]::SetCursorPos(755, 513) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
@@ -374,17 +391,20 @@ jobs:
           [W.U]::SetCursorPos(245, 513) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
-          # Properties tab: clip settings with the compact Speed box (1 instead of 1.000000).
-          [W.U]::SetCursorPos(661, 106) | Out-Null
+          # Properties (rail) for clipB: clip settings with the compact Speed box.
+          [W.U]::SetCursorPos(760, 560) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(40, 245) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT7"
           # Properties > Color: open the section, set Brightness to 150 %, seek into clipB.
-          [W.U]::SetCursorPos(665, 341) | Out-Null
+          [W.U]::SetCursorPos(110, 314) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
           Shot "SCREENSHOT35A"
-          [W.U]::SetCursorPos(757, 374) | Out-Null
+          [W.U]::SetCursorPos(205, 346) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Milliseconds 500
           [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 0, 0)
@@ -643,22 +663,39 @@ jobs:
           [W.U]::keybd_event(0x44, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT32"
-          # Stickers panel (left tab next to Media): look at the item grid.
-          [W.U]::SetCursorPos(161, 104) | Out-Null
+          # Stickers: Effects (rail) > Stickers switch; look at the item grid.
+          [W.U]::SetCursorPos(40, 185) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(320, 137) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT33A"
           # Drag the first sticker onto the video clip on V1: it must land above
           # the video (V2 or a new track), not inside V1.
-          [W.U]::SetCursorPos(140, 320) | Out-Null
+          [W.U]::SetCursorPos(140, 340) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0)
-          for ($i = 1; $i -le 20; $i++) { [W.U]::SetCursorPos(140 + 26 * $i, 320 + 18 * $i) | Out-Null; Start-Sleep -Milliseconds 60 }
+          for ($i = 1; $i -le 20; $i++) { [W.U]::SetCursorPos(140 + 26 * $i, 340 + 17 * $i) | Out-Null; Start-Sleep -Milliseconds 60 }
           Start-Sleep -Milliseconds 500
           Shot "SCREENSHOT33B"
           [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT33"
-          [W.U]::SetCursorPos(104, 104) | Out-Null
+          # Owner report: double-clicking a sound froze the app. Sounds tab, then
+          # double-click the first sound; the app must still respond.
+          [W.U]::SetCursorPos(188, 185) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT41A"
+          [W.U]::SetCursorPos(140, 300) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Milliseconds 120
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 6
+          $p.Refresh()
+          "Sound double-click: app responding = $($p.Responding), exited = $($p.HasExited)"
+          Shot "SCREENSHOT41"
+          [W.U]::SetCursorPos(40, 125) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
           # Playback resolution (Program monitor): open the menu, pick 1/4 (Down x3, Enter).

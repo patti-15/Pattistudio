@@ -23,20 +23,21 @@
 #include "models/metadatamodel.h"
 #include "qmltypes/qmlmetadata.h"
 #include "settings.h"
-#include "widgets/flowlayout.h"
 
 #include <QApplication>
 #include <algorithm>
-#include <QButtonGroup>
 #include <QDrag>
 #include <QLabel>
 #include <QLineEdit>
-#include <QListWidget>
+#include <QHeaderView>
+#include <QKeyEvent>
+#include <QTreeWidget>
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QSet>
 #include <QStackedWidget>
 #include <QTimer>
+#include <QHBoxLayout>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -88,10 +89,10 @@ static const QList<CategoryRule> &rules()
 
 QStringList EffectsBrowserDock::categories()
 {
-    QStringList result{tr("All")};
+    QStringList result;
     for (const auto &rule : rules())
         result << tr(rule.category);
-    result << tr("Other") << tr("Audio") << tr("Stickers");
+    result << tr("Other") << tr("Audio");
     return result;
 }
 
@@ -124,30 +125,35 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
     layout->setContentsMargins(6, 6, 6, 6);
     layout->setSpacing(6);
 
-    // Kind chips: one row that wraps, the current kind in red.
-    auto chips = new QWidget(content);
-    auto flow = new FlowLayout(chips, 0, 4, 4);
-    m_chips = new QButtonGroup(this);
-    m_chips->setExclusive(true);
-    for (const auto &name : categories()) {
-        auto chip = new QToolButton(chips);
-        chip->setText(name);
-        chip->setCheckable(true);
-        chip->setAutoRaise(false);
-        chip->setStyleSheet(
-            "QToolButton { background: #26262b; color: #c8c8d0; border: 1px solid #34343a;"
-            " border-radius: 11px; padding: 3px 10px; font-size: 11px; }"
-            " QToolButton:hover { background: #303036; }"
+    // Effects | Stickers, a two-part switch on top.
+    auto switchRow = new QHBoxLayout;
+    switchRow->setSpacing(0);
+    auto makeSwitch = [content](const QString &text) {
+        auto button = new QToolButton(content);
+        button->setText(text);
+        button->setCheckable(true);
+        button->setAutoExclusive(true);
+        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        button->setStyleSheet(
+            "QToolButton { background: #222226; color: #c8c8d0; border: 1px solid #34343a;"
+            " padding: 4px 8px; font-size: 12px; }"
+            " QToolButton:hover { background: #2c2c31; }"
             " QToolButton:checked { background: #c8102e; color: white; border-color: #e01f3d; }");
-        flow->addWidget(chip);
-        m_chips->addButton(chip);
-        connect(chip, &QToolButton::clicked, this, [this, name]() { showCategory(name); });
-    }
-    layout->addWidget(chips);
+        return button;
+    };
+    m_effectsButton = makeSwitch(tr("Effects"));
+    m_stickersButton = makeSwitch(tr("Stickers"));
+    switchRow->addWidget(m_effectsButton);
+    switchRow->addWidget(m_stickersButton);
+    layout->addLayout(switchRow);
+    connect(m_effectsButton, &QToolButton::clicked, this, [this]() { showPage(false); });
+    connect(m_stickersButton, &QToolButton::clicked, this, [this]() { showPage(true); });
+    m_stickersButton->setEnabled(m_stickers != nullptr);
 
     m_search = new QLineEdit(content);
-    m_search->setPlaceholderText(tr("Search effects"));
+    m_search->setPlaceholderText(tr("Search effects (Enter adds the first one)"));
     m_search->setClearButtonEnabled(true);
+    m_search->installEventFilter(this);
     connect(m_search, &QLineEdit::textChanged, this, [this]() { refreshList(); });
     layout->addWidget(m_search);
 
@@ -155,18 +161,22 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
     auto listPage = new QWidget(m_stack);
     auto listLayout = new QVBoxLayout(listPage);
     listLayout->setContentsMargins(0, 0, 0, 0);
-    m_list = new QListWidget(listPage);
+    m_list = new QTreeWidget(listPage);
     m_list->setObjectName("effectsBrowserList");
-    m_list->setUniformItemSizes(true);
-    m_list->setSpacing(1);
-    m_list->setStyleSheet("QListWidget#effectsBrowserList { border: none; background: transparent; }"
-                          " QListWidget#effectsBrowserList::item { padding: 6px 8px;"
-                          " border-radius: 4px; }"
-                          " QListWidget#effectsBrowserList::item:hover { background: #26262b; }"
-                          " QListWidget#effectsBrowserList::item:selected { background: #3a1018;"
+    m_list->setHeaderHidden(true);
+    m_list->setColumnCount(1);
+    m_list->setIndentation(14);
+    m_list->setUniformRowHeights(true);
+    m_list->setAnimated(false);
+    m_list->setStyleSheet("QTreeWidget#effectsBrowserList { border: none; background: transparent; }"
+                          " QTreeWidget#effectsBrowserList::item { padding: 3px 2px; }"
+                          " QTreeWidget#effectsBrowserList::item:hover { background: #26262b; }"
+                          " QTreeWidget#effectsBrowserList::item:selected { background: #3a1018;"
                           " color: white; }");
     m_list->viewport()->installEventFilter(this);
-    connect(m_list, &QListWidget::itemDoubleClicked, this, &EffectsBrowserDock::applyItem);
+    connect(m_list, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *item) {
+        applyItem(item);
+    });
     listLayout->addWidget(m_list, 1);
     m_hint = new QLabel(tr("Drag an effect onto a clip in the timeline, or select a clip and "
                            "double-click an effect."),
@@ -176,14 +186,12 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
     listLayout->addWidget(m_hint);
     m_stack->addWidget(listPage);
     if (m_stickers) {
-        // The Stickers library lives inside this panel now; its own title bar
-        // is not needed.
+        // The Stickers library lives inside this panel; its own title bar is
+        // not needed.
         m_stickers->setParent(m_stack);
         m_stickers->setFeatures(QDockWidget::NoDockWidgetFeatures);
         m_stickers->setTitleBarWidget(new QWidget(m_stickers));
-        m_stickers->setFloating(false);
         m_stack->addWidget(m_stickers);
-        m_stickers->show();
     }
     layout->addWidget(m_stack, 1);
     setWidget(content);
@@ -196,7 +204,7 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
     connect(model, &QAbstractItemModel::rowsInserted, m_rebuildTimer, qOverload<>(&QTimer::start));
     connect(model, &QAbstractItemModel::modelReset, m_rebuildTimer, qOverload<>(&QTimer::start));
 
-    showCategory(tr("All"));
+    showPage(false);
 }
 
 void EffectsBrowserDock::showEvent(QShowEvent *event)
@@ -204,6 +212,14 @@ void EffectsBrowserDock::showEvent(QShowEvent *event)
     QDockWidget::showEvent(event);
     if (m_entries.isEmpty())
         rebuild();
+}
+
+void EffectsBrowserDock::focusSearch()
+{
+    if (m_search->isVisible()) {
+        m_search->setFocus(Qt::OtherFocusReason);
+        m_search->selectAll();
+    }
 }
 
 void EffectsBrowserDock::rebuild()
@@ -231,58 +247,98 @@ void EffectsBrowserDock::rebuild()
     refreshList();
 }
 
-void EffectsBrowserDock::showCategory(const QString &category)
+void EffectsBrowserDock::showPage(bool stickers)
 {
-    m_category = category;
-    for (auto button : m_chips->buttons()) {
-        if (button->text() == category)
-            button->setChecked(true);
-    }
-    const bool stickers = category == tr("Stickers") && m_stickers;
+    stickers = stickers && m_stickers;
+    (stickers ? m_stickersButton : m_effectsButton)->setChecked(true);
     m_stack->setCurrentIndex(stickers ? 1 : 0);
     m_search->setVisible(!stickers);
-    if (!stickers)
-        refreshList();
 }
 
 void EffectsBrowserDock::showStickers()
 {
-    showCategory(tr("Stickers"));
+    showPage(true);
+}
+
+void EffectsBrowserDock::showEffects()
+{
+    showPage(false);
 }
 
 void EffectsBrowserDock::refreshList()
 {
     m_list->clear();
     const QString search = m_search->text().trimmed().toLower();
-    const bool all = m_category == tr("All");
-    for (const auto &entry : std::as_const(m_entries)) {
-        if (!all && entry.category != m_category)
-            continue;
-        if (!search.isEmpty() && !entry.name.toLower().contains(search)
-            && !entry.keywords.contains(search))
-            continue;
-        auto item = new QListWidgetItem(entry.name, m_list);
-        item->setToolTip(entry.category);
-        item->setData(kIdRole, entry.id);
+    auto addEffect = [this](QTreeWidgetItem *parent, const Entry &entry) {
+        auto item = parent ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(m_list);
+        item->setText(0, entry.name);
+        item->setToolTip(0, entry.category);
+        item->setData(0, kIdRole, entry.id);
+    };
+    if (!search.isEmpty()) {
+        // Search: one flat list of matches, best first (name starts with it).
+        QList<const Entry *> starts, contains;
+        for (const auto &entry : std::as_const(m_entries)) {
+            const QString name = entry.name.toLower();
+            if (name.startsWith(search))
+                starts << &entry;
+            else if (name.contains(search) || entry.keywords.contains(search))
+                contains << &entry;
+        }
+        for (auto entry : std::as_const(starts))
+            addEffect(nullptr, *entry);
+        for (auto entry : std::as_const(contains))
+            addEffect(nullptr, *entry);
+        if (m_list->topLevelItemCount() > 0)
+            m_list->setCurrentItem(m_list->topLevelItem(0));
+        return;
+    }
+    // Folders by kind, like the effects bin in Premiere.
+    for (const auto &category : categories()) {
+        QTreeWidgetItem *folder = nullptr;
+        for (const auto &entry : std::as_const(m_entries)) {
+            if (entry.category != category)
+                continue;
+            if (!folder) {
+                folder = new QTreeWidgetItem(m_list);
+                folder->setFlags(Qt::ItemIsEnabled);
+                QFont font = folder->font(0);
+                font.setBold(true);
+                folder->setFont(0, font);
+            }
+            addEffect(folder, entry);
+        }
+        if (folder)
+            folder->setText(0, QStringLiteral("%1  (%2)").arg(category).arg(folder->childCount()));
     }
 }
 
-void EffectsBrowserDock::applyItem(QListWidgetItem *item)
+void EffectsBrowserDock::applyItem(QTreeWidgetItem *item)
 {
-    if (!item)
+    if (!item || item->data(0, kIdRole).toString().isEmpty())
         return;
     auto attached = m_filters->attachedModel();
     if (!attached->isProducerSelected()) {
         emit statusMessage(tr("Select a clip first, or drag the effect onto a clip."));
         return;
     }
-    if (attached->addById(item->data(kIdRole).toString()) >= 0)
-        emit statusMessage(tr("%1 added").arg(item->text()));
+    if (attached->addById(item->data(0, kIdRole).toString()) >= 0)
+        emit statusMessage(tr("%1 added").arg(item->text(0)));
 }
 
 bool EffectsBrowserDock::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == m_list->viewport()) {
+    if (watched == m_search && event->type() == QEvent::KeyPress) {
+        auto key = static_cast<QKeyEvent *>(event)->key();
+        if (key == Qt::Key_Return || key == Qt::Key_Enter) {
+            applyItem(m_list->currentItem());
+            return true;
+        }
+        if (key == Qt::Key_Down) {
+            m_list->setFocus();
+            return true;
+        }
+    } else if (watched == m_list->viewport()) {
         if (event->type() == QEvent::MouseButtonPress) {
             auto me = static_cast<QMouseEvent *>(event);
             if (me->button() == Qt::LeftButton)
@@ -306,10 +362,10 @@ void EffectsBrowserDock::startDrag()
 {
     auto item = m_list->itemAt(m_dragStart);
     m_dragStart = QPoint();
-    if (!item)
+    if (!item || item->data(0, kIdRole).toString().isEmpty())
         return;
     auto mime = new QMimeData;
-    mime->setData(kFilterMime, item->data(kIdRole).toString().toUtf8());
+    mime->setData(kFilterMime, item->data(0, kIdRole).toString().toUtf8());
     auto drag = new QDrag(m_list);
     drag->setMimeData(mime);
     drag->exec(Qt::CopyAction);

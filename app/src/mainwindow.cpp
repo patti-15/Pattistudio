@@ -2824,6 +2824,8 @@ void MainWindow::showLeftPanel(QDockWidget *dock)
     }
     dock->show();
     dock->raise();
+    if (dock == m_effectsBrowser)
+        m_effectsBrowser->focusSearch();
 }
 
 void MainWindow::setSidePanelVisible(Qt::DockWidgetArea area, bool visible)
