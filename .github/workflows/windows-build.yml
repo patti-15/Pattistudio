@@ -99,6 +99,7 @@ jobs:
           ccache -s
 
       - name: Upstream unit tests
+        timeout-minutes: 20
         run: |
           # On Windows MLT ignores MLT_REPOSITORY and loads modules from
           # <exe dir>\..\lib\mlt (MSYS2 build uses NODEPLOY). Test executables live in
@@ -182,6 +183,7 @@ jobs:
           du -sh dist/Pattistudio
 
       - name: Engine render test (bundled melt)
+        timeout-minutes: 20
         run: |
           python3 tests/engine/test_render_pipeline.py \
             --melt dist/Pattistudio/bin/melt.exe \
@@ -193,6 +195,7 @@ jobs:
         run: python3 scripts/ci/make_demo_project.py "$(cygpath -m "$PWD/engine-test")" engine-test/demo.mlt
 
       - name: Export preset test (bundled melt + ffmpeg)
+        timeout-minutes: 20
         run: |
           python3 tests/engine/test_export_presets.py \
             --melt dist/Pattistudio/bin/melt.exe \
@@ -201,6 +204,7 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
 
       - name: Effect preset test (bundled melt)
+        timeout-minutes: 20
         run: |
           python3 tests/engine/test_effect_presets.py \
             --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg \
@@ -208,6 +212,7 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
 
       - name: Transition test (bundled melt)
+        timeout-minutes: 20
         run: |
           python3 tests/engine/test_transitions.py \
             --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg \
@@ -215,6 +220,7 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
 
       - name: Basic 3D filter test (bundled melt)
+        timeout-minutes: 20
         run: |
           python3 tests/engine/test_basic3d.py \
             --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg \
@@ -230,6 +236,7 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
 
       - name: Audio test (bundled melt)
+        timeout-minutes: 20
         run: |
           unset LADSPA_PATH
           extra=""
@@ -240,6 +247,7 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
 
       - name: Launch smoke test
+        timeout-minutes: 20
         run: |
           # Start the GUI headless for 20 s with an isolated settings folder; it must
           # still be running (no crash, no missing DLL/QML) when we stop it.
@@ -262,6 +270,7 @@ jobs:
           fi
 
       - name: UI screenshot (outside MSYS2, printed to log as base64 JPEG)
+        timeout-minutes: 20
         # Runs pattistudio.exe from plain PowerShell (no MSYS2 PATH) to prove the
         # portable folder is self-contained, then captures the desktop twice:
         # with a clip selected, and with the right panels collapsed (F8).
