@@ -318,6 +318,13 @@ jobs:
           Shot "SCREENSHOT8"
           [W.U]::keybd_event(0x1B, 0, 0, 0); [W.U]::keybd_event(0x1B, 0, 2, 0)
           Start-Sleep -Seconds 1
+          # Right-click the Timeline panel title: Unlock Panel menu.
+          [W.U]::SetCursorPos(560, 446) | Out-Null
+          [W.U]::mouse_event(8, 0, 0, 0, 0); [W.U]::mouse_event(16, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT9"
+          [W.U]::keybd_event(0x1B, 0, 0, 0); [W.U]::keybd_event(0x1B, 0, 2, 0)
+          Start-Sleep -Seconds 1
           # Drag the clip above the top video track: a new track (V2) is created.
           [W.U]::SetCursorPos(800, 560) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0)
