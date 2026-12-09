@@ -419,12 +419,12 @@ jobs:
           Shot "SCREENSHOT15"
           [W.U]::keybd_event(0x56, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 2, 0)
           Start-Sleep -Seconds 1
-          # Track Select Forward: open the tools menu arrow, pick the first entry, click a clip.
+          # Track Select Forward: open the tools menu arrow, pick the third entry (after Ripple, Rolling), click a clip.
           [W.U]::SetCursorPos(558, 475) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
           Shot "SCREENSHOT18"
-          foreach ($k in 0x28, 0x0D) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 200 }
+          foreach ($k in 0x28, 0x28, 0x28, 0x0D) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 200 }
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(650, 620) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
