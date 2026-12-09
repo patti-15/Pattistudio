@@ -146,6 +146,7 @@ private:
     ElementsModel *m_hoveredModel{nullptr};
     QPoint m_dragStartPos;
     std::unique_ptr<Mlt::Consumer> m_audioConsumer;
+    qint64 m_previewBlockedUntil{0}; // Patti'studio: no preview right after open
 };
 
 #endif // ELEMENTSDOCK_H

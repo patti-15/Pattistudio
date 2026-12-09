@@ -141,7 +141,7 @@ static bool eventDebugCallback(void **data)
 static constexpr int AUTOSAVE_TIMEOUT_MS = 60000;
 // Bump kDockLayoutVersion whenever a new dock is added to setupAndConnectDocks().
 // This triggers a one-time re-tabification for users upgrading from an older saved state.
-static constexpr int kDockLayoutVersion = 5; // 5: audio meter beside the timeline (Premiere)
+static constexpr int kDockLayoutVersion = 6; // 6: one left panel group, tabs on top (Premiere)
 static constexpr char kReservedLayoutPrefix[] = "__%1";
 static constexpr char kLayoutSwitcherName[] = "layoutSwitcherGrid";
 static QRegularExpression kBackupFileRegex("^(.+) "
@@ -507,6 +507,8 @@ void MainWindow::centerLayoutInRemainingToolbarSpace()
 }
 void MainWindow::setupAndConnectDocks()
 {
+    // Patti'studio: panel tabs on top, as in Premiere (Qt puts them at the bottom).
+    setTabPosition(Qt::AllDockWidgetAreas, QTabWidget::North);
     m_scopeController = new ScopeController(this, ui->menuView);
     QDockWidget *audioMeterDock = findChild<QDockWidget *>("AudioPeakMeterDock");
     if (audioMeterDock) {
@@ -2477,9 +2479,9 @@ void MainWindow::resetDockCorners()
 }
 
 // Patti'studio default editing layout (UI-002, owner reference: Premiere Pro):
-//   top left: Media / Stickers        | top right: Program monitor (player)
-//   bottom left: Effect Controls /    | bottom right: Timeline | audio meter
-//                Properties           |
+//   left: one panel with tabs on top  | top right: Program monitor (player)
+//   (Media, Effect Controls,          | bottom right: Timeline | audio meter
+//    Properties, Stickers)            |
 // The left column and the audio meter own the bottom corners so the timeline
 // sits under the monitor only. Panels that are only needed sometimes keep a
 // place but start hidden: Keyframes opens from Effect Controls, Export from the
@@ -2488,12 +2490,16 @@ void MainWindow::resetDockCorners()
 void MainWindow::applyPattistudioEditingLayout()
 {
     auto audioMeterDock = findChild<QDockWidget *>("AudioPeakMeterDock");
-    const QList<QDockWidget *> topLeft = {m_playlistDock, m_elementsDock, m_filesDock};
-    const QList<QDockWidget *> bottomLeft = {m_filtersDock,
-                                             m_propertiesDock,
-                                             m_encodeDock,
-                                             m_historyDock,
-                                             m_jobsDock};
+    // Patti'studio (owner request 2026-12-09): one left panel; its pages are
+    // tabs on top (Media, Effect Controls, Properties, Stickers, ...).
+    const QList<QDockWidget *> left = {m_playlistDock,
+                                       m_filtersDock,
+                                       m_propertiesDock,
+                                       m_elementsDock,
+                                       m_filesDock,
+                                       m_encodeDock,
+                                       m_historyDock,
+                                       m_jobsDock};
     const QList<QDockWidget *> bottom = {m_timelineDock, m_keyframesDock, m_markersDock};
     const QList<QDockWidget *> hidden = {m_filesDock,
                                          m_encodeDock,
@@ -2519,11 +2525,7 @@ void MainWindow::applyPattistudioEditingLayout()
     };
     addDockWidget(Qt::LeftDockWidgetArea, m_playlistDock);
     m_playlistDock->show();
-    addDockWidget(Qt::LeftDockWidgetArea, m_filtersDock);
-    m_filtersDock->show();
-    splitDockWidget(m_playlistDock, m_filtersDock, Qt::Vertical);
-    tabs(topLeft);
-    tabs(bottomLeft);
+    tabs(left);
     addDockWidget(Qt::BottomDockWidgetArea, m_timelineDock);
     m_timelineDock->show();
     if (audioMeterDock) {
@@ -2539,7 +2541,6 @@ void MainWindow::applyPattistudioEditingLayout()
             dock->hide();
     }
     m_playlistDock->raise();
-    m_filtersDock->raise();
     m_timelineDock->raise();
     // Left column: 560 px, but at most 38% of the screen so small screens keep
     // room for the monitor and the timeline.
@@ -2547,7 +2548,6 @@ void MainWindow::applyPattistudioEditingLayout()
     if (auto s = screen())
         leftWidth = qMin(leftWidth, int(s->availableGeometry().width() * 0.38));
     resizeDocks({m_playlistDock}, {leftWidth}, Qt::Horizontal);
-    resizeDocks({m_playlistDock, m_filtersDock}, {420, 480}, Qt::Vertical);
     resizeDocks({m_timelineDock}, {440}, Qt::Vertical);
     if (audioMeterDock)
         resizeDocks({audioMeterDock}, {70}, Qt::Horizontal);

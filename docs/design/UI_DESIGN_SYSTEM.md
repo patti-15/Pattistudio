@@ -22,8 +22,9 @@ audio meter keep a place but start hidden; Keyframes opens from the Effects pane
 parameter's keyframe toggle, Export from the Export button, Jobs when an export starts, the rest from
 the View menu. Side panels collapse with Shift+F7 / Shift+F8 / Shift+F9 (focus preview).
 
-Premiere layout (owner references 2026-12-09, layout version 5): left column Media (+ Stickers) on
-top and Effect Controls (+ Properties) below; right column Source/Program monitor on top and the
+Premiere layout (owner references 2026-12-09, layout version 6): the left column is one panel whose
+pages are tabs on top (Media, Effect Controls, Properties, Stickers); panel tabs everywhere sit on
+top, as in Premiere. Right column Source/Program monitor on top and the
 Timeline below with the audio meter beside it. Effect Controls starts with quick buttons for Motion,
 Opacity, Crop and Basic 3D. The Timeline panel is locked in place; right-click its title > Unlock
 Panel (or View > Lock Timeline Panel) before dragging it elsewhere.

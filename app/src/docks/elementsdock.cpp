@@ -27,6 +27,8 @@
 #include "widgets/lineeditclear.h"
 #include "widgets/playlisticonview.h"
 
+#include <QDateTime>
+
 #include <MltConsumer.h>
 #include <MltProducer.h>
 
@@ -424,6 +426,13 @@ void ElementsDock::openElement(const ElementPolicy &policy)
 {
     if (!policy.valid())
         return;
+    // Patti'studio: a double-click both previews (first click) and opens the
+    // element in the player. Two audio outputs at once could hang the app on
+    // Windows, so fully close the preview output first and ignore the click
+    // that ends this double-click.
+    stopAudioPreview();
+    m_audioConsumer.reset();
+    m_previewBlockedUntil = QDateTime::currentMSecsSinceEpoch() + 800;
     auto *producer = copyAndCreateProducer(policy.filePath,
                                            policy.categoryName,
                                            policy.autoFilter,
@@ -435,6 +444,8 @@ void ElementsDock::openElement(const ElementPolicy &policy)
 
 void ElementsDock::previewElement(const ElementPolicy &policy)
 {
+    if (QDateTime::currentMSecsSinceEpoch() < m_previewBlockedUntil)
+        return;
     if (policy.isSound && !policy.filePath.isEmpty())
         startAudioPreview(policy.filePath);
     else if (policy.pageIndex >= 0)

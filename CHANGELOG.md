@@ -5,6 +5,8 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Left side is one panel; pick Media, Effect Controls, Properties or Stickers from the tabs on top (owner request). Panel tabs everywhere are on top, as in Premiere. Layout version 6 applies this once.
+- Fixed: double-clicking a sound in Stickers could freeze the app: the preview output now closes before the sound opens in the player.
 - Default shortcuts now follow Premiere Pro (Windows): Export Ctrl+M, Import Ctrl+I, New Project Ctrl+Alt+N, Speed/Duration Ctrl+R, Snap S, Lift ;, Extract ', Overwrite ., Unlink Ctrl+L, Deselect All Ctrl+Shift+A, next/previous edit Down/Up, nudge Alt+arrows, markers Shift+M / Ctrl+Shift+M, Zoom to Sequence \\, Select Clip at Playhead D, Maximize Frame `. Full list and what moved: docs/design/KEYBINDINGS.md.
 - Shortcuts follow Premiere: A = Track Select Forward Tool, B = Ripple Edit Tool. Append and Overwrite stay in the Timeline menu without a key.
 - Timeline: Slide Tool (U, Premiere): drag a clip along the track; the clip before it gets longer or shorter and the clip after it starts earlier or later, so nothing else moves. A white frame previews the new place. Needs clips or gaps on both sides (no transitions).
