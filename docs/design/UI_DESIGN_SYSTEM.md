@@ -90,3 +90,11 @@ frame; right: Transform, effects, color and audio properties; bottom: multi-trac
 Colors: anthracite, dark gray, light gray, red and burgundy (palette above). Brand: the
 Patti'studio logo with red accent lines (the mockup spells it "Patti'sstudio"; the product name
 stays Patti'studio).
+
+### Owner decision 2026-12-09: Home / Project Launcher and Export references
+
+- Home: `/mnt/project-files/design/reference-home-2026-12-09.png` is the start screen reference
+  (UI-006). Same palette, icons and design system as the editor; no slow intro animations.
+- Export: the owner finds the current export panel too busy and wants a simple dialog laid out
+  like the CapCut export window in the owner's screenshots (`reference-export-1/2`). Only the
+  layout idea is used; no CapCut names, icons or other assets (UI-007).
