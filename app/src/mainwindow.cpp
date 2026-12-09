@@ -2518,7 +2518,12 @@ void MainWindow::applyPattistudioEditingLayout()
     m_playlistDock->raise();
     m_filtersDock->raise();
     m_timelineDock->raise();
-    resizeDocks({m_playlistDock}, {560}, Qt::Horizontal);
+    // Left column: 560 px, but at most 40% of the screen so small screens keep
+    // room for the monitor and the timeline.
+    int leftWidth = 560;
+    if (auto s = screen())
+        leftWidth = qMin(leftWidth, int(s->availableGeometry().width() * 0.4));
+    resizeDocks({m_playlistDock}, {leftWidth}, Qt::Horizontal);
     resizeDocks({m_playlistDock, m_filtersDock}, {420, 480}, Qt::Vertical);
     resizeDocks({m_timelineDock}, {440}, Qt::Vertical);
     if (audioMeterDock)
