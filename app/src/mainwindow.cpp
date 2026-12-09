@@ -3849,6 +3849,28 @@ void MainWindow::showEvent(QShowEvent *event)
 
     windowHandle()->installEventFilter(this);
 
+    // Patti'studio diagnostics: PATTISTUDIO_LAYOUT_DEBUG=1 logs widget sizes
+    // (used by CI to find what makes the window wider than a small screen).
+    if (qEnvironmentVariableIsSet("PATTISTUDIO_LAYOUT_DEBUG")) {
+        QTimer::singleShot(8000, this, [this]() {
+            LOG_INFO() << "layout window" << geometry() << "min" << minimumSizeHint();
+            if (auto c = centralWidget())
+                LOG_INFO() << "layout central" << c->geometry() << "min" << c->minimumSizeHint();
+            for (auto dock : findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+                if (dock->isVisible())
+                    LOG_INFO() << "layout dock" << dock->objectName() << dockWidgetArea(dock)
+                               << dock->geometry() << "min" << dock->minimumSizeHint();
+            }
+            if (m_player) {
+                for (auto w : m_player->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly))
+                    if (w->isVisible())
+                        LOG_INFO() << "layout player child" << w->metaObject()->className()
+                                   << w->objectName() << w->geometry() << "min"
+                                   << w->minimumSizeHint();
+            }
+        });
+    }
+
 #ifndef SHOTCUT_NOUPGRADE
     if (!Settings.noUpgrade() && !qApp->property("noupgrade").toBool())
         QTimer::singleShot(0, this, SLOT(showUpgradePrompt()));

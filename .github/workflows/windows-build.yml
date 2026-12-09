@@ -277,6 +277,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
+          $env:PATTISTUDIO_LAYOUT_DEBUG = "1"
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(int f,int x,int y,int d,int e); [DllImport("user32.dll")] public static extern void keybd_event(byte k,byte s,int f,int e);'
           function Shot([string]$tag) {
@@ -392,6 +393,8 @@ jobs:
           [W.U]::keybd_event(0x56, 0, 2, 0); [W.U]::keybd_event(0x12, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT13"
+          # Layout diagnostics (PATTISTUDIO_LAYOUT_DEBUG) from the app log.
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "layout " | ForEach-Object { $_.Line } }
           # Shift+F7 = hide the left panels (media, effect controls).
           [W.U]::keybd_event(0x10, 0, 0, 0); [W.U]::keybd_event(0x76, 0, 0, 0)
           [W.U]::keybd_event(0x76, 0, 2, 0); [W.U]::keybd_event(0x10, 0, 2, 0)
