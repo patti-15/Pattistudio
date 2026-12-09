@@ -46,6 +46,7 @@ private:
     QPoint m_lastPos;
     bool m_pressed{false};
     bool m_scrubbing{false};
+    bool m_editing{false}; // typing after a plain click
     double m_remainder{0.0};
     QElapsedTimer m_lastEmit;
 };

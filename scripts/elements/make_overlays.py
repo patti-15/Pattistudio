@@ -259,7 +259,10 @@ OVERLAYS = {
 def anim(values):
     """values: list of (frame, list). Linear keyframes, or a static value."""
     if all(v == values[0][1] for _, v in values):
-        return {'a': 0, 'k': values[0][1]}
+        # A static one-dimensional value (opacity, rotation) must be a plain
+        # number; glaxnimate reads [x] as invalid and draws nothing.
+        v = values[0][1]
+        return {'a': 0, 'k': v[0] if len(v) == 1 else v}
     keys = []
     for (f, v), nxt in zip(values, values[1:] + [None]):
         k = {'t': f, 's': v}

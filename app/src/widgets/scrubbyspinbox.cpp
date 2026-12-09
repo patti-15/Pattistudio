@@ -55,8 +55,9 @@ bool ScrubbySpinBox::eventFilter(QObject *watched, QEvent *event)
     switch (event->type()) {
     case QEvent::MouseButtonPress: {
         auto me = static_cast<QMouseEvent *>(event);
-        // While typing in the box, the mouse selects text as usual.
-        if (me->button() != Qt::LeftButton || edit->hasFocus())
+        // While typing in the box, the mouse selects text as usual. (Qt gives
+        // the box focus before this press arrives, so focus can't tell.)
+        if (me->button() != Qt::LeftButton || m_editing)
             return false;
         m_pressed = true;
         m_scrubbing = false;
@@ -105,11 +106,15 @@ bool ScrubbySpinBox::eventFilter(QObject *watched, QEvent *event)
             emit m_box->editingFinished();
         } else {
             // A plain click: type a new number.
+            m_editing = true;
             edit->setFocus(Qt::MouseFocusReason);
             edit->selectAll();
         }
         return true;
     }
+    case QEvent::FocusOut:
+        m_editing = false;
+        return false;
     default:
         return false;
     }
