@@ -336,7 +336,7 @@ jobs:
           # Acceptance step 20: Undo (Ctrl+Z) puts the clip back on V1, Redo (Ctrl+Shift+Z) moves it to V2 again.
           [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x5A, 0, 0, 0)
           [W.U]::keybd_event(0x5A, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
-          Start-Sleep -Seconds 3
+          Start-Sleep -Seconds 8
           Shot "SCREENSHOT11"
           [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x10, 0, 0, 0); [W.U]::keybd_event(0x5A, 0, 0, 0)
           [W.U]::keybd_event(0x5A, 0, 2, 0); [W.U]::keybd_event(0x10, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
