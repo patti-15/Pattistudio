@@ -262,8 +262,14 @@ jobs:
           for f in app/elements/overlays/*.json; do
             n=$(basename "$f" .json); fr=40
             case "$n" in "Sparks Burst") fr=12;; Explosion) fr=14;; esac
-            dist/Pattistudio/bin/melt.exe -silent "$f" in=$fr out=$fr \
-              -consumer avformat:"ov/$i.png" vcodec=png pix_fmt=rgba width=1920 height=1080 2>&1 | tail -1
+            # Play from the start up to the frame (a seek alone may not advance
+            # the animation) and keep the last image.
+            mkdir -p "ov/seq$i"
+            dist/Pattistudio/bin/melt.exe -silent "$f" in=0 out=$fr \
+              -consumer avformat:"ov/seq$i/%04d.png" vcodec=png pix_fmt=rgba width=1920 height=1080 2>&1 | tail -1
+            last=$(ls "ov/seq$i"/*.png 2>/dev/null | sort | tail -1)
+            [ -n "$last" ] && cp "$last" "ov/$i.png"
+            echo "overlay $n: $(ls "ov/seq$i" | wc -l) frames rendered"
             if [ ! -s "ov/$i.png" ]; then echo "overlay FAILED to render: $n"; fail=1; continue; fi
             alpha=$(ffmpeg -loglevel error -i "ov/$i.png" -vf "alphaextract,scale=64:36" -f rawvideo -pix_fmt gray - | od -An -tu1 -v | awk '{for(i=1;i<=NF;i++){s+=$i;c++}} END{printf "%.1f", s/c}')
             echo "overlay $n: frame $fr, mean alpha $alpha"
@@ -826,6 +832,10 @@ jobs:
           [W.U]::SetCursorPos(40, 185) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
+          # The Effects half of the Effects | Stickers switch.
+          [W.U]::SetCursorPos(143, 140) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(240, 170) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
