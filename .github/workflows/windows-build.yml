@@ -400,7 +400,7 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Milliseconds 600
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
-          Start-Sleep -Seconds 2
+          Start-Sleep -Seconds 5
           Shot "SCREENSHOT14"
           # Hand Tool (H): drag left 250 px to scroll the timeline, then back to Selection (V).
           [W.U]::keybd_event(0x48, 0, 0, 0); [W.U]::keybd_event(0x48, 0, 2, 0)
@@ -413,6 +413,14 @@ jobs:
           Shot "SCREENSHOT15"
           [W.U]::keybd_event(0x56, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 2, 0)
           Start-Sleep -Seconds 1
+          # Playback resolution (Program monitor): open the menu, pick 1/4 (Down x3, Enter).
+          [W.U]::SetCursorPos(855, 345) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT16"
+          foreach ($k in 0x28, 0x28, 0x28, 0x0D) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 200 }
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT17"
           # Layout diagnostics (PATTISTUDIO_LAYOUT_DEBUG) from the app log.
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "layout " | ForEach-Object { $_.Line } }
           # Shift+F7 = hide the left panels (media, effect controls).
