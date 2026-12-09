@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Media panel empty state reads "Import media to start" with a one-line hint (Premiere Project panel style) instead of four paragraphs of playlist help.
 - Home Recent list shows each project's last modified date and time under its name (Premiere Home style).
 - Effect Controls stacks the effect list above the selected effect's settings (Premiere style) unless the panel is at least 700 px wide, so settings are no longer cut off in the narrow left column.
 - Default layout: the audio meter now sits beside the timeline (as in Premiere), so the Program monitor uses the full width of its column. Layout version 5 applies this once.

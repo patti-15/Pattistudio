@@ -526,6 +526,13 @@ PlaylistDock::PlaylistDock(QWidget *parent)
     }
 
     ui->stackedWidget->setCurrentIndex(0);
+    // Patti'studio (Premiere Project panel): a short empty-state hint.
+    ui->textBrowser->setHtml(
+        QStringLiteral("<div style='margin-top:40px' align='center'>"
+                       "<p style='font-size:15px; font-weight:600'>%1</p>"
+                       "<p style='color:#a0a0a8'>%2</p></div>")
+            .arg(tr("Import media to start"),
+                 tr("Drag files here, or use Import Media in the toolbar below.")));
 
     m_iconsView = new PlaylistIconView(this);
     ui->listView->parentWidget()->layout()->addWidget(m_iconsView);
