@@ -534,7 +534,7 @@ jobs:
           foreach ($k in 0x26, 0x26, 0x27, 0x26, 0x26) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 300 }
           Shot "SCREENSHOT30A"
           [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
-          Start-Sleep -Seconds 6
+          Start-Sleep -Milliseconds 1500
           Shot "SCREENSHOT30"
           # Playback resolution (Program monitor): open the menu, pick 1/4 (Down x3, Enter).
           [W.U]::SetCursorPos(855, 345) | Out-Null
