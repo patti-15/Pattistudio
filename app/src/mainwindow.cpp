@@ -94,6 +94,7 @@
 #include "widgets/timelinepropertieswidget.h"
 #include "widgets/toneproducerwidget.h"
 #include "widgets/trackpropertieswidget.h"
+#include "widgets/transformsection.h"
 #include "widgets/video4linuxwidget.h"
 #ifdef Q_OS_WIN
 #include "windowstools.h"
@@ -5012,7 +5013,22 @@ QWidget *MainWindow::loadProducerWidget(Mlt::Producer *producer)
                     SLOT(offerConvert(QString, bool)),
                     Qt::QueuedConnection);
         }
-        scrollArea->setWidget(w);
+        // Patti'studio: Premiere-style Transform / Opacity on top for a video
+        // clip in the timeline (reference image 2026-12-09).
+        const bool timelineVideoClip = producer->get(kMultitrackItemProperty)
+                                       && !(service.startsWith("avformat")
+                                            && producer->get_int("video_index") < 0);
+        if (timelineVideoClip) {
+            auto page = new QWidget(this);
+            auto pageLayout = new QVBoxLayout(page);
+            pageLayout->setContentsMargins(0, 0, 0, 0);
+            pageLayout->setSpacing(0);
+            pageLayout->addWidget(new TransformSection(*producer, page));
+            pageLayout->addWidget(w);
+            scrollArea->setWidget(page);
+        } else {
+            scrollArea->setWidget(w);
+        }
         onProducerChanged();
     } else if (scrollArea->widget()) {
         scrollArea->widget()->deleteLater();
