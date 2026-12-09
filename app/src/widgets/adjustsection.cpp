@@ -44,6 +44,13 @@ static QDoubleSpinBox *makeAdjustBox(double min, double max, const QString &suff
     return box;
 }
 
+// The id Effect Controls uses: shotcut:filter, or mlt_service when that is empty.
+static QString filterId(Mlt::Service &service)
+{
+    const QString id = QString::fromUtf8(service.get("shotcut:filter"));
+    return id.isEmpty() ? QString::fromUtf8(service.get("mlt_service")) : id;
+}
+
 static void setValue(QObject *filter, const char *name, double value)
 {
     static_cast<QmlFilter *>(filter)->set(QString::fromLatin1(name), value);
@@ -149,7 +156,7 @@ Mlt::Filter *AdjustSection::findFilter(const QString &id) const
     auto &producer = const_cast<Mlt::Producer &>(m_producer);
     for (int i = 0; i < producer.filter_count(); ++i) {
         Mlt::Filter *f = producer.filter(i);
-        if (f && f->is_valid() && QString::fromUtf8(f->get("shotcut:filter")) == id)
+        if (f && f->is_valid() && filterId(*f) == id)
             return f;
         delete f;
     }
@@ -195,8 +202,7 @@ void AdjustSection::apply(int index)
     model->addById(row.filterId);
     auto write = [this, row, value]() {
         QmlFilter *filter = MAIN.filterController()->currentFilter();
-        if (!filter
-            || QString::fromUtf8(filter->service().get("shotcut:filter")) != row.filterId) {
+        if (!filter || filterId(filter->service()) != row.filterId) {
             LOG_WARNING() << "AdjustSection: filter is not selected" << row.filterId;
             reload();
             return;
