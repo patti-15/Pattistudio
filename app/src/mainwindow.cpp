@@ -94,6 +94,7 @@
 #include "widgets/timelinepropertieswidget.h"
 #include "widgets/toneproducerwidget.h"
 #include "widgets/trackpropertieswidget.h"
+#include "dialogs/simpleexportdialog.h"
 #include "widgets/adjustsection.h"
 #include "widgets/transformsection.h"
 #include "widgets/video4linuxwidget.h"
@@ -1013,11 +1014,12 @@ void MainWindow::setupAndConnectDocks()
     m_encodeDock->toggleViewAction()->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_9));
     ui->menuView->addAction(m_encodeDock->toggleViewAction());
     connect(this, SIGNAL(producerOpened()), m_encodeDock, SLOT(onProducerOpened()));
-    connect(ui->actionEncode, SIGNAL(triggered()), this, SLOT(onEncodeTriggered()));
-    connect(ui->actionExportVideo,
-            SIGNAL(triggered()),
-            m_encodeDock,
-            SLOT(on_encodeButton_clicked()));
+    // Patti'studio (UI-007): the red Export button and File > Export > Video/Audio
+    // (Ctrl+M) open the simple Export window; its "Advanced" opens the full panel.
+    ui->actionEncode->setCheckable(false);
+    ui->actionEncode->setToolTip(tr("Export video (Ctrl+M)"));
+    connect(ui->actionEncode, &QAction::triggered, this, &MainWindow::showSimpleExport);
+    connect(ui->actionExportVideo, &QAction::triggered, this, &MainWindow::showSimpleExport);
     connect(m_encodeDock->toggleViewAction(),
             SIGNAL(triggered(bool)),
             this,
@@ -3412,7 +3414,6 @@ void MainWindow::mirrorViewActionShortcuts()
     mirroredActions.insert(m_markersDock->toggleViewAction(), ui->actionMarkers);
     mirroredActions.insert(m_keyframesDock->toggleViewAction(), ui->actionKeyframes);
     mirroredActions.insert(m_historyDock->toggleViewAction(), ui->actionHistory);
-    mirroredActions.insert(m_encodeDock->toggleViewAction(), ui->actionEncode);
     mirroredActions.insert(m_jobsDock->toggleViewAction(), ui->actionJobs);
     mirroredActions.insert(m_subtitlesDock->toggleViewAction(), ui->actionSubtitles);
 
@@ -4352,6 +4353,28 @@ bool MainWindow::continueJobsRunning()
 QUndoStack *MainWindow::undoStack() const
 {
     return m_undoStack;
+}
+
+void MainWindow::showSimpleExport()
+{
+    if (!MLT.producer() || !MLT.producer()->is_valid()) {
+        showStatusMessage(tr("Open or create a project first"));
+        return;
+    }
+    MLT.pause();
+    SimpleExportDialog dialog(this);
+    const int result = dialog.exec();
+    if (dialog.advancedRequested()) {
+        m_encodeDock->show();
+        m_encodeDock->raise();
+        return;
+    }
+    if (result != QDialog::Accepted)
+        return;
+    Mlt::Properties preset;
+    dialog.fillPreset(preset);
+    if (m_encodeDock->exportWithPreset(preset, dialog.fileName()))
+        showStatusMessage(tr("Exporting %1 (see Jobs)").arg(QFileInfo(dialog.fileName()).fileName()));
 }
 
 void MainWindow::onEncodeTriggered(bool checked)

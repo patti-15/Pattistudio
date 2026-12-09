@@ -56,6 +56,8 @@ public:
 
     void loadPresetFromProperties(Mlt::Properties &, bool isDefault = false);
     bool isExportInProgress() const;
+    // Patti'studio (UI-007): export the timeline with a preset from the simple Export window.
+    bool exportWithPreset(Mlt::Properties &preset, const QString &fileName);
 
 signals:
     void captureStateChanged(bool);

@@ -2169,6 +2169,46 @@ void EncodeDock::on_presetsTree_activated(const QModelIndex &index)
     on_presetsTree_clicked(index);
 }
 
+bool EncodeDock::exportWithPreset(Mlt::Properties &preset, const QString &fileName)
+{
+    if (!MLT.producer() || fileName.isEmpty())
+        return false;
+    resetOptions();
+    loadPresetFromProperties(preset);
+    const int timelineIndex = ui->fromCombo->findData("timeline");
+    if (timelineIndex >= 0)
+        ui->fromCombo->setCurrentIndex(timelineIndex);
+    const QString vcodec = QString::fromLatin1(preset.get("vcodec"));
+    if (vcodec.endsWith("_nvenc") && !pattistudioEncoderWorks(vcodec)) {
+        QMessageBox::warning(this,
+                             tr("Export"),
+                             tr("The NVIDIA encoder is not available on this PC. "
+                                "Choose H.264 or H.265 without NVIDIA."));
+        return false;
+    }
+    const bool seekable = MLT.isSeekable(fromProducer());
+    if (!seekable || checkForMissingFiles())
+        return false;
+    MLT.pause();
+    if (Util::warnIfLowDiskSpace(fileName)) {
+        MAIN.showStatusMessage(tr("Export canceled"));
+        return false;
+    }
+    Settings.setEncodePath(QFileInfo(fileName).path());
+    m_outputFilenames = QStringList(fileName);
+    MLT.purgeMemoryPool();
+    int threadCount = QThread::idealThreadCount();
+    if (threadCount > 2 && ui->parallelCheckbox->isChecked())
+        threadCount = qMin(threadCount - 1, 4);
+    else
+        threadCount = 1;
+    enqueueAnalysis();
+    enqueueMelt(m_outputFilenames, Settings.playerGPU() ? -1 : -threadCount);
+    LOG_INFO() << "simple export" << fileName << preset.get("vcodec") << preset.get("width")
+               << preset.get("height") << preset.get("r");
+    return true;
+}
+
 void EncodeDock::on_encodeButton_clicked()
 {
     if (!MLT.producer())

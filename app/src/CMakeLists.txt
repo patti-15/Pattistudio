@@ -29,6 +29,7 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   controllers/scopecontroller.cpp controllers/scopecontroller.h
   database.cpp database.h
   dialogs/actionsdialog.cpp dialogs/actionsdialog.h
+  dialogs/simpleexportdialog.cpp dialogs/simpleexportdialog.h
   dialogs/addencodepresetdialog.cpp dialogs/addencodepresetdialog.h
   dialogs/addencodepresetdialog.ui
   dialogs/alignaudiodialog.cpp dialogs/alignaudiodialog.h

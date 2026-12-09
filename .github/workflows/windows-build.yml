@@ -653,6 +653,16 @@ jobs:
           foreach ($k in 0x28, 0x28, 0x28, 0x0D) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 200 }
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT17"
+          # UI-007: the red Export button opens the simple Export window; Enter exports.
+          [W.U]::SetCursorPos(959, 67) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT36A"
+          [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
+          Start-Sleep -Seconds 30
+          Shot "SCREENSHOT36"
+          Get-ChildItem -Path $env:USERPROFILE -Filter "demo.mp4" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { "Simple export file: $($_.FullName) $($_.Length) bytes" }
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "simple export" | ForEach-Object { $_.Line } }
           # Layout diagnostics (PATTISTUDIO_LAYOUT_DEBUG) from the app log.
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "layout |applyFilterAt|timeline drop|quick effect" | ForEach-Object { $_.Line } }
           # Shift+F7 = hide the left panels (media, effect controls).

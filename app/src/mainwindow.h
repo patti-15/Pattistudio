@@ -289,6 +289,7 @@ private slots:
     void onProducerChanged();
     bool on_actionSave_As_triggered();
     void onEncodeTriggered(bool checked = true);
+    void showSimpleExport(); // Patti'studio UI-007
     void onCaptureStateChanged(bool started);
     void onJobsDockTriggered(bool = true);
     void onRecentDockTriggered(bool checked = true);
