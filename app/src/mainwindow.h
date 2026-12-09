@@ -47,6 +47,7 @@ class QActionGroup;
 class FilterController;
 class ScopeController;
 class ElementsDock;
+class EffectsBrowserDock;
 class FilesDock;
 class FiltersDock;
 class TimelineDock;
@@ -185,6 +186,8 @@ private:
     void resetDockCorners();
     void applyPattistudioEditingLayout();
     void setupPanelRail(); // Patti'studio: icon rail on the left edge
+    void showLeftPanel(QDockWidget *dock); // one left panel at a time
+    void setupProjectMenu();
     void updateExportLock();
     void setSidePanelVisible(Qt::DockWidgetArea area, bool visible);
     void showIncompatibleProjectMessage(const QString &shotcutVersion);
@@ -248,6 +251,8 @@ private:
     std::unique_ptr<QWidget> m_producerWidget;
     FilesDock *m_filesDock;
     ElementsDock *m_elementsDock;
+    EffectsBrowserDock *m_effectsBrowser{nullptr}; // Patti'studio: Effects + Stickers
+    QList<QDockWidget *> m_railDocks;
     ScreenCapture *m_screenCapture;
     HdrPreviewWindow *m_hdrPreviewWindow{nullptr};
     bool m_syncingZoom{false};

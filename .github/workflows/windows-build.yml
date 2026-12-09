@@ -334,6 +334,13 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 4
           Shot "SCREENSHOT"
+          # 2026-12-09 rail: Media, Effects, Properties, Effect Controls; one left panel at a time.
+          foreach ($r in @(@(185, "SCREENSHOT38A"), @(245, "SCREENSHOT38B"), @(310, "SCREENSHOT38C"), @(125, "SCREENSHOT38D"))) {
+            [W.U]::SetCursorPos(40, $r[0]) | Out-Null
+            [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+            Start-Sleep -Seconds 2
+            Shot $r[1]
+          }
           # Effect Controls (right panel tab) quick effect: Motion adds Size, Position & Rotate.
           [W.U]::SetCursorPos(748, 106) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)

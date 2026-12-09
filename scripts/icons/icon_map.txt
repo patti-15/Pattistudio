@@ -112,3 +112,6 @@ pattistudio-rail-files folder-tree
 pattistudio-rail-effects sparkles
 pattistudio-rail-export upload
 pattistudio-rail-history clock
+pattistudio-rail-media film
+pattistudio-rail-properties sliders-horizontal
+pattistudio-rail-effectcontrols layers

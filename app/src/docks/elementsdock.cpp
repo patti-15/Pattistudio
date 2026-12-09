@@ -34,6 +34,9 @@
 
 #include "widgets/flowlayout.h"
 #include <QAction>
+#include <QAudioOutput>
+#include <QMediaPlayer>
+#include <QUrl>
 #include <QActionGroup>
 #include <QApplication>
 #include <QComboBox>
@@ -431,15 +434,17 @@ void ElementsDock::openElement(const ElementPolicy &policy)
     // Windows, so fully close the preview output first and ignore the click
     // that ends this double-click.
     stopAudioPreview();
-    m_audioConsumer.reset();
     m_previewBlockedUntil = QDateTime::currentMSecsSinceEpoch() + 800;
-    auto *producer = copyAndCreateProducer(policy.filePath,
-                                           policy.categoryName,
-                                           policy.autoFilter,
-                                           policy.isSound,
-                                           policy.makeUnique);
-    if (producer)
-        MAIN.open(producer);
+    // Open after the double-click has been handled by the view.
+    QTimer::singleShot(0, this, [this, policy]() {
+        auto *producer = copyAndCreateProducer(policy.filePath,
+                                               policy.categoryName,
+                                               policy.autoFilter,
+                                               policy.isSound,
+                                               policy.makeUnique);
+        if (producer)
+            MAIN.open(producer);
+    });
 }
 
 void ElementsDock::previewElement(const ElementPolicy &policy)
@@ -641,25 +646,21 @@ void ElementsDock::startHoverAnimation(const QModelIndex &sourceIndex, const QSt
 
 void ElementsDock::stopAudioPreview()
 {
-    if (m_audioConsumer && m_audioConsumer->is_valid())
-        m_audioConsumer->stop();
+    if (m_previewPlayer)
+        m_previewPlayer->stop();
 }
 
 void ElementsDock::startAudioPreview(const QString &filePath)
 {
-    stopAudioPreview();
-    Mlt::Producer producer(MLT.profile(), filePath.toUtf8().constData());
-    if (!producer.is_valid())
-        return;
-    m_audioConsumer.reset(new Mlt::Consumer(MLT.profile(), "rtaudio"));
-    if (!m_audioConsumer || !m_audioConsumer->is_valid()) {
-        m_audioConsumer.reset();
-        return;
+    if (!m_previewPlayer) {
+        m_previewPlayer = new QMediaPlayer(this);
+        m_previewOutput = new QAudioOutput(this);
+        m_previewOutput->setVolume(0.8f);
+        m_previewPlayer->setAudioOutput(m_previewOutput);
     }
-    m_audioConsumer->connect(producer);
-    m_audioConsumer->set("terminate_on_pause", 1);
-    m_audioConsumer->set("video_off", 1);
-    m_audioConsumer->start();
+    m_previewPlayer->stop();
+    m_previewPlayer->setSource(QUrl::fromLocalFile(filePath));
+    m_previewPlayer->play();
 }
 
 // ---------------------------------------------------------------------------

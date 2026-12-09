@@ -38,6 +38,8 @@ class QAbstractItemModel;
 class QActionGroup;
 class QMimeData;
 class QMovie;
+class QMediaPlayer;
+class QAudioOutput;
 class QSortFilterProxyModel;
 class QStackedWidget;
 class QTimer;
@@ -145,7 +147,11 @@ private:
     QPersistentModelIndex m_hoveredSourceIndex;
     ElementsModel *m_hoveredModel{nullptr};
     QPoint m_dragStartPos;
-    std::unique_ptr<Mlt::Consumer> m_audioConsumer;
+    // Patti'studio: sound previews play through Qt Multimedia, not a second
+    // MLT audio consumer. Two MLT audio outputs (preview + player) hung the
+    // app on Windows when a sound was double-clicked (owner report).
+    QMediaPlayer *m_previewPlayer{nullptr};
+    QAudioOutput *m_previewOutput{nullptr};
     qint64 m_previewBlockedUntil{0}; // Patti'studio: no preview right after open
 };
 

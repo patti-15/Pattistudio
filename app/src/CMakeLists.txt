@@ -67,6 +67,7 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   dialogs/unlinkedfilesdialog.ui
   docks/coproducerdock.cpp docks/coproducerdock.h
   docks/elementsdock.cpp docks/elementsdock.h
+  docks/effectsbrowserdock.cpp docks/effectsbrowserdock.h
   docks/encodedock.cpp docks/encodedock.h
   docks/encodedock.ui
   docks/filesdock.cpp docks/filesdock.h

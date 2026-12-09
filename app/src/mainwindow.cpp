@@ -37,6 +37,7 @@
 #include "dialogs/unlinkedfilesdialog.h"
 #include "docks/coproducerdock.h"
 #include "docks/elementsdock.h"
+#include "docks/effectsbrowserdock.h"
 #include "docks/encodedock.h"
 #include "docks/filesdock.h"
 #include "docks/filtersdock.h"
@@ -148,7 +149,7 @@ static bool eventDebugCallback(void **data)
 static constexpr int AUTOSAVE_TIMEOUT_MS = 60000;
 // Bump kDockLayoutVersion whenever a new dock is added to setupAndConnectDocks().
 // This triggers a one-time re-tabification for users upgrading from an older saved state.
-static constexpr int kDockLayoutVersion = 7; // 7: owner reference 2026-12-09: rail, project left, properties right
+static constexpr int kDockLayoutVersion = 8; // 8: 2026-12-09 one left panel (Media, Effects, Properties, Effect Controls), monitor right
 static constexpr char kReservedLayoutPrefix[] = "__%1";
 static constexpr char kLayoutSwitcherName[] = "layoutSwitcherGrid";
 static QRegularExpression kBackupFileRegex("^(.+) "
@@ -264,6 +265,22 @@ MainWindow::MainWindow()
         connect(home, &QAction::triggered, this, &MainWindow::showHome);
         ui->menuFile->insertAction(ui->actionNew, home);
         brand->setToolTip(tr("Patti'studio - File > Home shows recent projects"));
+        // Patti'studio (owner request 2026-12-09): project commands in a
+        // Project menu next to File, instead of a Project panel on the rail.
+        auto project = new QMenu(tr("&Project"), this);
+        project->setObjectName("menuProject");
+        project->addAction(home);
+        project->addSeparator();
+        project->addAction(ui->actionNew);
+        project->addAction(ui->actionOpen);
+        project->addAction(ui->actionSave);
+        project->addAction(ui->actionSave_As);
+        project->addSeparator();
+        project->addAction(ui->actionShowProjectFolder);
+        project->addAction(ui->actionExportVideo);
+        project->addSeparator();
+        project->addAction(ui->actionClose);
+        ui->menuBar->insertMenu(ui->menuEdit->menuAction(), project);
     }
 
 #ifndef SHOTCUT_NOUPGRADE
@@ -555,10 +572,8 @@ void MainWindow::centerLayoutInRemainingToolbarSpace()
             if (Settings.layoutMode() != LayoutMode::Editing)
                 on_actionLayoutEditing_triggered();
             graphics->setChecked(true);
-            m_elementsDock->show();
-            m_elementsDock->raise();
-            filterController()->metadataModel()->setFilter(MetadataModel::VideoFilter);
-            filterController()->metadataModel()->setSearch("text");
+            m_effectsBrowser->showStickers();
+            showLeftPanel(m_effectsBrowser);
         });
         const QList<QPair<QString, QAction *>> entries{{tr("Editing"), ui->actionLayoutEditing},
                                                        {tr("Color"), ui->actionLayoutColor},
@@ -1175,6 +1190,12 @@ void MainWindow::setupAndConnectDocks()
             SIGNAL(triggered(bool)),
             this,
             SLOT(onElementsDockTriggered(bool)));
+    // Patti'studio (owner request 2026-12-09): Stickers live inside the Effects panel.
+    m_effectsBrowser = new EffectsBrowserDock(m_filterController, m_elementsDock, this);
+    m_effectsBrowser->hide();
+    connect(m_effectsBrowser, &EffectsBrowserDock::statusMessage, this, [this](const QString &message) {
+        showStatusMessage(message);
+    });
 
     m_notesDock = new NotesDock(this);
     m_notesDock->hide();
@@ -1272,14 +1293,14 @@ void MainWindow::setupAndConnectDocks()
     addDockWidget(Qt::RightDockWidgetArea, m_historyDock);
     addDockWidget(Qt::RightDockWidgetArea, m_jobsDock);
     addDockWidget(Qt::RightDockWidgetArea, m_filesDock);
-    addDockWidget(Qt::RightDockWidgetArea, m_elementsDock);
+    addDockWidget(Qt::RightDockWidgetArea, m_effectsBrowser);
     addDockWidget(Qt::RightDockWidgetArea, m_coproducerDock);
     splitDockWidget(m_recentDock, findChild<QDockWidget *>("AudioWaveformDock"), Qt::Vertical);
     splitDockWidget(audioMeterDock, m_recentDock, Qt::Horizontal);
     tabifyDockWidget(m_recentDock, m_filesDock);
     tabifyDockWidget(m_filesDock, m_historyDock);
     tabifyDockWidget(m_historyDock, m_jobsDock);
-    tabifyDockWidget(m_jobsDock, m_elementsDock);
+    tabifyDockWidget(m_jobsDock, m_effectsBrowser);
     // Bottom area
     addDockWidget(Qt::BottomDockWidgetArea, m_timelineDock);
     addDockWidget(Qt::BottomDockWidgetArea, m_keyframesDock);
@@ -2105,7 +2126,7 @@ void MainWindow::setupOpenOtherMenu()
             ->setObjectName("glaxnimate");
         otherMenu->addAction(ui->menuNew->actions().constLast());
 
-        ui->menuView->addAction(m_elementsDock->toggleViewAction());
+        ui->menuView->addAction(m_effectsBrowser->toggleViewAction());
         ui->menuNew->addAction(tr("Stickers"), this, SLOT(onElementsDockTriggered()));
         otherMenu->addAction(ui->menuNew->actions().constLast());
     }
@@ -2638,15 +2659,21 @@ void MainWindow::applyPattistudioEditingLayout()
     // left (picked from the icon rail or the tabs on top), Properties and
     // Effect Controls on the right, the monitor in the middle and the timeline
     // across the bottom.
+    // 2026-12-09 (owner): one left panel at a time (Media, Effects,
+    // Properties, Effect Controls from the rail) and the monitor on the right.
     const QList<QDockWidget *> left = {m_playlistDock,
-                                       m_elementsDock,
+                                       m_effectsBrowser,
+                                       m_propertiesDock,
+                                       m_filtersDock,
                                        m_filesDock,
                                        m_encodeDock,
                                        m_historyDock,
                                        m_jobsDock};
-    const QList<QDockWidget *> right = {m_propertiesDock, m_filtersDock};
     const QList<QDockWidget *> bottom = {m_timelineDock, m_keyframesDock, m_markersDock};
-    const QList<QDockWidget *> hidden = {m_filesDock,
+    const QList<QDockWidget *> hidden = {m_effectsBrowser,
+                                         m_propertiesDock,
+                                         m_filtersDock,
+                                         m_filesDock,
                                          m_encodeDock,
                                          m_historyDock,
                                          m_jobsDock,
@@ -2671,9 +2698,6 @@ void MainWindow::applyPattistudioEditingLayout()
     addDockWidget(Qt::LeftDockWidgetArea, m_playlistDock);
     m_playlistDock->show();
     tabs(left);
-    addDockWidget(Qt::RightDockWidgetArea, m_propertiesDock);
-    m_propertiesDock->show();
-    tabs(right);
     addDockWidget(Qt::BottomDockWidgetArea, m_timelineDock);
     m_timelineDock->show();
     if (audioMeterDock) {
@@ -2689,16 +2713,13 @@ void MainWindow::applyPattistudioEditingLayout()
             dock->hide();
     }
     m_playlistDock->raise();
-    m_propertiesDock->raise();
     m_timelineDock->raise();
-    // Side columns: about a quarter of the screen each, so the monitor keeps
-    // the middle (reference: 22% / 50% / 28%).
+    // One left column (about a third of the screen) and the monitor on the
+    // right of it (owner request 2026-12-09).
     int screenWidth = 1920;
     if (auto s = screen())
         screenWidth = s->availableGeometry().width();
-    resizeDocks({m_playlistDock, m_propertiesDock},
-                {qMin(440, int(screenWidth * 0.24)), qMin(420, int(screenWidth * 0.24))},
-                Qt::Horizontal);
+    resizeDocks({m_playlistDock}, {qMin(560, int(screenWidth * 0.32))}, Qt::Horizontal);
     resizeDocks({m_timelineDock}, {380}, Qt::Vertical);
     if (audioMeterDock)
         resizeDocks({audioMeterDock}, {70}, Qt::Horizontal);
@@ -2724,31 +2745,85 @@ void MainWindow::setupPanelRail()
                         " QToolBar#pattistudioPanelRail QToolButton:hover { background: #26262b; }");
     auto group = new QActionGroup(rail);
     group->setExclusive(true);
+    // 2026-12-09 (owner): Media, Effects (with Stickers), Properties and
+    // Effect Controls. The project commands are in the Project menu.
     const QList<std::tuple<QString, QString, QDockWidget *>> entries{
-        {tr("Project"), "pattistudio-rail-project", m_playlistDock},
-        {tr("Effects"), "pattistudio-rail-effects", m_filtersDock},
-        {tr("Stickers"), "pattistudio-rail-stickers", m_elementsDock},
-        {tr("Files"), "pattistudio-rail-files", m_filesDock},
-        {tr("Export"), "pattistudio-rail-export", m_encodeDock},
-        {tr("History"), "pattistudio-rail-history", m_historyDock},
+        {tr("Media"), "pattistudio-rail-media", m_playlistDock},
+        {tr("Effects"), "pattistudio-rail-effects", m_effectsBrowser},
+        {tr("Properties"), "pattistudio-rail-properties", m_propertiesDock},
+        {tr("Effect\nControls"), "pattistudio-rail-effectcontrols", m_filtersDock},
     };
+    m_railDocks.clear();
     for (const auto &[text, icon, dock] : entries) {
         if (!dock)
             continue;
+        m_railDocks << dock;
         QAction *a = rail->addAction(QIcon::fromTheme(icon), text);
         a->setCheckable(true);
-        a->setToolTip(tr("Show %1").arg(dock->windowTitle()));
+        a->setToolTip(tr("Show %1 (right-click: open in a new window)").arg(dock->windowTitle()));
         group->addAction(a);
-        connect(a, &QAction::triggered, this, [dock]() {
-            dock->show();
-            dock->raise();
-        });
+        connect(a, &QAction::triggered, this, [this, dock]() { showLeftPanel(dock); });
         connect(dock, &QDockWidget::visibilityChanged, a, [a, dock](bool visible) {
-            if (visible && !dock->visibleRegion().isEmpty())
+            if (visible && !dock->isFloating() && !dock->visibleRegion().isEmpty())
                 a->setChecked(true);
         });
+        if (auto button = qobject_cast<QToolButton *>(rail->widgetForAction(a))) {
+            button->setContextMenuPolicy(Qt::CustomContextMenu);
+            connect(button, &QWidget::customContextMenuRequested, this, [this, button, dock](const QPoint &pos) {
+                QMenu menu(this);
+                auto open = menu.addAction(tr("Open in New Window"));
+                auto back = menu.addAction(tr("Put Back in the Left Panel"));
+                back->setEnabled(dock->isFloating());
+                auto chosen = menu.exec(button->mapToGlobal(pos));
+                if (chosen == open) {
+                    dock->setFloating(true);
+                    dock->show();
+                    if (dock->width() < 360 || dock->height() < 400)
+                        dock->resize(420, 620);
+                    dock->raise();
+                    dock->activateWindow();
+                } else if (chosen == back) {
+                    dock->setFloating(false);
+                    showLeftPanel(dock);
+                }
+            });
+        }
     }
     addToolBar(Qt::LeftToolBarArea, rail);
+}
+
+void MainWindow::showLeftPanel(QDockWidget *dock)
+{
+    if (!dock)
+        return;
+    if (dock->isFloating()) {
+        dock->show();
+        dock->raise();
+        dock->activateWindow();
+        return;
+    }
+    // One panel at a time on the left: hide the other docked panels there.
+    for (auto other : findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+        if (other != dock && !other->isFloating() && other->isVisible()
+            && dockWidgetArea(other) == Qt::LeftDockWidgetArea)
+            other->hide();
+    }
+    if (dockWidgetArea(dock) != Qt::LeftDockWidgetArea) {
+        // Next to the other rail panels so it keeps their width.
+        QDockWidget *anchor = nullptr;
+        for (auto d : std::as_const(m_railDocks)) {
+            if (d != dock && !d->isFloating() && dockWidgetArea(d) == Qt::LeftDockWidgetArea) {
+                anchor = d;
+                break;
+            }
+        }
+        if (anchor)
+            tabifyDockWidget(anchor, dock);
+        else
+            addDockWidget(Qt::LeftDockWidgetArea, dock);
+    }
+    dock->show();
+    dock->raise();
 }
 
 void MainWindow::setSidePanelVisible(Qt::DockWidgetArea area, bool visible)
@@ -2775,10 +2850,9 @@ void MainWindow::setSidePanelVisible(Qt::DockWidgetArea area, bool visible)
     } else {
         if (memory.isEmpty()) {
             if (area == Qt::LeftDockWidgetArea) {
-                memory << m_elementsDock << m_playlistDock;
-            } else {
-                memory << m_filtersDock << m_propertiesDock;
+                memory << m_playlistDock;
             }
+            // The right column is empty since 2026-12-09 (one left panel).
         }
         for (auto dock : std::as_const(memory)) {
             dock->show();
@@ -4586,8 +4660,8 @@ void MainWindow::onCoproducerDockTriggered(bool checked)
 void MainWindow::onElementsDockTriggered(bool checked)
 {
     if (checked) {
-        m_elementsDock->show();
-        m_elementsDock->raise();
+        m_effectsBrowser->showStickers();
+        showLeftPanel(m_effectsBrowser);
     }
 }
 
