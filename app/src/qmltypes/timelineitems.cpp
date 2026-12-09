@@ -141,6 +141,8 @@ class TimelineWaveform : public QQuickPaintedItem
     Q_PROPERTY(int inPoint MEMBER m_inPoint NOTIFY inPointChanged)
     Q_PROPERTY(int outPoint MEMBER m_outPoint NOTIFY outPointChanged)
     Q_PROPERTY(bool active MEMBER m_isActive NOTIFY propertyChanged)
+    // Patti'studio: draw around the middle line (Premiere-style audio clips).
+    Q_PROPERTY(bool centered MEMBER m_centered NOTIFY propertyChanged)
 
 public:
     TimelineWaveform()
@@ -214,6 +216,40 @@ public:
         const qreal indicesPrPixel = qreal(outPoint - inPoint) / width();
 
         //        LOG_DEBUG() << "In/out points" << inPoint << "/" << outPoint;
+
+        if (m_centered) {
+            // Mirrored around the middle: peaks above and below a center line.
+            const qreal mid = height() / 2.0;
+            QPolygonF top, bottom;
+            const int dataSize = data->size();
+            for (int i = 0; i <= width(); ++i) {
+                int idx = inPoint + int(i * indicesPrPixel);
+                if ((idx < 0) || (idx + 1 >= dataSize))
+                    break;
+                const qreal level = qMax(static_cast<quint8>(data->at(idx)),
+                                         static_cast<quint8>(data->at(idx + 1)))
+                                    / 256.0;
+                const qreal half = qMax<qreal>(0.5, level * mid * 0.95);
+                top << QPointF(i, mid - half);
+                bottom.prepend(QPointF(i, mid + half));
+            }
+            if (!top.isEmpty()) {
+                QPainterPath path;
+                path.addPolygon(top + bottom);
+                path.closeSubpath();
+                painter->setRenderHint(QPainter::Antialiasing, true);
+                painter->fillPath(path, m_color);
+                QPen line(m_color.darker(160));
+                line.setWidthF(1.0);
+                painter->setPen(line);
+                painter->drawLine(QPointF(0, mid), QPointF(top.last().x(), mid));
+            }
+            if (qmlProducer)
+                qmlProducer->producer().unlock();
+            else if (clipInfo && clipInfo->producer)
+                clipInfo->producer->unlock();
+            return;
+        }
 
         QPainterPath fillPath;
         fillPath.moveTo(-1, height());
@@ -289,6 +325,7 @@ private:
     int m_outPoint;
     QColor m_color;
     bool m_isActive{true};
+    bool m_centered{false};
 };
 
 class MarkerStart : public QQuickPaintedItem

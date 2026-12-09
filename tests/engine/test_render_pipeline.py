@@ -60,8 +60,10 @@ def make_media(ffmpeg, d):
              "-f", "lavfi", "-i", "sine=f=660:d=5",
              "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest",
              os.path.join(d, "clipB_720p30.mp4")])
-    run(q + ["-f", "lavfi", "-i", "sine=f=220:d=12", "-c:a", "libmp3lame",
-             os.path.join(d, "music.mp3")])
+    # Pulsing tone (loud/quiet about twice a second) so timeline waveforms show shape.
+    run(q + ["-f", "lavfi", "-i", "sine=f=220:d=12",
+             "-af", "volume='0.15+0.85*abs(sin(2*PI*t*0.9))*abs(sin(2*PI*t*0.23))':eval=frame",
+             "-c:a", "libmp3lame", os.path.join(d, "music.mp3")])
     # 400x400 RGBA: opaque orange 200x200 square centred on a transparent field.
     run(q + ["-f", "lavfi", "-i",
              "color=c=0xFF8000:s=200x200,format=rgba,pad=400:400:100:100:color=black@0",

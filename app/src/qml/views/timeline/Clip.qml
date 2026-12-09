@@ -683,7 +683,8 @@ Rectangle {
                 width: Math.min(waveformMaxWidth, waveform.availableWidth - x)
                 height: waveform.height
                 // Patti'studio (owner reference): clearly visible waveforms, red on audio.
-                fillColor: isAudio ? '#e0283f' : Qt.lighter(clipColor, 2.2)
+                fillColor: isAudio ? '#ff4d63' : Qt.lighter(clipColor, 2.2)
+                centered: isAudio
                 inPoint: Math.round((clipRoot.inPoint + tileIndex * waveformMaxWidth / timeScale) * speed) * channels
                 outPoint: inPoint + Math.round(width / timeScale * speed) * channels
                 active: ((clipRoot.x + x + width) > tracksFlickable.contentX) && ((clipRoot.x + x) < tracksFlickable.contentX + tracksFlickable.width) && ((trackRoot.y + y + height) > tracksFlickable.contentY) && ((trackRoot.y + y) < tracksFlickable.contentY + tracksFlickable.height)
