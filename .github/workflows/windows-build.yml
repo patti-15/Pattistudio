@@ -670,6 +670,14 @@ jobs:
           Shot "SCREENSHOT36"
           Get-ChildItem -Path $env:USERPROFILE -Filter "demo.mp4" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { "Simple export file: $($_.FullName) $($_.Length) bytes" }
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "simple export" | ForEach-Object { $_.Line } }
+          # Default track height (Ctrl+=): V1 and A1 both visible, audio waveforms centered.
+          [W.U]::SetCursorPos(245, 513) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Milliseconds 500
+          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0xBB, 0, 0, 0)
+          [W.U]::keybd_event(0xBB, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT37"
           # Layout diagnostics (PATTISTUDIO_LAYOUT_DEBUG) from the app log.
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "layout |applyFilterAt|timeline drop|quick effect" | ForEach-Object { $_.Line } }
           # Shift+F7 = hide the left panels (media, effect controls).

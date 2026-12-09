@@ -66,6 +66,9 @@ xml.append('  <playlist id="playlist1">\n    <property name="shotcut:audio">1</p
            f'    <entry producer="producer9" in="0" out="{music[1] - 1}"/>\n  </playlist>\n')
 xml.append(f'  <tractor id="tractor0" title="Shotcut version" in="0" out="{total - 1}">\n'
            '    <property name="shotcut">1</property>\n'
+           # Rows of the old 128 px size keep the UI test's click positions valid;
+           # the test resets to the default height (Ctrl+=) near the end.
+           '    <property name="shotcut:trackHeight">64</property>\n'
            '    <track producer="background"/>\n'
            '    <track producer="playlist0"/>\n'
            '    <track producer="playlist1" hide="video"/>\n'

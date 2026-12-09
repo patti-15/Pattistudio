@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Timeline rows are shorter by default (76 px instead of 128 px), so a video track and an audio track with its waveform fit on a laptop screen; Ctrl+= resets to this height, Ctrl++ / Ctrl+- change it.
 - Audio clips in the timeline show their waveform Premiere-style: mirrored around a center line, bright red on the dark red clip (owner request).
 - Graphics workspace tab (owner reference): the Editing layout with Stickers in front and the effect list filtered to text effects (titles, text).
 - Home / Project Launcher (UI-006, owner reference): without a file to open, Patti'studio starts on a full-window Home screen: New Project and Open Project on the left, quick New Project shapes (16:9 YouTube, 9:16 Reels / Shorts, 1:1 Instagram, Custom), a banner, and Recent Projects with a thumbnail, folder, last change, duration and folder size, plus search and sort (Last Modified, Name, Size). New Project asks for name, location, aspect ratio (16:9, 9:16, 1:1, 4:5), resolution (720p to 4K) and frame rate. Thumbnails are made in the background when a project is saved. File > Home brings the screen back; "Go to the editor" closes it. No intro animation.

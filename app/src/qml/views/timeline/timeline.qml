@@ -36,7 +36,7 @@ Rectangle {
     property color videoClipColor: '#5a1823' // Patti'studio: muted wine red clip body
     property color adjustmentClipColor: '#d4475a'
     property var dragDelta
-    property int inlineAudioControlsThreshold: 160 // Patti'studio: compact heads at the default (Logic.trackHeight() = 2 x 64 = 128); volume via the speaker popup
+    property int inlineAudioControlsThreshold: 160 // Patti'studio: compact heads at the default (Logic.trackHeight() = 2 x 38 = 76); volume via the speaker popup
     property int separateTrackHeaderRowsThreshold: 80
     property int shortestTrackHeight: Logic.trackHeight()
     property bool inlineAudioControlsEnabled: shortestTrackHeight >= inlineAudioControlsThreshold
