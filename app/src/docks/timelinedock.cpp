@@ -1034,7 +1034,7 @@ void TimelineDock::setupActions()
     Actions.add("timelineNudgeBackwardAction", action);
 
     action = new QAction(tr("Append"), this);
-    action->setShortcut(QKeySequence(Qt::Key_A));
+    // Patti'studio: A is the Track Select Forward Tool (Premiere); Append keeps the menu.
     icon = QIcon::fromTheme("list-add", QIcon(":/icons/oxygen/32x32/actions/list-add.png"));
     action->setIcon(icon);
     connect(action, &QAction::triggered, this, [&]() {
@@ -1084,7 +1084,7 @@ void TimelineDock::setupActions()
     connect(action, &QAction::triggered, Actions["timelineLiftAction"], &QAction::trigger);
 
     action = new QAction(tr("Overwrite"), this);
-    action->setShortcut(QKeySequence(Qt::Key_B));
+    // Patti'studio: B is the Ripple Edit Tool (Premiere); Overwrite keeps the menu.
     icon = QIcon::fromTheme("overwrite", QIcon(":/icons/oxygen/32x32/actions/overwrite.png"));
     action->setIcon(icon);
     connect(action, &QAction::triggered, this, [&]() {
@@ -1407,7 +1407,7 @@ void TimelineDock::setupActions()
     action = new QAction(tr("Track Select Forward Tool"), this);
     action->setToolTip(
         tr("Track Select Forward Tool: click to select all clips from there to the end; Shift+click for one track"));
-    // No default key: A (Premiere) is Append here; users can bind one.
+    action->setShortcut(QKeySequence(Qt::Key_A));
     action->setIcon(QIcon::fromTheme("pattistudio-tool-track-select",
                                      QIcon(":/icons/oxygen/32x32/actions/go-next.png")));
     action->setCheckable(true);
@@ -1418,7 +1418,7 @@ void TimelineDock::setupActions()
 
     action = new QAction(tr("Ripple Edit Tool"), this);
     action->setToolTip(tr("Ripple Edit Tool: trim a clip edge and move the later clips with it"));
-    // No default key: B (Premiere) is Overwrite here; users can bind one.
+    action->setShortcut(QKeySequence(Qt::Key_B));
     action->setIcon(QIcon::fromTheme("pattistudio-tool-ripple",
                                      QIcon(":/icons/oxygen/32x32/actions/ripple-all.png")));
     action->setCheckable(true);

@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Shortcuts follow Premiere: A = Track Select Forward Tool, B = Ripple Edit Tool. Append and Overwrite stay in the Timeline menu without a key.
 - Timeline: Slide Tool (U, Premiere): drag a clip along the track; the clip before it gets longer or shorter and the clip after it starts earlier or later, so nothing else moves. A white frame previews the new place. Needs clips or gaps on both sides (no transitions).
 - Timeline: Slip Tool (Y, Premiere): drag a clip to change which part of its source it shows; position and length stay. One undo step. Clip effects keep their place on the timeline.
 - Timeline tools: Ripple Edit Tool (trim an edge, later clips follow) and Rolling Edit Tool (N; move a cut between two clips, nothing else moves). They use the existing Shift / Ctrl trim behaviour, so the tools only save holding a key. In the tools menu button with Track Select, Hand and Zoom.
