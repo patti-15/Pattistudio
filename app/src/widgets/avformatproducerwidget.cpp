@@ -49,6 +49,41 @@ static const auto kAbsoluteAudioIndex = "audio_index";
 static const auto kAudioMediaType = QLatin1String("audio");
 static const auto kVideoMediaType = QLatin1String("video");
 
+// Patti'studio: a flat, Premiere-style section header that shows or hides \a body.
+static QToolButton *makeSectionToggle(const QString &text, QWidget *body, bool open)
+{
+    auto button = new QToolButton;
+    button->setText(text);
+    button->setCheckable(true);
+    button->setChecked(open);
+    button->setAutoRaise(true);
+    button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    button->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
+    button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    button->setStyleSheet("QToolButton { font-weight: bold; text-align: left; border: none;"
+                          " border-bottom: 1px solid #3a3a40; padding: 4px 2px; }");
+    body->setVisible(open);
+    QObject::connect(button, &QToolButton::toggled, body, [button, body](bool checked) {
+        button->setArrowType(checked ? Qt::DownArrow : Qt::RightArrow);
+        body->setVisible(checked);
+    });
+    return button;
+}
+
+static void flattenInfoTable(QTableWidget *table)
+{
+    // Patti'studio: media info as a quiet key / value list instead of a grid.
+    table->setShowGrid(false);
+    table->setFrameShape(QFrame::NoFrame);
+    table->setAlternatingRowColors(false);
+    table->setFocusPolicy(Qt::NoFocus);
+    table->setSelectionMode(QAbstractItemView::NoSelection);
+    table->horizontalHeader()->hide();
+    table->verticalHeader()->hide();
+    table->setStyleSheet("QTableWidget { background: transparent; }"
+                         " QTableWidget::item { padding: 1px 4px; border: none; }");
+}
+
 AvformatProducerWidget::AvformatProducerWidget(QWidget *parent)
     : QWidget(parent)
     , ui(new Ui::AvformatProducerWidget)
@@ -78,6 +113,51 @@ AvformatProducerWidget::AvformatProducerWidget(QWidget *parent)
 #endif
 
     Util::setColorsToHighlight(ui->filenameLabel, QPalette::Base);
+
+    // Patti'studio: calmer, Premiere-like layout (owner request 2026-12-09).
+    // Clip (speed, duration) stays on top; media info is a plain list; the
+    // rarely used video settings and the comments fold away; the extra buttons
+    // move into the menu.
+    {
+        flattenInfoTable(ui->videoTableWidget);
+        flattenInfoTable(ui->audioTableWidget);
+        flattenInfoTable(ui->metadataTable);
+
+        auto advancedBody = new QWidget;
+        auto form = new QFormLayout(advancedBody);
+        form->setContentsMargins(0, 0, 0, 0);
+        form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        const QList<QPair<QWidget *, QLayout *>> rows{{ui->aspectRatioLabel, ui->horizontalLayout_4},
+                                                      {ui->scanModeLabel, ui->horizontalLayout_5},
+                                                      {ui->label_2, ui->horizontalLayout},
+                                                      {ui->label_5, ui->horizontalLayout_2},
+                                                      {ui->lutLabel, ui->horizontalLayout_12}};
+        for (const auto &row : rows) {
+            ui->gridLayout_2->removeWidget(row.first);
+            ui->gridLayout_2->removeItem(row.second);
+            row.second->setParent(nullptr);
+            form->addRow(row.first, row.second);
+        }
+        auto advancedBox = new QWidget;
+        auto advancedLayout = new QVBoxLayout(advancedBox);
+        advancedLayout->setContentsMargins(0, 6, 0, 0);
+        advancedLayout->setSpacing(4);
+        advancedLayout->addWidget(makeSectionToggle(tr("Advanced"), advancedBody, false));
+        advancedLayout->addWidget(advancedBody);
+        ui->gridLayout_2->addWidget(advancedBox, 2, 0, 1, 3);
+
+        ui->verticalLayout_2->removeWidget(ui->label);
+        ui->verticalLayout_2->removeWidget(ui->notesTextEdit);
+        ui->label->hide();
+        m_notesToggle = makeSectionToggle(tr("Notes"), ui->notesTextEdit, false);
+        ui->verticalLayout_2->addWidget(m_notesToggle);
+        ui->verticalLayout_2->addWidget(ui->notesTextEdit);
+
+        ui->convertButton->hide();
+        ui->reverseButton->hide();
+        ui->reloadButton->hide();
+        ui->menuButton->setText(tr("Clip Actions"));
+    }
     connect(ui->applySpeedButton, SIGNAL(clicked()), SLOT(on_speedSpinBox_editingFinished()));
     connect(this,
             SIGNAL(producerChanged(Mlt::Producer *)),
@@ -332,6 +412,8 @@ void AvformatProducerWidget::reloadProducerValues()
     ui->filenameLabel->setCursorPosition(caption.length());
     ui->filenameLabel->setToolTip(resource);
     ui->notesTextEdit->setPlainText(QString::fromUtf8(m_producer->get(kCommentProperty)));
+    if (m_notesToggle && !ui->notesTextEdit->toPlainText().isEmpty())
+        m_notesToggle->setChecked(true);
     ui->durationSpinBox->setValue(m_defaultDuration);
     updateDuration();
     m_recalcDuration = false;
@@ -770,6 +852,14 @@ void AvformatProducerWidget::on_actionOpenFolder_triggered()
 void AvformatProducerWidget::on_menuButton_clicked()
 {
     QMenu menu;
+    // Patti'studio: the former bottom-row buttons live here now.
+    menu.addAction(tr("Convert..."), ui->convertButton, &QPushButton::click)
+        ->setEnabled(ui->convertButton->isEnabled());
+    menu.addAction(tr("Reverse..."), ui->reverseButton, &QPushButton::click)
+        ->setEnabled(ui->reverseButton->isEnabled());
+    menu.addAction(tr("Reload"), ui->reloadButton, &QPushButton::click)
+        ->setEnabled(ui->reloadButton->isEnabled());
+    menu.addSeparator();
     menu.addAction(ui->actionReset);
     if (!MLT.resource().contains("://")) // not a network stream
         menu.addAction(ui->actionShowInFiles);

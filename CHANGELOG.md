@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Properties panel for media clips is calmer (owner request): speed and duration on top, media info as a plain list without grid lines, the rarely used settings (aspect ratio, scan mode, color range, rotation, LUT) folded under Advanced, Comments folded under Notes (opens by itself when the clip has notes). Convert, Reverse and Reload moved into the Clip Actions menu; Proxy stays a button.
 - Track kinds (TIMELINE-004): Timeline menu > Track Operations has Add Graphics Track, Add Effects Track and Track Kind (Video / Graphics / Effects) for the current video track. Each kind has a color strip on the track head: video dark red, graphics amber, effects pink-red, audio gray. The kind is saved in the project (`pattistudio:track_kind`) and can be undone.
 - Timeline > Marker: Detect Scene Changes, Detect Silence and Detect Black Frames (TOOLS-002). FFmpeg checks the selected clip in the background and adds markers: a red marker at each scene change, a gray range marker over each silent part (below -35 dB for at least 0.5 s), a dark range marker over each black part (at least 0.1 s). Nothing is cut; one Undo removes them all. Also in the clip's right-click menu under More.
 - Voice effect presets (AUDIO-010): Voice Radio, Voice Telephone, Voice Underwater and Voice Robot under Effects > Sets. They use the existing High Pass, Low Pass, Reverb, Pitch and Delay filters, so every value can be changed afterwards. Measured in the Windows audio test.

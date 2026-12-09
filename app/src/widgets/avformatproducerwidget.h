@@ -29,6 +29,7 @@ namespace Ui {
 class AvformatProducerWidget;
 }
 class QFileSystemWatcher;
+class QToolButton;
 
 class AvformatProducerWidget : public QWidget, public AbstractProducerWidget
 {
@@ -142,6 +143,7 @@ private slots:
 
 private:
     Ui::AvformatProducerWidget *ui;
+    QToolButton *m_notesToggle{nullptr}; // Patti'studio: Notes section header
     int m_defaultDuration;
     bool m_recalcDuration;
     bool m_askToConvert;
