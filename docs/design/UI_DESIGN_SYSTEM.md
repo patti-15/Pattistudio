@@ -69,3 +69,24 @@ left dock group: Media (Project), Stickers, Files, Export, History, Jobs; right 
 Properties, Effect Controls; center: Source/Program monitor; bottom (both corners): Timeline +
 audio meter. Next steps from the reference: workspace tabs in the title row, Properties with
 Transform / Opacity / Audio / Speed / Color sections, thumbnail grid in Project, red timecode.
+
+### Owner decision 2026-12-09: the reference image is the UI/UX reference
+
+The owner accepted `/mnt/project-files/design/reference-ui-2026-12-09.png` as Patti'studio's UI/UX
+design reference. Reach this look without losing existing features. Shared design language:
+
+1. Panels stay resizable (dock splitters).
+2. Panels can be dragged to other places (Qt docks; the Timeline panel starts locked and is
+   unlocked from its title's right-click menu, as before).
+3. Timeline: modern clip blocks (rounded, calm fill, thumbnail at the start, name on top) and
+   clearly visible audio waveforms.
+4. The selected tool and the active panel are marked in red (#e01f3d line / tint).
+5. No unneeded borders and no old-style Windows controls (flat spin boxes, flat tables,
+   section headers instead of group boxes).
+
+Areas: top bar with workspaces (Editing, Color, Effects, Audio, Graphics) and Export; left:
+project files, media, effects, transitions, titles (icon rail); center: large monitor without a
+frame; right: Transform, effects, color and audio properties; bottom: multi-track timeline.
+Colors: anthracite, dark gray, light gray, red and burgundy (palette above). Brand: the
+Patti'studio logo with red accent lines (the mockup spells it "Patti'sstudio"; the product name
+stays Patti'studio).
