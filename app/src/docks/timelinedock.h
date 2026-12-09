@@ -37,6 +37,7 @@ class TrimCommand;
 } // namespace Timeline
 class UndoHelper;
 class QMenu;
+class QProcess;
 
 class TimelineDock : public QDockWidget
 {
@@ -228,6 +229,7 @@ public slots:
     void replace(int trackIndex, int clipIndex, const QString &xml = QString());
     void createOrEditMarker();
     void createOrEditSelectionMarker();
+    void detectInSelectedClip(bool silence); // Patti'studio TOOLS-002
     void createMarker();
     void editMarker(int markerIndex);
     void deleteMarker(int markerIndex = -1);
@@ -276,6 +278,7 @@ private:
     int m_position{-1};
     std::unique_ptr<Timeline::UpdateCommand> m_updateCommand;
     bool m_ignoreNextPositionChange{false};
+    QProcess *m_detectProcess{nullptr}; // Patti'studio TOOLS-002
     bool m_moveClipSynchronously{false}; // Patti'studio: moveClipToNewTrack
     int m_toolMode{SelectionTool};       // Patti'studio: V/C/H/Z tools
     struct Selection

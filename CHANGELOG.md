@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 ### Added
+- Timeline > Marker: Detect Scene Changes and Detect Silence (TOOLS-002). FFmpeg checks the selected clip in the background and adds markers: a red marker at each scene change, a gray range marker over each silent part (below -35 dB for at least 0.5 s). Nothing is cut; one Undo removes them all. Also in the clip's right-click menu under More.
 - Voice effect presets (AUDIO-010): Voice Radio, Voice Telephone, Voice Underwater and Voice Robot under Effects > Sets. They use the existing High Pass, Low Pass, Reverb, Pitch and Delay filters, so every value can be changed afterwards. Measured in the Windows audio test.
 - Fixed: Ctrl+R (Speed/Duration) and Ctrl+L (Unlink Audio) did nothing as keys because they were only in the right-click menu; they are now also in Timeline menu > Edit.
 - Timeline: dragging a clip a little above the top video track (onto the ruler is enough) now puts it on a new video track, and a badge on the clip says "New video track" before you let go. Before, tall tracks needed a drag of half a track height. The same goes for audio below the bottom track.

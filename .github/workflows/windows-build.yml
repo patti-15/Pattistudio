@@ -251,6 +251,14 @@ jobs:
             --workdir "$PWD/audio-test" 2>&1 | tee artifacts/audio.txt
           test "${PIPESTATUS[0]}" -eq 0
 
+      - name: Scene / silence detection test (bundled ffmpeg)
+        timeout-minutes: 10
+        run: |
+          python3 tests/engine/test_detection.py \
+            --ffmpeg dist/Pattistudio/bin/ffmpeg.exe \
+            --workdir "$PWD/detect-test" 2>&1 | tee artifacts/detection.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
       - name: Launch smoke test
         timeout-minutes: 20
         run: |
