@@ -54,3 +54,5 @@ before code changes; users can always rebind in the shortcut editor.
 | Hand Tool: drag to scroll the timeline | H | Added (TIMELINE-002) |
 | Zoom Tool: click to zoom in, Alt+click to zoom out | Z | Added (TIMELINE-002); Lift keeps Delete / Backspace |
 | Track Select Forward Tool (Shift+click: one track) | — (Premiere uses A; A is Append here) | Added (TIMELINE-002); key pending owner decision |
+| Ripple Edit Tool | — (Premiere uses B; B is Overwrite here) | Added (TIMELINE-003); key pending owner decision |
+| Rolling Edit Tool | N | Added (TIMELINE-003) |

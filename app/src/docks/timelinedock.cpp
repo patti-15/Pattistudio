@@ -381,7 +381,9 @@ TimelineDock::TimelineDock(QWidget *parent)
         // the last tool picked from it.
         auto moreTools = new QToolButton(toolbar);
         auto moreMenu = new QMenu(moreTools);
-        for (auto name : {"timelineTrackSelectToolAction",
+        for (auto name : {"timelineRippleToolAction",
+                          "timelineRollingToolAction",
+                          "timelineTrackSelectToolAction",
                           "timelineHandToolAction",
                           "timelineZoomToolAction"}) {
             auto toolAction = Actions[name];
@@ -1412,12 +1414,36 @@ void TimelineDock::setupActions()
     auto trackSelectTool = action;
     Actions.add("timelineTrackSelectToolAction", action);
 
+    action = new QAction(tr("Ripple Edit Tool"), this);
+    action->setToolTip(tr("Ripple Edit Tool: trim a clip edge and move the later clips with it"));
+    // No default key: B (Premiere) is Overwrite here; users can bind one.
+    action->setIcon(QIcon::fromTheme("pattistudio-tool-ripple",
+                                     QIcon(":/icons/oxygen/32x32/actions/ripple-all.png")));
+    action->setCheckable(true);
+    action->setActionGroup(toolGroup);
+    connect(action, &QAction::triggered, this, [this]() { setToolMode(RippleTool); });
+    auto rippleTool = action;
+    Actions.add("timelineRippleToolAction", action);
+
+    action = new QAction(tr("Rolling Edit Tool"), this);
+    action->setToolTip(tr("Rolling Edit Tool: move a cut between two clips without changing the length"));
+    action->setShortcut(QKeySequence(Qt::Key_N));
+    action->setIcon(QIcon::fromTheme("pattistudio-tool-rolling",
+                                     QIcon(":/icons/oxygen/32x32/actions/ripple-all.png")));
+    action->setCheckable(true);
+    action->setActionGroup(toolGroup);
+    connect(action, &QAction::triggered, this, [this]() { setToolMode(RollingTool); });
+    auto rollingTool = action;
+    Actions.add("timelineRollingToolAction", action);
+
     connect(this, &TimelineDock::toolModeChanged, this, [=](int mode) {
         selectionTool->setChecked(mode == SelectionTool);
         razorTool->setChecked(mode == RazorTool);
         handTool->setChecked(mode == HandTool);
         zoomTool->setChecked(mode == ZoomTool);
         trackSelectTool->setChecked(mode == TrackSelectTool);
+        rippleTool->setChecked(mode == RippleTool);
+        rollingTool->setChecked(mode == RollingTool);
     });
 
     action = new QAction(tr("Scrub While Dragging"), this);
@@ -3206,6 +3232,12 @@ void TimelineDock::setToolMode(int mode)
         break;
     case ZoomTool:
         emit showStatusMessage(tr("Zoom Tool: click to zoom in, Alt+click to zoom out. Press V for the Selection Tool."));
+        break;
+    case RippleTool:
+        emit showStatusMessage(tr("Ripple Edit: drag a clip edge; later clips move with it."));
+        break;
+    case RollingTool:
+        emit showStatusMessage(tr("Rolling Edit: drag a cut; both clips change, nothing moves."));
         break;
     case TrackSelectTool:
         emit showStatusMessage(tr("Track Select Forward: click selects to the end; Shift+click: one track."));

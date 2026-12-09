@@ -53,6 +53,8 @@ class TimelineDock : public QDockWidget
     Q_PROPERTY(bool handTool READ handTool NOTIFY toolModeChanged)
     Q_PROPERTY(bool zoomTool READ zoomTool NOTIFY toolModeChanged)
     Q_PROPERTY(bool trackSelectTool READ trackSelectTool NOTIFY toolModeChanged)
+    Q_PROPERTY(bool rippleTool READ rippleTool NOTIFY toolModeChanged)
+    Q_PROPERTY(bool rollingTool READ rollingTool NOTIFY toolModeChanged)
 
 public:
     explicit TimelineDock(QWidget *parent = 0);
@@ -98,11 +100,13 @@ public:
     Q_INVOKABLE void stopRecording();
     bool isRecording() const { return m_isRecording; }
     // Patti'studio: Premiere tool modes.
-    enum ToolMode { SelectionTool, RazorTool, HandTool, ZoomTool, TrackSelectTool };
+    enum ToolMode { SelectionTool, RazorTool, HandTool, ZoomTool, TrackSelectTool, RippleTool, RollingTool };
     bool razorTool() const { return m_toolMode == RazorTool; }
     bool handTool() const { return m_toolMode == HandTool; }
     bool zoomTool() const { return m_toolMode == ZoomTool; }
     bool trackSelectTool() const { return m_toolMode == TrackSelectTool; }
+    bool rippleTool() const { return m_toolMode == RippleTool; }
+    bool rollingTool() const { return m_toolMode == RollingTool; }
     void setRazorTool(bool enabled);
     void setToolMode(int mode);
     int addTrackIfNeeded(TrackType trackType);

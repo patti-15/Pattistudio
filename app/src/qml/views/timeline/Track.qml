@@ -235,8 +235,9 @@ Rectangle {
                     return;
                 }
                 const originalDelta = delta;
-                const roll = mouse.modifiers & Qt.ControlModifier;
-                const ripple = !roll && (settings.timelineRipple || (mouse.modifiers & Qt.ShiftModifier));
+                // Patti'studio: Rolling Edit / Ripple Edit tools act like Ctrl / Shift.
+                const roll = (mouse.modifiers & Qt.ControlModifier) || timeline.rollingTool;
+                const ripple = !roll && (settings.timelineRipple || (mouse.modifiers & Qt.ShiftModifier) || timeline.rippleTool);
                 if (settings.timelineDragScrub) {
                     root.stopScrolling = false;
                     timeline.position = Math.round(clip.x / timeScale) + (delta > 0 ? 1 : 0);
@@ -285,8 +286,9 @@ Rectangle {
                     return;
                 }
                 const originalDelta = delta;
-                const roll = mouse.modifiers & Qt.ControlModifier;
-                const ripple = !roll && (settings.timelineRipple || (mouse.modifiers & Qt.ShiftModifier));
+                // Patti'studio: Rolling Edit / Ripple Edit tools act like Ctrl / Shift.
+                const roll = (mouse.modifiers & Qt.ControlModifier) || timeline.rollingTool;
+                const ripple = !roll && (settings.timelineRipple || (mouse.modifiers & Qt.ShiftModifier) || timeline.rippleTool);
                 if (settings.timelineDragScrub) {
                     root.stopScrolling = false;
                     timeline.position = Math.round((clip.x + clip.width) / timeScale) - (delta > 0 ? 2 : 0);
