@@ -235,6 +235,7 @@ public slots:
     void createOrEditSelectionMarker();
     void detectInSelectedClip(int mode); // Patti'studio TOOLS-002
     void createMarker();
+    void createColorMarker(const QString &name, const QColor &color);
     void editMarker(int markerIndex);
     void deleteMarker(int markerIndex = -1);
     void seekNextMarker();

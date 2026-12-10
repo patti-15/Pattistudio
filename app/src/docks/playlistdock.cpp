@@ -958,7 +958,7 @@ void PlaylistDock::setupActions()
     Actions.add("playlistOpenNextAction", action);
 
     action = new QAction(tr("Select Clip 1"), this);
-    action->setShortcut(QKeySequence(Qt::Key_1));
+    // Patti'studio: 1 adds a colored timeline marker; no default key here.
     action->setEnabled(false);
     connect(action, &QAction::triggered, this, [=]() {
         raise();
@@ -970,7 +970,7 @@ void PlaylistDock::setupActions()
     Actions.add("playlistSelectClip1Action", action);
 
     action = new QAction(tr("Select Clip 2"), this);
-    action->setShortcut(QKeySequence(Qt::Key_2));
+    // Patti'studio: 2 adds a colored timeline marker; no default key here.
     action->setEnabled(false);
     connect(action, &QAction::triggered, this, [=]() {
         raise();
@@ -982,7 +982,7 @@ void PlaylistDock::setupActions()
     Actions.add("playlistSelectClip2Action", action);
 
     action = new QAction(tr("Select Clip 3"), this);
-    action->setShortcut(QKeySequence(Qt::Key_3));
+    // Patti'studio: 3 adds a colored timeline marker; no default key here.
     action->setEnabled(false);
     connect(action, &QAction::triggered, this, [=]() {
         raise();
@@ -994,7 +994,7 @@ void PlaylistDock::setupActions()
     Actions.add("playlistSelectClip3Action", action);
 
     action = new QAction(tr("Select Clip 4"), this);
-    action->setShortcut(QKeySequence(Qt::Key_4));
+    // Patti'studio: 4 adds a colored timeline marker; no default key here.
     action->setEnabled(false);
     connect(action, &QAction::triggered, this, [=]() {
         raise();

@@ -879,6 +879,18 @@ jobs:
           [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "magnet snap" | Select-Object -Last 5 | ForEach-Object { "Magnet: $($_.Line)" } }
+          # Colored markers: keys 1-4 at four playhead positions, then 1 again on the
+          # last one (recolor). Right arrow moves the playhead one frame.
+          foreach ($mk in 0x31, 0x32, 0x33, 0x34) {
+            [W.U]::keybd_event($mk, 0, 0, 0); [W.U]::keybd_event($mk, 0, 2, 0); Start-Sleep -Milliseconds 300
+            for ($r = 0; $r -lt 15; $r++) { [W.U]::keybd_event(0x27, 0, 0, 0); [W.U]::keybd_event(0x27, 0, 2, 0); Start-Sleep -Milliseconds 40 }
+          }
+          [W.U]::keybd_event(0x25, 0, 0, 0); [W.U]::keybd_event(0x25, 0, 2, 0); Start-Sleep -Milliseconds 200
+          for ($r = 0; $r -lt 14; $r++) { [W.U]::keybd_event(0x25, 0, 0, 0); [W.U]::keybd_event(0x25, 0, 2, 0); Start-Sleep -Milliseconds 40 }
+          [W.U]::keybd_event(0x31, 0, 0, 0); [W.U]::keybd_event(0x31, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT49"
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "Marker: " | ForEach-Object { "Markers: $($_.Line)" } }
           # Layout diagnostics (PATTISTUDIO_LAYOUT_DEBUG) from the app log.
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "layout |applyFilterAt|timeline drop|quick effect" | ForEach-Object { $_.Line } }
           # Shift+F7 = hide the left panels (media, effect controls).

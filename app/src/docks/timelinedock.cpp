@@ -62,6 +62,7 @@
 #include <QMessageBox>
 #include <QProcess>
 #include <limits>
+#include <QPixmap>
 #include <QProgressBar>
 #include <QRegularExpression>
 #include <QQmlContext>
@@ -344,6 +345,10 @@ TimelineDock::TimelineDock(QWidget *parent)
     m_mainMenu->addMenu(viewMenu);
     QMenu *markerMenu = new QMenu(tr("Marker"), this);
     markerMenu->addAction(Actions["timelineMarkerAction"]);
+    markerMenu->addAction(Actions["timelineRedMarkerAction"]);
+    markerMenu->addAction(Actions["timelineYellowMarkerAction"]);
+    markerMenu->addAction(Actions["timelineBlueMarkerAction"]);
+    markerMenu->addAction(Actions["timelineGreenMarkerAction"]);
     markerMenu->addAction(Actions["timelinePrevMarkerAction"]);
     markerMenu->addAction(Actions["timelineNextMarkerAction"]);
     markerMenu->addAction(Actions["timelineDeleteMarkerAction"]);
@@ -1360,6 +1365,37 @@ void TimelineDock::setupActions()
         }
     });
     Actions.add("timelineCycleMarkerColorAction", action);
+
+    // Patti'studio: one key per marker meaning, so footage can be tagged while it plays.
+    struct ColorMarker
+    {
+        const char *key;
+        const char *label;
+        const char *name;
+        const char *color;
+        Qt::Key shortcut;
+    };
+    static const ColorMarker colorMarkers[] = {
+        {"timelineRedMarkerAction", QT_TR_NOOP("Add Highlight Marker (Red)"), "Highlight", "#e53935", Qt::Key_1},
+        {"timelineYellowMarkerAction", QT_TR_NOOP("Add Skill Marker (Yellow)"), "Skill", "#fdd835", Qt::Key_2},
+        {"timelineBlueMarkerAction", QT_TR_NOOP("Add Comment Marker (Blue)"), "Comment", "#1e88e5", Qt::Key_3},
+        {"timelineGreenMarkerAction", QT_TR_NOOP("Add Match Start Marker (Green)"), "Match", "#43a047", Qt::Key_4},
+    };
+    for (const auto &cm : colorMarkers) {
+        action = new QAction(tr(cm.label), this);
+        action->setShortcut(QKeySequence(cm.shortcut));
+        QPixmap swatch(16, 16);
+        swatch.fill(QColor(cm.color));
+        action->setIcon(QIcon(swatch));
+        const QString name = QString::fromLatin1(cm.name);
+        const QColor color(QString::fromLatin1(cm.color));
+        connect(action, &QAction::triggered, this, [this, name, color]() {
+            if (!isMultitrackValid())
+                return;
+            createColorMarker(name, color);
+        });
+        Actions.add(cm.key, action);
+    }
 
     action = new QAction(tr("Create Marker Around Selected Clip"), this);
     action->setShortcut(QKeySequence(Qt::ALT | Qt::Key_M));
@@ -4194,6 +4230,41 @@ void TimelineDock::createMarker()
     m_markersModel.append(marker);
     emit showStatusMessage(tr("Added marker: \"%1\". Hold %2 and drag to create a range")
                                .arg(marker.text, QmlApplication::OS() == "macOS" ? "⌘" : "Ctrl"));
+}
+
+/*!
+    \qmlmethod void TimelineDock::createColorMarker(string name, color color)
+    \brief Adds a marker named \a name with \a color at the playhead, or recolors
+    the marker already there.
+*/
+
+void TimelineDock::createColorMarker(const QString &name, const QColor &color)
+{
+    if (!m_model.trackList().count() || MLT.producer()->get_length() <= 1)
+        return;
+    int index = m_markersModel.markerIndexForPosition(m_position);
+    if (index >= 0) {
+        Markers::Marker marker = m_markersModel.getMarker(index);
+        if (marker.color.name() != color.name()) {
+            m_markersModel.setColor(index, color);
+        }
+        LOG_INFO() << "Marker: recolored" << index << "to" << color.name() << "at" << m_position;
+        emit showStatusMessage(tr("Marker \"%1\" is now %2").arg(marker.text, name));
+        return;
+    }
+    int count = 1;
+    for (const auto &m : m_markersModel.getMarkers()) {
+        if (m.color.name() == color.name())
+            ++count;
+    }
+    Markers::Marker marker;
+    marker.text = QStringLiteral("%1 %2").arg(name).arg(count);
+    marker.color = color;
+    marker.start = position();
+    marker.end = position();
+    m_markersModel.append(marker);
+    LOG_INFO() << "Marker: added" << marker.text << color.name() << "at" << marker.start;
+    emit showStatusMessage(tr("Added marker: \"%1\"").arg(marker.text));
 }
 
 /*!
