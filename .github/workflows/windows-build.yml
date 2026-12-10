@@ -394,6 +394,7 @@ jobs:
             # Keys go to the foreground window: if it is not the app (a crash),
             # a Ctrl+C reaches the runner's console and kills the job.
             "$tag foreground: $([W.U]::Foreground())"
+            if ($tag -match '^SCREENSHOT(0|0B|10|54A)$') { [Wins]::Dump() -split "`n" | ForEach-Object { "$tag window: $_" } }
             # Resource trail (a runner once died from starvation mid-test).
             $top = Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 4 | ForEach-Object { "$($_.ProcessName) $([int]($_.WorkingSet64/1MB))MB cpu $([int]$_.CPU)s" }
             "$tag procs: $($top -join '; '); melt running: $(@(Get-Process melt -ErrorAction SilentlyContinue).Count); free MB: $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1KB))"
@@ -405,6 +406,39 @@ jobs:
               "$tag-END"
             }
           }
+          # Lists the visible top-level windows and the texts of dialogs, so a
+          # dialog hidden behind the splash or another window can be read.
+          Add-Type -TypeDefinition @'
+          using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
+          public static class Wins {
+            delegate bool EnumProc(IntPtr h, IntPtr l);
+            [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+            [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
+            [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+            [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
+            static string Text(IntPtr h) { var b = new StringBuilder(512); GetWindowText(h, b, 512); return b.ToString(); }
+            static string Cls(IntPtr h) { var b = new StringBuilder(128); GetClassName(h, b, 128); return b.ToString(); }
+            public static string Dump() {
+              var lines = new List<string>();
+              EnumWindows((h, l) => {
+                if (!IsWindowVisible(h)) return true;
+                string t = Text(h); if (t.Length == 0) return true;
+                int pid; GetWindowThreadProcessId(h, out pid); string pn = "?";
+                try { pn = System.Diagnostics.Process.GetProcessById(pid).ProcessName; } catch {}
+                string line = pn + " [" + Cls(h) + "] " + t;
+                if (Cls(h) == "#32770") {
+                  var parts = new List<string>();
+                  EnumChildWindows(h, (c, l2) => { string ct = Text(c); if (ct.Length > 0) parts.Add(ct.Replace("\r", " ").Replace("\n", " ")); return true; }, IntPtr.Zero);
+                  line += " :: " + string.Join(" | ", parts);
+                }
+                lines.Add(line); return true;
+              }, IntPtr.Zero);
+              return string.Join("\n", lines);
+            }
+          }
+          '@
           # Newer runner images show the runner's own terminal window on top of
           # the desktop (2026-12-10): minimize it, or the app opens behind it
           # and key presses reach the runner console.
