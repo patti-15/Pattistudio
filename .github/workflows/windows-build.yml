@@ -381,7 +381,7 @@ jobs:
             $bmp.Save("$PWD\artifacts\$tag.png")
             $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
             $ep = New-Object System.Drawing.Imaging.EncoderParameters 1
-            $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]80)
+            $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]50)
             $ms = New-Object System.IO.MemoryStream
             $bmp.Save($ms, $codec, $ep)
             $s = [Convert]::ToBase64String($ms.ToArray())
