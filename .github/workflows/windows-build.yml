@@ -24,6 +24,7 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: write
+      statuses: write
     timeout-minutes: 90
     defaults:
       run:
@@ -364,6 +365,9 @@ jobs:
 
       - name: UI screenshot (outside MSYS2, printed to log as base64 JPEG)
         timeout-minutes: 20
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRAIL_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         # Runs pattistudio.exe from plain PowerShell (no MSYS2 PATH) to prove the
         # portable folder is self-contained, then captures the desktop twice:
         # with a clip selected, and with the right panels collapsed (F8).
@@ -386,6 +390,7 @@ jobs:
             $bmp.Save($ms, $codec, $ep)
             $s = [Convert]::ToBase64String($ms.ToArray())
             "$tag screen $($b.Width)x$($b.Height), jpeg $($ms.Length) bytes"
+            Set-Content -Path "$PWD\artifacts\last-shot.txt" -Value $tag
             # Resource trail (a runner once died from starvation mid-test).
             $top = Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 4 | ForEach-Object { "$($_.ProcessName) $([int]($_.WorkingSet64/1MB))MB cpu $([int]$_.CPU)s" }
             "$tag procs: $($top -join '; '); melt running: $(@(Get-Process melt -ErrorAction SilentlyContinue).Count); free MB: $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1KB))"
@@ -399,7 +404,28 @@ jobs:
           }
           # Resource trail every 5 s from a separate process (a runner stalled
           # ~3 min into this step on 2026-12-10; this shows what grew first).
-          $watch = Start-Process -FilePath "pwsh" -NoNewWindow -PassThru -ArgumentList '-NoProfile', '-Command', 'while ($true) { $os = Get-CimInstance Win32_OperatingSystem; $top = Get-Process | Sort-Object CPU -Descending | Select-Object -First 4 | ForEach-Object { "$($_.ProcessName)#$($_.Id) cpu $([int]$_.CPU)s $([int]($_.WorkingSet64/1MB))MB h$($_.HandleCount) t$($_.Threads.Count)" }; $d = Get-PSDrive -Name D -ErrorAction SilentlyContinue; [Console]::Out.WriteLine("WATCH $(Get-Date -Format HH:mm:ss) free $([int]($os.FreePhysicalMemory/1KB))MB disk $([int]($d.Free/1GB))GB procs $(@(Get-Process).Count) melt $(@(Get-Process melt -ErrorAction SilentlyContinue).Count) | $($top -join " ; ")"); [Console]::Out.Flush(); Start-Sleep -Seconds 5 }'
+          # The trail is also sent as a commit status ("ui-trail") every 15 s:
+          # when the runner dies its log is lost, the statuses are not.
+          @'
+          $n = 0
+          while ($true) {
+            $os = Get-CimInstance Win32_OperatingSystem
+            $top = Get-Process | Sort-Object CPU -Descending | Select-Object -First 4 | ForEach-Object { "$($_.ProcessName)#$($_.Id) cpu $([int]$_.CPU)s $([int]($_.WorkingSet64/1MB))MB h$($_.HandleCount) t$($_.Threads.Count)" }
+            $d = Get-PSDrive -Name D -ErrorAction SilentlyContinue
+            $line = "free $([int]($os.FreePhysicalMemory/1KB))MB disk $([int]($d.Free/1GB))GB procs $(@(Get-Process).Count) melt $(@(Get-Process melt -ErrorAction SilentlyContinue).Count) | $($top -join ' ; ')"
+            [Console]::Out.WriteLine("WATCH $(Get-Date -Format HH:mm:ss) $line"); [Console]::Out.Flush()
+            if ($n % 3 -eq 0) {
+              $last = Get-Content "artifacts\last-shot.txt" -ErrorAction SilentlyContinue
+              $text = "$(Get-Date -Format HH:mm:ss) after $last; $line"
+              try {
+                Invoke-RestMethod -Method Post -TimeoutSec 5 -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/statuses/$env:TRAIL_SHA" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -ContentType 'application/json' -Body (@{ state = 'pending'; context = 'ui-trail'; description = $text.Substring(0, [Math]::Min(139, $text.Length)) } | ConvertTo-Json) | Out-Null
+              } catch { [Console]::Out.WriteLine("WATCH status post failed: $($_.Exception.Message)") }
+            }
+            $n++
+            Start-Sleep -Seconds 5
+          }
+          '@ | Set-Content -Path "watch.ps1"
+          $watch = Start-Process -FilePath "pwsh" -NoNewWindow -PassThru -ArgumentList '-NoProfile', '-File', "$PWD\watch.ps1"
           # Home screen: start without a project (fresh settings).
           $h = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\home-appdata", '--noupgrade' -PassThru
           Start-Sleep -Seconds 30
@@ -1015,6 +1041,9 @@ jobs:
           Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
           Get-ChildItem -Path "update-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "update" | ForEach-Object { "Update: $($_.Line)" } }
           Stop-Process -Id $watch.Id -Force -ErrorAction SilentlyContinue
+          try {
+            Invoke-RestMethod -Method Post -TimeoutSec 5 -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/statuses/$env:TRAIL_SHA" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -ContentType 'application/json' -Body (@{ state = 'success'; context = 'ui-trail'; description = 'UI step finished' } | ConvertTo-Json) | Out-Null
+          } catch { "status post failed: $($_.Exception.Message)" }
 
       - uses: actions/upload-artifact@v4
         if: always()
