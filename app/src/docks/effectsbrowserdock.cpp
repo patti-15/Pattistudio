@@ -153,6 +153,10 @@ QString EffectsBrowserDock::categoryFor(const QmlMetadata *meta)
             return tr("My Presets");
         if (looks.contains(meta->name().mid(13)))
             return tr("Looks & Styles");
+        static const QStringList intros{"Zoom Blur In", "Spin Blur In", "Flash Zoom In",
+                                        "Shake Blur Hit"};
+        if (intros.contains(meta->name().mid(13)))
+            return tr("Trending: Zoom, Shake & Flash");
         return textTemplates.contains(meta->name().mid(13)) ? tr("Game Text & Cards")
                                                             : tr("Game Combos & Highlights");
     }
@@ -685,11 +689,16 @@ void EffectsBrowserDock::startDrag()
 static const QStringList kEssentialOverlays{"Rain", "Snow", "Bokeh Lights", "Light Leak",
                                             "Fire", "Sparks Burst"};
 static const QStringList kEssentialEffects{"pattistudioBeatLoop", "pattistudioBeatSync", "crop",
-                                           "basic3d", "pattistudioPunchZoom", "pattistudioShake"};
+                                           "basic3d", "pattistudioPunchZoom", "pattistudioShake",
+                                           "Patti'studio Zoom Blur In"};
 static const QStringList kEssentialTransitions{"zoomin", "whipleft", "flash", "glitch"};
 // Short-form trends (CapCut help pages 2026: zoom and shake hits, beat sync,
 // velocity / speed ramps, glitch and RGB split, flash, cinematic bars).
 static const QStringList kTrendingEffects{"pattistudioBeatSync", "pattistudioBeatLoop",
+                                          "Patti'studio Zoom Blur In",
+                                          "Patti'studio Spin Blur In",
+                                          "Patti'studio Flash Zoom In",
+                                          "Patti'studio Shake Blur Hit",
                                           "pattistudioPunchZoom", "pattistudioPulseZoom",
                                           "pattistudioImpact", "pattistudioShake",
                                           "pattistudioSpeedRamp", "pattistudioFreezeReplay",

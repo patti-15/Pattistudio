@@ -63,6 +63,13 @@ def write(name, filters, keywords):
     print('wrote', path)
 
 
+def dict_affine(props):
+    p = dict(AFFINE)
+    p['shotcut:filter'] = 'affineSizePosition'
+    p.update(props)
+    return ('affine', p)
+
+
 def grade(lift, gamma, gain):
     p = {}
     for prefix, rgb in (('lift', lift), ('gamma', gamma), ('gain', gain)):
@@ -164,6 +171,41 @@ def main():
     write('Strobe', [
         ('brightness', {'level': strobe}),
     ], 'strobe flash flicker party club beat light')
+
+    # Intros (CapCut-style openers): the clip arrives with a fast eased zoom,
+    # spin or flash, with motion blur that clears as it settles.
+    n = int(0.45 * FPS)
+    write('Zoom Blur In', [
+        dict_affine({'transition.rect': '%sq=%s;%s=%s' % (t(0), rect(1.45), t(n), rect(1.0))}),
+        ('frei0r.IIRblur', {'1': 0.99, '0': '%se=0.55;%s=0' % (t(0), t(n))}),
+    ], 'zoom blur in intro opener fast whoosh transition start trend')
+    # Spin: a key per frame, the zoom always large enough that the turned
+    # picture still covers the frame (no black corners).
+    spin_n = n + 3
+    rects, angles = [], []
+    for f in range(spin_n + 1):
+        p = 1 - 2 ** (-10 * f / spin_n)
+        a = math.radians(120 * (1 - p))
+        cover = abs(math.cos(a)) + 16 / 9 * abs(math.sin(a)) if a < math.pi / 2 else 16 / 9
+        cover = max(cover, abs(math.cos(a)) * 9 / 16 + abs(math.sin(a)) * 1.0 + 0.0, cover)
+        zoom = max(1.0, cover * 1.04) * (1 + 0.15 * (1 - p))
+        rects.append('%s=%s' % (t(f), rect(zoom)))
+        angles.append('%s=%.2f' % (t(f), -math.degrees(a)))
+    write('Spin Blur In', [
+        dict_affine({'transition.rect': ';'.join(rects), 'transition.fix_rotate_x': ';'.join(angles)}),
+        ('frei0r.IIRblur', {'1': 0.99, '0': '%se=0.5;%s=0' % (t(0), t(spin_n))}),
+    ], 'spin blur in intro opener rotate whoosh transition start trend')
+    write('Flash Zoom In', [
+        dict_affine({'transition.rect': '%sh=%s;%s=%s' % (t(0), rect(1.25), t(n), rect(1.0))}),
+        ('brightness', {'level': '%se=3.2;%s=1' % (t(0), t(int(0.3 * FPS)))}),
+    ], 'flash zoom in intro opener white punch start trend')
+    write('Shake Blur Hit', [
+        dict_affine({'transition.rect': ';'.join(
+            '%s=%s' % (t(f), rect(1.08, 3.5 * (1 - f / 18) * jitter(f, 1), 2.5 * (1 - f / 18) * jitter(f, 2)))
+            for f in range(0, 18, 2)) + ';%s=%s' % (t(18), rect(1.08))}),
+        ('frei0r.IIRblur', {'1': 0.99, '0': '%se=0.35;%s=0' % (t(0), t(14))}),
+        ('frei0r.rgbsplit0r', {'0': '%se=0.56;%s=0.5' % (t(0), t(12)), '1': 0.5}),
+    ], 'shake blur hit impact rgb split start trend punch')
 
 
 if __name__ == '__main__':

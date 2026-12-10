@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">spin blur in intro opener rotate whoosh transition start trend</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">affine</property>
+      <property name="transition.fill">1</property>
+      <property name="transition.distort">0</property>
+      <property name="transition.valign">middle</property>
+      <property name="transition.halign">center</property>
+      <property name="transition.threads">0</property>
+      <property name="background">color:#00000000</property>
+      <property name="shotcut:filter">affineSizePosition</property>
+      <property name="transition.rect">00:00:00.000=-56.31% -56.31% 212.62% 212.62% 1;00:00:00.033=-61.20% -61.20% 222.39% 222.39% 1;00:00:00.067=-60.98% -60.98% 221.95% 221.95% 1;00:00:00.100=-47.55% -47.55% 195.09% 195.09% 1;00:00:00.133=-34.10% -34.10% 168.20% 168.20% 1;00:00:00.167=-23.74% -23.74% 147.47% 147.47% 1;00:00:00.200=-16.44% -16.44% 132.87% 132.87% 1;00:00:00.233=-11.49% -11.49% 122.98% 122.98% 1;00:00:00.267=-8.21% -8.21% 116.41% 116.41% 1;00:00:00.300=-6.05% -6.05% 112.09% 112.09% 1;00:00:00.333=-4.63% -4.63% 109.26% 109.26% 1;00:00:00.367=-3.71% -3.71% 107.42% 107.42% 1;00:00:00.400=-3.11% -3.11% 106.22% 106.22% 1;00:00:00.433=-2.72% -2.72% 105.44% 105.44% 1;00:00:00.467=-2.47% -2.47% 104.93% 104.93% 1;00:00:00.500=-2.30% -2.30% 104.61% 104.61% 1;00:00:00.533=-2.20% -2.20% 104.39% 104.39% 1</property>
+      <property name="transition.fix_rotate_x">00:00:00.000=-120.00;00:00:00.033=-77.81;00:00:00.067=-50.45;00:00:00.100=-32.72;00:00:00.133=-21.21;00:00:00.167=-13.76;00:00:00.200=-8.92;00:00:00.233=-5.78;00:00:00.267=-3.75;00:00:00.300=-2.43;00:00:00.333=-1.58;00:00:00.367=-1.02;00:00:00.400=-0.66;00:00:00.433=-0.43;00:00:00.467=-0.28;00:00:00.500=-0.18;00:00:00.533=-0.12</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">frei0r.IIRblur</property>
+      <property name="1">0.99</property>
+      <property name="0">00:00:00.000e=0.5;00:00:00.533=0</property>
+    </filter>
+  </producer>
+</mlt>

@@ -4,6 +4,8 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+- Intro presets (Zoom Blur In, Spin Blur In, Flash Zoom In, Shake Blur Hit) in Trending; Spin Blur In zooms just enough per frame to keep the corners covered.
+- Fixed: the app hung on its splash at start (the Effects panel reached MainWindow::singleton() while the main window was being built).
 - Effects panel: CapCut-style cards with sections, hover previews and try-in-player (Keep / Remove).
 - Effects panel previews are ready-made WebP clips (`app/elements/previews`, made by `scripts/elements/make_previews.py` on a drawn sample scene); the panel no longer renders previews with melt in the background. A try is removed after it plays unless kept.
 - Cut transitions (zoom, spin, whip, slide, flash, dip, blur, shake, glitch) and luma wipes from the Effects panel.
