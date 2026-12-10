@@ -340,13 +340,14 @@ void EffectsBrowserDock::refreshList()
                 }
             }
         }
+        int topCount = 0;
         for (const auto &path : std::as_const(m_overlays)) {
             if (QFileInfo(path).completeBaseName().toLower().contains(search)) {
                 addOverlay(nullptr, path, tr(" (overlay)"));
-                // A name that starts with the search goes to the top.
+                // Names that start with the search go to the top, in A-Z order.
                 if (QFileInfo(path).completeBaseName().toLower().startsWith(search))
-                    m_list->insertTopLevelItem(0, m_list->takeTopLevelItem(
-                                                      m_list->topLevelItemCount() - 1));
+                    m_list->insertTopLevelItem(topCount++, m_list->takeTopLevelItem(
+                                                               m_list->topLevelItemCount() - 1));
             }
         }
         if (m_list->topLevelItemCount() > 0)
