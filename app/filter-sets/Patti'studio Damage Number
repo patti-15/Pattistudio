@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="argument">-1234</property>
+      <property name="geometry">00:00:00.000=40% 45% 20% 12% 0;00:00:00.001=40% 45% 20% 12% 1;00:00:00.120~=38% 40% 24% 15% 1;00:00:00.900~=40% 30% 20% 12% 1;00:00:01.200=40% 27% 20% 12% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">130</property>
+      <property name="weight">7000</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#ffffd400</property>
+      <property name="bgcolour">#00000000</property>
+      <property name="olcolour">#ff000000</property>
+      <property name="pad">20</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">4</property>
+      <property name="mlt_service">dynamictext</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">98</property>
+    </filter>
+  </producer>
+</mlt>

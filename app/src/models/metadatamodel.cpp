@@ -20,10 +20,13 @@
 #include "Logger.h"
 #include "controllers/filtercontroller.h"
 #include "mainwindow.h"
+#include "mltcontroller.h"
+#include "util.h"
 #include "qmltypes/qmlmetadata.h"
 #include "settings.h"
 
 #include <QClipboard>
+#include <memory>
 #include <QGuiApplication>
 #include <QSaveFile>
 
@@ -315,6 +318,47 @@ unsigned InternalMetadataModel::computeFilterMask(const QmlMetadata *meta)
     return mask;
 }
 
+// Patti'studio: filters that came from a combined preset (anchored at the
+// playhead) are saved as a combined preset again: their keyframes move back
+// to the start and the set keeps the anchor, lead and sound.
+static QString comboAwareFilterSetXml(const QString &xml)
+{
+    if (!xml.contains(QLatin1String("pattistudio:comboShift")))
+        return xml;
+    Mlt::Producer producer(MLT.profile(), "xml-string", xml.toUtf8().constData());
+    if (!producer.is_valid())
+        return xml;
+    bool anchored = false;
+    for (int i = 0; i < producer.filter_count(); ++i) {
+        std::unique_ptr<Mlt::Filter> filter(producer.filter(i));
+        if (!filter || !filter->get("pattistudio:comboShift"))
+            continue;
+        const int shift = filter->get_int("pattistudio:comboShift");
+        for (int p = 0; p < filter->count(); ++p) {
+            const char *name = filter->get_name(p);
+            if (!name || name[0] == '_' || !qstrncmp(name, "shotcut:", 8)
+                || !qstrncmp(name, "pattistudio:", 12))
+                continue;
+            const QString shifted = Util::shiftKeyframes(QString::fromUtf8(filter->get(p)),
+                                                         -shift,
+                                                         MLT.profile().fps());
+            if (!shifted.isEmpty())
+                filter->set(name, shifted.toUtf8().constData());
+        }
+        if (!anchored) {
+            producer.set("pattistudio:anchor", "playhead");
+            producer.set("pattistudio:lead", filter->get_double("pattistudio:comboLead"));
+            if (filter->get("pattistudio:comboSound"))
+                producer.set("pattistudio:sound", filter->get("pattistudio:comboSound"));
+            anchored = true;
+        }
+        filter->clear("pattistudio:comboShift");
+        filter->clear("pattistudio:comboLead");
+        filter->clear("pattistudio:comboSound");
+    }
+    return anchored ? MLT.XML(&producer) : xml;
+}
+
 void MetadataModel::saveFilterSet(const QString &name)
 {
     QDir dir(Settings.appDataLocation());
@@ -337,7 +381,7 @@ void MetadataModel::saveFilterSet(const QString &name)
     }
     QTextStream stream(&file);
     stream.setEncoding(QStringConverter::Utf8);
-    stream << QGuiApplication::clipboard()->text();
+    stream << comboAwareFilterSetXml(QGuiApplication::clipboard()->text());
     if (file.error() != QFileDevice::NoError) {
         LOG_ERROR() << "error while writing filter set file" << file.fileName() << ":"
                     << file.errorString();

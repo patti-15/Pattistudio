@@ -695,6 +695,11 @@ int AttachedFiltersModel::add(QmlMetadata *meta)
                     if (!shifted.isEmpty())
                         filter->set(name, shifted.toUtf8().constData());
                 }
+                // Remembered so "Save a filter set" can store it as a combo again.
+                filter->set("pattistudio:comboShift", shift);
+                filter->set("pattistudio:comboLead", filterSetProducer.get_double("pattistudio:lead"));
+                if (filterSetProducer.get("pattistudio:sound"))
+                    filter->set("pattistudio:comboSound", filterSetProducer.get("pattistudio:sound"));
             }
             if (Util::isUserFilter(filter)) {
                 QmlMetadata *tmpMeta = MAIN.filterController()->metadataForService(filter);

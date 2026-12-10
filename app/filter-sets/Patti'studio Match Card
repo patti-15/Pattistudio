@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="argument">3v3 ARENA  ·  ROUND 1</property>
+      <property name="geometry">00:00:00.000=20% -14% 60% 12% 1;00:00:00.001i=20% -14% 60% 12% 1;00:00:00.350~=20% 4% 60% 12% 1;00:00:03.000i=20% 4% 60% 12% 1;00:00:03.350=20% -14% 60% 12% 1</property>
+      <property name="family">Sans</property>
+      <property name="size">60</property>
+      <property name="weight">7000</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#ffffffff</property>
+      <property name="bgcolour">#e6141418</property>
+      <property name="olcolour">#ff000000</property>
+      <property name="pad">20</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">0</property>
+      <property name="mlt_service">dynamictext</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">45</property>
+    </filter>
+  </producer>
+</mlt>

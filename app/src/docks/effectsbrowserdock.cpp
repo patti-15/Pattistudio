@@ -108,7 +108,7 @@ QStringList EffectsBrowserDock::categories()
     QStringList result;
     // Patti'studio filter sets first: game combos and highlights, then the
     // user's own saved presets.
-    result << tr("Game Combos & Highlights") << tr("My Presets");
+    result << tr("Game Combos & Highlights") << tr("Game Text & Cards") << tr("My Presets");
     for (const auto &rule : rules())
         result << tr(rule.category);
     result << tr("Other") << tr("Audio");
@@ -117,9 +117,15 @@ QStringList EffectsBrowserDock::categories()
 
 QString EffectsBrowserDock::categoryFor(const QmlMetadata *meta)
 {
-    if (meta->type() == QmlMetadata::FilterSet)
-        return meta->name().startsWith(QLatin1String("Patti'studio ")) ? tr("Game Combos & Highlights")
-                                                                        : tr("My Presets");
+    if (meta->type() == QmlMetadata::FilterSet) {
+        static const QStringList textTemplates{"Kill Card", "Text Callout", "Damage Number",
+                                               "Match Card", "Name Tag", "Lower Third",
+                                               "Caption", "Title Center"};
+        if (!meta->name().startsWith(QLatin1String("Patti'studio ")))
+            return tr("My Presets");
+        return textTemplates.contains(meta->name().mid(13)) ? tr("Game Text & Cards")
+                                                            : tr("Game Combos & Highlights");
+    }
     if (meta->isAudio())
         return tr("Audio");
     const QString text = (meta->name() + ' ' + meta->keywords() + ' ' + meta->mlt_service())
