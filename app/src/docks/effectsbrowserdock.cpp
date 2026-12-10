@@ -106,6 +106,9 @@ static const QList<CategoryRule> &rules()
 QStringList EffectsBrowserDock::categories()
 {
     QStringList result;
+    // Patti'studio filter sets first: game combos and highlights, then the
+    // user's own saved presets.
+    result << tr("Game Combos & Highlights") << tr("My Presets");
     for (const auto &rule : rules())
         result << tr(rule.category);
     result << tr("Other") << tr("Audio");
@@ -114,6 +117,9 @@ QStringList EffectsBrowserDock::categories()
 
 QString EffectsBrowserDock::categoryFor(const QmlMetadata *meta)
 {
+    if (meta->type() == QmlMetadata::FilterSet)
+        return meta->name().startsWith(QLatin1String("Patti'studio ")) ? tr("Game Combos & Highlights")
+                                                                        : tr("My Presets");
     if (meta->isAudio())
         return tr("Audio");
     const QString text = (meta->name() + ' ' + meta->keywords() + ' ' + meta->mlt_service())
@@ -266,6 +272,18 @@ void EffectsBrowserDock::rebuild()
     QSet<QString> seen;
     for (int i = 0; i < model->sourceRowCount(); ++i) {
         const QmlMetadata *meta = model->getFromSource(i);
+        if (meta && meta->type() == QmlMetadata::FilterSet) {
+            // Filter sets (combined presets): shown without the "Patti'studio " prefix.
+            const QString id = meta->uniqueId();
+            if (id.isEmpty() || seen.contains(id))
+                continue;
+            seen.insert(id);
+            QString name = meta->name();
+            if (name.startsWith(QLatin1String("Patti'studio ")))
+                name = name.mid(13);
+            m_entries.append({id, name, categoryFor(meta), meta->keywords().toLower()});
+            continue;
+        }
         if (!meta || meta->type() != QmlMetadata::Filter || meta->isHidden()
             || meta->isDeprecated() || meta->isOutputOnly() || meta->isTrackOnly())
             continue;
@@ -537,6 +555,13 @@ void EffectsBrowserDock::requestPreview()
     if (meta->isAudio()) {
         m_preview->setPixmap(QPixmap());
         m_preview->setText(tr("%1 is an audio effect: add it and play to hear it.").arg(meta->name()));
+        return;
+    }
+    if (meta->type() == QmlMetadata::FilterSet) {
+        m_preview->setPixmap(QPixmap());
+        m_preview->setText(
+            tr("A preset made of several effects: select a clip and double-click it. Combos such "
+               "as Critical Hit play at the playhead, so put it on the hit first."));
         return;
     }
     if (!MLT.producer() || !MLT.producer()->is_valid()) {
