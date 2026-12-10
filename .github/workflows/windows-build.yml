@@ -573,6 +573,7 @@ jobs:
           [W.U]::keybd_event(0x53, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
           Start-Sleep -Seconds 4
           Stop-Process -Id $p.Id -Force
+          Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep -Seconds 3
           # Effects applied in the UI must be in the saved project and in a render.
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "applyFilterAt|timeline drop|quick effect" | ForEach-Object { "first run: $($_.Line)" } }
@@ -989,6 +990,7 @@ jobs:
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT4"
           Stop-Process -Id $p.Id -Force
+          Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
           # Update window (owner request): pretend to be 0.1.1 so the latest
           # release shows as an update with its notes and size; then the real
           # version, which is newer than every release: "up to date".
@@ -999,6 +1001,7 @@ jobs:
           Start-Sleep -Seconds 10
           Shot "SCREENSHOT52"
           Stop-Process -Id $u.Id -Force
+          Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
           Remove-Item Env:PATTISTUDIO_UPDATE_TEST_VERSION
           $u = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\update-appdata" -PassThru
           Start-Sleep -Seconds 9
@@ -1006,6 +1009,7 @@ jobs:
           Start-Sleep -Seconds 6
           Shot "SCREENSHOT53B"
           Stop-Process -Id $u.Id -Force
+          Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
           Get-ChildItem -Path "update-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "update" | ForEach-Object { "Update: $($_.Line)" } }
 
       - uses: actions/upload-artifact@v4
@@ -1062,6 +1066,7 @@ jobs:
           Start-Sleep -Seconds 25
           if ($p.HasExited) { throw "installed app exited early: $($p.ExitCode)" }
           Stop-Process -Id $p.Id -Force
+          Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
           $after2 = (Get-FileHash "$env:USERPROFILE\Documents\OldProjects\old.mlt").Hash
           if ($before -ne $after2) { throw "old project changed by opening it" }
           "Installer test passed: install, update over it, stale files removed, old project unchanged and renders"

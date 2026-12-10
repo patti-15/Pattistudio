@@ -1263,7 +1263,7 @@ void EffectsBrowserDock::renderBaseFrame()
     process->start(meltPath(),
                    {"-silent", "xml:" + QUrl::toPercentEncoding(xmlPath),
                     QStringLiteral("in=%1").arg(position), QStringLiteral("out=%1").arg(position),
-                    "-consumer", "avformat:" + path, "vcodec=png", "width=384",
+                    "-consumer", "avformat:" + path, "vcodec=png", "terminate_on_pause=1", "width=384",
                     QStringLiteral("height=%1").arg(height)});
 }
 
@@ -1334,7 +1334,7 @@ void EffectsBrowserDock::renderThumbnails()
     QTimer::singleShot(30000, process, [process]() { process->kill(); });
     process->start(meltPath(),
                    {"-silent", "xml:" + QUrl::toPercentEncoding(xmlPath), "-consumer",
-                    "avformat:" + dir + "/t%04d.png", "vcodec=png"});
+                    "avformat:" + dir + "/t%04d.png", "vcodec=png", "terminate_on_pause=1"});
 }
 
 void EffectsBrowserDock::renderAnimation(const QString &effect)
@@ -1390,7 +1390,7 @@ void EffectsBrowserDock::renderAnimation(const QString &effect)
     QTimer::singleShot(15000, process, [process]() { process->kill(); });
     process->start(meltPath(),
                    {"-silent", "xml:" + QUrl::toPercentEncoding(xmlPath), "-consumer",
-                    "avformat:" + dir + "/f%04d.png", "vcodec=png"});
+                    "avformat:" + dir + "/f%04d.png", "vcodec=png", "terminate_on_pause=1"});
 }
 
 void EffectsBrowserDock::startHover(QListWidgetItem *item)
@@ -1797,7 +1797,7 @@ void EffectsBrowserDock::requestPreview()
     args << "-silent" << "-profile" << profilePath << "xml:" + QUrl::toPercentEncoding(xmlPath)
          << QStringLiteral("in=%1").arg(position) << QStringLiteral("out=%1").arg(position)
          << "-attach" << meta->mlt_service() << previewProperties(id)
-         << "-consumer" << "avformat:" + pngPath << "vcodec=png"
+         << "-consumer" << "avformat:" + pngPath << "vcodec=png" << "terminate_on_pause=1"
          << QStringLiteral("width=%1").arg(width) << QStringLiteral("height=%1").arg(height);
     m_preview->setText(tr("Rendering preview..."));
     auto process = new QProcess(this);
