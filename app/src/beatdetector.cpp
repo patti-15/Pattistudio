@@ -27,6 +27,8 @@ namespace BeatDetector {
 
 namespace {
 
+constexpr double kPi = 3.14159265358979323846;
+
 // Linear interpolation of v at a fractional index; 0 outside.
 double at(const std::vector<double> &v, double x)
 {
@@ -69,8 +71,8 @@ Result analyze(const std::vector<float> &mono, int sampleRate)
     // 1. Onset strength: rise of log energy in low, mid and high bands.
     const int hop = std::max(64, int(std::lround(sampleRate * 0.0116)));
     const double envRate = double(sampleRate) / hop;
-    const double aLow = std::exp(-2.0 * M_PI * 200.0 / sampleRate);
-    const double aHigh = std::exp(-2.0 * M_PI * 2000.0 / sampleRate);
+    const double aLow = std::exp(-2.0 * kPi * 200.0 / sampleRate);
+    const double aHigh = std::exp(-2.0 * kPi * 2000.0 / sampleRate);
     double low = 0.0, lowHigh = 0.0;
     double eBand[3] = {0, 0, 0}, prev[3] = {0, 0, 0};
     std::vector<double> env;
