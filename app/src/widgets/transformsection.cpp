@@ -110,6 +110,11 @@ TransformSection::TransformSection(Mlt::Producer &producer, QWidget *parent)
     if (auto model = MAIN.filterController()->attachedModel())
         connect(model, &AttachedFiltersModel::changed, this, &TransformSection::reload);
     connect(MAIN.filterController(), &FilterController::filterChanged, this, [this]() { reload(); });
+    // Undo / redo (Ctrl+Z) changes the filter without a filterChanged signal:
+    // read the numbers again after every step of the undo stack.
+    connect(MAIN.undoStack(), &QUndoStack::indexChanged, this, [this]() {
+        QTimer::singleShot(0, this, &TransformSection::reload);
+    });
     reload();
 }
 
