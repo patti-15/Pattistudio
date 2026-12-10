@@ -1104,8 +1104,10 @@ static QString meltPath()
 static void hideConsole(QProcess *process)
 {
 #ifdef Q_OS_WIN
+    // No window, and below normal priority: previews must never slow the app
+    // or the machine.
     process->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *a) {
-        a->flags |= 0x08000000; // CREATE_NO_WINDOW
+        a->flags |= 0x08000000 | 0x00004000; // CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS
     });
 #else
     Q_UNUSED(process)
@@ -1267,6 +1269,19 @@ void EffectsBrowserDock::renderBaseFrame()
                     QStringLiteral("height=%1").arg(height)});
 }
 
+// Effects whose card picture is rendered (the rest show their initials).
+static bool hasSafeThumbnail(const QString &id, const QmlMetadata *meta)
+{
+    static const QStringList safe{"crop", "basic3d", "frei0r.glitch0r", "frei0r.rgbsplit0r",
+                                  "brightness", "frei0r.glow", "vignette", "blur_gaussian",
+                                  "frei0r.saturat0r", "grain", "oldfilm", "scanlines",
+                                  "affineSizePosition", "affineRotate"};
+    if (meta->type() == QmlMetadata::FilterSet)
+        return meta->name().startsWith(QLatin1String("Patti'studio "))
+               && !meta->name().contains(QLatin1String(" Voice "));
+    return id.startsWith(QLatin1String("pattistudio")) || safe.contains(id);
+}
+
 void EffectsBrowserDock::renderThumbnails()
 {
     if (m_baseFrame.isEmpty() || m_thumbProcess)
@@ -1283,12 +1298,19 @@ void EffectsBrowserDock::renderThumbnails()
         if (!meta || meta->isAudio()
             || (meta->type() != QmlMetadata::Filter && meta->type() != QmlMetadata::FilterSet))
             continue;
+        // Only effects known to render quickly get a picture: an arbitrary
+        // effect with default settings can take a lot of time or memory.
+        if (!hasSafeThumbnail(id, meta))
+            continue;
         if (meta->type() == QmlMetadata::FilterSet && filterSetFiltersXml(meta).isEmpty())
             continue;
         ids << id;
     }
     if (ids.isEmpty())
         return;
+    // A few at a time; the rest follow when these are done.
+    if (ids.size() > 8)
+        ids = ids.mid(0, 8);
     for (const auto &id : std::as_const(ids)) {
         QmlMetadata *meta = m_filters->metadata(id);
         if (meta->type() == QmlMetadata::FilterSet)
