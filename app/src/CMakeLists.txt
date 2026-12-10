@@ -269,6 +269,7 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   widgets/adjustsection.cpp widgets/adjustsection.h
   widgets/homescreen.cpp widgets/homescreen.h
   updatechecker.cpp updatechecker.h
+  beatdetector.cpp beatdetector.h
   widgets/trackpropertieswidget.ui
   widgets/video4linuxwidget.cpp widgets/video4linuxwidget.h
   widgets/video4linuxwidget.ui

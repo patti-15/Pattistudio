@@ -18,15 +18,19 @@
 #include "qmlapplication.h"
 
 #include "actions.h"
+#include "beatdetector.h"
 #include "controllers/filtercontroller.h"
 #include "dialogs/addonfiltersdialog.h"
 #include "docks/timelinedock.h"
 #include "mainwindow.h"
 #include "mltcontroller.h"
 #include "models/attachedfiltersmodel.h"
+#include "models/multitrackmodel.h"
 #include "settings.h"
 #include "util.h"
 #include "videowidget.h"
+
+#include "Logger.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -43,6 +47,7 @@
 #include <clocale>
 #endif
 #include <limits>
+#include <memory>
 
 QmlApplication &QmlApplication::singleton()
 {
@@ -485,4 +490,45 @@ void QmlApplication::addTimelineSound(const QString &sound, double offsetSeconds
         return;
     const int offset = qRound(offsetSeconds * MLT.profile().fps());
     MAIN.timelineDock()->addComboSound(sound, qMax(0, MAIN.timelineDock()->position() + offset));
+}
+
+QVariantMap QmlApplication::detectBeat()
+{
+    QVariantMap result{{"ok", false}};
+    const double fps = MLT.profile().fps();
+    std::unique_ptr<Mlt::Producer> source;
+    int start = 0, length = 0;
+    auto timeline = MAIN.timelineDock();
+    if (MLT.isMultitrack() && timeline && !timeline->selection().isEmpty() && MAIN.multitrack()) {
+        const QPoint clip = timeline->selection().first();
+        auto info = timeline->model()->getClipInfo(clip.y(), clip.x());
+        if (!info)
+            return result;
+        start = info->start;
+        length = info->frame_count;
+        source.reset(new Mlt::Producer(MLT.profile(),
+                                       "xml-string",
+                                       MLT.XML(MAIN.multitrack()).toUtf8().constData()));
+    } else if (MLT.producer() && MLT.producer()->is_valid()) {
+        source.reset(
+            new Mlt::Producer(MLT.profile(), "xml-string", MLT.XML().toUtf8().constData()));
+        start = source->get_in();
+        length = source->get_playtime();
+    }
+    if (!source || !source->is_valid() || fps <= 0.0)
+        return result;
+    // At least 10 s for a steady tempo, at most 60 s to stay quick.
+    const int window = qBound(qRound(10 * fps), length, qRound(60 * fps));
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const auto beat = BeatDetector::analyzeProducer(*source, start, window, fps);
+    QApplication::restoreOverrideCursor();
+    LOG_INFO() << "beat detect: bpm" << beat.bpm << "first" << beat.firstBeat << "confidence"
+               << beat.confidence;
+    if (!beat.valid())
+        return result;
+    result["ok"] = beat.confidence >= 1.5;
+    result["bpm"] = beat.bpm;
+    result["offset"] = beat.firstBeat;
+    result["confidence"] = beat.confidence;
+    return result;
 }
