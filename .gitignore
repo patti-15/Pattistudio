@@ -35,3 +35,6 @@ credentials*.json
 *.user
 Thumbs.db
 .DS_Store
+
+# Bundled sound effects (generated or licensed) are part of the app.
+!app/elements/sounds/*.flac
