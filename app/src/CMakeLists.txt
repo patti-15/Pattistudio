@@ -30,6 +30,7 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   database.cpp database.h
   dialogs/actionsdialog.cpp dialogs/actionsdialog.h
   dialogs/simpleexportdialog.cpp dialogs/simpleexportdialog.h
+  dialogs/updatedialog.cpp dialogs/updatedialog.h
   dialogs/newprojectdialog.cpp dialogs/newprojectdialog.h
   dialogs/addencodepresetdialog.cpp dialogs/addencodepresetdialog.h
   dialogs/addencodepresetdialog.ui

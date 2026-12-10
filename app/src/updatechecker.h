@@ -18,57 +18,76 @@
 #ifndef UPDATECHECKER_H
 #define UPDATECHECKER_H
 
-#include <QObject>
+#include <QElapsedTimer>
 #include <QJsonObject>
+#include <QObject>
 #include <QString>
 #include <QStringList>
 
 class QNetworkAccessManager;
 class QNetworkReply;
 
-// Patti'studio (DIST-001): looks for a newer release on GitHub at start,
-// in every source repository (by default the public releases-only repository
-// and the main repository; the newest release wins, so the main repository
-// can become private later without breaking updates),
-// downloads its setup in the background, checks its size and SHA-256, and
-// installs it silently when the app closes (or at once, after the user
-// agrees). Only the public release list is read; nothing is sent about the
-// user. Turned off by Settings > "no upgrade" or --noupgrade, and only active
-// in an installed copy (a portable folder only gets a notice).
+// Patti'studio (DIST-001): looks for a newer release on GitHub, in every
+// source repository (by default the public releases-only repository and the
+// main repository; the newest release wins, so the main repository can
+// become private later without breaking updates). The update window
+// (UpdateDialog) drives it: check(), then downloadUpdate() when the user
+// agrees; the setup's size and SHA-256 are checked before it runs. Only the
+// public release list is read; nothing is sent about the user.
 class UpdateChecker : public QObject
 {
     Q_OBJECT
 public:
     explicit UpdateChecker(QObject *parent = nullptr);
 
-    void checkSoon();
-    bool hasPendingInstall() const { return !m_installer.isEmpty(); }
+    void check();
+    void downloadUpdate();
+    void cancelDownload();
     // Runs the downloaded setup silently; it restarts Patti'studio when done.
     bool startInstaller(bool relaunch);
 
+    QString currentVersion() const;
+    QString latestVersion() const { return m_version; }
+    QString releaseNotes() const { return m_notes; }
+    QString releasePage() const { return m_releasePage; }
+    qint64 setupSize() const { return m_expectedSize; }
+    bool hasPendingInstall() const { return !m_installer.isEmpty(); }
+
     static bool isInstalledCopy();
+    static bool isReleaseVersion();
 
 signals:
-    void updateReady(const QString &version);
-    void updateAvailable(const QString &version, const QString &url);
+    void checkFinished(bool updateAvailable);
+    void checkFailed(const QString &message);
+    void downloadProgress(qint64 received, qint64 total, double bytesPerSecond);
+    void verifying();
+    void readyToInstall();
+    void downloadFailed(const QString &message);
 
 private:
-    void check();
     void onReleaseReply(QNetworkReply *reply);
     void finishCheck();
     static QStringList sources();
-    void download(const QString &url, const QString &fileName, qint64 size);
+    void download();
     void verifyAndFinish(const QString &path);
 
     QNetworkAccessManager *m_network;
+    QNetworkReply *m_downloadReply{nullptr};
     int m_pendingReplies{0};
+    int m_failedReplies{0};
+    QString m_lastError;
     QString m_bestTag;
     QJsonObject m_bestRelease;
     QString m_version;
+    QString m_notes;
+    QString m_releasePage;
+    QString m_setupUrl;
+    QString m_setupName;
     QString m_sha256Url;
     QString m_expectedSha256;
     qint64 m_expectedSize{0};
     QString m_installer;
+    QElapsedTimer m_downloadTimer;
 };
 
 #endif // UPDATECHECKER_H

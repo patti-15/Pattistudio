@@ -960,6 +960,24 @@ jobs:
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT4"
           Stop-Process -Id $p.Id -Force
+          # Update window (owner request): pretend to be 0.1.1 so the latest
+          # release shows as an update with its notes and size; then the real
+          # version, which is newer than every release: "up to date".
+          $env:PATTISTUDIO_UPDATE_TEST_VERSION = "0.1.1"
+          $u = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\update-appdata" -PassThru
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT52A"
+          Start-Sleep -Seconds 10
+          Shot "SCREENSHOT52"
+          Stop-Process -Id $u.Id -Force
+          Remove-Item Env:PATTISTUDIO_UPDATE_TEST_VERSION
+          $u = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\update-appdata" -PassThru
+          Start-Sleep -Seconds 9
+          Shot "SCREENSHOT53"
+          Start-Sleep -Seconds 6
+          Shot "SCREENSHOT53B"
+          Stop-Process -Id $u.Id -Force
+          Get-ChildItem -Path "update-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "update" | ForEach-Object { "Update: $($_.Line)" } }
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -1035,7 +1053,7 @@ jobs:
         run: |
           $version = "0.1.$env:GITHUB_RUN_NUMBER"
           $files = Get-ChildItem "installer-out\*" | ForEach-Object { $_.FullName }
-          gh release create "v$version" @files --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Patti'studio $version" --notes "Windows installer. Projects and settings are not changed by the update."
+          gh release create "v$version" @files --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Patti'studio $version" --notes-file docs/release-notes/next.md
 
       # Public releases-only repository (patti-15/pattistudio-releases): the
       # installed app reads it too, so updates keep working once the main
@@ -1050,4 +1068,4 @@ jobs:
           if (-not $env:GH_TOKEN) { "RELEASES_TOKEN not set; skipped"; exit 0 }
           $version = "0.1.$env:GITHUB_RUN_NUMBER"
           $files = Get-ChildItem "installer-out\*" | ForEach-Object { $_.FullName }
-          gh release create "v$version" @files --repo patti-15/pattistudio-releases --title "Patti'studio $version" --notes "Windows installer. Projects and settings are not changed by the update."
+          gh release create "v$version" @files --repo patti-15/pattistudio-releases --title "Patti'studio $version" --notes-file docs/release-notes/next.md

@@ -41,14 +41,14 @@
 // Override with the setting updates/sources (comma-separated owner/name).
 static const char *kDefaultSources = "patti-15/pattistudio-releases,patti-15/Pattistudio";
 
-static QNetworkRequest makeRequest(const QUrl &url)
+static QNetworkRequest makeRequest(const QUrl &url, int timeoutMs = 60000)
 {
     QNetworkRequest request(url);
     // A generic client name; no user or machine details.
     request.setHeader(QNetworkRequest::UserAgentHeader, "Pattistudio-Updater");
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
-    request.setTransferTimeout(60000);
+    request.setTransferTimeout(timeoutMs);
     return request;
 }
 
@@ -64,9 +64,18 @@ bool UpdateChecker::isInstalledCopy()
     return dir.cdUp() && dir.exists("unins000.exe");
 }
 
-void UpdateChecker::checkSoon()
+bool UpdateChecker::isReleaseVersion()
 {
-    QTimer::singleShot(8000, this, &UpdateChecker::check);
+    // Development builds use a date as version (26.12.09); nothing to compare.
+    const auto current = QVersionNumber::fromString(QCoreApplication::applicationVersion());
+    return !current.isNull() && current.majorVersion() <= 50;
+}
+
+QString UpdateChecker::currentVersion() const
+{
+    // For the UI test: pretend to be an older version to show the update page.
+    const QString fake = qEnvironmentVariable("PATTISTUDIO_UPDATE_TEST_VERSION");
+    return fake.isEmpty() ? QCoreApplication::applicationVersion() : fake;
 }
 
 QStringList UpdateChecker::sources()
@@ -85,19 +94,19 @@ QStringList UpdateChecker::sources()
 
 void UpdateChecker::check()
 {
-    const auto current = QVersionNumber::fromString(QCoreApplication::applicationVersion());
-    if (current.isNull() || current.majorVersion() > 50) {
-        // Development builds use a date as version (26.12.09); nothing to compare.
-        LOG_INFO() << "update check skipped for version" << QCoreApplication::applicationVersion();
-        return;
-    }
     m_bestTag.clear();
     m_bestRelease = QJsonObject();
+    m_failedReplies = 0;
+    m_lastError.clear();
     const auto list = sources();
     m_pendingReplies = list.size();
+    if (list.isEmpty()) {
+        emit checkFinished(false);
+        return;
+    }
     for (const auto &source : list) {
         const QUrl url(QStringLiteral("https://api.github.com/repos/%1/releases/latest").arg(source));
-        auto reply = m_network->get(makeRequest(url));
+        auto reply = m_network->get(makeRequest(url, 20000));
         connect(reply, &QNetworkReply::finished, this, [this, reply]() { onReleaseReply(reply); });
     }
 }
@@ -119,6 +128,11 @@ void UpdateChecker::onReleaseReply(QNetworkReply *reply)
     } else {
         // A missing or private repository answers 404; that is not an error here.
         LOG_INFO() << "update source" << reply->url().path() << reply->errorString();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status != 404) {
+            ++m_failedReplies;
+            m_lastError = reply->errorString();
+        }
     }
     if (--m_pendingReplies <= 0)
         finishCheck();
@@ -128,79 +142,119 @@ void UpdateChecker::finishCheck()
 {
     const QJsonObject release = m_bestRelease;
     const auto latest = QVersionNumber::fromString(m_bestTag);
-    const auto current = QVersionNumber::fromString(QCoreApplication::applicationVersion());
+    const auto current = QVersionNumber::fromString(currentVersion());
     LOG_INFO() << "update check: current" << current.toString() << "latest" << latest.toString();
-    if (latest.isNull() || latest <= current)
+    if (latest.isNull() && m_failedReplies > 0) {
+        emit checkFailed(m_lastError);
         return;
-
-    QString setupUrl, setupName;
-    qint64 setupSize = 0;
+    }
+    if (latest.isNull() || latest <= current) {
+        emit checkFinished(false);
+        return;
+    }
+    m_setupUrl.clear();
     m_sha256Url.clear();
+    m_expectedSize = 0;
     for (const auto &value : release.value("assets").toArray()) {
         const QJsonObject asset = value.toObject();
         const QString name = asset.value("name").toString();
         const QString url = asset.value("browser_download_url").toString();
         if (name.endsWith("-Setup.exe", Qt::CaseInsensitive)) {
-            setupName = name;
-            setupUrl = url;
-            setupSize = asset.value("size").toInteger();
+            m_setupName = name;
+            m_setupUrl = url;
+            m_expectedSize = asset.value("size").toInteger();
         } else if (name.endsWith("-Setup.exe.sha256", Qt::CaseInsensitive)) {
             m_sha256Url = url;
         }
     }
     m_version = latest.toString();
-    if (setupUrl.isEmpty() || m_sha256Url.isEmpty())
+    m_notes = release.value("body").toString();
+    m_releasePage = release.value("html_url").toString();
+    if (m_setupUrl.isEmpty() || m_sha256Url.isEmpty()) {
+        emit checkFinished(false);
         return;
-    if (!isInstalledCopy()) {
-        emit updateAvailable(m_version, release.value("html_url").toString());
+    }
+    emit checkFinished(true);
+}
+
+void UpdateChecker::downloadUpdate()
+{
+    if (m_setupUrl.isEmpty() || m_sha256Url.isEmpty()) {
+        emit downloadFailed(tr("No update to download."));
         return;
     }
     // Fetch the checksum first, then the setup.
     auto shaReply = m_network->get(makeRequest(QUrl(m_sha256Url)));
-    connect(shaReply, &QNetworkReply::finished, this, [this, shaReply, setupUrl, setupName, setupSize]() {
+    connect(shaReply, &QNetworkReply::finished, this, [this, shaReply]() {
         shaReply->deleteLater();
-        if (shaReply->error() != QNetworkReply::NoError)
+        if (shaReply->error() != QNetworkReply::NoError) {
+            emit downloadFailed(shaReply->errorString());
             return;
-        m_expectedSha256 = QString::fromLatin1(shaReply->readAll()).section(' ', 0, 0).trimmed().toLower();
-        if (m_expectedSha256.size() != 64)
+        }
+        m_expectedSha256
+            = QString::fromLatin1(shaReply->readAll()).section(' ', 0, 0).trimmed().toLower();
+        if (m_expectedSha256.size() != 64) {
+            emit downloadFailed(tr("The update's checksum file is not valid."));
             return;
-        download(setupUrl, setupName, setupSize);
+        }
+        download();
     });
 }
 
-void UpdateChecker::download(const QString &url, const QString &fileName, qint64 size)
+void UpdateChecker::download()
 {
     QDir dir(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
     dir.mkpath("Pattistudio-Update");
     dir.cd("Pattistudio-Update");
-    const QString path = dir.filePath(fileName);
-    m_expectedSize = size;
+    const QString path = dir.filePath(m_setupName);
     if (QFile::exists(path)) {
-        verifyAndFinish(path); // downloaded on an earlier start
+        emit verifying();
+        verifyAndFinish(path); // downloaded earlier
         if (!m_installer.isEmpty())
             return;
         QFile::remove(path);
     }
-    auto reply = m_network->get(makeRequest(QUrl(url)));
+    auto reply = m_network->get(makeRequest(QUrl(m_setupUrl), 120000));
+    m_downloadReply = reply;
     auto file = new QFile(path + ".part", reply);
     if (!file->open(QIODevice::WriteOnly)) {
         reply->abort();
+        emit downloadFailed(tr("Cannot write the update to %1.").arg(QDir::toNativeSeparators(dir.path())));
         return;
     }
+    m_downloadTimer.start();
     connect(reply, &QNetworkReply::readyRead, this, [reply, file]() { file->write(reply->readAll()); });
+    connect(reply, &QNetworkReply::downloadProgress, this, [this](qint64 received, qint64 total) {
+        if (total <= 0)
+            total = m_expectedSize;
+        const double seconds = qMax<qint64>(1, m_downloadTimer.elapsed()) / 1000.0;
+        emit downloadProgress(received, total, received / seconds);
+    });
     connect(reply, &QNetworkReply::finished, this, [this, reply, file, path]() {
         reply->deleteLater();
+        m_downloadReply = nullptr;
         file->write(reply->readAll());
         file->close();
         if (reply->error() != QNetworkReply::NoError) {
             LOG_WARNING() << "update download failed:" << reply->errorString();
             QFile::remove(path + ".part");
+            if (reply->error() != QNetworkReply::OperationCanceledError)
+                emit downloadFailed(reply->errorString());
             return;
         }
         QFile::remove(path);
         QFile::rename(path + ".part", path);
+        emit verifying();
         verifyAndFinish(path);
+        if (m_installer.isEmpty())
+            emit downloadFailed(tr("The downloaded update is damaged (size or checksum). Try again later."));
     });
+}
+
+void UpdateChecker::cancelDownload()
+{
+    if (m_downloadReply)
+        m_downloadReply->abort();
 }
 
 void UpdateChecker::verifyAndFinish(const QString &path)
@@ -221,7 +275,7 @@ void UpdateChecker::verifyAndFinish(const QString &path)
     }
     m_installer = path;
     LOG_INFO() << "update ready" << m_version << path;
-    emit updateReady(m_version);
+    emit readyToInstall();
 }
 
 bool UpdateChecker::startInstaller(bool relaunch)
