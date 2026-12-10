@@ -376,7 +376,7 @@ jobs:
         run: |
           $env:PATTISTUDIO_LAYOUT_DEBUG = "1"
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(int f,int x,int y,int d,int e); [DllImport("user32.dll")] public static extern void keybd_event(byte k,byte s,int f,int e);'
+          Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(int f,int x,int y,int d,int e); [DllImport("user32.dll")] public static extern void keybd_event(byte k,byte s,int f,int e); [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(System.IntPtr h, out int pid); public static string Foreground() { int pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); try { return System.Diagnostics.Process.GetProcessById(pid).ProcessName; } catch { return "?" + pid; } } public static void Key(byte k,byte s,int f,int e) { string fg = Foreground(); if ((f & 2) == 0 && !fg.StartsWith("pattistudio", System.StringComparison.OrdinalIgnoreCase)) { System.Console.WriteLine("KEY SKIPPED: " + k + " would go to " + fg); return; } keybd_event(k,s,f,e); }'
           function Shot([string]$tag) {
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
             $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -391,6 +391,9 @@ jobs:
             $s = [Convert]::ToBase64String($ms.ToArray())
             "$tag screen $($b.Width)x$($b.Height), jpeg $($ms.Length) bytes"
             Set-Content -Path "$PWD\artifacts\last-shot.txt" -Value $tag
+            # Keys go to the foreground window: if it is not the app (a crash),
+            # a Ctrl+C reaches the runner's console and kills the job.
+            "$tag foreground: $([W.U]::Foreground())"
             # Resource trail (a runner once died from starvation mid-test).
             $top = Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 4 | ForEach-Object { "$($_.ProcessName) $([int]($_.WorkingSet64/1MB))MB cpu $([int]$_.CPU)s" }
             "$tag procs: $($top -join '; '); melt running: $(@(Get-Process melt -ErrorAction SilentlyContinue).Count); free MB: $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1KB))"
@@ -436,7 +439,7 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT0B"
-          [W.U]::keybd_event(0x1B, 0, 0, 0); [W.U]::keybd_event(0x1B, 0, 2, 0)
+          [W.U]::Key(0x1B, 0, 0, 0); [W.U]::Key(0x1B, 0, 2, 0)
           Start-Sleep -Seconds 1
           Stop-Process -Id $h.Id -Force
           Start-Sleep -Seconds 3
@@ -476,7 +479,7 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
           Shot "SCREENSHOT44A"
-          [W.U]::keybd_event(0x2E, 0, 0, 0); [W.U]::keybd_event(0x2E, 0, 2, 0)
+          [W.U]::Key(0x2E, 0, 0, 0); [W.U]::Key(0x2E, 0, 2, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT44"
           # Crop quick effect (Premiere-style edges).
@@ -491,17 +494,17 @@ jobs:
           [W.U]::SetCursorPos(40, 185) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
-          foreach ($k in 0x49, 0x4E, 0x56, 0x45, 0x52, 0x54) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          foreach ($k in 0x49, 0x4E, 0x56, 0x45, 0x52, 0x54) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
           Start-Sleep -Seconds 1
           Shot "SCREENSHOT34A"
-          [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT34B"
           # Drag: search "sepia" and drag the first match onto clipA.
           [W.U]::SetCursorPos(240, 170) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
-          foreach ($k in 0x53, 0x45, 0x50, 0x49, 0x41) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x41, 0, 0, 0); [W.U]::Key(0x41, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          foreach ($k in 0x53, 0x45, 0x50, 0x49, 0x41) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(170, 200) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0)
@@ -538,9 +541,9 @@ jobs:
           [W.U]::SetCursorPos(205, 346) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Milliseconds 500
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 0, 0)
-          [W.U]::keybd_event(0x41, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
-          foreach ($k in 0x31, 0x35, 0x30, 0x0D) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x41, 0, 0, 0)
+          [W.U]::Key(0x41, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          foreach ($k in 0x31, 0x35, 0x30, 0x0D) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
           Start-Sleep -Seconds 2
           [W.U]::SetCursorPos(760, 513) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
@@ -570,14 +573,14 @@ jobs:
           [W.U]::mouse_event(8, 0, 0, 0, 0); [W.U]::mouse_event(16, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT8"
-          [W.U]::keybd_event(0x1B, 0, 0, 0); [W.U]::keybd_event(0x1B, 0, 2, 0)
+          [W.U]::Key(0x1B, 0, 0, 0); [W.U]::Key(0x1B, 0, 2, 0)
           Start-Sleep -Seconds 1
           # Right-click the Timeline panel title: Unlock Panel menu.
           [W.U]::SetCursorPos(110, 446) | Out-Null
           [W.U]::mouse_event(8, 0, 0, 0, 0); [W.U]::mouse_event(16, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT9"
-          [W.U]::keybd_event(0x1B, 0, 0, 0); [W.U]::keybd_event(0x1B, 0, 2, 0)
+          [W.U]::Key(0x1B, 0, 0, 0); [W.U]::Key(0x1B, 0, 2, 0)
           Start-Sleep -Seconds 1
           # Drag the clip above the top video track: a new track (V2) is created.
           [W.U]::SetCursorPos(473, 560) | Out-Null
@@ -590,16 +593,16 @@ jobs:
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT5"
           # Acceptance step 20: Undo (Ctrl+Z) puts the clip back on V1, Redo (Ctrl+Shift+Z) moves it to V2 again.
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x5A, 0, 0, 0)
-          [W.U]::keybd_event(0x5A, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x5A, 0, 0, 0)
+          [W.U]::Key(0x5A, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
           Start-Sleep -Seconds 8
           Shot "SCREENSHOT11"
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x10, 0, 0, 0); [W.U]::keybd_event(0x5A, 0, 0, 0)
-          [W.U]::keybd_event(0x5A, 0, 2, 0); [W.U]::keybd_event(0x10, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x10, 0, 0, 0); [W.U]::Key(0x5A, 0, 0, 0)
+          [W.U]::Key(0x5A, 0, 2, 0); [W.U]::Key(0x10, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
           Start-Sleep -Seconds 3
           # Acceptance steps 21-24: save (Ctrl+S), close, reopen; the new V2 track must survive.
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x53, 0, 0, 0)
-          [W.U]::keybd_event(0x53, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x53, 0, 0, 0)
+          [W.U]::Key(0x53, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
           Start-Sleep -Seconds 4
           Stop-Process -Id $p.Id -Force
           Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -630,20 +633,20 @@ jobs:
           [W.U]::SetCursorPos(433, 600) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
-          [W.U]::keybd_event(0x43, 0, 0, 0); [W.U]::keybd_event(0x43, 0, 2, 0)
+          [W.U]::Key(0x43, 0, 0, 0); [W.U]::Key(0x43, 0, 2, 0)
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(373, 600) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT12"
-          [W.U]::keybd_event(0x56, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 2, 0)
+          [W.U]::Key(0x56, 0, 0, 0); [W.U]::Key(0x56, 0, 2, 0)
           Start-Sleep -Seconds 1
           # Paste Attributes: copy the V2 clip (has Motion), zoom to fit, select clipB on V1, Ctrl+Alt+V.
           [W.U]::SetCursorPos(493, 600) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x43, 0, 0, 0)
-          [W.U]::keybd_event(0x43, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x43, 0, 0, 0)
+          [W.U]::Key(0x43, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(942, 474) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
@@ -651,12 +654,12 @@ jobs:
           [W.U]::SetCursorPos(815, 690) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x12, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 0, 0)
-          [W.U]::keybd_event(0x56, 0, 2, 0); [W.U]::keybd_event(0x12, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x12, 0, 0, 0); [W.U]::Key(0x56, 0, 0, 0)
+          [W.U]::Key(0x56, 0, 2, 0); [W.U]::Key(0x12, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT13"
           # Zoom Tool (Z): two clicks zoom in around the pointer.
-          [W.U]::keybd_event(0x5A, 0, 0, 0); [W.U]::keybd_event(0x5A, 0, 2, 0)
+          [W.U]::Key(0x5A, 0, 0, 0); [W.U]::Key(0x5A, 0, 2, 0)
           Start-Sleep -Seconds 1
           Shot "SCREENSHOT14A"
           [W.U]::SetCursorPos(490, 620) | Out-Null
@@ -671,7 +674,7 @@ jobs:
           Shot "SCREENSHOT14C"
           "Zoom responsiveness: app responding = $((Get-Process -Id $p.Id).Responding) after $([int]((Get-Date) - $zt).TotalSeconds) s"
           # Hand Tool (H): drag left 250 px to scroll the timeline, then back to Selection (V).
-          [W.U]::keybd_event(0x48, 0, 0, 0); [W.U]::keybd_event(0x48, 0, 2, 0)
+          [W.U]::Key(0x48, 0, 0, 0); [W.U]::Key(0x48, 0, 2, 0)
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(777, 620) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0)
@@ -679,24 +682,24 @@ jobs:
           [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT15"
-          [W.U]::keybd_event(0x56, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 2, 0)
+          [W.U]::Key(0x56, 0, 0, 0); [W.U]::Key(0x56, 0, 2, 0)
           Start-Sleep -Seconds 1
           # Track Select Forward: open the tools menu arrow, pick the third entry (after Ripple, Rolling), click a clip.
           [W.U]::SetCursorPos(231, 476) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
           Shot "SCREENSHOT18"
-          foreach ($k in 0x28, 0x28, 0x28, 0x0D) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 200 }
+          foreach ($k in 0x28, 0x28, 0x28, 0x0D) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 200 }
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(394, 620) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT19"
-          [W.U]::keybd_event(0x56, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 2, 0)
+          [W.U]::Key(0x56, 0, 0, 0); [W.U]::Key(0x56, 0, 2, 0)
           Start-Sleep -Seconds 1
           # Slip Tool (Y): drag clipB left 60 px; the label shows the new source In while dragging.
           # clipB uses its whole source, so the slip is refused with a status message (SCREENSHOT21).
-          [W.U]::keybd_event(0x59, 0, 0, 0); [W.U]::keybd_event(0x59, 0, 2, 0)
+          [W.U]::Key(0x59, 0, 0, 0); [W.U]::Key(0x59, 0, 2, 0)
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(490, 620) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0)
@@ -706,11 +709,11 @@ jobs:
           [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT21"
-          [W.U]::keybd_event(0x56, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 2, 0)
+          [W.U]::Key(0x56, 0, 0, 0); [W.U]::Key(0x56, 0, 2, 0)
           Start-Sleep -Seconds 1
           # Slide Tool (U): clipB is the last clip on V1, so it has no next neighbour;
           # the drag is refused with a status message (SCREENSHOT22).
-          [W.U]::keybd_event(0x55, 0, 0, 0); [W.U]::keybd_event(0x55, 0, 2, 0)
+          [W.U]::Key(0x55, 0, 0, 0); [W.U]::Key(0x55, 0, 2, 0)
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(490, 620) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0)
@@ -718,16 +721,16 @@ jobs:
           [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT22"
-          [W.U]::keybd_event(0x56, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 2, 0)
+          [W.U]::Key(0x56, 0, 0, 0); [W.U]::Key(0x56, 0, 2, 0)
           Start-Sleep -Seconds 1
           # Cut clipB in two with the Razor so Slip and Slide have spare media and neighbours.
-          [W.U]::keybd_event(0x43, 0, 0, 0); [W.U]::keybd_event(0x43, 0, 2, 0)
+          [W.U]::Key(0x43, 0, 0, 0); [W.U]::Key(0x43, 0, 2, 0)
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(480, 620) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           # Slip (Y) the right piece 40 px right: it shows earlier source frames.
-          [W.U]::keybd_event(0x59, 0, 0, 0); [W.U]::keybd_event(0x59, 0, 2, 0)
+          [W.U]::Key(0x59, 0, 0, 0); [W.U]::Key(0x59, 0, 2, 0)
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(586, 620) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0)
@@ -738,7 +741,7 @@ jobs:
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT24"
           # Slide (U) the left piece 40 px left: the gap before it shrinks, the right piece starts earlier.
-          [W.U]::keybd_event(0x55, 0, 0, 0); [W.U]::keybd_event(0x55, 0, 2, 0)
+          [W.U]::Key(0x55, 0, 0, 0); [W.U]::Key(0x55, 0, 2, 0)
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(375, 620) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0)
@@ -749,7 +752,7 @@ jobs:
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT26"
           # Rolling Edit (N): drag the cut between the two pieces (screen x ~655) 40 px right.
-          [W.U]::keybd_event(0x4E, 0, 0, 0); [W.U]::keybd_event(0x4E, 0, 2, 0)
+          [W.U]::Key(0x4E, 0, 0, 0); [W.U]::Key(0x4E, 0, 2, 0)
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(394, 620) | Out-Null
           Start-Sleep -Milliseconds 300
@@ -762,25 +765,25 @@ jobs:
           [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT28"
-          [W.U]::keybd_event(0x56, 0, 0, 0); [W.U]::keybd_event(0x56, 0, 2, 0)
+          [W.U]::Key(0x56, 0, 0, 0); [W.U]::Key(0x56, 0, 2, 0)
           Start-Sleep -Seconds 1
           # Ctrl+R (Premiere Speed/Duration) on the selected clip opens Properties with the speed box.
           [W.U]::SetCursorPos(643, 620) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x52, 0, 0, 0)
-          [W.U]::keybd_event(0x52, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x52, 0, 0, 0)
+          [W.U]::Key(0x52, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT29"
           # TOOLS-002: right-click the clip > More > Detect Scene Changes (Up wraps to the
           # last entries: Up Up = More, then in More Up x3 = Detect Scene Changes).
-          [W.U]::keybd_event(0x1B, 0, 0, 0); [W.U]::keybd_event(0x1B, 0, 2, 0)
+          [W.U]::Key(0x1B, 0, 0, 0); [W.U]::Key(0x1B, 0, 2, 0)
           [W.U]::SetCursorPos(643, 620) | Out-Null
           [W.U]::mouse_event(8, 0, 0, 0, 0); [W.U]::mouse_event(16, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
-          foreach ($k in 0x26, 0x26, 0x27, 0x26, 0x26, 0x26) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 300 }
+          foreach ($k in 0x26, 0x26, 0x27, 0x26, 0x26, 0x26) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 300 }
           Shot "SCREENSHOT30A"
-          [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
           Start-Sleep -Milliseconds 1500
           Shot "SCREENSHOT30"
           # TIMELINE-004: Timeline menu > Track Operations > Add Effects Track (Down, Right,
@@ -788,13 +791,13 @@ jobs:
           [W.U]::SetCursorPos(97, 476) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
-          foreach ($k in 0x28, 0x27, 0x28, 0x28, 0x28) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 300 }
+          foreach ($k in 0x28, 0x27, 0x28, 0x28, 0x28) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 300 }
           Shot "SCREENSHOT31A"
-          [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT31"
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x5A, 0, 0, 0)
-          [W.U]::keybd_event(0x5A, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x5A, 0, 0, 0)
+          [W.U]::Key(0x5A, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
           Start-Sleep -Seconds 2
           # Premiere "Apply Default Transition": seek on the ruler, select the long clip,
           # split it (Ctrl+K), then Ctrl+D puts a dissolve on that cut.
@@ -804,12 +807,12 @@ jobs:
           [W.U]::SetCursorPos(700, 640) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x4B, 0, 0, 0)
-          [W.U]::keybd_event(0x4B, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x4B, 0, 0, 0)
+          [W.U]::Key(0x4B, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
           Start-Sleep -Seconds 1
           Shot "SCREENSHOT32A"
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x44, 0, 0, 0)
-          [W.U]::keybd_event(0x44, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x44, 0, 0, 0)
+          [W.U]::Key(0x44, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT32"
           # Stickers: Effects (rail) > Stickers switch; look at the item grid.
@@ -852,7 +855,7 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
           Shot "SCREENSHOT16"
-          foreach ($k in 0x28, 0x28, 0x28, 0x0D) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 200 }
+          foreach ($k in 0x28, 0x28, 0x28, 0x0D) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 200 }
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT17"
           # UI-007: the red Export button opens the simple Export window; Enter exports.
@@ -860,7 +863,7 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT36A"
-          [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
           Start-Sleep -Seconds 30
           Shot "SCREENSHOT36"
           Get-ChildItem -Path $env:USERPROFILE -Filter "demo.mp4" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { "Simple export file: $($_.FullName) $($_.Length) bytes" }
@@ -869,8 +872,8 @@ jobs:
           [W.U]::SetCursorPos(245, 513) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Milliseconds 500
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0xBB, 0, 0, 0)
-          [W.U]::keybd_event(0xBB, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0xBB, 0, 0, 0)
+          [W.U]::Key(0xBB, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT37"
           # Effects panel: the "Fire, Smoke & Particles" overlay folder, then
@@ -884,14 +887,14 @@ jobs:
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(240, 170) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
-          [W.U]::keybd_event(0x08, 0, 0, 0); [W.U]::keybd_event(0x08, 0, 2, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x41, 0, 0, 0); [W.U]::Key(0x41, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          [W.U]::Key(0x08, 0, 0, 0); [W.U]::Key(0x08, 0, 2, 0)
           Start-Sleep -Seconds 1
           Shot "SCREENSHOT45B"
-          foreach ($k in 0x46, 0x49, 0x52, 0x45) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          foreach ($k in 0x46, 0x49, 0x52, 0x45) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
           Start-Sleep -Seconds 2
           Shot "SCREENSHOT45A"
-          [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
           Start-Sleep -Seconds 4
           Shot "SCREENSHOT45"
           "Overlay open: app responding = $($p.Responding), exited = $($p.HasExited)"
@@ -905,11 +908,11 @@ jobs:
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(240, 172) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
-          foreach ($k in 0x50, 0x55, 0x4E, 0x43, 0x48) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x41, 0, 0, 0); [W.U]::Key(0x41, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          foreach ($k in 0x50, 0x55, 0x4E, 0x43, 0x48) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT47A"
-          [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
           Start-Sleep -Seconds 2
           [W.U]::SetCursorPos(40, 310) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
@@ -928,12 +931,12 @@ jobs:
           # Colored markers: keys 1-4 at four playhead positions, then 1 again on the
           # last one (recolor). Right arrow moves the playhead one frame.
           foreach ($mk in 0x31, 0x32, 0x33, 0x34) {
-            [W.U]::keybd_event($mk, 0, 0, 0); [W.U]::keybd_event($mk, 0, 2, 0); Start-Sleep -Milliseconds 300
-            for ($r = 0; $r -lt 15; $r++) { [W.U]::keybd_event(0x27, 0, 0, 0); [W.U]::keybd_event(0x27, 0, 2, 0); Start-Sleep -Milliseconds 40 }
+            [W.U]::Key($mk, 0, 0, 0); [W.U]::Key($mk, 0, 2, 0); Start-Sleep -Milliseconds 300
+            for ($r = 0; $r -lt 15; $r++) { [W.U]::Key(0x27, 0, 0, 0); [W.U]::Key(0x27, 0, 2, 0); Start-Sleep -Milliseconds 40 }
           }
-          [W.U]::keybd_event(0x25, 0, 0, 0); [W.U]::keybd_event(0x25, 0, 2, 0); Start-Sleep -Milliseconds 200
-          for ($r = 0; $r -lt 14; $r++) { [W.U]::keybd_event(0x25, 0, 0, 0); [W.U]::keybd_event(0x25, 0, 2, 0); Start-Sleep -Milliseconds 40 }
-          [W.U]::keybd_event(0x31, 0, 0, 0); [W.U]::keybd_event(0x31, 0, 2, 0)
+          [W.U]::Key(0x25, 0, 0, 0); [W.U]::Key(0x25, 0, 2, 0); Start-Sleep -Milliseconds 200
+          for ($r = 0; $r -lt 14; $r++) { [W.U]::Key(0x25, 0, 0, 0); [W.U]::Key(0x25, 0, 2, 0); Start-Sleep -Milliseconds 40 }
+          [W.U]::Key(0x31, 0, 0, 0); [W.U]::Key(0x31, 0, 2, 0)
           Start-Sleep -Seconds 1
           Shot "SCREENSHOT49"
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "Marker: " | ForEach-Object { "Markers: $($_.Line)" } }
@@ -948,11 +951,11 @@ jobs:
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(240, 172) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
-          foreach ($k in 0x43, 0x52, 0x49, 0x54, 0x49, 0x43, 0x41, 0x4C) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x41, 0, 0, 0); [W.U]::Key(0x41, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          foreach ($k in 0x43, 0x52, 0x49, 0x54, 0x49, 0x43, 0x41, 0x4C) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT50A"
-          [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
           Start-Sleep -Seconds 2
           [W.U]::SetCursorPos(40, 310) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
@@ -966,10 +969,10 @@ jobs:
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(240, 172) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
-          foreach ($k in 0x5A, 0x4F, 0x4F, 0x4D, 0x20, 0x46, 0x4F, 0x43) { [W.U]::keybd_event($k, 0, 0, 0); [W.U]::keybd_event($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x41, 0, 0, 0); [W.U]::Key(0x41, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          foreach ($k in 0x5A, 0x4F, 0x4F, 0x4D, 0x20, 0x46, 0x4F, 0x43) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
           Start-Sleep -Seconds 2
-          [W.U]::keybd_event(0x0D, 0, 0, 0); [W.U]::keybd_event(0x0D, 0, 2, 0)
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
           Start-Sleep -Seconds 2
           [W.U]::SetCursorPos(40, 310) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
@@ -982,8 +985,8 @@ jobs:
           Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(240, 172) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
-          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
-          [W.U]::keybd_event(0x2E, 0, 0, 0); [W.U]::keybd_event(0x2E, 0, 2, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x41, 0, 0, 0); [W.U]::Key(0x41, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          [W.U]::Key(0x2E, 0, 0, 0); [W.U]::Key(0x2E, 0, 2, 0)
           Start-Sleep -Seconds 1
           Shot "SCREENSHOT54A"
           [W.U]::SetCursorPos(282, 203) | Out-Null
@@ -1000,13 +1003,13 @@ jobs:
           # Layout diagnostics (PATTISTUDIO_LAYOUT_DEBUG) from the app log.
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "layout |applyFilterAt|timeline drop|quick effect" | ForEach-Object { $_.Line } }
           # Shift+F7 = hide the left panels (media, effect controls).
-          [W.U]::keybd_event(0x10, 0, 0, 0); [W.U]::keybd_event(0x76, 0, 0, 0)
-          [W.U]::keybd_event(0x76, 0, 2, 0); [W.U]::keybd_event(0x10, 0, 2, 0)
+          [W.U]::Key(0x10, 0, 0, 0); [W.U]::Key(0x76, 0, 0, 0)
+          [W.U]::Key(0x76, 0, 2, 0); [W.U]::Key(0x10, 0, 2, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT2"
           # Shift+F9 = Focus Preview: hides the remaining (right) panel too.
-          [W.U]::keybd_event(0x10, 0, 0, 0); [W.U]::keybd_event(0x78, 0, 0, 0)
-          [W.U]::keybd_event(0x78, 0, 2, 0); [W.U]::keybd_event(0x10, 0, 2, 0)
+          [W.U]::Key(0x10, 0, 0, 0); [W.U]::Key(0x78, 0, 0, 0)
+          [W.U]::Key(0x78, 0, 2, 0); [W.U]::Key(0x10, 0, 2, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT3"
           # The simple export (UI-007) should have finished by now.
