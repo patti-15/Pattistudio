@@ -27,6 +27,7 @@
 #include "settings.h"
 
 #include <QFile>
+#include <QHash>
 #include <QProcess>
 #include <QTemporaryDir>
 #include <QUrl>
@@ -463,6 +464,37 @@ void EffectsBrowserDock::startDrag()
     drag->exec(Qt::CopyAction);
 }
 
+// A still frame that shows what a Patti'studio motion effect does. Their real
+// settings are keyframes written by their panel, so the bare filter would show
+// nothing useful.
+static QStringList previewProperties(const QString &id)
+{
+    static const QStringList affine{"transition.fill=1", "transition.distort=0",
+                                    "transition.valign=middle", "transition.halign=center",
+                                    "background=color:#00000000"};
+    static const QHash<QString, QStringList> map{
+        {"pattistudioPunchZoom", affine + QStringList{"transition.rect=-8.75%/-8.75%:117.5%x117.5%"}},
+        {"pattistudioPulseZoom", affine + QStringList{"transition.rect=-6.25%/-6.25%:112.5%x112.5%"}},
+        {"pattistudioBeatLoop", affine + QStringList{"transition.rect=-3%/-3%:106%x106%"}},
+        {"pattistudioZoomOut", affine + QStringList{"transition.rect=-10%/-10%:120%x120%"}},
+        {"pattistudioSlowZoom", affine + QStringList{"transition.rect=-6.25%/-6.25%:112.5%x112.5%"}},
+        {"pattistudioShake", affine + QStringList{"transition.rect=-2%/-5%:106%x106%",
+                                                  "transition.fix_rotate_x=1.5"}},
+        {"pattistudioImpact", affine + QStringList{"transition.rect=0%/-9%:106%x106%",
+                                                   "transition.fix_rotate_x=-2"}},
+        {"pattistudioSpinIn", affine + QStringList{"transition.rect=12.5%/12.5%:75%x75%",
+                                                   "transition.fix_rotate_x=-45"}},
+        {"pattistudioSwing", affine + QStringList{"transition.rect=-3%/-3%:106%x106%",
+                                                  "transition.fix_rotate_x=3"}},
+        {"pattistudioFlashIn", {"level=2.5"}},
+        {"pattistudioFlashOut", {"level=2.5"}},
+        {"pattistudioBlurIn", {"1=0.99", "0=0.4"}},
+        {"pattistudioBlurOut", {"1=0.99", "0=0.4"}},
+        {"pattistudioBars", {"rect=0 12% 100% 76%", "color=#ff000000", "radius=0"}},
+    };
+    return map.value(id);
+}
+
 void EffectsBrowserDock::requestPreview()
 {
     const int generation = ++m_previewGeneration;
@@ -548,7 +580,7 @@ void EffectsBrowserDock::requestPreview()
     QStringList args;
     args << "-silent" << "xml:" + QUrl::toPercentEncoding(xmlPath)
          << QStringLiteral("in=%1").arg(position) << QStringLiteral("out=%1").arg(position)
-         << "-attach" << meta->mlt_service()
+         << "-attach" << meta->mlt_service() << previewProperties(id)
          << "-consumer" << "avformat:" + pngPath << "vcodec=png"
          << QStringLiteral("width=%1").arg(width) << QStringLiteral("height=%1").arg(height);
     m_preview->setText(tr("Rendering preview..."));
