@@ -1,5 +1,11 @@
 ## What's new
 
+- **New Effects panel:** cards like CapCut, in sections (Essentials, Trending, Transitions, Looks, Sound FX, Particles, Game). Hover a card to see it move; click it to try it on your clip in the player, then Keep or Remove.
+- **Transitions:** Zoom In, Zoom Out, Spin, Whip Pan, Slide Up, Flash, Dip to Black, Blur, Impact Shake and Glitch, plus wipes. Put the playhead on a cut and click.
+- **Looks:** Cinematic Film, VHS Retro, Dreamy Glow, Neon Night, Glitch Burst, Black & White Film and Strobe.
+- **Sound FX:** all sound effects in the Effects panel; click to listen, double-click adds it at the playhead.
+- **Zoom: Beat Sync:** zoom pulses on the beat of your music; Detect Beat finds the tempo.
+- **Particles any length:** rain, snow, fire and the other overlays now loop, so you can stretch them.
 - **Game combos at the playhead:** Critical Hit, Impact Shake and Crit Pop (zoom, shake, flash and a hit sound in one click).
 - **Zoom Focus:** draw a box on the player and the clip zooms into it.
 - **Player Highlight and Skill Highlight:** darken everything around a player or a skill.

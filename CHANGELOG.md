@@ -4,6 +4,13 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+- Effects panel: CapCut-style cards with sections, hover previews and try-in-player (Keep / Remove).
+- Cut transitions (zoom, spin, whip, slide, flash, dip, blur, shake, glitch) and luma wipes from the Effects panel.
+- Looks presets: Cinematic Film, VHS Retro, Dreamy Glow, Neon Night, Glitch Burst, Black & White Film, Strobe (`scripts/elements/make_looks.py`).
+- Sound FX section in the Effects panel.
+- Zoom: Beat Sync with beat detection (`app/src/beatdetector.cpp`).
+- Overlays loop so they can be stretched; combo sounds are now bundled (they were git-ignored).
+
 ### Added
 - Update window (owner request: the update prompt appeared in the middle of work and the app closed): when Patti'studio opens, it shows "Checking for updates..." with a progress bar. If it is current, it says so and closes by itself after a few seconds. If there is a new version, it shows the version, the download size and time, and what's new, with Update Now and Later. Update Now shows the download progress, speed and time left, checks the file, installs and opens Patti'studio again. Release notes come from `docs/release-notes/next.md`.
 - Fixed (owner report): after Ctrl+Z the picture went back but Position, Scale, Rotation, Opacity and the Adjust numbers in Properties kept the new values. They now follow every undo and redo.

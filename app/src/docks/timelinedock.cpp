@@ -4668,7 +4668,7 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
             const bool on = (f / 2) % 3 != 1 || t > 0.7;
             split << QStringLiteral("%1|=%2").arg(f).arg(on ? 0.5 + 0.25 * t * r : 0.5, 0, 'f', 3);
             rect << QStringLiteral("%1|=%2").arg(f).arg(
-                zoomRect(1.06, on ? 5.0 * t * r : 0.0, on ? 2.0 * t * -r : 0.0));
+                zoomRect(1.06, on ? 2.8 * t * r : 0.0, on ? 1.5 * t * -r : 0.0));
         }
         split << QStringLiteral("%1=0.5").arg(sideA ? a1 + 1 : n + 1);
         rect << QStringLiteral("%1=%2").arg(sideA ? a1 + 1 : n + 1).arg(zoomRect(sideA ? 1.06 : 1.0));

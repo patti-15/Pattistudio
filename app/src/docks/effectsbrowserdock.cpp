@@ -23,6 +23,7 @@
 #include "models/attachedfiltersmodel.h"
 #include "models/metadatamodel.h"
 #include "qmltypes/qmlmetadata.h"
+#include "qmltypes/qmlapplication.h"
 #include "mltcontroller.h"
 #include "settings.h"
 #include "mainwindow.h"
@@ -78,8 +79,8 @@ static const QSize kCardIcon(100, 56);
 static QStringList sections()
 {
     return {QObject::tr("Essentials"), QObject::tr("Trending"), QObject::tr("Transitions"),
-            QObject::tr("Sound FX"),   QObject::tr("Particles"), QObject::tr("Game"),
-            QObject::tr("All effects")};
+            QObject::tr("Looks"),      QObject::tr("Sound FX"),  QObject::tr("Particles"),
+            QObject::tr("Game"),       QObject::tr("All effects")};
 }
 
 // Kind of effect by words in its name or keywords (English metadata).
@@ -132,7 +133,8 @@ QStringList EffectsBrowserDock::categories()
     QStringList result;
     // Patti'studio filter sets first: game combos and highlights, then the
     // user's own saved presets.
-    result << tr("Game Combos & Highlights") << tr("Game Text & Cards") << tr("My Presets");
+    result << tr("Looks & Styles") << tr("Game Combos & Highlights") << tr("Game Text & Cards")
+           << tr("My Presets");
     for (const auto &rule : rules())
         result << tr(rule.category);
     result << tr("Other") << tr("Audio");
@@ -142,11 +144,16 @@ QStringList EffectsBrowserDock::categories()
 QString EffectsBrowserDock::categoryFor(const QmlMetadata *meta)
 {
     if (meta->type() == QmlMetadata::FilterSet) {
+        static const QStringList looks{"Cinematic Film", "VHS Retro", "Dreamy Glow",
+                                       "Neon Night", "Glitch Burst", "Black & White Film",
+                                       "Strobe", "Glitch", "RGB Split", "Glow", "Vignette"};
         static const QStringList textTemplates{"Kill Card", "Text Callout", "Damage Number",
                                                "Match Card", "Name Tag", "Lower Third",
                                                "Caption", "Title Center"};
         if (!meta->name().startsWith(QLatin1String("Patti'studio ")))
             return tr("My Presets");
+        if (looks.contains(meta->name().mid(13)))
+            return tr("Looks & Styles");
         return textTemplates.contains(meta->name().mid(13)) ? tr("Game Text & Cards")
                                                             : tr("Game Combos & Highlights");
     }
@@ -1050,6 +1057,13 @@ void EffectsBrowserDock::refreshGrid()
     } else if (m_section == tr("Trending")) {
         for (const auto &id : kTrendingEffects)
             picks << effectPick(id);
+        for (const auto &entry : std::as_const(m_entries))
+            if (entry.category == tr("Looks & Styles"))
+                picks << effectPick(entry.id);
+    } else if (m_section == tr("Looks")) {
+        for (const auto &entry : std::as_const(m_entries))
+            if (entry.category == tr("Looks & Styles"))
+                picks << effectPick(entry.id);
     } else if (m_section == tr("Transitions")) {
         for (const auto &style : styles)
             picks << Pick{{}, {}, style.first, {}, style.second};
@@ -1101,7 +1115,7 @@ static QString xmlEscape(const QString &text)
 
 // A preview "clip": the base frame as an image with one effect attached.
 static QString imageProducerXml(const QString &image, int frames, const QString &service,
-                                const QStringList &properties)
+                                const QStringList &properties, const QString &filtersXml = QString())
 {
     QString xml = QStringLiteral("<producer in=\"0\" out=\"%1\"><property name=\"resource\">%2"
                                  "</property><property name=\"length\">%3</property>")
@@ -1118,7 +1132,40 @@ static QString imageProducerXml(const QString &image, int frames, const QString 
         }
         xml += "</filter>";
     }
-    return xml + "</producer>";
+    return xml + filtersXml + "</producer>";
+}
+
+// The <filter> elements of a filter set file (a preset of several effects),
+// for its card picture and hover animation.
+static QString filterSetFiltersXml(const QmlMetadata *meta)
+{
+    if (!meta || meta->type() != QmlMetadata::FilterSet)
+        return QString();
+    QStringList dirs;
+    auto dir = QmlApplication::dataDir();
+    if (dir.cd("shotcut") && dir.cd("filter-sets"))
+        dirs << dir.path();
+    dir = QDir(Settings.appDataLocation());
+    if (dir.cd("filter-sets"))
+        dirs << dir.path();
+    for (const auto &path : std::as_const(dirs)) {
+        for (const auto &file : {meta->name(), QString::fromUtf8(QUrl::toPercentEncoding(meta->name()))}) {
+            QFile f(QDir(path).filePath(file));
+            if (!f.open(QIODevice::ReadOnly))
+                continue;
+            const QString xml = QString::fromUtf8(f.readAll());
+            QString filters;
+            QRegularExpression re("<filter[ >].*?</filter>",
+                                  QRegularExpression::DotMatchesEverythingOption);
+            auto it = re.globalMatch(xml);
+            while (it.hasNext())
+                filters += it.next().captured(0);
+            // The set's filters run to the end of the preview clip.
+            filters.replace(QRegularExpression(" out=\"[^\"]*\""), QString());
+            return filters;
+        }
+    }
+    return QString();
 }
 
 static QString previewProfileXml()
@@ -1216,7 +1263,10 @@ void EffectsBrowserDock::renderThumbnails()
         if (id.isEmpty() || m_thumbs.contains(id) || ids.contains(id))
             continue;
         QmlMetadata *meta = m_filters->metadata(id);
-        if (!meta || meta->isAudio() || meta->type() != QmlMetadata::Filter)
+        if (!meta || meta->isAudio()
+            || (meta->type() != QmlMetadata::Filter && meta->type() != QmlMetadata::FilterSet))
+            continue;
+        if (meta->type() == QmlMetadata::FilterSet && filterSetFiltersXml(meta).isEmpty())
             continue;
         ids << id;
     }
@@ -1224,7 +1274,10 @@ void EffectsBrowserDock::renderThumbnails()
         return;
     for (const auto &id : std::as_const(ids)) {
         QmlMetadata *meta = m_filters->metadata(id);
-        playlist += imageProducerXml(m_baseFrame, 1, meta->mlt_service(), previewProperties(id));
+        if (meta->type() == QmlMetadata::FilterSet)
+            playlist += imageProducerXml(m_baseFrame, 1, QString(), {}, filterSetFiltersXml(meta));
+        else
+            playlist += imageProducerXml(m_baseFrame, 1, meta->mlt_service(), previewProperties(id));
     }
     const QString dir = m_previewDir->filePath(QStringLiteral("thumbs-%1").arg(qHash(m_baseKey)));
     QDir(dir).removeRecursively();
@@ -1277,7 +1330,8 @@ void EffectsBrowserDock::renderAnimation(const QString &effect)
     }
     QmlMetadata *meta = m_filters->metadata(effect);
     const QStringList properties = previewAnimation(effect);
-    if (!meta || properties.isEmpty())
+    const QString setXml = filterSetFiltersXml(meta);
+    if (!meta || (properties.isEmpty() && setXml.isEmpty()))
         return;
     const QString dir = m_previewDir->filePath(
         QStringLiteral("anim-%1-%2").arg(qHash(m_baseKey)).arg(qHash(effect)));
@@ -1289,7 +1343,9 @@ void EffectsBrowserDock::renderAnimation(const QString &effect)
         if (!file.open(QIODevice::WriteOnly))
             return;
         file.write(("<mlt>" + previewProfileXml() + "<playlist id=\"p\">"
-                    + imageProducerXml(m_baseFrame, 24, meta->mlt_service(), properties)
+                    + (setXml.isEmpty()
+                           ? imageProducerXml(m_baseFrame, 24, meta->mlt_service(), properties)
+                           : imageProducerXml(m_baseFrame, 24, QString(), {}, setXml))
                     + "</playlist></mlt>")
                        .toUtf8());
     }
