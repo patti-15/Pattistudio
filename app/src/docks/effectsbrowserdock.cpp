@@ -343,14 +343,19 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
         emit statusMessage(tr("%1 was a try and is removed: double-click the card to add it.")
                                .arg(name));
     });
-    // Any other edit keeps the effect being tried.
-    connect(MAIN.undoStack(), &QUndoStack::indexChanged, this, [this](int index) {
-        if (!m_trialBusy && m_trialIndex >= 0 && index != m_trialIndex) {
-            m_trialTimer->stop();
-            m_trialIndex = -1;
-            m_trial = Pick();
-            m_trialBar->hide();
-        }
+    // Any other edit keeps the effect being tried. Connected once the main
+    // window exists: this dock is built inside the MainWindow constructor,
+    // and MAIN there re-enters MainWindow::singleton(), which deadlocks on its
+    // static guard (the app hung on its splash, 2026-12-10).
+    QTimer::singleShot(0, this, [this]() {
+        connect(MAIN.undoStack(), &QUndoStack::indexChanged, this, [this](int index) {
+            if (!m_trialBusy && m_trialIndex >= 0 && index != m_trialIndex) {
+                m_trialTimer->stop();
+                m_trialIndex = -1;
+                m_trial = Pick();
+                m_trialBar->hide();
+            }
+        });
     });
 
     m_hint = new QLabel(tr("Hover a card to see it, click to try it on the selected clip, "

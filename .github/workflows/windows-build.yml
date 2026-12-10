@@ -395,6 +395,10 @@ jobs:
             # a Ctrl+C reaches the runner's console and kills the job.
             "$tag foreground: $([W.U]::Foreground())"
             if ($tag -match '^SCREENSHOT(0|0B|10|54A)$') { [Wins]::Dump() -split "`n" | ForEach-Object { "$tag window: $_" } }
+            # Where the app's own log stops (a startup hang, 2026-12-10).
+            if ($tag -match '^SCREENSHOT(0B|10)$') {
+              Get-ChildItem -Path "home-appdata", "shot-appdata" -Filter "shotcut-log.txt" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $f = $_.FullName; Get-Content $f -Tail 25 | ForEach-Object { "$tag applog $($f.Split('\')[-3]): $_" } }
+            }
             # Resource trail (a runner once died from starvation mid-test).
             $top = Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 4 | ForEach-Object { "$($_.ProcessName) $([int]($_.WorkingSet64/1MB))MB cpu $([int]$_.CPU)s" }
             "$tag procs: $($top -join '; '); melt running: $(@(Get-Process melt -ErrorAction SilentlyContinue).Count); free MB: $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1KB))"
