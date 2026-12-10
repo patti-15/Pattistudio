@@ -182,20 +182,11 @@ FILTERS = {
 }
 
 
-def hold(value):
-    """Repeat the last key at the last frame: an affine animation that ends
-    early starts over (seen with MLT 7.x), the preview must hold instead."""
-    keys = value.split(";")
-    m = re.match(r"^(\d+)[a-z~|]?=(.*)$", keys[-1])
-    if len(keys) < 2 or not m or int(m.group(1)) >= FRAMES - 1:
-        return value
-    return f"{value};{FRAMES - 1}={m.group(2)}"
-
-
 def filter_xml(service, props):
-    props = {k: hold(v) for k, v in props.items()}
     body = "".join(f'<property name="{escape(k)}">{escape(v)}</property>' for k, v in props.items())
-    return f'<filter mlt_service="{escape(service)}">{body}</filter>'
+    # in/out as in the app: without them MLT reads the animation wrongly
+    # after its last key.
+    return f'<filter mlt_service="{escape(service)}" in="0" out="{FRAMES - 1}">{body}</filter>'
 
 
 def set_filters_xml(path):
@@ -206,7 +197,8 @@ def set_filters_xml(path):
         # the panel's own shake.
         filters = [f if "frei0r.camerashake" not in f else filter_xml(*FILTERS["pattistudioShake"])
                    for f in filters]
-    return re.sub(r' out="[^"]*"', "", "".join(filters))
+    filters = re.sub(r' (in|out)="[^"]*"', "", "".join(filters))
+    return filters.replace("<filter ", f'<filter in="0" out="{FRAMES - 1}" ')
 
 
 HAS_CAMERASHAKE = subprocess.run(["melt", "-query", "filter=frei0r.camerashake"], capture_output=True,
