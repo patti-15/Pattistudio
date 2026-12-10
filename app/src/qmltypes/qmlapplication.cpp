@@ -20,6 +20,7 @@
 #include "actions.h"
 #include "controllers/filtercontroller.h"
 #include "dialogs/addonfiltersdialog.h"
+#include "docks/timelinedock.h"
 #include "mainwindow.h"
 #include "mltcontroller.h"
 #include "models/attachedfiltersmodel.h"
@@ -476,4 +477,12 @@ void QmlApplication::triggerAction(const QString &actionName)
     const auto a = Actions[actionName];
     if (a)
         a->trigger();
+}
+
+void QmlApplication::addTimelineSound(const QString &sound, double offsetSeconds)
+{
+    if (!MLT.isMultitrack() || !MAIN.timelineDock())
+        return;
+    const int offset = qRound(offsetSeconds * MLT.profile().fps());
+    MAIN.timelineDock()->addComboSound(sound, qMax(0, MAIN.timelineDock()->position() + offset));
 }

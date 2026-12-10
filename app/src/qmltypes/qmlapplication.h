@@ -56,6 +56,9 @@ public:
     static QRect mainWinRect();
     static bool hasFiltersOnClipboard();
     Q_INVOKABLE static void copyAllFilters();
+    // Patti'studio: adds a bundled sound effect (path relative to the elements
+    // folder) at the timeline playhead, on a free audio track.
+    Q_INVOKABLE static void addTimelineSound(const QString &sound, double offsetSeconds = 0.0);
     Q_INVOKABLE static void copyEnabledFilters();
     Q_INVOKABLE static void copyCurrentFilter();
     Q_INVOKABLE static QString clockFromFrames(int frames);

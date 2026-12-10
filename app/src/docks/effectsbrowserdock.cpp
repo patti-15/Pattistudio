@@ -284,7 +284,8 @@ void EffectsBrowserDock::rebuild()
             m_entries.append({id, name, categoryFor(meta), meta->keywords().toLower()});
             continue;
         }
-        if (!meta || meta->type() != QmlMetadata::Filter || meta->isHidden()
+        if (!meta || (meta->type() != QmlMetadata::Filter && meta->type() != QmlMetadata::Link)
+            || meta->isHidden()
             || meta->isDeprecated() || meta->isOutputOnly() || meta->isTrackOnly())
             continue;
         if (Settings.playerGPU() ? !meta->isGpuCompatible() : meta->needsGPU())
@@ -555,6 +556,12 @@ void EffectsBrowserDock::requestPreview()
     if (meta->isAudio()) {
         m_preview->setPixmap(QPixmap());
         m_preview->setText(tr("%1 is an audio effect: add it and play to hear it.").arg(meta->name()));
+        return;
+    }
+    if (meta->type() == QmlMetadata::Link) {
+        m_preview->setPixmap(QPixmap());
+        m_preview->setText(tr("%1 changes the timing of the clip: add it and play to see it.")
+                               .arg(meta->name()));
         return;
     }
     if (meta->type() == QmlMetadata::FilterSet) {
