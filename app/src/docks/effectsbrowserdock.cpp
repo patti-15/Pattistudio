@@ -1163,8 +1163,8 @@ void EffectsBrowserDock::startTrial(const Pick &pick)
     if (pick.effect.isEmpty() && pick.transition.isEmpty())
         return;
     QmlMetadata *meta = pick.effect.isEmpty() ? nullptr : m_filters->metadata(pick.effect);
-    if (meta && (meta->type() == QmlMetadata::FilterSet || meta->isAudio())) {
-        // Presets add sounds and audio effects need listening: no quick try.
+    if (meta && meta->isAudio()) {
+        // Audio effects need listening: no quick try.
         showLargePreview(pick);
         return;
     }
@@ -1203,6 +1203,13 @@ void EffectsBrowserDock::startTrial(const Pick &pick)
             if (info) {
                 start = info->start;
                 seconds = info->frame_count / qMax(1.0, MLT.profile().fps());
+                // Game combos play at the playhead: show them from just before it.
+                if (meta && meta->type() == QmlMetadata::FilterSet
+                    && categoryFor(meta) == tr("Game Combos & Highlights")) {
+                    start = qMax(info->start,
+                                 MAIN.timelineDock()->position() - qRound(MLT.profile().fps()));
+                    seconds = 3.0;
+                }
             }
         } else if (MLT.producer()) {
             start = 0;
@@ -1214,6 +1221,7 @@ void EffectsBrowserDock::startTrial(const Pick &pick)
     if (stack->index() == before)
         return; // nothing was added
     m_trialIndex = stack->index();
+    m_trialBefore = before;
     m_trial = pick;
     m_trialLabel->setText(tr("Trying <b>%1</b>: removed after it plays unless you keep it")
                               .arg(pick.name.toHtmlEscaped()));
@@ -1236,8 +1244,11 @@ void EffectsBrowserDock::endTrial(bool keep)
     m_trialTimer->stop();
     m_trialBar->hide();
     if (!keep && stack->index() == index) {
+        // A preset can be several undo steps (its effects, a sound): take
+        // back all of them.
         m_trialBusy = true;
-        stack->undo();
+        while (stack->index() > m_trialBefore && stack->canUndo())
+            stack->undo();
         m_trialBusy = false;
         LOG_INFO() << "effect trial removed";
     } else if (keep) {

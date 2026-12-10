@@ -145,6 +145,7 @@ private:
     QWidget *m_trialBar{nullptr};
     QLabel *m_trialLabel{nullptr};
     int m_trialIndex{-1};
+    int m_trialBefore{-1}; ///< undo index before the try
     Pick m_trial;
     bool m_trialBusy{false};
     QTimer *m_trialTimer{nullptr}; ///< takes an unkept trial back
