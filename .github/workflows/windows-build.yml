@@ -397,6 +397,9 @@ jobs:
               "$tag-END"
             }
           }
+          # Resource trail every 5 s from a separate process (a runner stalled
+          # ~3 min into this step on 2026-12-10; this shows what grew first).
+          $watch = Start-Process -FilePath "pwsh" -NoNewWindow -PassThru -ArgumentList '-NoProfile', '-Command', 'while ($true) { $os = Get-CimInstance Win32_OperatingSystem; $top = Get-Process | Sort-Object CPU -Descending | Select-Object -First 4 | ForEach-Object { "$($_.ProcessName)#$($_.Id) cpu $([int]$_.CPU)s $([int]($_.WorkingSet64/1MB))MB h$($_.HandleCount) t$($_.Threads.Count)" }; $d = Get-PSDrive -Name D -ErrorAction SilentlyContinue; [Console]::Out.WriteLine("WATCH $(Get-Date -Format HH:mm:ss) free $([int]($os.FreePhysicalMemory/1KB))MB disk $([int]($d.Free/1GB))GB procs $(@(Get-Process).Count) melt $(@(Get-Process melt -ErrorAction SilentlyContinue).Count) | $($top -join " ; ")"); [Console]::Out.Flush(); Start-Sleep -Seconds 5 }'
           # Home screen: start without a project (fresh settings).
           $h = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\home-appdata", '--noupgrade' -PassThru
           Start-Sleep -Seconds 30
@@ -1011,6 +1014,7 @@ jobs:
           Stop-Process -Id $u.Id -Force
           Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
           Get-ChildItem -Path "update-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "update" | ForEach-Object { "Update: $($_.Line)" } }
+          Stop-Process -Id $watch.Id -Force -ErrorAction SilentlyContinue
 
       - uses: actions/upload-artifact@v4
         if: always()
