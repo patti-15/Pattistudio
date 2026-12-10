@@ -100,12 +100,9 @@ private:
     void refreshGrid();
     QListWidgetItem *addCard(const Pick &pick);
     QPixmap cardIcon(const Pick &pick);
-    void renderThumbnails();
-    void renderBaseFrame();
     void startHover(QListWidgetItem *item);
     void stopHover();
     void showHoverFrame();
-    void renderAnimation(const QString &effect);
     void startTrial(const Pick &pick);
     void endTrial(bool keep);
     void showLargePreview(const Pick &pick);
@@ -124,15 +121,12 @@ private:
     QLabel *m_hint{nullptr};
     QLabel *m_preview{nullptr};
     QTimer *m_previewTimer{nullptr};
-    int m_previewGeneration{0};
     FilterController *m_filters{nullptr};
     QDockWidget *m_stickers{nullptr};
     QTimer *m_rebuildTimer{nullptr};
     QList<Entry> m_entries;
     QPoint m_dragStart;
     QMovie *m_previewMovie{nullptr};
-    QProcess *m_previewProcess{nullptr};
-    std::unique_ptr<QTemporaryDir> m_previewDir;
     QStringList m_overlays;
     QStringList m_sounds;
 
@@ -143,15 +137,6 @@ private:
     QString m_section;
     QStackedWidget *m_views{nullptr};
     QListWidget *m_grid{nullptr};
-    QHash<QString, QPixmap> m_thumbs;          ///< effect id -> still on the base frame
-    QHash<QString, QList<QPixmap>> m_anims;     ///< effect id -> animation frames
-    QString m_baseFrame;                         ///< path of the frame the effects are shown on
-    QString m_baseKey;                           ///< which frame m_baseFrame shows
-    QProcess *m_thumbProcess{nullptr};
-    QProcess *m_baseProcess{nullptr};
-    bool m_basePending{false};
-    QProcess *m_animProcess{nullptr};
-    QString m_animPending;
     QListWidgetItem *m_hoverItem{nullptr};
     QTimer *m_hoverTimer{nullptr};
     int m_hoverFrame{0};
@@ -162,6 +147,7 @@ private:
     int m_trialIndex{-1};
     Pick m_trial;
     bool m_trialBusy{false};
+    QTimer *m_trialTimer{nullptr}; ///< takes an unkept trial back
     QPoint m_gridDragStart;
 };
 

@@ -5,6 +5,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 ## [Unreleased]
 
 - Effects panel: CapCut-style cards with sections, hover previews and try-in-player (Keep / Remove).
+- Effects panel previews are ready-made WebP clips (`app/elements/previews`, made by `scripts/elements/make_previews.py` on a drawn sample scene); the panel no longer renders previews with melt in the background. A try is removed after it plays unless kept.
 - Cut transitions (zoom, spin, whip, slide, flash, dip, blur, shake, glitch) and luma wipes from the Effects panel.
 - Looks presets: Cinematic Film, VHS Retro, Dreamy Glow, Neon Night, Glitch Burst, Black & White Film, Strobe (`scripts/elements/make_looks.py`).
 - Sound FX section in the Effects panel.

@@ -33,7 +33,6 @@
 
 #include <QFile>
 #include <QHash>
-#include <QProcess>
 #include <QTemporaryDir>
 #include <QUrl>
 #include <QPixmap>
@@ -331,9 +330,23 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
     connect(remove, &QPushButton::clicked, this, [this]() { endTrial(false); });
     m_trialBar->hide();
     listLayout->addWidget(m_trialBar);
+    // A tried effect plays once and is taken back unless Keep was pressed:
+    // nothing tried stays in the project (owner request 2026-12-10).
+    m_trialTimer = new QTimer(this);
+    m_trialTimer->setSingleShot(true);
+    connect(m_trialTimer, &QTimer::timeout, this, [this]() {
+        if (m_trialIndex < 0)
+            return;
+        const QString name = m_trial.name;
+        MAIN.player()->pause();
+        endTrial(false);
+        emit statusMessage(tr("%1 was a try and is removed: double-click the card to add it.")
+                               .arg(name));
+    });
     // Any other edit keeps the effect being tried.
     connect(MAIN.undoStack(), &QUndoStack::indexChanged, this, [this](int index) {
         if (!m_trialBusy && m_trialIndex >= 0 && index != m_trialIndex) {
+            m_trialTimer->stop();
             m_trialIndex = -1;
             m_trial = Pick();
             m_trialBar->hide();
@@ -655,37 +668,6 @@ void EffectsBrowserDock::startDrag()
     dragPick(pickOf(item), m_list);
 }
 
-// A still frame that shows what a Patti'studio motion effect does. Their real
-// settings are keyframes written by their panel, so the bare filter would show
-// nothing useful.
-static QStringList previewProperties(const QString &id)
-{
-    static const QStringList affine{"transition.fill=1", "transition.distort=0",
-                                    "transition.valign=middle", "transition.halign=center",
-                                    "background=color:#00000000"};
-    static const QHash<QString, QStringList> map{
-        {"pattistudioPunchZoom", affine + QStringList{"transition.rect=-8.75%/-8.75%:117.5%x117.5%"}},
-        {"pattistudioPulseZoom", affine + QStringList{"transition.rect=-6.25%/-6.25%:112.5%x112.5%"}},
-        {"pattistudioBeatLoop", affine + QStringList{"transition.rect=-3%/-3%:106%x106%"}},
-        {"pattistudioZoomOut", affine + QStringList{"transition.rect=-10%/-10%:120%x120%"}},
-        {"pattistudioSlowZoom", affine + QStringList{"transition.rect=-6.25%/-6.25%:112.5%x112.5%"}},
-        {"pattistudioShake", affine + QStringList{"transition.rect=-2%/-5%:106%x106%",
-                                                  "transition.fix_rotate_x=1.5"}},
-        {"pattistudioImpact", affine + QStringList{"transition.rect=0%/-9%:106%x106%",
-                                                   "transition.fix_rotate_x=-2"}},
-        {"pattistudioSpinIn", affine + QStringList{"transition.rect=12.5%/12.5%:75%x75%",
-                                                   "transition.fix_rotate_x=-45"}},
-        {"pattistudioSwing", affine + QStringList{"transition.rect=-3%/-3%:106%x106%",
-                                                  "transition.fix_rotate_x=3"}},
-        {"pattistudioFlashIn", {"level=2.5"}},
-        {"pattistudioFlashOut", {"level=2.5"}},
-        {"pattistudioBlurIn", {"1=0.99", "0=0.4"}},
-        {"pattistudioBlurOut", {"1=0.99", "0=0.4"}},
-        {"pattistudioBars", {"rect=0 12% 100% 76%", "color=#ff000000", "radius=0"}},
-    };
-    return map.value(id);
-}
-
 // ---------------------------------------------------------------------------
 // Patti'studio: CapCut-style cards (owner request 2026-12-10). Sections on
 // top, a grid of thumbnails below. Hover plays the card's preview, a click
@@ -713,63 +695,34 @@ static const QStringList kTrendingEffects{"pattistudioBeatSync", "pattistudioBea
                                           "frei0r.rgbsplit0r"};
 
 
-// Keyframes over 24 frames that show how a motion effect moves, for the hover
-// animation. Positions are frames of the preview, not of a clip.
-static QStringList previewAnimation(const QString &id)
+// Ready-made preview clips, rendered once by scripts/elements/make_previews.py
+// on a drawn sample scene and installed with the app. Browsing the panel
+// never renders anything on the project (owner request 2026-12-10).
+static QString previewPath(const QString &effect)
 {
-    static const QStringList affine{"transition.fill=1", "transition.distort=0",
-                                    "transition.valign=middle", "transition.halign=center",
-                                    "background=color:#00000000"};
-    auto r = [](double zoom, double dx = 0.0, double dy = 0.0) {
-        const double w = 100.0 * zoom;
-        return QStringLiteral("%1%/%2%:%3%x%3%")
-            .arg(-(w - 100.0) / 2.0 + dx, 0, 'f', 2)
-            .arg(-(w - 100.0) / 2.0 + dy, 0, 'f', 2)
-            .arg(w, 0, 'f', 2);
-    };
-    auto shake = [&r](double amp, bool decay) {
-        QStringList keys;
-        for (int f = 0; f <= 23; f += 2) {
-            const double a = amp * (decay ? 1.0 - f / 24.0 : 1.0);
-            const double jx = qSin(f * 12.9898 + 78.233) * 43758.5453;
-            const double jy = qSin(f * 12.9898 + 156.466) * 43758.5453;
-            keys << QStringLiteral("%1=%2").arg(f).arg(
-                r(1.0 + amp / 50.0, a * (2 * (jx - qFloor(jx)) - 1), a * (2 * (jy - qFloor(jy)) - 1)));
-        }
-        return "transition.rect=" + keys.join(';');
-    };
-    if (id == "pattistudioPunchZoom")
-        return affine + QStringList{"transition.rect=0h=" + r(1) + ";8=" + r(1.2)};
-    if (id == "pattistudioPulseZoom" || id == "pattistudioBeatLoop" || id == "pattistudioBeatSync")
-        return affine
-               + QStringList{"transition.rect=0q=" + r(1.14) + ";8=" + r(1) + ";11=" + r(1)
-                             + ";12q=" + r(1.14) + ";20=" + r(1) + ";23=" + r(1)};
-    if (id == "pattistudioZoomOut")
-        return affine + QStringList{"transition.rect=0h=" + r(1.3) + ";14=" + r(1)};
-    if (id == "pattistudioSlowZoom")
-        return affine + QStringList{"transition.rect=0=" + r(1) + ";23=" + r(1.15)};
-    if (id == "pattistudioShake")
-        return affine + QStringList{shake(3.0, false)};
-    if (id == "pattistudioImpact")
-        return affine + QStringList{shake(6.0, true)};
-    if (id == "pattistudioSpinIn")
-        return affine
-               + QStringList{"transition.rect=0h=" + r(0.5) + ";14=" + r(1),
-                             "transition.fix_rotate_x=0h=-180;14=0"};
-    if (id == "pattistudioSwing")
-        return affine
-               + QStringList{"transition.rect=" + r(1.12), "transition.fix_rotate_x=0c=4;12c=-4;23=4"};
-    if (id == "pattistudioFlashIn")
-        return {"level=0e=3.5;12=1"};
-    if (id == "pattistudioFlashOut")
-        return {"level=0=1;11d=1;23=3.5"};
-    if (id == "pattistudioBlurIn")
-        return {"1=0.99", "0=0e=0.6;14=0"};
-    if (id == "pattistudioBlurOut")
-        return {"1=0.99", "0=0=0;9d=0;23=0.6"};
-    if (id == "pattistudioBars")
-        return {"rect=0h=0 0 100% 100%;12=0 12% 100% 76%", "color=#ff000000", "radius=0"};
-    return {};
+    if (effect.isEmpty())
+        return QString();
+    QString name = effect;
+    name.replace(QRegularExpression("[^A-Za-z0-9._-]"), "_");
+    auto dir = QmlApplication::dataDir();
+    dir.cd("shotcut");
+    dir.cd("elements");
+    const QString path = dir.filePath("previews/" + name + ".webp");
+    return QFileInfo::exists(path) ? path : QString();
+}
+
+static QString overlayPreviewPath(const QString &overlay)
+{
+    const QFileInfo info(overlay);
+    return info.dir().filePath(info.completeBaseName() + ".webp");
+}
+
+// The animated preview of a card, or empty when it has none.
+static QString moviePath(const QString &overlay, const QString &effect)
+{
+    if (!overlay.isEmpty())
+        return overlayPreviewPath(overlay);
+    return previewPath(effect);
 }
 
 EffectsBrowserDock::Pick EffectsBrowserDock::pickOf(const QTreeWidgetItem *item)
@@ -817,11 +770,11 @@ QPixmap EffectsBrowserDock::cardIcon(const Pick &pick)
     QPainter p(&pixmap);
     p.setRenderHint(QPainter::Antialiasing);
     const QRectF box(QPointF(0, 0), QSizeF(kCardIcon));
-    if (!pick.overlay.isEmpty()) {
-        const QString webp = QFileInfo(pick.overlay)
-                                 .dir()
-                                 .filePath(QFileInfo(pick.overlay).completeBaseName() + ".webp");
-        QImageReader reader(webp);
+    const QString movie = moviePath(pick.overlay, pick.effect);
+    if (!movie.isEmpty()) {
+        QImageReader reader(movie);
+        if (!pick.effect.isEmpty() && reader.imageCount() > 3)
+            reader.jumpToImage(reader.imageCount() * 2 / 5); // the effect at work
         reader.setScaledSize(kCardIcon * devicePixelRatioF());
         const QImage image = reader.read();
         if (!image.isNull())
@@ -849,10 +802,8 @@ QPixmap EffectsBrowserDock::cardIcon(const Pick &pick)
     } else if (!pick.transition.isEmpty()) {
         p.end();
         return transitionFrame(pick.transition, 0.45);
-    } else if (!pick.effect.isEmpty() && m_thumbs.contains(pick.effect)) {
-        p.drawPixmap(box.toRect(), m_thumbs.value(pick.effect));
     } else {
-        // Not rendered (yet): the effect's initials on a dark card.
+        // No ready-made preview: the effect's initials on a dark card.
         QLinearGradient g(box.topLeft(), box.bottomRight());
         g.setColorAt(0, QColor("#3a1018"));
         g.setColorAt(1, QColor("#1a1a22"));
@@ -889,11 +840,6 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
         g.setColorAt(0, b ? QColor("#1e88e5") : QColor("#c8102e"));
         g.setColorAt(1, b ? QColor("#00bfa5") : QColor("#ff8f00"));
         q.fillRect(box, g);
-        if (!b && !m_baseFrame.isEmpty()) {
-            QImage image(m_baseFrame);
-            if (!image.isNull())
-                q.drawImage(box, image);
-        }
         q.setPen(QColor(255, 255, 255, 220));
         QFont font = q.font();
         font.setBold(true);
@@ -1088,331 +1034,6 @@ void EffectsBrowserDock::refreshGrid()
             addCard(pick);
     if (m_grid->count() > 0)
         m_grid->setCurrentRow(0, QItemSelectionModel::NoUpdate);
-    renderBaseFrame();
-}
-
-// melt next to the app, as for the single-frame preview.
-static QString meltPath()
-{
-#if defined(Q_OS_UNIX) && !defined(Q_OS_MAC)
-    return QFileInfo(qApp->applicationDirPath(), "melt-7").absoluteFilePath();
-#else
-    return QFileInfo(qApp->applicationDirPath(), "melt").absoluteFilePath();
-#endif
-}
-
-static void hideConsole(QProcess *process)
-{
-#ifdef Q_OS_WIN
-    // No window, and below normal priority: previews must never slow the app
-    // or the machine.
-    process->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *a) {
-        a->flags |= 0x08000000 | 0x00004000; // CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS
-    });
-#else
-    Q_UNUSED(process)
-#endif
-}
-
-static QString xmlEscape(const QString &text)
-{
-    return text.toHtmlEscaped();
-}
-
-// A preview "clip": the base frame as an image with one effect attached.
-static QString imageProducerXml(const QString &image, int frames, const QString &service,
-                                const QStringList &properties, const QString &filtersXml = QString())
-{
-    QString xml = QStringLiteral("<producer in=\"0\" out=\"%1\"><property name=\"resource\">%2"
-                                 "</property><property name=\"length\">%3</property>")
-                      .arg(frames - 1)
-                      .arg(xmlEscape(image))
-                      .arg(frames + 1);
-    if (!service.isEmpty()) {
-        xml += QStringLiteral("<filter mlt_service=\"%1\">").arg(xmlEscape(service));
-        for (const auto &property : properties) {
-            const int eq = property.indexOf('=');
-            if (eq > 0)
-                xml += QStringLiteral("<property name=\"%1\">%2</property>")
-                           .arg(xmlEscape(property.left(eq)), xmlEscape(property.mid(eq + 1)));
-        }
-        xml += "</filter>";
-    }
-    return xml + filtersXml + "</producer>";
-}
-
-// The <filter> elements of a filter set file (a preset of several effects),
-// for its card picture and hover animation.
-static QString filterSetFiltersXml(const QmlMetadata *meta)
-{
-    if (!meta || meta->type() != QmlMetadata::FilterSet)
-        return QString();
-    QStringList dirs;
-    auto dir = QmlApplication::dataDir();
-    if (dir.cd("shotcut") && dir.cd("filter-sets"))
-        dirs << dir.path();
-    dir = QDir(Settings.appDataLocation());
-    if (dir.cd("filter-sets"))
-        dirs << dir.path();
-    for (const auto &path : std::as_const(dirs)) {
-        for (const auto &file : {meta->name(), QString::fromUtf8(QUrl::toPercentEncoding(meta->name()))}) {
-            QFile f(QDir(path).filePath(file));
-            if (!f.open(QIODevice::ReadOnly))
-                continue;
-            const QString xml = QString::fromUtf8(f.readAll());
-            QString filters;
-            QRegularExpression re("<filter[ >].*?</filter>",
-                                  QRegularExpression::DotMatchesEverythingOption);
-            auto it = re.globalMatch(xml);
-            while (it.hasNext())
-                filters += it.next().captured(0);
-            // The set's filters run to the end of the preview clip.
-            filters.replace(QRegularExpression(" out=\"[^\"]*\""), QString());
-            return filters;
-        }
-    }
-    return QString();
-}
-
-static QString previewProfileXml()
-{
-    const int height = qRound(216.0 * MLT.profile().height() / qMax(1, MLT.profile().width())) & ~1;
-    return QStringLiteral("<profile width=\"384\" height=\"%1\" frame_rate_num=\"24\" "
-                          "frame_rate_den=\"1\" sample_aspect_num=\"1\" sample_aspect_den=\"1\" "
-                          "display_aspect_num=\"384\" display_aspect_den=\"%1\" progressive=\"1\" "
-                          "colorspace=\"709\"/>")
-        .arg(qMax(2, height));
-}
-
-void EffectsBrowserDock::renderBaseFrame()
-{
-    if (!m_previewDir)
-        m_previewDir.reset(new QTemporaryDir);
-    if (!m_previewDir->isValid())
-        return;
-    // The effects are shown on the frame under the playhead; without a
-    // project, on a drawn sample.
-    const bool hasVideo = MLT.producer() && MLT.producer()->is_valid();
-    const QString key = hasVideo ? QStringLiteral("%1:%2")
-                                       .arg(quintptr(MLT.producer()->get_producer()))
-                                       .arg(MLT.producer()->position())
-                                 : QStringLiteral("sample");
-    if (key == m_baseKey && (!m_baseFrame.isEmpty() || m_baseProcess)) {
-        renderThumbnails();
-        return;
-    }
-    if (m_baseProcess) {
-        // One render at a time; the newest frame is rendered when it ends.
-        m_basePending = true;
-        return;
-    }
-    m_baseKey = key;
-    m_thumbs.clear();
-    m_anims.clear();
-    const QString path = m_previewDir->filePath(QStringLiteral("base-%1.png").arg(qHash(key)));
-    if (!hasVideo) {
-        QImage image(384, 216, QImage::Format_RGB32);
-        QPainter p(&image);
-        QLinearGradient g(0, 0, 384, 216);
-        g.setColorAt(0, QColor("#2b5876"));
-        g.setColorAt(1, QColor("#c8102e"));
-        p.fillRect(image.rect(), g);
-        p.setPen(QColor(255, 255, 255, 230));
-        QFont font = p.font();
-        font.setBold(true);
-        font.setPixelSize(40);
-        p.setFont(font);
-        p.drawText(image.rect(), Qt::AlignCenter, "Patti'studio");
-        p.end();
-        image.save(path);
-        m_baseFrame = path;
-        renderThumbnails();
-        return;
-    }
-    const QString xmlPath = m_previewDir->filePath("base.mlt");
-    {
-        QFile file(xmlPath);
-        if (!file.open(QIODevice::WriteOnly))
-            return;
-        file.write(MLT.XML().toUtf8());
-    }
-    const int position = MLT.producer()->position();
-    const int height = qMax(2, qRound(384.0 * MLT.profile().height() / qMax(1, MLT.profile().width())) & ~1);
-    auto process = new QProcess(this);
-    m_baseProcess = process;
-    hideConsole(process);
-    connect(process, &QProcess::finished, this, [this, process, path, key]() {
-        process->deleteLater();
-        m_baseProcess = nullptr;
-        if (m_basePending) {
-            m_basePending = false;
-            m_baseKey.clear();
-            renderBaseFrame();
-            return;
-        }
-        if (key != m_baseKey)
-            return;
-        m_baseFrame = QFileInfo::exists(path) ? path : QString();
-        renderThumbnails();
-        // Transitions show A on the new frame.
-        for (int i = 0; i < m_grid->count(); ++i) {
-            auto item = m_grid->item(i);
-            if (!item->data(kTransitionRole).toString().isEmpty())
-                item->setIcon(QIcon(cardIcon(pickOf(item))));
-        }
-    });
-    QTimer::singleShot(8000, process, [process]() { process->kill(); });
-    process->start(meltPath(),
-                   {"-silent", "xml:" + QUrl::toPercentEncoding(xmlPath),
-                    QStringLiteral("in=%1").arg(position), QStringLiteral("out=%1").arg(position),
-                    "-consumer", "avformat:" + path, "vcodec=png", "terminate_on_pause=1", "width=384",
-                    QStringLiteral("height=%1").arg(height)});
-}
-
-// Effects whose card picture is rendered (the rest show their initials).
-static bool hasSafeThumbnail(const QString &id, const QmlMetadata *meta)
-{
-    static const QStringList safe{"crop", "basic3d", "frei0r.glitch0r", "frei0r.rgbsplit0r",
-                                  "brightness", "frei0r.glow", "vignette", "blur_gaussian",
-                                  "frei0r.saturat0r", "grain", "oldfilm", "scanlines",
-                                  "affineSizePosition", "affineRotate"};
-    if (meta->type() == QmlMetadata::FilterSet)
-        return meta->name().startsWith(QLatin1String("Patti'studio "))
-               && !meta->name().contains(QLatin1String(" Voice "));
-    return id.startsWith(QLatin1String("pattistudio")) || safe.contains(id);
-}
-
-void EffectsBrowserDock::renderThumbnails()
-{
-    if (m_baseFrame.isEmpty() || m_thumbProcess)
-        return;
-    // Every effect card still without a picture, in one melt run: a playlist
-    // of one-frame clips, each with its effect.
-    QStringList ids;
-    QString playlist;
-    for (int i = 0; i < m_grid->count(); ++i) {
-        const QString id = m_grid->item(i)->data(kIdRole).toString();
-        if (id.isEmpty() || m_thumbs.contains(id) || ids.contains(id))
-            continue;
-        QmlMetadata *meta = m_filters->metadata(id);
-        if (!meta || meta->isAudio()
-            || (meta->type() != QmlMetadata::Filter && meta->type() != QmlMetadata::FilterSet))
-            continue;
-        // Only effects known to render quickly get a picture: an arbitrary
-        // effect with default settings can take a lot of time or memory.
-        if (!hasSafeThumbnail(id, meta))
-            continue;
-        if (meta->type() == QmlMetadata::FilterSet && filterSetFiltersXml(meta).isEmpty())
-            continue;
-        ids << id;
-    }
-    if (ids.isEmpty())
-        return;
-    // A few at a time; the rest follow when these are done.
-    if (ids.size() > 8)
-        ids = ids.mid(0, 8);
-    for (const auto &id : std::as_const(ids)) {
-        QmlMetadata *meta = m_filters->metadata(id);
-        if (meta->type() == QmlMetadata::FilterSet)
-            playlist += imageProducerXml(m_baseFrame, 1, QString(), {}, filterSetFiltersXml(meta));
-        else
-            playlist += imageProducerXml(m_baseFrame, 1, meta->mlt_service(), previewProperties(id));
-    }
-    const QString dir = m_previewDir->filePath(QStringLiteral("thumbs-%1").arg(qHash(m_baseKey)));
-    QDir(dir).removeRecursively();
-    QDir().mkpath(dir);
-    const QString xmlPath = dir + "/thumbs.mlt";
-    {
-        QFile file(xmlPath);
-        if (!file.open(QIODevice::WriteOnly))
-            return;
-        file.write(("<mlt>" + previewProfileXml() + "<playlist id=\"p\">" + playlist
-                    + "</playlist></mlt>")
-                       .toUtf8());
-    }
-    auto process = new QProcess(this);
-    m_thumbProcess = process;
-    hideConsole(process);
-    const QString key = m_baseKey;
-    connect(process, &QProcess::finished, this, [this, process, dir, ids, key]() {
-        process->deleteLater();
-        m_thumbProcess = nullptr;
-        if (key != m_baseKey)
-            return renderThumbnails();
-        for (int i = 0; i < ids.size(); ++i) {
-            QPixmap pm(QStringLiteral("%1/t%2.png").arg(dir).arg(i + 1, 4, 10, QChar('0')));
-            // A blank card for an effect that failed, so it is not retried.
-            m_thumbs.insert(ids.at(i), pm.isNull() ? QPixmap() : pm);
-        }
-        for (int i = 0; i < m_grid->count(); ++i) {
-            auto item = m_grid->item(i);
-            const QString id = item->data(kIdRole).toString();
-            if (ids.contains(id) && !m_thumbs.value(id).isNull() && item != m_hoverItem)
-                item->setIcon(QIcon(cardIcon(pickOf(item))));
-        }
-        LOG_INFO() << "effect thumbnails:" << ids.size();
-        renderThumbnails(); // cards added meanwhile
-    });
-    QTimer::singleShot(30000, process, [process]() { process->kill(); });
-    process->start(meltPath(),
-                   {"-silent", "xml:" + QUrl::toPercentEncoding(xmlPath), "-consumer",
-                    "avformat:" + dir + "/t%04d.png", "vcodec=png", "terminate_on_pause=1"});
-}
-
-void EffectsBrowserDock::renderAnimation(const QString &effect)
-{
-    if (m_baseFrame.isEmpty() || m_anims.contains(effect))
-        return;
-    if (m_animProcess) {
-        m_animPending = effect;
-        return;
-    }
-    QmlMetadata *meta = m_filters->metadata(effect);
-    const QStringList properties = previewAnimation(effect);
-    const QString setXml = filterSetFiltersXml(meta);
-    if (!meta || (properties.isEmpty() && setXml.isEmpty()))
-        return;
-    const QString dir = m_previewDir->filePath(
-        QStringLiteral("anim-%1-%2").arg(qHash(m_baseKey)).arg(qHash(effect)));
-    QDir(dir).removeRecursively();
-    QDir().mkpath(dir);
-    const QString xmlPath = dir + "/anim.mlt";
-    {
-        QFile file(xmlPath);
-        if (!file.open(QIODevice::WriteOnly))
-            return;
-        file.write(("<mlt>" + previewProfileXml() + "<playlist id=\"p\">"
-                    + (setXml.isEmpty()
-                           ? imageProducerXml(m_baseFrame, 24, meta->mlt_service(), properties)
-                           : imageProducerXml(m_baseFrame, 24, QString(), {}, setXml))
-                    + "</playlist></mlt>")
-                       .toUtf8());
-    }
-    auto process = new QProcess(this);
-    m_animProcess = process;
-    hideConsole(process);
-    const QString key = m_baseKey;
-    connect(process, &QProcess::finished, this, [this, process, dir, effect, key]() {
-        process->deleteLater();
-        m_animProcess = nullptr;
-        if (key == m_baseKey) {
-            QList<QPixmap> frames;
-            for (int i = 1; i <= 24; ++i) {
-                QPixmap pm(QStringLiteral("%1/f%2.png").arg(dir).arg(i, 4, 10, QChar('0')));
-                if (!pm.isNull())
-                    frames << pm;
-            }
-            m_anims.insert(effect, frames);
-        }
-        const QString next = m_animPending;
-        m_animPending.clear();
-        if (!next.isEmpty())
-            renderAnimation(next);
-    });
-    QTimer::singleShot(15000, process, [process]() { process->kill(); });
-    process->start(meltPath(),
-                   {"-silent", "xml:" + QUrl::toPercentEncoding(xmlPath), "-consumer",
-                    "avformat:" + dir + "/f%04d.png", "vcodec=png", "terminate_on_pause=1"});
 }
 
 void EffectsBrowserDock::startHover(QListWidgetItem *item)
@@ -1425,20 +1046,19 @@ void EffectsBrowserDock::startHover(QListWidgetItem *item)
     m_hoverItem = item;
     m_hoverFrame = 0;
     const Pick pick = pickOf(item);
-    if (!pick.overlay.isEmpty()) {
-        const QString webp = QFileInfo(pick.overlay)
-                                 .dir()
-                                 .filePath(QFileInfo(pick.overlay).completeBaseName() + ".webp");
-        m_hoverMovie = new QMovie(webp, QByteArray(), this);
-        m_hoverMovie->setScaledSize(kCardIcon);
+    const QString movie = moviePath(pick.overlay, pick.effect);
+    if (!movie.isEmpty()) {
+        m_hoverMovie = new QMovie(movie, QByteArray(), this);
+        m_hoverMovie->setScaledSize(kCardIcon * devicePixelRatioF());
         connect(m_hoverMovie, &QMovie::frameChanged, this, [this]() {
-            if (m_hoverItem && m_hoverMovie)
-                m_hoverItem->setIcon(QIcon(m_hoverMovie->currentPixmap()));
+            if (m_hoverItem && m_hoverMovie) {
+                QPixmap frame = m_hoverMovie->currentPixmap();
+                frame.setDevicePixelRatio(devicePixelRatioF());
+                m_hoverItem->setIcon(QIcon(frame));
+            }
         });
         m_hoverMovie->start();
-    } else {
-        if (!pick.effect.isEmpty())
-            renderAnimation(pick.effect);
+    } else if (!pick.transition.isEmpty()) {
         m_hoverTimer->start();
     }
     showLargePreview(pick);
@@ -1457,42 +1077,23 @@ void EffectsBrowserDock::stopHover()
     m_hoverItem = nullptr;
 }
 
+// Transitions are painted, not rendered: two cards and the move between them.
 void EffectsBrowserDock::showHoverFrame()
 {
     if (!m_hoverItem)
         return m_hoverTimer->stop();
     const Pick pick = pickOf(m_hoverItem);
+    if (pick.transition.isEmpty())
+        return m_hoverTimer->stop();
     ++m_hoverFrame;
-    QPixmap frame;
-    if (!pick.transition.isEmpty()) {
-        // 1.2 s loop: A, the transition, B, a short pause.
-        const double t = qBound(0.0, ((m_hoverFrame % 36) - 6) / 24.0, 1.0);
-        frame = transitionFrame(pick.transition, t);
-    } else if (!pick.effect.isEmpty()) {
-        const auto frames = m_anims.value(pick.effect);
-        if (frames.isEmpty())
-            return;
-        frame = frames.at(m_hoverFrame % frames.size())
-                    .scaled(kCardIcon * devicePixelRatioF(), Qt::KeepAspectRatio,
-                            Qt::SmoothTransformation);
-        frame.setDevicePixelRatio(devicePixelRatioF());
-    } else {
-        return;
-    }
+    // 1.2 s loop: A, the transition, B, a short pause.
+    const double t = qBound(0.0, ((m_hoverFrame % 36) - 6) / 24.0, 1.0);
+    const QPixmap frame = transitionFrame(pick.transition, t);
     m_hoverItem->setIcon(QIcon(frame));
     if (m_previewMovie == nullptr && m_preview->isVisible()) {
         const QSize box(m_preview->width() - 4, m_preview->height() - 4);
-        if (!pick.transition.isEmpty()) {
-            m_preview->setPixmap(frame.scaled(box * devicePixelRatioF(), Qt::KeepAspectRatio,
-                                              Qt::SmoothTransformation));
-        } else {
-            const auto frames = m_anims.value(pick.effect);
-            QPixmap big = frames.at(m_hoverFrame % frames.size())
-                              .scaled(box * devicePixelRatioF(), Qt::KeepAspectRatio,
-                                      Qt::SmoothTransformation);
-            big.setDevicePixelRatio(devicePixelRatioF());
-            m_preview->setPixmap(big);
-        }
+        m_preview->setPixmap(
+            frame.scaled(box * devicePixelRatioF(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
     }
 }
 
@@ -1503,35 +1104,28 @@ void EffectsBrowserDock::showLargePreview(const Pick &pick)
         m_previewMovie->deleteLater();
         m_previewMovie = nullptr;
     }
-    if (!pick.overlay.isEmpty()) {
-        const QString webp = QFileInfo(pick.overlay)
-                                 .dir()
-                                 .filePath(QFileInfo(pick.overlay).completeBaseName() + ".webp");
-        m_previewMovie = new QMovie(webp, QByteArray(), this);
+    m_preview->setPixmap(QPixmap());
+    const QString movie = moviePath(pick.overlay, pick.effect);
+    if (!movie.isEmpty()) {
+        m_previewMovie = new QMovie(movie, QByteArray(), this);
         const QSize box(m_preview->width() - 4, m_preview->height() - 4);
         m_previewMovie->setScaledSize(QSize(box.height() * 16 / 9, box.height()).boundedTo(
             QSize(box.width(), box.width() * 9 / 16)));
         m_preview->setMovie(m_previewMovie);
         m_previewMovie->start();
     } else if (!pick.sound.isEmpty()) {
-        m_preview->setPixmap(QPixmap());
         m_preview->setText(tr("%1\nClick to listen. Double-click adds it at the playhead.")
                                .arg(pick.name));
     } else if (!pick.transition.isEmpty()) {
-        m_preview->setPixmap(QPixmap());
         m_preview->setText(tr("%1\nPut the playhead on a cut, then click to try it.").arg(pick.name));
     } else if (!pick.effect.isEmpty()) {
-        if (m_thumbs.value(pick.effect).isNull()) {
-            m_preview->setPixmap(QPixmap());
-            m_preview->setText(pick.name);
-        } else {
-            const QSize box(m_preview->width() - 4, m_preview->height() - 4);
-            QPixmap big = m_thumbs.value(pick.effect)
-                              .scaled(box * devicePixelRatioF(), Qt::KeepAspectRatio,
-                                      Qt::SmoothTransformation);
-            big.setDevicePixelRatio(devicePixelRatioF());
-            m_preview->setPixmap(big);
-        }
+        QmlMetadata *meta = m_filters->metadata(pick.effect);
+        if (meta && meta->isAudio())
+            m_preview->setText(tr("%1 is an audio effect: add it and play to hear it.").arg(pick.name));
+        else
+            m_preview->setText(tr("%1\nClick to try it on the selected clip.").arg(pick.name));
+    } else {
+        m_preview->setText(tr("Select an effect to see it"));
     }
 }
 
@@ -1564,6 +1158,8 @@ void EffectsBrowserDock::startTrial(const Pick &pick)
     auto stack = MAIN.undoStack();
     const int before = stack->index();
     int start = -1;
+    // How long the try plays before it is taken back.
+    double seconds = 2.5;
     m_trialBusy = true;
     if (!pick.transition.isEmpty()) {
         if (!MLT.isMultitrack()) {
@@ -1590,19 +1186,25 @@ void EffectsBrowserDock::startTrial(const Pick &pick)
         if (MLT.isMultitrack() && !MAIN.timelineDock()->selection().isEmpty()) {
             const QPoint clip = MAIN.timelineDock()->selection().first();
             auto info = MAIN.timelineDock()->model()->getClipInfo(clip.y(), clip.x());
-            if (info)
+            if (info) {
                 start = info->start;
+                seconds = info->frame_count / qMax(1.0, MLT.profile().fps());
+            }
         } else if (MLT.producer()) {
             start = 0;
+            seconds = MLT.producer()->get_playtime() / qMax(1.0, MLT.profile().fps());
         }
+        seconds = qBound(2.0, seconds, 5.0);
     }
     m_trialBusy = false;
     if (stack->index() == before)
         return; // nothing was added
     m_trialIndex = stack->index();
     m_trial = pick;
-    m_trialLabel->setText(tr("Trying <b>%1</b>").arg(pick.name.toHtmlEscaped()));
+    m_trialLabel->setText(tr("Trying <b>%1</b>: removed after it plays unless you keep it")
+                              .arg(pick.name.toHtmlEscaped()));
     m_trialBar->show();
+    m_trialTimer->start(qRound(seconds * 1000) + 300);
     LOG_INFO() << "effect trial" << (pick.effect.isEmpty() ? pick.transition : pick.effect);
     if (start >= 0) {
         MAIN.player()->seek(start);
@@ -1617,6 +1219,7 @@ void EffectsBrowserDock::endTrial(bool keep)
     auto stack = MAIN.undoStack();
     const int index = m_trialIndex;
     m_trialIndex = -1;
+    m_trialTimer->stop();
     m_trialBar->hide();
     if (!keep && stack->index() == index) {
         m_trialBusy = true;
@@ -1688,165 +1291,10 @@ void EffectsBrowserDock::dragPick(const Pick &pick, QWidget *source)
 
 void EffectsBrowserDock::requestPreview()
 {
-    const int generation = ++m_previewGeneration;
-    auto item = m_list->currentItem();
-    if (m_previewMovie) {
-        m_preview->clear();
-        m_previewMovie->stop();
-        m_previewMovie->deleteLater();
-        m_previewMovie = nullptr;
-    }
-    if (item && (!item->data(0, kSoundRole).toString().isEmpty()
-                 || !item->data(0, kTransitionRole).toString().isEmpty())) {
-        const Pick pick = pickOf(item);
-        showLargePreview(pick);
-        if (!pick.sound.isEmpty())
-            if (auto elements = qobject_cast<ElementsDock *>(m_stickers))
-                elements->previewSound(pick.sound);
-        return;
-    }
-    const QString overlay = item ? item->data(0, kOverlayRole).toString() : QString();
-    if (!overlay.isEmpty()) {
-        // Animated thumbnail of the overlay, on a dark background.
-        const QString webp = QFileInfo(overlay).dir().filePath(QFileInfo(overlay).completeBaseName()
-                                                               + ".webp");
-        m_preview->setPixmap(QPixmap());
-        m_previewMovie = new QMovie(webp, QByteArray(), this);
-        if (m_previewMovie->isValid()) {
-            m_previewMovie->setScaledSize(QSize(m_preview->maximumHeight() * 16 / 9 - 8,
-                                                m_preview->maximumHeight() - 8)
-                                              .boundedTo(QSize(m_preview->width() - 4,
-                                                               (m_preview->width() - 4) * 9 / 16)));
-            m_preview->setMovie(m_previewMovie);
-            m_previewMovie->start();
-        } else {
-            m_preview->setText(tr("Overlay: drag it onto the timeline above your video."));
-        }
-        return;
-    }
-    const QString id = item ? item->data(0, kIdRole).toString() : QString();
-    if (id.isEmpty()) {
-        m_preview->setPixmap(QPixmap());
-        m_preview->setText(tr("Select an effect to preview it on the current frame"));
-        return;
-    }
-    QmlMetadata *meta = m_filters->metadata(id);
-    if (!meta)
-        return;
-    if (meta->isAudio()) {
-        m_preview->setPixmap(QPixmap());
-        m_preview->setText(tr("%1 is an audio effect: add it and play to hear it.").arg(meta->name()));
-        return;
-    }
-    if (meta->type() == QmlMetadata::Link) {
-        m_preview->setPixmap(QPixmap());
-        m_preview->setText(tr("%1 changes the timing of the clip: add it and play to see it.")
-                               .arg(meta->name()));
-        return;
-    }
-    if (meta->type() == QmlMetadata::FilterSet) {
-        m_preview->setPixmap(QPixmap());
-        m_preview->setText(
-            tr("A preset made of several effects: select a clip and double-click it. Combos such "
-               "as Critical Hit play at the playhead, so put it on the hit first."));
-        return;
-    }
-    if (!MLT.producer() || !MLT.producer()->is_valid()) {
-        m_preview->setPixmap(QPixmap());
-        m_preview->setText(tr("Open a clip or project to preview effects."));
-        return;
-    }
-    // Render in a separate melt process: some effects can crash or hang the
-    // engine, and the app must not go down with them (owner report). It also
-    // keeps the preview work off the app's own engine and threads.
-    if (m_previewProcess) {
-        m_previewProcess->disconnect(this);
-        m_previewProcess->kill();
-        m_previewProcess->deleteLater();
-        m_previewProcess = nullptr;
-    }
-    if (!m_previewDir)
-        m_previewDir.reset(new QTemporaryDir);
-    if (!m_previewDir->isValid()) {
-        m_preview->setText(tr("No preview for this effect."));
-        return;
-    }
-    const QString xmlPath = m_previewDir->filePath("preview.mlt");
-    const QString pngPath = m_previewDir->filePath(QStringLiteral("preview-%1.png").arg(generation));
-    {
-        QFile file(xmlPath);
-        if (!file.open(QIODevice::WriteOnly)) {
-            m_preview->setText(tr("No preview for this effect."));
-            return;
-        }
-        file.write(MLT.XML().toUtf8());
-    }
-    const int position = MLT.producer()->position();
-    const int width = 640;
-    const int height = qMax(2, qRound(640.0 * MLT.profile().height() / qMax(1, MLT.profile().width())))
-                       & ~1;
-#if defined(Q_OS_UNIX) && !defined(Q_OS_MAC)
-    const QFileInfo melt(qApp->applicationDirPath(), "melt-7");
-#else
-    const QFileInfo melt(qApp->applicationDirPath(), "melt");
-#endif
-    // melt must use the project's profile, or in= counts frames at another
-    // frame rate and the preview shows the wrong moment.
-    const QString profilePath = m_previewDir->filePath("preview.profile");
-    {
-        auto &p = MLT.profile();
-        QFile file(profilePath);
-        if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-            file.write(QStringLiteral("description=preview\nframe_rate_num=%1\nframe_rate_den=%2\n"
-                                      "width=%3\nheight=%4\nprogressive=%5\n"
-                                      "sample_aspect_num=%6\nsample_aspect_den=%7\n"
-                                      "display_aspect_num=%8\ndisplay_aspect_den=%9\n"
-                                      "colorspace=%10\n")
-                           .arg(p.frame_rate_num())
-                           .arg(p.frame_rate_den())
-                           .arg(p.width())
-                           .arg(p.height())
-                           .arg(p.progressive())
-                           .arg(p.sample_aspect_num())
-                           .arg(p.sample_aspect_den())
-                           .arg(p.display_aspect_num())
-                           .arg(p.display_aspect_den())
-                           .arg(p.colorspace())
-                           .toUtf8());
-        }
-    }
-    QStringList args;
-    args << "-silent" << "-profile" << profilePath << "xml:" + QUrl::toPercentEncoding(xmlPath)
-         << QStringLiteral("in=%1").arg(position) << QStringLiteral("out=%1").arg(position)
-         << "-attach" << meta->mlt_service() << previewProperties(id)
-         << "-consumer" << "avformat:" + pngPath << "vcodec=png" << "terminate_on_pause=1"
-         << QStringLiteral("width=%1").arg(width) << QStringLiteral("height=%1").arg(height);
-    m_preview->setText(tr("Rendering preview..."));
-    auto process = new QProcess(this);
-    m_previewProcess = process;
-#ifdef Q_OS_WIN
-    process->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *a) {
-        a->flags |= 0x08000000; // CREATE_NO_WINDOW
-    });
-#endif
-    process->setProcessChannelMode(QProcess::MergedChannels);
-    connect(process, &QProcess::finished, this, [this, process, pngPath, generation]() {
-        process->deleteLater();
-        if (m_previewProcess == process)
-            m_previewProcess = nullptr;
-        if (generation != m_previewGeneration)
-            return; // another effect was selected meanwhile
-        QImage image(pngPath);
-        QFile::remove(pngPath);
-        if (image.isNull()) {
-            m_preview->setText(tr("No preview for this effect."));
-            return;
-        }
-        const QSize box(m_preview->width() - 4, m_preview->height() - 4);
-        m_preview->setPixmap(QPixmap::fromImage(image).scaled(box, Qt::KeepAspectRatio,
-                                                              Qt::SmoothTransformation));
-    });
-    // Give up on effects that take too long for a preview.
-    QTimer::singleShot(8000, process, [process]() { process->kill(); });
-    process->start(melt.absoluteFilePath(), args);
+    // The list view shows the same ready-made previews as the cards.
+    const Pick pick = pickOf(m_list->currentItem());
+    showLargePreview(pick);
+    if (!pick.sound.isEmpty())
+        if (auto elements = qobject_cast<ElementsDock *>(m_stickers))
+            elements->previewSound(pick.sound);
 }

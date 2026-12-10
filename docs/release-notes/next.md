@@ -1,6 +1,6 @@
 ## What's new
 
-- **New Effects panel:** cards like CapCut, in sections (Essentials, Trending, Transitions, Looks, Sound FX, Particles, Game). Hover a card to see it move; click it to try it on your clip in the player, then Keep or Remove.
+- **New Effects panel:** cards like CapCut, in sections (Essentials, Trending, Transitions, Looks, Sound FX, Particles, Game). Hover a card to see it move (ready-made preview clips that ship with the app, so browsing never renders anything on your project); click it to try it on your clip in the player: the try plays once and is removed unless you press Keep.
 - **Transitions:** Zoom In, Zoom Out, Spin, Whip Pan, Slide Up, Flash, Dip to Black, Blur, Impact Shake and Glitch, plus wipes. Put the playhead on a cut and click.
 - **Looks:** Cinematic Film, VHS Retro, Dreamy Glow, Neon Night, Glitch Burst, Black & White Film and Strobe.
 - **Sound FX:** all sound effects in the Effects panel; click to listen, double-click adds it at the playhead.
