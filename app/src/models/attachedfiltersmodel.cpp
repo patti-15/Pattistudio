@@ -662,8 +662,40 @@ int AttachedFiltersModel::add(QmlMetadata *meta)
             return -1;
         }
         int adjustFrom = m_producer->filter_count();
+        // Patti'studio combined presets: a filter set with
+        // pattistudio:anchor=playhead plays its keyframes at the playhead
+        // (minus pattistudio:lead seconds) instead of at the clip start, and
+        // may add a sound effect (pattistudio:sound) there.
+        const bool anchored = !qstrcmp(filterSetProducer.get("pattistudio:anchor"), "playhead");
+        int shift = 0;
+        int anchorPosition = -1;
+        if (anchored && MLT.producer()) {
+            const double fps = MLT.profile().fps();
+            anchorPosition = MLT.producer()->position();
+            int clipStart = MLT.isMultitrack() ? m_producer->get_int(kPlaylistStartProperty)
+                                               : m_producer->get_in();
+            const int clipLength = m_producer->get_playtime();
+            const int lead = qRound(filterSetProducer.get_double("pattistudio:lead") * fps);
+            shift = qBound(0, anchorPosition - clipStart - lead, qMax(0, clipLength - 1));
+            LOG_INFO() << "combo preset" << meta->name() << "at" << anchorPosition << "clip start"
+                       << clipStart << "shift" << shift;
+            if (!isSourceClip())
+                MAIN.undoStack()->beginMacro(meta->name());
+        }
         for (int i = 0; i < filterSetProducer.filter_count(); i++) {
             Mlt::Filter *filter = filterSetProducer.filter(i);
+            if (anchored && Util::isUserFilter(filter)) {
+                for (int p = 0; p < filter->count(); ++p) {
+                    const char *name = filter->get_name(p);
+                    if (!name || name[0] == '_' || !qstrncmp(name, "shotcut:", 8))
+                        continue;
+                    const QString shifted = Util::shiftKeyframes(QString::fromUtf8(filter->get(p)),
+                                                                 shift,
+                                                                 MLT.profile().fps());
+                    if (!shifted.isEmpty())
+                        filter->set(name, shifted.toUtf8().constData());
+                }
+            }
             if (Util::isUserFilter(filter)) {
                 QmlMetadata *tmpMeta = MAIN.filterController()->metadataForService(filter);
                 insertRow = findInsertRow(tmpMeta);
@@ -690,6 +722,13 @@ int AttachedFiltersModel::add(QmlMetadata *meta)
         }
         if (isSourceClip())
             MLT.adjustFilters(*m_producer, adjustFrom);
+        if (anchored) {
+            const QString sound = QString::fromUtf8(filterSetProducer.get("pattistudio:sound"));
+            if (!sound.isEmpty() && MLT.isMultitrack() && !isSourceClip())
+                MAIN.timelineDock()->addComboSound(sound, anchorPosition);
+            if (!isSourceClip())
+                MAIN.undoStack()->endMacro();
+        }
     } break;
     default:
         LOG_ERROR() << "Unknown type" << meta->type();

@@ -1431,3 +1431,33 @@ bool Util::isUserLink(Mlt::Link *link)
     return link && link->is_valid() && !link->get_int("_loader")
            && !link->get_int(kShotcutHiddenProperty);
 }
+
+QString Util::shiftKeyframes(const QString &value, int frames, double fps)
+{
+    if (!value.contains('=') || fps <= 0)
+        return QString();
+    static const QRegularExpression keyRe(
+        QStringLiteral("^\\s*(?:(\\d+)|(\\d+):(\\d\\d):(\\d\\d(?:[.,]\\d+)?))([^0-9=\\s]{0,2})\\s*$"));
+    const QStringList keys = value.split(';', Qt::SkipEmptyParts);
+    QStringList result;
+    for (const QString &key : keys) {
+        const int eq = key.indexOf('=');
+        if (eq <= 0)
+            return QString();
+        const auto m = keyRe.match(key.left(eq));
+        if (!m.hasMatch())
+            return QString();
+        int frame;
+        if (!m.captured(1).isEmpty()) {
+            frame = m.captured(1).toInt();
+        } else {
+            const double seconds = m.captured(2).toInt() * 3600.0 + m.captured(3).toInt() * 60.0
+                                   + QString(m.captured(4)).replace(',', '.').toDouble();
+            frame = qRound(seconds * fps);
+        }
+        result << QStringLiteral("%1%2=%3")
+                      .arg(qMax(0, frame + frames))
+                      .arg(m.captured(5), key.mid(eq + 1));
+    }
+    return result.join(';');
+}

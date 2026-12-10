@@ -122,6 +122,11 @@ public:
     static bool isPreUserFilter(Mlt::Filter *filter);
     static bool isUserFilter(Mlt::Filter *filter);
     static bool isUserLink(Mlt::Link *link);
+    // Patti'studio: moves every keyframe of an MLT animation string by
+    // `frames`. Keys may be frame numbers or clock times ("00:00:00.400");
+    // the result uses frame numbers. Returns an empty string when `value` is
+    // not keyframed.
+    static QString shiftKeyframes(const QString &value, int frames, double fps);
 };
 
 #endif // UTIL_H

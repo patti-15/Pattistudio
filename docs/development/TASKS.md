@@ -37,6 +37,7 @@ All roles are currently held by one Claude session.
 | WS-001 | Warspear plan step 1: colored marker keys 1-4 (Highlight, Skill, Comment, Match Start) | U | P0 | — | REVIEW | CI UI test presses 1-4 and logs the markers |
 | WS-002 | Warspear plan step 2: Pixel Art Project mode (nearest neighbor in player and export, saved per project) | E | P0 | — | REVIEW | `tests/engine/test_pixel_art.py` (bundled melt) |
 | WS-003 | Warspear plan step 3: YouTube 1080p60 / NVIDIA / 1440p presets in the simple Export window; VFR clips keep the existing convert offer | U | P0 | — | REVIEW | CI: Export window screenshot |
+| WS-004 | Warspear plan step 4: combined presets anchored at the playhead (filter set + time offset + sound, one undo); Critical Hit, Impact Shake, Crit Pop; own synthesized sounds | E | P0 | — | REVIEW | CI UI test adds Critical Hit and logs the shift and the sound track |
 | ANIM-001 | Verify keyframe easing list; 3 entrance + 3 exit animation presets as keyframe writers | E | P2 | — | REVIEW | Applied preset produces editable keyframes |
 | AUDIO-001 | Volume, fades, normalize, limiter verified on Windows | E | P1 | CORE-004 | REVIEW (volume, fades, normalize, Peak Limiter verified on Windows CI) | Render test with measured loudness change |
 | AI-001 | Store AI API key in Windows Credential Manager instead of QSettings | L | P2 | — | REVIEW | Key not present in registry/INI; unit test for storage wrapper |

@@ -4268,6 +4268,50 @@ void TimelineDock::createColorMarker(const QString &name, const QColor &color)
 }
 
 /*!
+    \brief Adds the sound of a combined preset at \a position on the first
+    audio track that is free there, or on a new audio track. \a sound is a
+    path relative to the bundled elements folder, or an absolute path.
+*/
+
+void TimelineDock::addComboSound(const QString &sound, int position)
+{
+    QString path = sound;
+    if (QFileInfo(path).isRelative()) {
+        auto dir = QmlApplication::dataDir();
+        dir.cd("shotcut");
+        dir.cd("elements");
+        path = dir.filePath(sound);
+    }
+    if (!QFileInfo::exists(path)) {
+        LOG_WARNING() << "combo sound not found" << path;
+        return;
+    }
+    Mlt::Producer producer(MLT.profile(), path.toUtf8().constData());
+    if (!producer.is_valid())
+        return;
+    const int length = producer.get_playtime();
+    int trackIndex = -1;
+    for (int i = 0; i < m_model.trackList().size() && trackIndex < 0; ++i) {
+        if (m_model.trackList().at(i).type != AudioTrackType || isTrackLocked(i))
+            continue;
+        const int first = clipIndexAtPosition(i, position);
+        const int last = clipIndexAtPosition(i, position + length - 1);
+        // Free: past the end of the track, or one blank that covers the sound
+        // (possibly running past the end of the track).
+        const bool free = first < 0
+                          || (isBlank(i, first)
+                              && (last == first || (last < 0 && first >= clipCount(i) - 1)));
+        if (free)
+            trackIndex = i;
+    }
+    if (trackIndex < 0)
+        trackIndex = addAudioTrack();
+    LOG_INFO() << "combo sound" << QFileInfo(path).fileName() << "track" << trackIndex << "at"
+               << position;
+    overwrite(trackIndex, position, MLT.XML(&producer), false);
+}
+
+/*!
     \qmlmethod void TimelineDock::editMarker(int markerIndex)
     \brief Opens the edit dialog for the marker at \a markerIndex.
 */
