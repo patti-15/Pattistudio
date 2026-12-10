@@ -183,6 +183,12 @@ public slots:
     void applyFilterAt(int trackIndex, int position, const QString &filterId); // Patti'studio
     void addKindTrack(const QString &kind);                 // "graphics" or "effects"
     bool applyDefaultTransition(int trackIndex = -1, int position = -1); // Patti'studio
+    // Patti'studio: a named transition at the cut nearest the playhead
+    // (see transitionStyles()); dissolves and wipes overlap the clips,
+    // the others (zoom, spin, whip, flash, ...) are effects on both sides.
+    Q_INVOKABLE bool applyTransitionStyle(const QString &style, int trackIndex = -1, int position = -1);
+    static QList<QPair<QString, QString>> transitionStyles(); // id, display name
+    int nearestCut(int trackIndex, int position); // Patti'studio: right clip index or -1
     void toggleTrackMute(int trackIndex);
     void toggleOtherTracksMute(int trackIndex);
     void toggleTrackHidden(int trackIndex);

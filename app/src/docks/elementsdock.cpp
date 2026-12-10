@@ -260,6 +260,30 @@ QMimeData *ElementsDock::overlayMimeData(const QString &path)
     return buildMimeData(path, m_pages.at(index).name, false, false, true);
 }
 
+QString ElementsDock::soundsDir()
+{
+    auto dir = QmlApplication::dataDir();
+    dir.cd("shotcut");
+    dir.cd("elements");
+    return dir.filePath("sounds");
+}
+
+QMimeData *ElementsDock::soundMimeData(const QString &path)
+{
+    const int index = static_cast<int>(Page::Sounds);
+    if (index >= m_pages.size())
+        return nullptr;
+    return buildMimeData(path, m_pages.at(index).name, false, true);
+}
+
+void ElementsDock::previewSound(const QString &path)
+{
+    if (path.isEmpty())
+        stopAudioPreview();
+    else
+        startAudioPreview(path);
+}
+
 ElementsDock::~ElementsDock()
 {
     stopHoverPreview();

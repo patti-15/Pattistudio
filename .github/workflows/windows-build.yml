@@ -938,6 +938,28 @@ jobs:
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 3
           Shot "SCREENSHOT51"
+          # CapCut-style cards: Transitions section, hover the first card (it
+          # plays), then click Zoom In (tries it at the cut nearest the playhead).
+          [W.U]::SetCursorPos(40, 185) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(240, 172) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          [W.U]::keybd_event(0x11, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 0, 0); [W.U]::keybd_event(0x41, 0, 2, 0); [W.U]::keybd_event(0x11, 0, 2, 0)
+          [W.U]::keybd_event(0x2E, 0, 0, 0); [W.U]::keybd_event(0x2E, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT54A"
+          [W.U]::SetCursorPos(282, 203) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(140, 310) | Out-Null
+          Start-Sleep -Milliseconds 700
+          Shot "SCREENSHOT54"
+          [W.U]::SetCursorPos(255, 400) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Milliseconds 900
+          Shot "SCREENSHOT55"
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "effect trial|transition style|effect thumbnails|beat detect" | ForEach-Object { "Cards: $($_.Line)" } }
           # Layout diagnostics (PATTISTUDIO_LAYOUT_DEBUG) from the app log.
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "layout |applyFilterAt|timeline drop|quick effect" | ForEach-Object { $_.Line } }
           # Shift+F7 = hide the left panels (media, effect controls).

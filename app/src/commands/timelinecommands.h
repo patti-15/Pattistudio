@@ -1111,6 +1111,28 @@ private:
     double m_previous;
 };
 
+// Patti'studio: effects at a cut that hide it (zoom, spin, whip, flash, ...),
+// made of keyframed filters on the end of one clip and the start of the next.
+class AddCutEffectsCommand : public QUndoCommand
+{
+public:
+    AddCutEffectsCommand(MultitrackModel &model, const QString &name, QUndoCommand *parent = 0);
+    void addFilter(int trackIndex, int clipIndex, const QMap<QString, QString> &properties);
+    void redo();
+    void undo();
+
+private:
+    struct Item
+    {
+        int trackIndex;
+        int clipIndex;
+        QMap<QString, QString> properties;
+    };
+    MultitrackModel &m_model;
+    QList<Item> m_items;
+    QMap<ClipPosition, QString> m_prevFilters;
+};
+
 } // namespace Timeline
 
 #endif

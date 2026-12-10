@@ -76,6 +76,7 @@
 #include <QWidgetAction>
 #include <qlistwidget.h>
 
+#include <QtMath>
 #include <cmath>
 
 static const char *kFileUrlProtocol = "file://";
@@ -4508,20 +4509,8 @@ void TimelineDock::handleDrop(int trackIndex, int position, QString xmlOrUrls)
     }
 }
 
-bool TimelineDock::applyDefaultTransition(int trackIndex, int position)
+int TimelineDock::nearestCut(int trackIndex, int position)
 {
-    if (trackIndex < 0)
-        trackIndex = currentTrack();
-    if (position < 0)
-        position = m_position;
-    if (trackIndex < 0 || trackIndex >= m_model.trackList().size() || isTrackLocked(trackIndex)) {
-        emit showStatusMessage(tr("Select an unlocked track first"));
-        return false;
-    }
-    if (!Settings.timelineAllowTransitions()) {
-        emit showStatusMessage(tr("Transitions are turned off in the timeline settings"));
-        return false;
-    }
     const int count = clipCount(trackIndex);
     // Every cut between two real clips is a candidate; take the nearest one.
     int right = -1;
@@ -4539,6 +4528,288 @@ bool TimelineDock::applyDefaultTransition(int trackIndex, int position)
             right = candidate;
         }
     }
+    return right;
+}
+
+QList<QPair<QString, QString>> TimelineDock::transitionStyles()
+{
+    return {
+        {"dissolve", tr("Dissolve")},
+        {"dip", tr("Dip to Black")},
+        {"flash", tr("Flash")},
+        {"zoomin", tr("Zoom In")},
+        {"zoomout", tr("Zoom Out")},
+        {"spin", tr("Spin")},
+        {"whipleft", tr("Whip Pan Left")},
+        {"whipright", tr("Whip Pan Right")},
+        {"slideup", tr("Slide Up")},
+        {"blur", tr("Blur")},
+        {"shake", tr("Impact Shake")},
+        {"glitch", tr("Glitch")},
+        {"wipeleft", tr("Wipe")},
+        {"wipedown", tr("Wipe Down")},
+        {"barndoor", tr("Barn Door")},
+        {"iris", tr("Circle")},
+        {"clock", tr("Clock")},
+        {"diagonal", tr("Diagonal")},
+    };
+}
+
+// Patti'studio: keyframes for one side of a cut effect. Positions are frames
+// from the filter's in point; the A side plays in [len - n, len - 1], the B
+// side in [0, n].
+namespace {
+
+QString zoomRect(double zoom, double dx = 0.0, double dy = 0.0)
+{
+    const double w = 100.0 * zoom;
+    const double x = -(w - 100.0) / 2.0 + dx;
+    const double y = -(w - 100.0) / 2.0 + dy;
+    return QStringLiteral("%1%/%2%:%3%x%3%")
+        .arg(x, 0, 'f', 2)
+        .arg(y, 0, 'f', 2)
+        .arg(w, 0, 'f', 2);
+}
+
+// Two keys: value a at frame f1 (with easing type), value b at frame f2.
+QString keys(int f1, const QString &type, const QString &a, int f2, const QString &b)
+{
+    return QStringLiteral("%1%2=%3;%4=%5").arg(f1).arg(type, a).arg(f2).arg(b);
+}
+
+QMap<QString, QString> affine()
+{
+    return {{"mlt_service", "affine"},
+            {kShotcutFilterProperty, "affineSizePosition"},
+            {"transition.fill", "1"},
+            {"transition.distort", "0"},
+            {"transition.valign", "middle"},
+            {"transition.halign", "center"},
+            {"transition.threads", "0"},
+            {"background", "color:#00000000"}};
+}
+
+QMap<QString, QString> blur(const QString &amount)
+{
+    return {{"mlt_service", "frei0r.IIRblur"},
+            {kShotcutFilterProperty, "blur_gaussian"},
+            {"0", amount},
+            {"1", "0.99"}};
+}
+
+QMap<QString, QString> brightness(const QString &level)
+{
+    return {{"mlt_service", "brightness"}, {kShotcutFilterProperty, "brightness"}, {"level", level}};
+}
+
+// Side A eases in (accelerates) to the cut, side B eases out from it.
+// Types: g = cubic in, q = exponential out, d = quadratic in, h = cubic out.
+QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int len, int n)
+{
+    QList<QMap<QString, QString>> list;
+    const int a0 = qMax(0, len - n), a1 = len - 1;
+    auto motion = [&](const QString &peakRect, double rotate) {
+        auto f = affine();
+        // While spinning, the zoom runs ahead of the rotation (linear) so
+        // the corners of the frame never show.
+        const QString inType = rotate != 0.0 ? QString() : QStringLiteral("g");
+        const QString outType = rotate != 0.0 ? QString() : QStringLiteral("q");
+        if (sideA)
+            f["transition.rect"] = keys(a0, inType, zoomRect(1.0), a1, peakRect);
+        else
+            f["transition.rect"] = keys(0, outType, peakRect, n, zoomRect(1.0));
+        if (rotate != 0.0)
+            f["transition.fix_rotate_x"] = sideA ? keys(a0, "g", "0", a1, QString::number(rotate))
+                                                 : keys(0, "q", QString::number(-rotate), n, "0");
+        list << f;
+    };
+    auto blurOf = [&](double amount) {
+        const QString v = QString::number(amount);
+        list << blur(sideA ? keys(a0, "d", "0", a1, v) : keys(0, "h", v, n, "0"));
+    };
+    auto level = [&](double peak) {
+        const QString v = QString::number(peak);
+        list << brightness(sideA ? keys(a0, "d", "1", a1, v) : keys(0, "h", v, n, "1"));
+    };
+    if (style == "zoomin") {
+        motion(zoomRect(sideA ? 1.8 : 1.6), 0.0);
+        blurOf(0.55);
+    } else if (style == "zoomout") {
+        // Pull back: A blurs into the cut, B settles from a close-up.
+        if (!sideA)
+            motion(zoomRect(2.0), 0.0);
+        blurOf(0.5);
+    } else if (style == "spin") {
+        motion(zoomRect(2.6), 90.0);
+        blurOf(0.6);
+    } else if (style == "whipleft" || style == "whipright" || style == "slideup") {
+        // Zoomed in so the edges never show while the frame moves.
+        const double sign = style == "whipright" ? 1.0 : -1.0;
+        const double shift = 30.0 * (sideA ? sign : -sign);
+        motion(style == "slideup" ? zoomRect(1.6, 0.0, sideA ? -30.0 : 30.0)
+                                  : zoomRect(1.6, shift, 0.0),
+               0.0);
+        blurOf(0.7);
+    } else if (style == "blur") {
+        blurOf(0.85);
+    } else if (style == "flash") {
+        level(3.5);
+    } else if (style == "dip") {
+        level(0.0);
+    } else if (style == "glitch") {
+        // RGB split and jumps in steps, strongest at the cut.
+        QStringList split, rect;
+        const int from = sideA ? a0 : 0, to = sideA ? a1 : n;
+        for (int f = from; f <= to; f += 2) {
+            const double t = sideA ? double(f - from) / qMax(1, to - from)
+                                   : 1.0 - double(f - from) / qMax(1, to - from);
+            const double j = qSin(f * 12.9898 + 78.233) * 43758.5453;
+            const double r = 2 * (j - qFloor(j)) - 1;
+            const bool on = (f / 2) % 3 != 1 || t > 0.7;
+            split << QStringLiteral("%1|=%2").arg(f).arg(on ? 0.5 + 0.25 * t * r : 0.5, 0, 'f', 3);
+            rect << QStringLiteral("%1|=%2").arg(f).arg(
+                zoomRect(1.06, on ? 5.0 * t * r : 0.0, on ? 2.0 * t * -r : 0.0));
+        }
+        split << QStringLiteral("%1=0.5").arg(sideA ? a1 + 1 : n + 1);
+        rect << QStringLiteral("%1=%2").arg(sideA ? a1 + 1 : n + 1).arg(zoomRect(sideA ? 1.06 : 1.0));
+        if (sideA) {
+            split.prepend(QStringLiteral("%1|=0.5").arg(qMax(0, a0 - 1)));
+            rect.prepend(QStringLiteral("%1|=%2").arg(qMax(0, a0 - 1)).arg(zoomRect(1.0)));
+        }
+        list << QMap<QString, QString>{{"mlt_service", "frei0r.rgbsplit0r"},
+                                       {kShotcutFilterProperty, "frei0r.rgbsplit0r"},
+                                       {"0", "0.5"},
+                                       {"1", split.join(';')}};
+        auto f = affine();
+        f["transition.rect"] = rect.join(';');
+        list << f;
+    } else if (style == "shake") {
+        if (sideA) {
+            auto f = affine();
+            f["transition.rect"] = keys(a0, "g", zoomRect(1.0), a1, zoomRect(1.15));
+            list << f;
+        } else {
+            QStringList shake;
+            const int frames = qMax(4, n * 2);
+            for (int f = 0; f <= frames; f += 2) {
+                const double fall = 1.0 - double(f) / frames;
+                const double amp = 6.0 * fall;
+                const double jx = qSin(f * 12.9898 + 78.233) * 43758.5453;
+                const double jy = qSin(f * 12.9898 + 2 * 78.233) * 43758.5453;
+                shake << QStringLiteral("%1=%2").arg(f).arg(
+                    zoomRect(1.12, amp * (2 * (jx - qFloor(jx)) - 1), amp * (2 * (jy - qFloor(jy)) - 1)));
+            }
+            shake << QStringLiteral("%1=%2").arg(frames + 2).arg(zoomRect(1.12));
+            auto f = affine();
+            f["transition.rect"] = shake.join(';');
+            list << f;
+            list << brightness(keys(0, "h", "2.2", n, "1"));
+        }
+    }
+    return list;
+}
+
+} // namespace
+
+bool TimelineDock::applyTransitionStyle(const QString &style, int trackIndex, int position)
+{
+    static const QHash<QString, int> lumas{{"wipeleft", 1},
+                                           {"wipedown", 2},
+                                           {"barndoor", 3},
+                                           {"diagonal", 7},
+                                           {"iris", 16},
+                                           {"clock", 22}};
+    QString name = style;
+    for (const auto &pair : transitionStyles())
+        if (pair.first == style)
+            name = pair.second;
+    LOG_INFO() << "transition style" << style;
+    if (style == "dissolve" || lumas.contains(style)) {
+        if (trackIndex < 0)
+            trackIndex = currentTrack();
+        if (!applyDefaultTransition(trackIndex, position))
+            return false;
+        if (lumas.contains(style)) {
+            const auto sel = selection();
+            if (sel.size() == 1 && isTransition(sel.first().y(), sel.first().x())) {
+                auto info = m_model.getClipInfo(sel.first().y(), sel.first().x());
+                if (info && info->producer) {
+                    Mlt::Tractor tractor(*info->producer);
+                    QScopedPointer<Mlt::Service> service(tractor.producer());
+                    while (service && service->is_valid()) {
+                        if (service->type() == mlt_service_transition_type) {
+                            Mlt::Transition transition(*service);
+                            const QString kind = transition.get("mlt_service");
+                            if (kind == "luma" || kind == "movit.luma_mix") {
+                                transition.set("resource",
+                                               QStringLiteral("%luma%1.pgm")
+                                                   .arg(lumas.value(style), 2, 10, QChar('0'))
+                                                   .toLatin1()
+                                                   .constData());
+                                transition.set("softness", 0.1);
+                                transition.set("progressive", 1);
+                            }
+                        }
+                        service.reset(service->producer());
+                    }
+                    emitSelectedFromSelection();
+                    MLT.refreshConsumer();
+                }
+            }
+        }
+        emit showStatusMessage(tr("%1 added at the cut").arg(name));
+        return true;
+    }
+    if (trackIndex < 0)
+        trackIndex = currentTrack();
+    if (position < 0)
+        position = m_position;
+    if (trackIndex < 0 || trackIndex >= m_model.trackList().size() || isTrackLocked(trackIndex)) {
+        emit showStatusMessage(tr("Select an unlocked track first"));
+        return false;
+    }
+    const int right = nearestCut(trackIndex, position);
+    if (right < 0) {
+        emit showStatusMessage(tr("Move the playhead near a cut between two clips"));
+        return false;
+    }
+    auto leftInfo = m_model.getClipInfo(trackIndex, right - 1);
+    auto rightInfo = m_model.getClipInfo(trackIndex, right);
+    if (!leftInfo || !rightInfo)
+        return false;
+    // About a third of a second on each side, like short-form edits.
+    int n = qRound(MLT.profile().fps() * (style == "dip" ? 0.5 : 0.33));
+    n = qMin(n, leftInfo->frame_count / 2);
+    n = qMin(n, rightInfo->frame_count / 2);
+    if (n < 2) {
+        emit showStatusMessage(tr("The clips are too short for a transition"));
+        return false;
+    }
+    auto command = new Timeline::AddCutEffectsCommand(m_model, name);
+    for (const auto &f : cutEffects(style, true, leftInfo->frame_count, n))
+        command->addFilter(trackIndex, right - 1, f);
+    for (const auto &f : cutEffects(style, false, rightInfo->frame_count, n))
+        command->addFilter(trackIndex, right, f);
+    MAIN.undoStack()->push(command);
+    emit showStatusMessage(tr("%1 transition added at the cut").arg(name));
+    return true;
+}
+
+bool TimelineDock::applyDefaultTransition(int trackIndex, int position)
+{
+    if (trackIndex < 0)
+        trackIndex = currentTrack();
+    if (position < 0)
+        position = m_position;
+    if (trackIndex < 0 || trackIndex >= m_model.trackList().size() || isTrackLocked(trackIndex)) {
+        emit showStatusMessage(tr("Select an unlocked track first"));
+        return false;
+    }
+    if (!Settings.timelineAllowTransitions()) {
+        emit showStatusMessage(tr("Transitions are turned off in the timeline settings"));
+        return false;
+    }
+    const int right = nearestCut(trackIndex, position);
     if (right < 0) {
         emit showStatusMessage(tr("Move the playhead near a cut between two clips"));
         return false;

@@ -80,6 +80,10 @@ public:
     void openOverlay(const QString &path);
     QMimeData *overlayMimeData(const QString &path);
     static QString overlaysDir();
+    /// Patti'studio: used by the Effects panel's sound effects folder.
+    QMimeData *soundMimeData(const QString &path);
+    void previewSound(const QString &path); ///< empty path stops
+    static QString soundsDir();
 
 protected:
     void resizeEvent(QResizeEvent *event) override;

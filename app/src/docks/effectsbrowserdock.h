@@ -23,11 +23,16 @@
 #include <memory>
 #include <QList>
 #include <QPoint>
+#include <QHash>
+#include <QPixmap>
 
 class QLabel;
 class QLineEdit;
 class QTreeWidget;
 class QTreeWidgetItem;
+class QListWidget;
+class QListWidgetItem;
+class QScrollArea;
 class QToolButton;
 class QStackedWidget;
 class QTimer;
@@ -69,9 +74,42 @@ private:
         QString keywords;
     };
 
+    // One thing in the library: an effect, a full-frame overlay, a
+    // transition style or a sound effect.
+    struct Pick
+    {
+        QString effect;
+        QString overlay;
+        QString transition;
+        QString sound;
+        QString name;
+        bool isEmpty() const
+        {
+            return effect.isEmpty() && overlay.isEmpty() && transition.isEmpty() && sound.isEmpty();
+        }
+    };
+
     void rebuild();
     void refreshList();
     void applyItem(QTreeWidgetItem *item);
+    void applyPick(const Pick &pick);
+    void dragPick(const Pick &pick, QWidget *source);
+    static Pick pickOf(const QTreeWidgetItem *item);
+    static Pick pickOf(const QListWidgetItem *item);
+    void selectSection(const QString &section);
+    void refreshGrid();
+    QListWidgetItem *addCard(const Pick &pick);
+    QPixmap cardIcon(const Pick &pick);
+    void renderThumbnails();
+    void renderBaseFrame();
+    void startHover(QListWidgetItem *item);
+    void stopHover();
+    void showHoverFrame();
+    void renderAnimation(const QString &effect);
+    void startTrial(const Pick &pick);
+    void endTrial(bool keep);
+    void showLargePreview(const Pick &pick);
+    QPixmap transitionFrame(const QString &style, double t);
     void showPage(bool stickers);
     void startDrag();
     void requestPreview();
@@ -96,6 +134,33 @@ private:
     QProcess *m_previewProcess{nullptr};
     std::unique_ptr<QTemporaryDir> m_previewDir;
     QStringList m_overlays;
+    QStringList m_sounds;
+
+    // CapCut-style cards: sections on top, a grid of thumbnails below.
+    // Hovering a card plays its preview, clicking tries it in the player.
+    QWidget *m_chipsRow{nullptr};
+    QList<QToolButton *> m_chips;
+    QString m_section;
+    QStackedWidget *m_views{nullptr};
+    QListWidget *m_grid{nullptr};
+    QHash<QString, QPixmap> m_thumbs;          ///< effect id -> still on the base frame
+    QHash<QString, QList<QPixmap>> m_anims;     ///< effect id -> animation frames
+    QString m_baseFrame;                         ///< path of the frame the effects are shown on
+    QString m_baseKey;                           ///< which frame m_baseFrame shows
+    QProcess *m_thumbProcess{nullptr};
+    QProcess *m_animProcess{nullptr};
+    QString m_animPending;
+    QListWidgetItem *m_hoverItem{nullptr};
+    QTimer *m_hoverTimer{nullptr};
+    int m_hoverFrame{0};
+    QMovie *m_hoverMovie{nullptr};
+    QPixmap m_hoverRestore;
+    QWidget *m_trialBar{nullptr};
+    QLabel *m_trialLabel{nullptr};
+    int m_trialIndex{-1};
+    Pick m_trial;
+    bool m_trialBusy{false};
+    QPoint m_gridDragStart;
 };
 
 #endif // EFFECTSBROWSERDOCK_H

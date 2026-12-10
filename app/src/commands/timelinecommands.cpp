@@ -32,6 +32,8 @@
 #include <QSet>
 #include <QUuid>
 
+#include <memory>
+
 namespace Timeline {
 
 Mlt::Producer *deserializeProducer(QString &xml)
@@ -3115,6 +3117,82 @@ bool ChangeTrackGainCommand::mergeWith(const QUndoCommand *other)
         return false;
     m_gain = that->m_gain;
     return true;
+}
+
+AddCutEffectsCommand::AddCutEffectsCommand(MultitrackModel &model,
+                                           const QString &name,
+                                           QUndoCommand *parent)
+    : QUndoCommand(parent)
+    , m_model(model)
+{
+    setText(QObject::tr("Add %1 transition").arg(name));
+}
+
+void AddCutEffectsCommand::addFilter(int trackIndex,
+                                     int clipIndex,
+                                     const QMap<QString, QString> &properties)
+{
+    ClipPosition position(trackIndex, clipIndex);
+    if (!m_prevFilters.contains(position)) {
+        auto info = m_model.getClipInfo(trackIndex, clipIndex);
+        if (!info || !info->producer || info->cut->is_blank())
+            return;
+        m_prevFilters.insert(position, MLT.XML(info->producer));
+    }
+    m_items.append({trackIndex, clipIndex, properties});
+}
+
+void AddCutEffectsCommand::redo()
+{
+    QSet<Mlt::Producer *> changed;
+    QList<std::shared_ptr<Mlt::ClipInfo>> infos;
+    for (const auto &item : std::as_const(m_items)) {
+        std::shared_ptr<Mlt::ClipInfo> info(
+            m_model.getClipInfo(item.trackIndex, item.clipIndex).release());
+        if (!info || !info->producer) {
+            LOG_ERROR() << "Unable to find clip" << item.trackIndex << item.clipIndex;
+            continue;
+        }
+        Mlt::Filter filter(MLT.profile(),
+                           item.properties.value("mlt_service").toUtf8().constData());
+        if (!filter.is_valid())
+            continue;
+        for (auto it = item.properties.cbegin(); it != item.properties.cend(); ++it) {
+            if (it.key() != "mlt_service")
+                filter.set(it.key().toUtf8().constData(), it.value().toUtf8().constData());
+        }
+        filter.set(kShotcutHashProperty, QUuid::createUuid().toByteArray().constData());
+        filter.set_in_and_out(info->frame_in, info->frame_out);
+        info->producer->attach(filter);
+        infos << info;
+    }
+    for (const auto &info : std::as_const(infos))
+        m_model.filterAddedOrRemoved(info->producer);
+    MLT.refreshConsumer();
+}
+
+void AddCutEffectsCommand::undo()
+{
+    for (auto &clip : m_prevFilters.keys()) {
+        auto clipInfo = m_model.getClipInfo(clip.trackIndex, clip.clipIndex);
+        if (!clipInfo || !clipInfo->producer) {
+            LOG_ERROR() << "Unable to find clip" << clip.trackIndex << clip.clipIndex;
+            continue;
+        }
+        for (int i = 0; i < clipInfo->producer->filter_count(); i++) {
+            Mlt::Filter *filter = clipInfo->producer->filter(i);
+            if (Util::isUserFilter(filter)) {
+                clipInfo->producer->detach(*filter);
+                i--;
+            }
+            delete filter;
+        }
+        Mlt::Producer previous(MLT.profile(), "xml-string", m_prevFilters[clip].toUtf8().constData());
+        if (previous.is_valid())
+            MLT.pasteFilters(clipInfo->producer, &previous);
+        m_model.filterAddedOrRemoved(clipInfo->producer);
+    }
+    MLT.refreshConsumer();
 }
 
 } // namespace Timeline
