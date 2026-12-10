@@ -21,7 +21,7 @@ import org.shotcut.qml
 Metadata {
     type: Metadata.Filter
     name: qsTr("Chroma Key: Simple")
-    keywords: qsTr('green blue screen', 'search keywords for the Chroma Key: Simple video filter') + ' chroma key: simple #rgba #10bit'
+    keywords: qsTr('green blue screen keyer remove background transparent', 'search keywords for the Chroma Key: Simple video filter') + ' chroma key: simple greenscreen yeşil ekran #rgba #10bit'
     mlt_service: 'frei0r.bluescreen0r'
     qml: 'ui.qml'
     allowMultiple: false

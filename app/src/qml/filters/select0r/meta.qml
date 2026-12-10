@@ -20,7 +20,7 @@ import org.shotcut.qml
 Metadata {
     type: Metadata.Filter
     name: qsTr("Chroma Key: Advanced")
-    keywords: qsTr('green blue screen', 'search keywords for the Chroma Key: Advanced video filter') + ' chroma key: advanced #rgba #10bit'
+    keywords: qsTr('green blue screen keyer remove background transparent', 'search keywords for the Chroma Key: Advanced video filter') + ' chroma key: advanced greenscreen yeşil ekran #rgba #10bit'
     mlt_service: 'frei0r.select0r'
     qml: 'ui.qml'
     icon: 'icon.webp'
