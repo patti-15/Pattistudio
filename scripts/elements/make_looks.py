@@ -188,7 +188,9 @@ def main():
         a = math.radians(120 * (1 - p))
         cover = abs(math.cos(a)) + 16 / 9 * abs(math.sin(a)) if a < math.pi / 2 else 16 / 9
         cover = max(cover, abs(math.cos(a)) * 9 / 16 + abs(math.sin(a)) * 1.0 + 0.0, cover)
-        zoom = max(1.0, cover * 1.04) * (1 + 0.15 * (1 - p))
+        zoom = max(1.0, cover * (1 + 0.04 * (1 - p))) * (1 + 0.15 * (1 - p))
+        if f == spin_n:
+            zoom, a = 1.0, 0.0  # ends exactly on the untouched picture
         rects.append('%s=%s' % (t(f), rect(zoom)))
         angles.append('%s=%.2f' % (t(f), -math.degrees(a)))
     write('Spin Blur In', [
