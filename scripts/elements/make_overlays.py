@@ -240,6 +240,77 @@ def bokeh(rng):
     return frames, parts
 
 
+def rain(rng):
+    frames = 50
+    def make(rng):
+        x0 = rng.uniform(-200, W + 200)
+        life = rng.uniform(14, 22)
+        length = rng.uniform(50, 90)
+        def fn(t, x0=x0, length=length):
+            return dict(x=x0 - 120 * t, y=-60 + (H + 120) * t, size=length, opacity=0.55,
+                        color=(0.8, 0.85, 0.95), rot=-8, aspect=0.06)
+        return life, fn
+    return frames, emitter(rng, frames, 220, 'rect', make)
+
+
+def hearts(rng):
+    frames = 100
+    palette = [(1, 0.25, 0.4), (1, 0.45, 0.6), (0.95, 0.15, 0.3), (1, 0.6, 0.75)]
+    def make(rng):
+        x0 = W / 2 + rng.gauss(0, 380)
+        life = rng.uniform(60, 90)
+        size = rng.uniform(50, 110)
+        col = rng.choice(palette)
+        wob = rng.uniform(30, 80)
+        def fn(t, x0=x0, size=size, col=col, wob=wob):
+            o = min(1, t * 5) * (1 - max(0, t - 0.7) / 0.3)
+            return dict(x=x0 + wob * math.sin(t * 6), y=H + 60 - (H * 0.9) * t,
+                        size=size * (0.6 + 0.4 * min(1, t * 4)), opacity=o, color=col,
+                        rot=12 * math.sin(t * 5))
+        return life, fn
+    return frames, emitter(rng, frames, 40, 'heart', make)
+
+
+def dust_motes(rng):
+    frames = 125
+    parts = []
+    for _ in range(70):
+        x0, y0 = rng.uniform(0, W), rng.uniform(0, H)
+        size = rng.uniform(14, 30)
+        dx, dy = rng.uniform(-40, 40), rng.uniform(-30, 30)
+        ph = rng.uniform(0, 2 * math.pi)
+        def fn(f, x0=x0, y0=y0, size=size, dx=dx, dy=dy, ph=ph):
+            a = 2 * math.pi * f / frames
+            return dict(x=x0 + dx * math.sin(a + ph), y=y0 + dy * math.cos(a + ph), size=size,
+                        opacity=0.55 + 0.4 * math.sin(2 * a + ph), color=(1, 0.95, 0.8), rot=0)
+        parts.append(Particle('soft', fn, 0, frames))
+    return frames, parts
+
+
+def fireworks(rng):
+    frames = 100
+    parts = []
+    colors = [(1, 0.35, 0.35), (0.4, 0.8, 1), (1, 0.85, 0.3), (0.7, 0.45, 1), (0.4, 1, 0.6)]
+    for b in range(5):
+        cx, cy = rng.uniform(W * 0.2, W * 0.8), rng.uniform(H * 0.2, H * 0.5)
+        start = b * 18 + rng.randint(0, 6)
+        col = colors[b % len(colors)]
+        for k in range(36):
+            ang = 2 * math.pi * k / 36 + rng.uniform(-0.05, 0.05)
+            speed = rng.uniform(24, 32)
+            life = rng.randint(28, 36)
+            def fn(f, ang=ang, speed=speed, life=life, cx=cx, cy=cy, start=start, col=col):
+                g = f - start
+                if g < 0 or g > life:
+                    return None
+                t = g / life
+                drag = (1 - math.exp(-g * 0.09)) / 0.09
+                return dict(x=cx + math.cos(ang) * speed * drag, y=cy + math.sin(ang) * speed * drag + 0.15 * g * g,
+                            size=34 * (1 - 0.5 * t), opacity=1 - t ** 2, color=mix((1, 1, 0.9), col, min(1, t * 3)), rot=0)
+            parts.append(Particle('soft', fn, start, min(frames, start + life)))
+    return frames, parts
+
+
 OVERLAYS = {
     'Sparks Burst': sparks,
     'Explosion': explosion,
@@ -249,6 +320,10 @@ OVERLAYS = {
     'Confetti': confetti,
     'Light Leak': light_leak,
     'Bokeh Lights': bokeh,
+    'Rain': rain,
+    'Floating Hearts': hearts,
+    'Dust Motes': dust_motes,
+    'Fireworks': fireworks,
 }
 
 
@@ -280,7 +355,14 @@ def r3(v):
 
 def shape_for(kind, color):
     r, g, b = (r3(c) for c in color)
-    if kind == 'rect':
+    if kind == 'heart':
+        # A heart from two cubic halves, 100 units wide, centred on (0, 0).
+        v = [[0, 40], [-50, -10], [-25, -40], [0, -20], [25, -40], [50, -10]]
+        i = [[25, -25], [0, 25], [-15, 0], [0, -12], [-15, 0], [0, -20]]
+        o = [[-25, -25], [0, -20], [15, 0], [0, -12], [15, 0], [0, 25]]
+        geo = {'ty': 'sh', 'ks': {'a': 0, 'k': {'c': True, 'v': v, 'i': i, 'o': o}}, 'nm': 'Heart'}
+        fill = {'ty': 'fl', 'c': {'a': 0, 'k': [r, g, b, 1]}, 'o': {'a': 0, 'k': 100}, 'r': 1, 'nm': 'Fill'}
+    elif kind == 'rect':
         geo = {'ty': 'rc', 'd': 1, 's': {'a': 0, 'k': [100, 100]}, 'p': {'a': 0, 'k': [0, 0]},
                'r': {'a': 0, 'k': 0}, 'nm': 'Rect'}
         fill = {'ty': 'fl', 'c': {'a': 0, 'k': [r, g, b, 1]}, 'o': {'a': 0, 'k': 100}, 'r': 1, 'nm': 'Fill'}
@@ -383,7 +465,19 @@ def thumbnail(frames, parts, path):
             if st is None or st['opacity'] <= 0.01:
                 continue
             d = st['size'] * sx
-            if p.kind == 'rect':
+            if p.kind == 'heart':
+                d2 = max(4, int(d))
+                im = Image.new('RGBA', (d2, d2), (0, 0, 0, 0))
+                dr = ImageDraw.Draw(im)
+                pts = []
+                for k in range(40):
+                    a = 2 * math.pi * k / 40
+                    hx = 16 * math.sin(a) ** 3
+                    hy = 13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)
+                    pts.append((d2 / 2 + hx * d2 / 36, d2 / 2 - hy * d2 / 36))
+                dr.polygon(pts, fill=tuple(int(255 * c) for c in st['color']) + (int(255 * min(1, st['opacity'])),))
+                im = im.rotate(st['rot'], expand=True)
+            elif p.kind == 'rect':
                 w, h = max(1, d * st.get('aspect', 1)), max(1, d)
                 im = Image.new('RGBA', (int(w) + 1, int(h) + 1), tuple(int(255 * c) for c in st['color']) + (255,))
                 im = im.rotate(st['rot'], expand=True)
