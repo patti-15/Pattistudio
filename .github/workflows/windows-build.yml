@@ -389,9 +389,13 @@ jobs:
             # Resource trail (a runner once died from starvation mid-test).
             $top = Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 4 | ForEach-Object { "$($_.ProcessName) $([int]($_.WorkingSet64/1MB))MB cpu $([int]$_.CPU)s" }
             "$tag procs: $($top -join '; '); melt running: $(@(Get-Process melt -ErrorAction SilentlyContinue).Count); free MB: $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1KB))"
-            "$tag-BEGIN"
-            for ($i = 0; $i -lt $s.Length; $i += 4000) { $s.Substring($i, [Math]::Min(4000, $s.Length - $i)) }
-            "$tag-END"
+            # Only the screenshots of the newest features go into the log (a
+            # job log over ~10 MB stalls the runner); all are in test-results.
+            if ($tag -match '^SCREENSHOT(49|50|50A|51|52|52A|53|53B|54|54A|55|0)$') {
+              "$tag-BEGIN"
+              for ($i = 0; $i -lt $s.Length; $i += 4000) { $s.Substring($i, [Math]::Min(4000, $s.Length - $i)) }
+              "$tag-END"
+            }
           }
           # Home screen: start without a project (fresh settings).
           $h = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\home-appdata", '--noupgrade' -PassThru
