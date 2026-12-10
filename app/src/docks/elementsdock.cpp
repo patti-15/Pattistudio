@@ -746,6 +746,17 @@ Mlt::Producer *ElementsDock::copyAndCreateProducer(const QString &sourcePath,
         return nullptr;
     }
 
+    // Patti'studio: animated stickers and overlays (Lottie / Glaxnimate) loop,
+    // so their clip can be stretched as long as needed (owner report: rain and
+    // snow could not be made longer). Open with 5 seconds, or one full loop.
+    if (!qstrcmp(producer->get("mlt_service"), "glaxnimate")) {
+        const int loop = qMax(1, producer->get_int("length"));
+        const int fps = qMax(1, qRound(MLT.profile().fps()));
+        producer->set("eof", "loop");
+        producer->set("length", fps * 3600);
+        producer->set("out", qMax(loop, fps * 5) - 1);
+    }
+
     // Patti'studio: lets the timeline put a sticker above the video it is
     // dropped on (an overlay) and a sound on an audio track.
     producer->set("pattistudio:element", isSoundEffect ? "sound" : "overlay");
