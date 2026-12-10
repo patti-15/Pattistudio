@@ -1706,6 +1706,25 @@ void MainWindow::setupSettingsMenu()
     group->addAction(ui->actionBilinear);
     group->addAction(ui->actionBicubic);
     group->addAction(ui->actionHyper);
+    // Patti'studio: per-project pixel-art mode. Zooms and scaling stay sharp in
+    // the player and in the export.
+    m_pixelArtAction = new QAction(tr("Pixel Art Project (Sharp Scaling)"), this);
+    m_pixelArtAction->setCheckable(true);
+    m_pixelArtAction->setToolTip(
+        tr("Scale with nearest neighbor in this project, so pixel-art games stay sharp when "
+           "zoomed"));
+    connect(m_pixelArtAction, &QAction::triggered, this, [this](bool checked) {
+        if (MLT.pixelArt() == checked)
+            return;
+        MLT.setPixelArt(checked);
+        applyPixelArt();
+        setWindowModified(true);
+        showStatusMessage(checked ? tr("Pixel art project: sharp scaling is on")
+                                  : tr("Pixel art project: sharp scaling is off"));
+    });
+    ui->menuInterpolation->addSeparator();
+    ui->menuInterpolation->addAction(m_pixelArtAction);
+    Actions.add("projectPixelArtAction", m_pixelArtAction, tr("Settings"));
     m_profileGroup = new QActionGroup(this);
     m_profileGroup->addAction(ui->actionProfileAutomatic);
     ui->actionProfileAutomatic->setData(QString());
@@ -3116,6 +3135,7 @@ bool MainWindow::open(QString url, const Mlt::Properties *properties, bool play,
             }
             setVideoModeMenu();
             m_notesDock->setText(MLT.producer()->get(kShotcutProjectNote));
+            applyPixelArt();
         }
 
         open(MLT.producer());
@@ -3729,6 +3749,8 @@ void MainWindow::configureVideoWidget()
         MLT.videoWidget()->setProperty("rescale", "bicubic");
     else
         MLT.videoWidget()->setProperty("rescale", "hyper");
+    if (MLT.pixelArt())
+        MLT.videoWidget()->setProperty("rescale", "nearest");
     if (m_keyerGroup)
         MLT.videoWidget()->setProperty("keyer", m_keyerGroup->checkedAction()->data());
     MLT.videoWidget()->setProperty("decklinkHdrMaxCll", Settings.playerDecklinkHdrMaxCll());
@@ -5513,14 +5535,28 @@ void MainWindow::on_actionBwdif_triggered(bool checked)
 
 void MainWindow::changeInterpolation(bool checked, const char *method)
 {
-    if (checked) {
-        MLT.videoWidget()->setProperty("rescale", method);
-        if (MLT.consumer()) {
-            MLT.consumer()->set("rescale", method);
-            MLT.refreshConsumer();
-        }
-    }
     Settings.setPlayerInterpolation(method);
+    if (checked)
+        applyPixelArt();
+}
+
+void MainWindow::applyPixelArt()
+{
+    if (m_pixelArtAction)
+        m_pixelArtAction->setChecked(MLT.pixelArt());
+    QString method = MLT.pixelArt() ? QStringLiteral("nearest") : Settings.playerInterpolation();
+    if (method.isEmpty())
+        method = QStringLiteral("bilinear");
+    if (!MLT.videoWidget())
+        return;
+    if (MLT.videoWidget()->property("rescale").toString() == method)
+        return;
+    LOG_INFO() << "player rescale" << method << "pixelArt" << MLT.pixelArt();
+    MLT.videoWidget()->setProperty("rescale", method);
+    if (MLT.consumer()) {
+        MLT.consumer()->set("rescale", method.toLatin1().constData());
+        MLT.refreshConsumer();
+    }
 }
 
 void MainWindow::processMultipleFiles()
@@ -6442,6 +6478,8 @@ void MainWindow::on_actionClose_triggered()
         setCurrentFile("");
         MLT.resetURL();
         MLT.setProjectFolder(QString());
+        MLT.setPixelArt(false);
+        applyPixelArt();
         ui->actionSave->setEnabled(false);
         MLT.stop();
         if (MLT.consumer() && MLT.consumer()->is_valid())

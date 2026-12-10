@@ -229,6 +229,9 @@ jobs:
       - name: Motion effects test (punch zoom, shake, flash, blur; bundled melt)
         run: python3 tests/engine/test_motion_presets.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
 
+      - name: Pixel art sharp scaling test (bundled melt, rescale=nearest)
+        run: python3 tests/engine/test_pixel_art.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
+
       - name: Premiere-style Crop test (bundled melt, qtcrop)
         run: |
           # Crop 30 % from the right: the left part must stay where it was

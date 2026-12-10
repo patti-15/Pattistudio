@@ -1347,7 +1347,8 @@ Mlt::Properties *EncodeDock::collectProperties(int realtime, bool includeProfile
                 setIfNotSet(p, "deinterlacer", "bwdif");
                 break;
             }
-            switch (ui->interpolationCombo->currentIndex()) {
+            // Patti'studio: a pixel-art project always exports with sharp scaling.
+            switch (MLT.pixelArt() ? 0 : ui->interpolationCombo->currentIndex()) {
             case 0:
                 setIfNotSet(p, "rescale", "nearest");
                 break;

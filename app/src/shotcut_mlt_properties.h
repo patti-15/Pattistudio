@@ -76,6 +76,7 @@
 #define kShotcutProjectAudioChannels "shotcut:projectAudioChannels"
 #define kShotcutProjectFolder "shotcut:projectFolder"
 #define kShotcutProjectNote "shotcut:projectNote"
+#define kPattistudioProjectPixelArt "pattistudio:pixelArt"
 #define kShotcutProjectProcessingMode "shotcut:processingMode"
 #define kShotcutProjectTargetLoudnessProperty "shotcut:targetLoudness"
 #define kShotcutColorTransfer "shotcut:colorTransfer"

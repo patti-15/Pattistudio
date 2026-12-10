@@ -222,6 +222,7 @@ private:
     QActionGroup *m_profileGroup;
     QActionGroup *m_externalGroup;
     QActionGroup *m_keyerGroup;
+    QAction *m_pixelArtAction{nullptr};
     QActionGroup *m_layoutGroup;
     QActionGroup *m_previewScaleGroup;
     FiltersDock *m_filtersDock;
@@ -345,6 +346,7 @@ private slots:
     void on_actionYadifSpatial_triggered(bool checked);
     void on_actionBwdif_triggered(bool checked);
     void on_actionNearest_triggered(bool checked);
+    void applyPixelArt();
     void on_actionBilinear_triggered(bool checked);
     void on_actionBicubic_triggered(bool checked);
     void on_actionHyper_triggered(bool checked);

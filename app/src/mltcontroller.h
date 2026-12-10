@@ -155,6 +155,9 @@ public:
 
     int audioChannels() const { return m_audioChannels; }
     ShotcutSettings::ProcessingMode processingMode() const { return m_processingMode; }
+    // Patti'studio: per-project sharp (nearest neighbor) scaling for pixel-art games.
+    bool pixelArt() const { return m_pixelArt; }
+    void setPixelArt(bool enabled) { m_pixelArt = enabled; }
     QString colorTrc() const;
     void setColorTrc(const QString &trc);
     bool isHDR() const;
@@ -204,6 +207,7 @@ private:
     Mlt::Profile m_previewProfile;
     int m_audioChannels{2};
     ShotcutSettings::ProcessingMode m_processingMode{ShotcutSettings::Native8Cpu};
+    bool m_pixelArt{false};
     QString m_colorTrc;
     QScopedPointer<Mlt::Filter> m_jackFilter;
     QString m_url;
