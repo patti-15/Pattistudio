@@ -135,11 +135,24 @@ SimpleExportDialog::SimpleExportDialog(QWidget *parent)
     m_audio = new QCheckBox(tr("Export audio (AAC 320 kb/s)"));
     m_audio->setChecked(true);
 
+    // Patti'studio: one-click upload presets. Changing any setting by hand
+    // switches back to Custom.
+    m_preset = new QComboBox;
+    m_preset->addItem(tr("Custom"));
+    m_preset->addItem(tr("YouTube 1080p 60 fps"));
+    m_preset->addItem(tr("YouTube 1080p 60 fps (NVIDIA, fast)"));
+    m_preset->addItem(tr("YouTube 1440p 60 fps (sharper on YouTube)"));
+    m_preset->setItemData(3,
+                          tr("YouTube streams 1440p uploads at a higher quality, even when "
+                             "watched at 1080p. Good for pixel-art games."),
+                          Qt::ToolTipRole);
+
     auto form = new QFormLayout;
     form->setLabelAlignment(Qt::AlignLeft);
     form->setHorizontalSpacing(16);
     form->addRow(tr("Name"), m_name);
     form->addRow(tr("Export to"), folderRow);
+    form->addRow(tr("Preset"), m_preset);
     form->addRow(sectionLabel(tr("Video")));
     form->addRow(tr("Resolution"), m_resolution);
     form->addRow(tr("Quality"), m_quality);
@@ -200,9 +213,33 @@ SimpleExportDialog::SimpleExportDialog(QWidget *parent)
     layout->addWidget(line);
     layout->addLayout(bottom);
 
-    for (auto combo : {m_resolution, m_quality, m_codec, m_fps})
+    for (auto combo : {m_resolution, m_quality, m_codec, m_fps, m_format}) {
         connect(combo, &QComboBox::currentIndexChanged, this, &SimpleExportDialog::updateEstimate);
+        connect(combo, &QComboBox::currentIndexChanged, this, [this]() {
+            if (!m_applyingPreset)
+                m_preset->setCurrentIndex(0);
+        });
+    }
+    connect(m_preset, &QComboBox::currentIndexChanged, this, &SimpleExportDialog::applyPreset);
     connect(m_audio, &QCheckBox::toggled, this, &SimpleExportDialog::updateEstimate);
+    updateEstimate();
+}
+
+void SimpleExportDialog::applyPreset(int index)
+{
+    if (index <= 0)
+        return;
+    m_applyingPreset = true;
+    // Resolution: 2 = 1080p, 3 = 1440p (see kShortSides).
+    m_resolution->setCurrentIndex(index == 3 ? 3 : 2);
+    m_quality->setCurrentIndex(1);
+    m_codec->setCurrentIndex(index == 2 ? 2 : 0); // H.264, or H.264 NVIDIA
+    m_format->setCurrentIndex(m_format->findData("mp4"));
+    const int fps60 = m_fps->findData(60.0);
+    if (fps60 >= 0)
+        m_fps->setCurrentIndex(fps60);
+    m_audio->setChecked(true);
+    m_applyingPreset = false;
     updateEstimate();
 }
 

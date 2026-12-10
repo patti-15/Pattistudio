@@ -48,6 +48,7 @@ public:
 
 private:
     void updateEstimate();
+    void applyPreset(int index);
     void browse();
     QSize outputSize() const;
 
@@ -58,6 +59,8 @@ private:
     QComboBox *m_codec;
     QComboBox *m_format;
     QComboBox *m_fps;
+    QComboBox *m_preset;
+    bool m_applyingPreset{false};
     QCheckBox *m_audio;
     QLabel *m_estimate;
     bool m_advanced{false};
