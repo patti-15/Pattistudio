@@ -54,14 +54,25 @@ def frame_rgb(ffmpeg, path, n=30):
 
 
 def render(melt, src, out, filters):
-    cmd = [melt, "-quiet", "-profile", "atsc_1080p_60", src]
+    # An MLT XML file, not -attach arguments: long keyframe strings (the VHS
+    # wobble) are too long for a Windows command line.
+    from xml.sax.saxutils import escape, quoteattr
+    xml = ['<mlt><producer id="src" in="0" out="59">',
+           '<property name="resource">%s</property>' % escape(os.path.abspath(src))]
     for props in filters:
         # The app always gives a pasted filter the clip's in/out; keyframes need it.
-        cmd += ["-attach-cut", props["mlt_service"], "in=0", "out=59"]
-        cmd += [f"{k}={v}" for k, v in props.items()
-                if k != "mlt_service" and not k.startswith("shotcut:")]
-    cmd += ["-consumer", "avformat:" + out, "vcodec=libx264", "crf=12", "preset=veryfast",
-            "an=1", "real_time=-2", "terminate_on_pause=1"]
+        xml.append('<filter in="0" out="59">')
+        for k, v in props.items():
+            if k == "mlt_service" or not k.startswith("shotcut:"):
+                xml.append('<property name=%s>%s</property>' % (quoteattr(k), escape(v)))
+        xml.append('</filter>')
+    xml.append('</producer></mlt>')
+    path = out + ".mlt"
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("".join(xml))
+    cmd = [melt, "-quiet", "-profile", "atsc_1080p_60", path,
+           "-consumer", "avformat:" + out, "vcodec=libx264", "crf=12", "preset=veryfast",
+           "an=1", "real_time=-2", "terminate_on_pause=1"]
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
 
 
