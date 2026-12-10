@@ -281,6 +281,10 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
     m_grid->setViewMode(QListView::IconMode);
     m_grid->setMovement(QListView::Static);
     m_grid->setResizeMode(QListView::Adjust);
+    // Always show the scroll bar: in icon mode with Adjust, a scroll bar that
+    // comes and goes can relayout the grid forever.
+    m_grid->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+    m_grid->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_grid->setIconSize(kCardIcon);
     m_grid->setWordWrap(true);
     m_grid->setSpacing(4);
@@ -1191,8 +1195,13 @@ void EffectsBrowserDock::renderBaseFrame()
                                        .arg(quintptr(MLT.producer()->get_producer()))
                                        .arg(MLT.producer()->position())
                                  : QStringLiteral("sample");
-    if (key == m_baseKey && !m_baseFrame.isEmpty()) {
+    if (key == m_baseKey && (!m_baseFrame.isEmpty() || m_baseProcess)) {
         renderThumbnails();
+        return;
+    }
+    if (m_baseProcess) {
+        // One render at a time; the newest frame is rendered when it ends.
+        m_basePending = true;
         return;
     }
     m_baseKey = key;
@@ -1228,9 +1237,17 @@ void EffectsBrowserDock::renderBaseFrame()
     const int position = MLT.producer()->position();
     const int height = qMax(2, qRound(384.0 * MLT.profile().height() / qMax(1, MLT.profile().width())) & ~1);
     auto process = new QProcess(this);
+    m_baseProcess = process;
     hideConsole(process);
     connect(process, &QProcess::finished, this, [this, process, path, key]() {
         process->deleteLater();
+        m_baseProcess = nullptr;
+        if (m_basePending) {
+            m_basePending = false;
+            m_baseKey.clear();
+            renderBaseFrame();
+            return;
+        }
         if (key != m_baseKey)
             return;
         m_baseFrame = QFileInfo::exists(path) ? path : QString();

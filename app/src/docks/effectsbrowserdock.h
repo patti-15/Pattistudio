@@ -148,6 +148,8 @@ private:
     QString m_baseFrame;                         ///< path of the frame the effects are shown on
     QString m_baseKey;                           ///< which frame m_baseFrame shows
     QProcess *m_thumbProcess{nullptr};
+    QProcess *m_baseProcess{nullptr};
+    bool m_basePending{false};
     QProcess *m_animProcess{nullptr};
     QString m_animPending;
     QListWidgetItem *m_hoverItem{nullptr};

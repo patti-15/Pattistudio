@@ -386,6 +386,9 @@ jobs:
             $bmp.Save($ms, $codec, $ep)
             $s = [Convert]::ToBase64String($ms.ToArray())
             "$tag screen $($b.Width)x$($b.Height), jpeg $($ms.Length) bytes"
+            # Resource trail (a runner once died from starvation mid-test).
+            $top = Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 4 | ForEach-Object { "$($_.ProcessName) $([int]($_.WorkingSet64/1MB))MB cpu $([int]$_.CPU)s" }
+            "$tag procs: $($top -join '; '); melt running: $(@(Get-Process melt -ErrorAction SilentlyContinue).Count); free MB: $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1KB))"
             "$tag-BEGIN"
             for ($i = 0; $i -lt $s.Length; $i += 4000) { $s.Substring($i, [Math]::Min(4000, $s.Length - $i)) }
             "$tag-END"
