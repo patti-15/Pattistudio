@@ -577,8 +577,33 @@ void EffectsBrowserDock::requestPreview()
 #else
     const QFileInfo melt(qApp->applicationDirPath(), "melt");
 #endif
+    // melt must use the project's profile, or in= counts frames at another
+    // frame rate and the preview shows the wrong moment.
+    const QString profilePath = m_previewDir->filePath("preview.profile");
+    {
+        auto &p = MLT.profile();
+        QFile file(profilePath);
+        if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            file.write(QStringLiteral("description=preview\nframe_rate_num=%1\nframe_rate_den=%2\n"
+                                      "width=%3\nheight=%4\nprogressive=%5\n"
+                                      "sample_aspect_num=%6\nsample_aspect_den=%7\n"
+                                      "display_aspect_num=%8\ndisplay_aspect_den=%9\n"
+                                      "colorspace=%10\n")
+                           .arg(p.frame_rate_num())
+                           .arg(p.frame_rate_den())
+                           .arg(p.width())
+                           .arg(p.height())
+                           .arg(p.progressive())
+                           .arg(p.sample_aspect_num())
+                           .arg(p.sample_aspect_den())
+                           .arg(p.display_aspect_num())
+                           .arg(p.display_aspect_den())
+                           .arg(p.colorspace())
+                           .toUtf8());
+        }
+    }
     QStringList args;
-    args << "-silent" << "xml:" + QUrl::toPercentEncoding(xmlPath)
+    args << "-silent" << "-profile" << profilePath << "xml:" + QUrl::toPercentEncoding(xmlPath)
          << QStringLiteral("in=%1").arg(position) << QStringLiteral("out=%1").arg(position)
          << "-attach" << meta->mlt_service() << previewProperties(id)
          << "-consumer" << "avformat:" + pngPath << "vcodec=png"

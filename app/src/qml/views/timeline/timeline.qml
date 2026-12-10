@@ -170,6 +170,8 @@ Rectangle {
         if (Math.abs(best) <= kMagnet) {
             // Land on a whole frame so the drop position matches the guide.
             clip.x = Math.round((left + best) / multitrack.scaleFactor) * multitrack.scaleFactor;
+            if (snapLineX !== edgeX)
+                console.log('magnet snap to frame', Math.round(edgeX / multitrack.scaleFactor));
             snapLineX = edgeX;
             snapLineTimer.restart();
         } else {
