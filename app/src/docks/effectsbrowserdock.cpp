@@ -1341,9 +1341,15 @@ void EffectsBrowserDock::startTrial(const Pick &pick)
             if (info) {
                 start = info->start;
                 seconds = info->frame_count / qMax(1.0, MLT.profile().fps());
-                // Game combos play at the playhead: show them from just before it.
-                if (meta && meta->type() == QmlMetadata::FilterSet
-                    && categoryFor(meta) == tr("Game Combos & Highlights")) {
+                // Game combos and the time effects (Hit Stop, Speed Ramp,
+                // Freeze & Replay) play at the playhead: show them from just
+                // before it.
+                if (meta
+                    && ((meta->type() == QmlMetadata::FilterSet
+                         && categoryFor(meta) == tr("Game Combos & Highlights"))
+                        || pick.effect == QLatin1String("pattistudioHitStop")
+                        || pick.effect == QLatin1String("pattistudioSpeedRamp")
+                        || pick.effect == QLatin1String("pattistudioFreezeReplay"))) {
                     start = qMax(info->start,
                                  MAIN.timelineDock()->position() - qRound(MLT.profile().fps()));
                     seconds = 3.0;

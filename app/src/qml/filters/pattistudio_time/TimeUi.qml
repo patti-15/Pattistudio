@@ -137,7 +137,8 @@ Item {
         rampSpinner.value = saved('pattistudio.ramp', 0.25);
         freezeSpinner.value = saved('pattistudio.freeze', 0.6);
         replaySpinner.value = saved('pattistudio.replay', 1.5);
-        holdSpinner.value = saved('pattistudio.hold', 4);
+        // About 0.13 s: 8 frames at 60 fps, 4 at 30 fps (a game-like hit).
+        holdSpinner.value = saved('pattistudio.hold', Math.max(3, Math.round(0.13 * fps())));
         if (filter.isNew) {
             build();
             const freeze = freezeSpinner.value, lead = -0.15 * lengthSpinner.value;
@@ -285,7 +286,7 @@ Item {
 
             visible: root.kind === 'hitstop'
             minimumValue: 2
-            maximumValue: 12
+            maximumValue: 30
             suffix: qsTr(' frames')
             onValueChanged: buildTimer.restart()
         }
