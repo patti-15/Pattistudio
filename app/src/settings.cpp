@@ -1833,7 +1833,9 @@ void ShotcutSettings::setExportRangeMarkers(bool b)
 
 bool ShotcutSettings::proxyEnabled() const
 {
-    return settings.value("proxy/enabled", false).toBool();
+    // Patti'studio (owner report: play/pause and scrubbing are heavy): edit on
+    // light proxies by default, like Premiere; export still uses the originals.
+    return settings.value("proxy/enabled", true).toBool();
 }
 
 void ShotcutSettings::setProxyEnabled(bool b)
@@ -1869,7 +1871,7 @@ void ShotcutSettings::setProxyUseProjectFolder(bool b)
 
 bool ShotcutSettings::proxyUseHardware() const
 {
-    return settings.value("proxy/useHardware", false).toBool();
+    return settings.value("proxy/useHardware", true).toBool(); // falls back to software
 }
 
 void ShotcutSettings::setProxyUseHardware(bool b)
