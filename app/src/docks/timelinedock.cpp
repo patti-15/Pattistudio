@@ -39,6 +39,7 @@
 #include "qmltypes/qmlview.h"
 #include "qmltypes/thumbnailprovider.h"
 #include "settings.h"
+#include "beatdetector.h"
 #include "shotcut_mlt_properties.h"
 #include "util.h"
 #include "widgets/blipproducerwidget.h"
@@ -52,6 +53,7 @@
 #include "widgets/toneproducerwidget.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QActionGroup>
 #include <QClipboard>
 #include <QDialogButtonBox>
@@ -357,6 +359,8 @@ TimelineDock::TimelineDock(QWidget *parent)
     markerMenu->addAction(Actions["timelineDetectScenesAction"]);
     markerMenu->addAction(Actions["timelineDetectSilenceAction"]);
     markerMenu->addAction(Actions["timelineDetectBlackAction"]);
+    markerMenu->addAction(Actions["timelineMarkBeatsAction"]);
+    markerMenu->addAction(Actions["timelineSplitAtMarkersAction"]);
     markerMenu->addAction(Actions["timelineCycleMarkerColorAction"]);
     m_mainMenu->addMenu(markerMenu);
     Actions.loadFromMenu(m_mainMenu);
@@ -370,6 +374,7 @@ TimelineDock::TimelineDock(QWidget *parent)
     m_clipMenu->addAction(Actions["timelineLiftAction"]);
     m_clipMenu->addSeparator();
     m_clipMenu->addAction(Actions["timelineSplitAction"]);
+    m_clipMenu->addAction(Actions["timelineSplitAtMarkersAction"]);
     m_clipMenu->addAction(Actions["timelineDetachAudioAction"]);
     m_clipMenu->addAction(Actions["timelineGroupAction"]);
     m_clipMenu->addSeparator();
@@ -388,6 +393,7 @@ TimelineDock::TimelineDock(QWidget *parent)
     moreMenu->addAction(Actions["timelineDetectScenesAction"]);
     moreMenu->addAction(Actions["timelineDetectSilenceAction"]);
     moreMenu->addAction(Actions["timelineDetectBlackAction"]);
+    moreMenu->addAction(Actions["timelineMarkBeatsAction"]);
     m_clipMenu->addSeparator();
     m_clipMenu->addAction(Actions["timelinePropertiesAction"]);
     Actions.loadFromMenu(m_clipMenu);
@@ -1425,6 +1431,18 @@ void TimelineDock::setupActions()
     action->setToolTip(tr("Add a range marker over every black part of the selected clip"));
     connect(action, &QAction::triggered, this, [&]() { detectInSelectedClip(2); });
     Actions.add("timelineDetectBlackAction", action);
+
+    // Patti'studio: beat sync. Markers on the beats of the music under the
+    // selected clip, then one command to cut the clip on them.
+    action = new QAction(tr("Mark Beats"), this);
+    action->setToolTip(tr("Find the beat of the music under the selected clip and add a marker on every beat"));
+    connect(action, &QAction::triggered, this, [this]() { markBeatsInSelectedClip(); });
+    Actions.add("timelineMarkBeatsAction", action);
+
+    action = new QAction(tr("Split at Markers"), this);
+    action->setToolTip(tr("Cut the selected clip at every marker inside it (for example on the beats)"));
+    connect(action, &QAction::triggered, this, [this]() { splitSelectedClipAtMarkers(); });
+    Actions.add("timelineSplitAtMarkersAction", action);
 
     // Patti'studio: Premiere's "Apply Default Transition". A dissolve is
     // placed on the cut nearest the playhead on the current track.
@@ -4053,7 +4071,110 @@ void TimelineDock::createOrEditMarker()
 }
 
 /*!
-    \qmlmethod void TimelineDock::createOrEditSelectionMarker()
+    \qmlmethod void TimelineDock::markBeatsInSelectedClip()
+{
+    const auto selected = selection();
+    if (selected.size() != 1 || !isMultitrackValid() || !MAIN.multitrack()) {
+        emit showStatusMessage(tr("Select the music clip in the timeline first"));
+        return;
+    }
+    const int trackIndex = selected.first().y();
+    const int clipIndex = selected.first().x();
+    auto info = m_model.getClipInfo(trackIndex, clipIndex);
+    if (!info || isBlank(trackIndex, clipIndex) || isTransition(trackIndex, clipIndex)) {
+        emit showStatusMessage(tr("Select the music clip in the timeline first"));
+        return;
+    }
+    const double fps = MLT.profile().fps();
+    const int start = info->start;
+    const int length = info->frame_count;
+    if (fps <= 0.0 || length < qRound(4 * fps)) {
+        emit showStatusMessage(tr("The clip is too short to find a beat (4 s or more)"));
+        return;
+    }
+    // What is heard under the clip (all tracks), like Beat Sync. The tempo
+    // comes from up to the first minute and is kept for the whole clip.
+    Mlt::Producer source(MLT.profile(),
+                         "xml-string",
+                         MLT.XML(MAIN.multitrack()).toUtf8().constData());
+    if (!source.is_valid())
+        return;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const auto beat = BeatDetector::analyzeProducer(source, start, qMin(length, qRound(60 * fps)), fps);
+    QApplication::restoreOverrideCursor();
+    LOG_INFO() << "mark beats: bpm" << beat.bpm << "first" << beat.firstBeat << "confidence"
+               << beat.confidence;
+    if (!beat.valid() || beat.confidence < 1.3) {
+        emit showStatusMessage(tr("No steady beat found under the selected clip"));
+        return;
+    }
+    const double period = 60.0 / beat.bpm * fps;
+    QList<Markers::Marker> found;
+    for (int k = 0;; ++k) {
+        const int frame = start + qRound(beat.firstBeat * fps + k * period);
+        if (frame >= start + length || found.size() >= 500)
+            break;
+        Markers::Marker m;
+        m.start = m.end = frame;
+        m.text = tr("Beat %1").arg(k + 1);
+        // Every fourth beat brighter: a likely bar start for cuts.
+        m.color = k % 4 == 0 ? QColor("#e040fb") : QColor("#7b1fa2");
+        found << m;
+    }
+    if (found.isEmpty()) {
+        emit showStatusMessage(tr("No steady beat found under the selected clip"));
+        return;
+    }
+    MAIN.undoStack()->beginMacro(tr("Mark beats"));
+    for (const auto &m : std::as_const(found))
+        m_markersModel.append(m);
+    MAIN.undoStack()->endMacro();
+    emit showStatusMessage(tr("%1 BPM: added %n beat marker(s)", nullptr, found.size())
+                               .arg(qRound(beat.bpm)));
+}
+
+void TimelineDock::splitSelectedClipAtMarkers()
+{
+    const auto selected = selection();
+    if (selected.size() != 1 || !isMultitrackValid()) {
+        emit showStatusMessage(tr("Select one clip in the timeline first"));
+        return;
+    }
+    const int trackIndex = selected.first().y();
+    const int clipIndex = selected.first().x();
+    auto info = m_model.getClipInfo(trackIndex, clipIndex);
+    if (!info || isBlank(trackIndex, clipIndex) || isTransition(trackIndex, clipIndex)) {
+        emit showStatusMessage(tr("Select one clip in the timeline first"));
+        return;
+    }
+    if (isTrackLocked(trackIndex)) {
+        emit warnTrackLocked(trackIndex);
+        return;
+    }
+    QList<int> positions;
+    for (const auto &m : m_markersModel.getMarkers()) {
+        if (m.start > info->start && m.start < info->start + info->frame_count
+            && !positions.contains(m.start))
+            positions << m.start;
+    }
+    if (positions.isEmpty()) {
+        emit showStatusMessage(tr("No markers inside the selected clip (try Mark Beats first)"));
+        return;
+    }
+    // From the end, so the clip being split keeps its index.
+    std::sort(positions.begin(), positions.end(), std::greater<int>());
+    setSelection();
+    MAIN.undoStack()->beginMacro(tr("Split at markers"));
+    for (const int position : std::as_const(positions)) {
+        std::vector<int> tracks{trackIndex};
+        std::vector<int> clips{clipIndex};
+        MAIN.undoStack()->push(new Timeline::SplitCommand(m_model, tracks, clips, position));
+    }
+    MAIN.undoStack()->endMacro();
+    emit showStatusMessage(tr("Split the clip into %n parts", nullptr, positions.size() + 1));
+}
+
+void TimelineDock::createOrEditSelectionMarker()
     \brief Creates a range marker spanning the current clip selection, or edits the existing one.
 */
 

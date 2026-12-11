@@ -240,6 +240,8 @@ public slots:
     void createOrEditMarker();
     void createOrEditSelectionMarker();
     void detectInSelectedClip(int mode); // Patti'studio TOOLS-002
+    void markBeatsInSelectedClip();      // Patti'studio: beat markers
+    void splitSelectedClipAtMarkers();   // Patti'studio: cut on the beat
     void createMarker();
     void createColorMarker(const QString &name, const QColor &color);
     void addComboSound(const QString &sound, int position);
