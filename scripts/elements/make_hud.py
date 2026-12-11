@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Writes the Patti'studio gaming HUD presets into app/filter-sets/.
+
+Each preset is Text: Simple (dynamictext) filters with keyframed geometry,
+anchored at the playhead like the game text cards (pattistudio:anchor). The
+text and place stay editable in Effect Controls. No game assets: plain
+shapes and the user's own words.
+
+    python3 scripts/elements/make_hud.py
+"""
+import os
+from xml.sax.saxutils import escape
+
+OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'filter-sets')
+
+
+def t(seconds):
+    ms = int(round(seconds * 1000))
+    return '00:00:%02d.%03d' % (ms // 1000, ms % 1000)
+
+
+def geo(keys):
+    """keys: (seconds, type, 'x y w h', opacity); type '' linear, '~' smooth."""
+    return ';'.join('%s%s=%s %s' % (t(s), k, r, o) for s, k, r, o in keys)
+
+
+def text(arg, keys, size=48, fg='#ffffffff', bg='#00000000', ol='#ff000000', outline=2,
+         halign='center', weight=7000, pad=8):
+    return {
+        'argument': arg, 'geometry': geo(keys), 'family': 'Sans', 'size': str(size * 4 // 3),
+        'weight': str(weight), 'style': 'normal', 'fgcolour': fg, 'bgcolour': bg,
+        'olcolour': ol, 'pad': str(pad), 'halign': halign, 'valign': 'middle',
+        'outline': str(outline), 'mlt_service': 'dynamictext', 'shotcut:filter': 'dynamicText',
+        'shotcut:usePointSize': '1', 'shotcut:pointSize': str(size),
+    }
+
+
+def write(name, filters, sound=None, lead=0):
+    xml = ['<?xml version="1.0" encoding="utf-8"?>',
+           '<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">',
+           '  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">',
+           '    <property name="length">00:10:00.000</property>',
+           '    <property name="eof">pause</property>',
+           '    <property name="resource">black</property>',
+           '    <property name="aspect_ratio">1</property>',
+           '    <property name="mlt_service">color</property>',
+           '    <property name="shotcut:filtersClipboard">1</property>',
+           '    <property name="pattistudio:anchor">playhead</property>',
+           '    <property name="pattistudio:lead">%s</property>' % lead]
+    if sound:
+        xml.append('    <property name="pattistudio:sound">%s</property>' % sound)
+    for i, props in enumerate(filters):
+        xml.append('    <filter id="filter%d" out="00:09:59.960">' % i)
+        for k, v in props.items():
+            xml.append('      <property name="%s">%s</property>' % (k, escape(v)))
+        xml.append('    </filter>')
+    xml += ['  </producer>', '</mlt>', '']
+    path = os.path.join(OUT, "Patti'studio " + name)
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(xml))
+    print('wrote', path)
+
+
+def main():
+    # Kill Feed: a line slides in at the top right, stays, fades out.
+    r_in, r = '104% 6% 30% 6%', '68% 6% 30% 6%'
+    write('Kill Feed', [text('YOU  ✕  ENEMY', [(0, '', r_in, 0), (0.001, '~', r_in, 1), (0.25, '~', r, 1),
+                                               (3.0, '~', r, 1), (3.4, '', r, 0)],
+                             size=34, bg='#b0141418', outline=0, halign='right', pad=10)])
+    # Combo Counter: pops and settles on the right.
+    a, b, c = '68% 36% 26% 14%', '62% 30% 36% 24%', '64% 32% 32% 20%'
+    write('Combo Counter', [text('x3 COMBO', [(0, '', a, 0), (0.001, '~', a, 1), (0.08, '~', b, 1),
+                                              (0.18, '~', c, 1), (1.4, '~', c, 1), (1.7, '', c, 0)],
+                                 size=80, fg='#ffffd54f', outline=3)], sound='sounds/Critical Ding.flac')
+    # Low HP: a red warning blinks at the bottom left over a dark vignette.
+    hp = '3% 78% 30% 14%'
+    blink = [(0, '|', hp, 1)]
+    for i in range(1, 8):
+        blink.append((i * 0.25, '|', hp, 0 if i % 2 else 1))
+    blink.append((2.0, '|', hp, 0))
+    write('Low HP Warning', [
+        # vignette opacity: 1 = no darkening, lower = darker edges.
+        {'mlt_service': 'vignette', 'radius': '0.45', 'smooth': '0.6', 'mode': '1',
+         'opacity': '%s=0.15;%s=0.15;%s=1' % (t(0), t(1.8), t(2.0))},
+        text('LOW HP', blink, size=64, fg='#ffff5252', outline=3),
+    ], sound='sounds/Critical Ding.flac')
+    # Score Popup: "+100" rises and fades.
+    write('Score Popup', [text('+100', [(0, '', '40% 50% 20% 12%', 0), (0.001, '~', '40% 50% 20% 12%', 1),
+                                        (0.9, '~', '40% 36% 20% 12%', 1), (1.2, '', '40% 32% 20% 12%', 0)],
+                               size=72, fg='#ffffd54f', outline=3)])
+    # Victory Banner: a gold banner grows from the middle.
+    s, m = '50% 40% 0% 18%', '15% 38% 70% 22%'
+    write('Victory Banner', [text('VICTORY', [(0, '', s, 0), (0.001, '~', s, 1), (0.3, '~', m, 1),
+                                              (2.6, '~', m, 1), (3.0, '', m, 0)],
+                                  size=110, fg='#ff141418', bg='#f0ffc107', outline=0, pad=16)],
+          sound='sounds/Critical Ding.flac')
+    # Round Start: "ROUND 1" then "FIGHT!".
+    big = '20% 36% 60% 26%'
+    write('Round Start', [
+        text('ROUND 1', [(0, '', big, 0), (0.001, '~', big, 1), (0.95, '|', big, 1), (1.0, '|', '50% 49% 0% 0%', 0)],
+             size=96),
+        text('FIGHT!', [(0, '|', '50% 49% 0% 0%', 0), (1.0, '~', '10% 30% 80% 38%', 1),
+                        (1.15, '~', big, 1), (2.2, '', big, 1), (2.5, '', big, 0)],
+             size=120, fg='#ffff5252'),
+    ], sound='sounds/Impact Hit.flac', lead=0)
+
+
+if __name__ == '__main__':
+    main()

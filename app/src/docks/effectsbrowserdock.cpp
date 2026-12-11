@@ -149,7 +149,9 @@ QString EffectsBrowserDock::categoryFor(const QmlMetadata *meta)
                                        "Echo Trails", "Chromatic Aberration"};
         static const QStringList textTemplates{"Kill Card", "Text Callout", "Damage Number",
                                                "Match Card", "Name Tag", "Lower Third",
-                                               "Caption", "Title Center"};
+                                               "Caption", "Title Center", "Kill Feed",
+                                               "Combo Counter", "Low HP Warning", "Score Popup",
+                                               "Victory Banner", "Round Start"};
         if (!meta->name().startsWith(QLatin1String("Patti'studio ")))
             return tr("My Presets");
         if (looks.contains(meta->name().mid(13)))

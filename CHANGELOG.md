@@ -4,6 +4,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+- HUD presets (`scripts/elements/make_hud.py`): Kill Feed, Combo Counter, Low HP Warning, Score Popup, Victory Banner, Round Start; Text: Simple with keyframed geometry, anchored at the playhead, with previews.
 - Beat sync: Timeline > Markers > Mark Beats finds the tempo of what is heard under the selected clip (`BeatDetector`) and adds a marker on every beat (every fourth brighter); Split at Markers cuts the selected clip at every marker inside it, one undo step.
 - Cut transitions Impact Cut, Chromatic Zoom (`frei0r.rgbsplit0r`), Pixelate (`frei0r.pixeliz0r`) and Strobe Cut; Speed row (Fast 0.2 s / Normal 0.33 s / Slow 0.6 s per side) in the Transitions section, saved as `timeline/cutTransitionLength`. Engine test `tests/engine/test_cut_transitions.py`.
 - Gaming Impact presets (`scripts/elements/make_gaming.py`): Cinematic Impact, Impact Frame, Chromatic Hit and Whip Blur Hit play at the playhead with a sound; Echo Trails (`avfilter.lagfun`) and Chromatic Aberration (`avfilter.rgbashift`) looks.
