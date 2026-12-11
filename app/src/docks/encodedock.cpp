@@ -2223,7 +2223,7 @@ bool EncodeDock::exportWithPreset(Mlt::Properties &preset, const QString &fileNa
     MLT.purgeMemoryPool();
     int threadCount = QThread::idealThreadCount();
     if (threadCount > 2 && ui->parallelCheckbox->isChecked())
-        threadCount = qMin(threadCount - 1, 4);
+        threadCount = qBound(2, threadCount - 2, 8); // Patti'studio: up to 8 frames at once
     else
         threadCount = 1;
     enqueueAnalysis();
@@ -2320,7 +2320,7 @@ void EncodeDock::on_encodeButton_clicked()
         // Batch encode
         int threadCount = QThread::idealThreadCount();
         if (threadCount > 2 && ui->parallelCheckbox->isChecked())
-            threadCount = qMin(threadCount - 1, 4);
+            threadCount = qBound(2, threadCount - 2, 8); // Patti'studio: up to 8 frames at once
         else
             threadCount = 1;
         enqueueAnalysis();
