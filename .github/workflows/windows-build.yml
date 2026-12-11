@@ -404,7 +404,7 @@ jobs:
             "$tag procs: $($top -join '; '); melt running: $(@(Get-Process melt -ErrorAction SilentlyContinue).Count); free MB: $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1KB))"
             # Only the screenshots of the newest features go into the log (a
             # job log over ~10 MB stalls the runner); all are in test-results.
-            if ($tag -match '^SCREENSHOT(49|50|50A|51|52|52A|53|53B|54|54A|55|0)$') {
+            if ($tag -match '^SCREENSHOT(49|50|50A|51|52|52A|53|53B|54|54A|55|55B|0)$') {
               "$tag-BEGIN"
               for ($i = 0; $i -lt $s.Length; $i += 4000) { $s.Substring($i, [Math]::Min(4000, $s.Length - $i)) }
               "$tag-END"
@@ -1037,10 +1037,17 @@ jobs:
           [W.U]::SetCursorPos(140, 310) | Out-Null
           Start-Sleep -Milliseconds 700
           Shot "SCREENSHOT54"
+          # Select a clip on V1 first: a try works on timeline clips only.
+          [W.U]::SetCursorPos(400, 665) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
           [W.U]::SetCursorPos(255, 400) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Milliseconds 900
           Shot "SCREENSHOT55"
+          # The try is taken back after it plays (2-5 s) unless kept.
+          Start-Sleep -Seconds 6
+          Shot "SCREENSHOT55B"
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "effect trial|transition style|effect thumbnails|beat detect" | ForEach-Object { "Cards: $($_.Line)" } }
           # Layout diagnostics (PATTISTUDIO_LAYOUT_DEBUG) from the app log.
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "layout |applyFilterAt|timeline drop|quick effect" | ForEach-Object { $_.Line } }

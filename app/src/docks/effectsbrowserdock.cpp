@@ -1208,6 +1208,13 @@ void EffectsBrowserDock::startTrial(const Pick &pick)
             emit statusMessage(tr("Select a clip first to try the effect on it."));
             return;
         }
+        if (attached->isSourceClip()) {
+            // Effects on a clip in the Source player are not undo steps, so a
+            // try could not be taken back.
+            m_trialBusy = false;
+            emit statusMessage(tr("Select a clip in the timeline to try the effect on it."));
+            return;
+        }
         attached->addById(pick.effect);
         if (MLT.isMultitrack() && !MAIN.timelineDock()->selection().isEmpty()) {
             const QPoint clip = MAIN.timelineDock()->selection().first();
