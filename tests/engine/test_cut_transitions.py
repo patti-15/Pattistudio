@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Engine checks for the gaming cut transitions (Impact Cut, Chromatic Zoom,
+Pixelate, Strobe Cut).
+
+The timeline adds these as keyframed filters on the two clips at a cut
+(`cutEffects()` in app/src/docks/timelinedock.cpp). This renders a test clip
+through the same services and key shapes and checks that the frame on the cut
+changes and that the clip is back to normal after the effect.
+
+Usage:
+    python3 tests/engine/test_cut_transitions.py [--melt melt] [--ffmpeg ffmpeg]
+Exit code 0 = no failures.
+"""
+import argparse
+import os
+import subprocess
+import sys
+import tempfile
+
+N = 8  # frames on side B, like 0.33 s at 24 fps
+
+# Side B key shapes (the cut is frame 0, the effect is gone by frame N + 2).
+CASES = {
+    "Pixelate": [["-filter", "frei0r.pixeliz0r", "in=0", "out=39",
+                  f"0=0h=0.09;{N}=0.002", f"1=0h=0.09;{N}=0.002"]],
+    "Chromatic Zoom": [["-filter", "frei0r.rgbsplit0r", "in=0", "out=39",
+                        "0=0.5", f"1=0h=0.62;{N}=0.5"]],
+    "Strobe Cut": [["-filter", "brightness", "in=0", "out=39",
+                    "level=0|=0.25;1|=2.6;2|=0.25;3|=2.6;4|=0.25;5|=1"]],
+    "Impact Cut": [["-filter", "brightness", "in=0", "out=39", f"level=0h=2.8;{N // 2}=1"],
+                   ["-filter", "frei0r.rgbsplit0r", "in=0", "out=39", "0=0.5", f"1=0h=0.66;{N}=0.5"]],
+}
+
+
+W, H = 320, 180
+FRAME = W * H * 3
+
+
+def diff(a, b):
+    # Mean absolute difference over every 7th byte of two rgb24 frames.
+    step = 7
+    return sum(abs(x - y) for x, y in zip(a[::step], b[::step])) / (len(a) // step)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--melt", default="melt")
+    ap.add_argument("--ffmpeg", default="ffmpeg")
+    args = ap.parse_args()
+    tmp = tempfile.mkdtemp(prefix="pattistudio-cuts-")
+    src = os.path.join(tmp, "src.mp4")
+    subprocess.run([args.ffmpeg, "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                    "testsrc=size=320x180:rate=24:duration=2", "-c:v", "libx264", "-g", "1",
+                    "-pix_fmt", "yuv420p", src], check=True)
+
+    def render(name, filters):
+        out = os.path.join(tmp, name.replace(" ", "_") + ".rgb")
+        cmd = [args.melt, "-silent", "-profile", "atsc_720p_24", src, "in=0", "out=39"]
+        for f in filters:
+            cmd += f
+        cmd += ["-consumer", "avformat:" + out, "f=rawvideo", "vcodec=rawvideo", "pix_fmt=rgb24",
+                f"width={W}", f"height={H}", "an=1"]
+        subprocess.run(cmd, check=True, capture_output=True, timeout=300)
+        data = open(out, "rb").read()
+        return [data[i:i + FRAME] for i in range(0, len(data) - FRAME + 1, FRAME)]
+
+    plain = render("plain", [])
+    failures = 0
+    for name, filters in CASES.items():
+        got = render(name, filters)
+        hit, after = diff(got[0], plain[0]), diff(got[N + 4], plain[N + 4])
+        for label, ok, value in ((f"visible on the cut", hit > 4.0, hit),
+                                 (f"back to normal by frame {N + 4}", after < 1.5, after)):
+            print(("PASS" if ok else "FAIL") + f" [{name}] {label} (mean diff {value:.2f})")
+            failures += not ok
+    print(f"\n{failures} failure(s); workdir: {tmp}")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -275,6 +275,9 @@ public:
     bool timelineAdjustGain() const;
     void setTimelineAdjustGain(bool);
     bool timelineAllowTransitions() const;
+    // Patti'studio: seconds a cut transition plays on each side of the cut.
+    double timelineCutTransitionLength() const;
+    void setTimelineCutTransitionLength(double seconds);
     void setTimelineAllowTransitions(bool);
 
     // filter

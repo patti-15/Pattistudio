@@ -119,6 +119,7 @@ private:
     QStackedWidget *m_stack{nullptr};
     QTreeWidget *m_list{nullptr};
     QLabel *m_hint{nullptr};
+    QWidget *m_speedRow{nullptr}; ///< cut transition speed, Transitions only
     QLabel *m_preview{nullptr};
     QTimer *m_previewTimer{nullptr};
     FilterController *m_filters{nullptr};

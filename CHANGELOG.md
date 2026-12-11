@@ -4,6 +4,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+- Cut transitions Impact Cut, Chromatic Zoom (`frei0r.rgbsplit0r`), Pixelate (`frei0r.pixeliz0r`) and Strobe Cut; Speed row (Fast 0.2 s / Normal 0.33 s / Slow 0.6 s per side) in the Transitions section, saved as `timeline/cutTransitionLength`. Engine test `tests/engine/test_cut_transitions.py`.
 - Gaming Impact presets (`scripts/elements/make_gaming.py`): Cinematic Impact, Impact Frame, Chromatic Hit and Whip Blur Hit play at the playhead with a sound; Echo Trails (`avfilter.lagfun`) and Chromatic Aberration (`avfilter.rgbashift`) looks.
 - Hit Stop time effect (`pattistudioHitStop`): holds the hit frame 2-12 frames through the Time Remap map, then plays on at normal speed; the engine time remap test covers it.
 - Intro presets (Zoom Blur In, Spin Blur In, Flash Zoom In, Shake Blur Hit) in Trending; Spin Blur In zooms just enough per frame to keep the corners covered.

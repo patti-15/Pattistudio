@@ -236,6 +236,9 @@ jobs:
       - name: Freeze & Replay / Speed Ramp time map test (bundled melt, timeremap)
         run: python3 tests/engine/test_time_remap.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
 
+      - name: Gaming cut transitions test (Impact Cut, Chromatic Zoom, Pixelate, Strobe Cut; bundled melt)
+        run: python3 tests/engine/test_cut_transitions.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
+
       - name: Chroma key test (green screen on V2 over V1, bundled melt)
         run: python3 tests/engine/test_chroma_key.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
 
@@ -404,7 +407,7 @@ jobs:
             "$tag procs: $($top -join '; '); melt running: $(@(Get-Process melt -ErrorAction SilentlyContinue).Count); free MB: $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1KB))"
             # Only the screenshots of the newest features go into the log (a
             # job log over ~10 MB stalls the runner); all are in test-results.
-            if ($tag -match '^SCREENSHOT(49|50|50A|51|52|52A|53|53B|54|54A|55|55B|0)$') {
+            if ($tag -match '^SCREENSHOT(49|50|50A|51|52|52A|53|53B|54|54A|55|55B|56|0)$') {
               "$tag-BEGIN"
               for ($i = 0; $i -lt $s.Length; $i += 4000) { $s.Substring($i, [Math]::Min(4000, $s.Length - $i)) }
               "$tag-END"
@@ -1041,13 +1044,24 @@ jobs:
           [W.U]::SetCursorPos(400, 665) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Seconds 1
-          [W.U]::SetCursorPos(255, 400) | Out-Null
+          # First Trending card (Cinematic Impact).
+          [W.U]::SetCursorPos(143, 322) | Out-Null
           [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
           Start-Sleep -Milliseconds 900
           Shot "SCREENSHOT55"
           # The try is taken back after it plays (2-5 s) unless kept.
           Start-Sleep -Seconds 6
           Shot "SCREENSHOT55B"
+          # Transitions section: the Speed row and the new gaming cuts.
+          [W.U]::SetCursorPos(409, 203) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(468, 300) | Out-Null
+          [W.U]::mouse_event(0x0800, 0, 0, -600, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(143, 322) | Out-Null
+          Start-Sleep -Milliseconds 800
+          Shot "SCREENSHOT56"
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "effect trial|transition style|effect thumbnails|beat detect" | ForEach-Object { "Cards: $($_.Line)" } }
           # Layout diagnostics (PATTISTUDIO_LAYOUT_DEBUG) from the app log.
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "layout |applyFilterAt|timeline drop|quick effect" | ForEach-Object { $_.Line } }

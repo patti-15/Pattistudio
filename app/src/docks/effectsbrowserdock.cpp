@@ -363,6 +363,42 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
         });
     });
 
+    // Cut transition speed (owner list 2026-12-11: transitions with settings).
+    m_speedRow = new QWidget(listPage);
+    {
+        auto row = new QHBoxLayout(m_speedRow);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(4);
+        auto label = new QLabel(tr("Speed"), m_speedRow);
+        label->setStyleSheet("color: #c8c8d0; font-size: 11px;");
+        row->addWidget(label);
+        const QList<QPair<QString, double>> speeds{{tr("Fast"), 0.2},
+                                                   {tr("Normal"), 0.33},
+                                                   {tr("Slow"), 0.6}};
+        const double current = Settings.timelineCutTransitionLength();
+        for (const auto &speed : speeds) {
+            auto button = new QToolButton(m_speedRow);
+            button->setText(speed.first);
+            button->setToolTip(tr("Cut transitions play %1 s on each side of the cut")
+                                   .arg(speed.second));
+            button->setCheckable(true);
+            button->setAutoExclusive(true);
+            button->setChecked(qAbs(current - speed.second) < 0.01);
+            button->setStyleSheet(
+                "QToolButton { background: #222226; color: #c8c8d0; border: 1px solid #34343a;"
+                " border-radius: 10px; padding: 2px 10px; font-size: 11px; }"
+                " QToolButton:checked { background: #c8102e; color: white; border-color: #e01f3d; }");
+            const double seconds = speed.second;
+            connect(button, &QToolButton::clicked, this, [seconds]() {
+                Settings.setTimelineCutTransitionLength(seconds);
+            });
+            row->addWidget(button);
+        }
+        row->addStretch(1);
+    }
+    m_speedRow->hide();
+    listLayout->addWidget(m_speedRow);
+
     m_hint = new QLabel(tr("Hover a card to see it, click to try it on the selected clip, "
                            "double-click or drag it to add it."),
                         listPage);
@@ -693,7 +729,8 @@ static const QStringList kEssentialEffects{"pattistudioBeatLoop", "pattistudioBe
                                            "basic3d", "pattistudioPunchZoom", "pattistudioShake",
                                            "Patti'studio Zoom Blur In",
                                            "Patti'studio Cinematic Impact"};
-static const QStringList kEssentialTransitions{"zoomin", "whipleft", "flash", "glitch"};
+static const QStringList kEssentialTransitions{"zoomin", "whipleft", "flash", "glitch",
+                                               "impactcut"};
 // Short-form trends (CapCut help pages 2026: zoom and shake hits, beat sync,
 // velocity / speed ramps, glitch and RGB split, flash, cinematic bars).
 static const QStringList kTrendingEffects{"Patti'studio Cinematic Impact",
@@ -781,6 +818,7 @@ EffectsBrowserDock::Pick EffectsBrowserDock::pickOf(const QListWidgetItem *item)
 void EffectsBrowserDock::selectSection(const QString &section)
 {
     m_section = section;
+    m_speedRow->setVisible(section == tr("Transitions"));
     for (auto chip : std::as_const(m_chips))
         chip->setChecked(chip->text() == section);
     m_search->blockSignals(true);
@@ -928,6 +966,35 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
         drawScaled(first ? a : b, 1.0, 0.0, shift);
         drawScaled(first ? b : a, 1.0, 0.0,
                    shift + (vertical ? QPointF(0, first ? h : -h) : QPointF(first ? -sign * w : sign * w, 0)));
+    } else if (style == "pixelate") {
+        const double amount = first ? inA : 1.0 - outB;
+        const int blocks = qMax(4, int(64 * (1.0 - amount)));
+        const QPixmap &src = first ? a : b;
+        const QPixmap small = src.scaled(blocks, qMax(2, blocks * 9 / 16), Qt::IgnoreAspectRatio,
+                                         Qt::SmoothTransformation);
+        p.setRenderHint(QPainter::SmoothPixmapTransform, false);
+        p.drawPixmap(box, small, QRectF(small.rect()));
+    } else if (style == "strobe") {
+        p.drawPixmap(box, first ? a : b, QRectF(a.rect()));
+        const int step = int(t * 20);
+        if (t > 0.35 && t < 0.65)
+            p.fillRect(box, step % 2 ? Qt::white : Qt::black);
+    } else if (style == "chromazoom" || style == "impactcut") {
+        const double amp = first ? inA : 1.0 - outB;
+        const double zoom = style == "chromazoom" ? (first ? 1.0 + 0.5 * inA : 1.4 - 0.4 * outB)
+                                                  : (first ? 1.0 + 0.25 * inA : 1.14);
+        const int step = int(t * 24);
+        const double jx = qSin(step * 12.9898 + 78.233) * 43758.5453;
+        const double r = style == "impactcut" && !first ? 2 * (jx - qFloor(jx)) - 1 : 0.0;
+        drawScaled(first ? a : b, zoom, 0.0, QPointF(r * 6 * amp, -r * 4 * amp));
+        p.setCompositionMode(QPainter::CompositionMode_Plus);
+        p.setOpacity(0.45 * amp);
+        drawScaled(first ? a : b, zoom, 0.0, QPointF(10 * amp, 0));
+        p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+        if (style == "impactcut" && !first) {
+            p.setOpacity(0.7 * amp);
+            p.fillRect(box, Qt::white);
+        }
     } else if (style == "shake" || style == "glitch") {
         const double amp = first ? inA : 1.0 - outB;
         const int step = int(t * 24);

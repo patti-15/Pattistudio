@@ -4546,6 +4546,10 @@ QList<QPair<QString, QString>> TimelineDock::transitionStyles()
         {"blur", tr("Blur")},
         {"shake", tr("Impact Shake")},
         {"glitch", tr("Glitch")},
+        {"impactcut", tr("Impact Cut")},
+        {"chromazoom", tr("Chromatic Zoom")},
+        {"pixelate", tr("Pixelate")},
+        {"strobe", tr("Strobe Cut")},
         {"wipeleft", tr("Wipe")},
         {"wipedown", tr("Wipe Down")},
         {"barndoor", tr("Barn Door")},
@@ -4683,6 +4687,60 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
         auto f = affine();
         f["transition.rect"] = rect.join(';');
         list << f;
+    } else if (style == "chromazoom") {
+        // Zoom punch with an RGB split that peaks on the cut.
+        motion(zoomRect(sideA ? 1.5 : 1.4), 0.0);
+        list << QMap<QString, QString>{{"mlt_service", "frei0r.rgbsplit0r"},
+                                       {kShotcutFilterProperty, "frei0r.rgbsplit0r"},
+                                       {"0", "0.5"},
+                                       {"1", sideA ? keys(a0, "d", "0.5", a1, "0.62")
+                                                   : keys(0, "h", "0.62", n, "0.5")}};
+    } else if (style == "pixelate") {
+        // Blocks grow into the cut and shrink after it (game-style).
+        const QString v = sideA ? keys(a0, "d", "0.002", a1, "0.09")
+                                : keys(0, "h", "0.09", n, "0.002");
+        list << QMap<QString, QString>{{"mlt_service", "frei0r.pixeliz0r"},
+                                       {kShotcutFilterProperty, "frei0r.pixeliz0r"},
+                                       {"0", v},
+                                       {"1", v}};
+    } else if (style == "strobe") {
+        // Hard white / black frames around the cut, like a montage hit.
+        QStringList k;
+        const int from = sideA ? qMax(a0, a1 - 3) : 0, to = sideA ? a1 : qMin(n, 4);
+        if (sideA && from > 0)
+            k << QStringLiteral("%1|=1").arg(from - 1);
+        for (int f = from; f <= to; f++) {
+            const bool white = ((f - from) % 2 == 0) == sideA;
+            k << QStringLiteral("%1|=%2").arg(f).arg(white ? "2.6" : "0.25");
+        }
+        k << QStringLiteral("%1|=1").arg(to + 1);
+        list << brightness(k.join(';'));
+    } else if (style == "impactcut") {
+        // A punches in; B lands with a flash, a shake and an RGB split.
+        if (sideA) {
+            auto f = affine();
+            f["transition.rect"] = keys(qMax(a0, a1 - 3), "g", zoomRect(1.0), a1, zoomRect(1.25));
+            list << f;
+        } else {
+            QStringList shake;
+            const int frames = qMax(4, n * 2);
+            for (int f = 0; f <= frames; f += 2) {
+                const double amp = 7.0 * (1.0 - double(f) / frames);
+                const double jx = qSin(f * 12.9898 + 78.233) * 43758.5453;
+                const double jy = qSin(f * 12.9898 + 2 * 78.233) * 43758.5453;
+                shake << QStringLiteral("%1=%2").arg(f).arg(
+                    zoomRect(1.14, amp * (2 * (jx - qFloor(jx)) - 1), amp * (2 * (jy - qFloor(jy)) - 1)));
+            }
+            shake << QStringLiteral("%1=%2").arg(frames + 2).arg(zoomRect(1.14));
+            auto f = affine();
+            f["transition.rect"] = shake.join(';');
+            list << f;
+            list << brightness(keys(0, "h", "2.8", qMax(2, n / 2), "1"));
+            list << QMap<QString, QString>{{"mlt_service", "frei0r.rgbsplit0r"},
+                                           {kShotcutFilterProperty, "frei0r.rgbsplit0r"},
+                                           {"0", "0.5"},
+                                           {"1", keys(0, "h", "0.66", n, "0.5")}};
+        }
     } else if (style == "shake") {
         if (sideA) {
             auto f = affine();
@@ -4777,8 +4835,10 @@ bool TimelineDock::applyTransitionStyle(const QString &style, int trackIndex, in
     auto rightInfo = m_model.getClipInfo(trackIndex, right);
     if (!leftInfo || !rightInfo)
         return false;
-    // About a third of a second on each side, like short-form edits.
-    int n = qRound(MLT.profile().fps() * (style == "dip" ? 0.5 : 0.33));
+    // About a third of a second on each side by default, like short-form
+    // edits; the Effects panel's Speed setting changes it.
+    const double seconds = Settings.timelineCutTransitionLength();
+    int n = qRound(MLT.profile().fps() * (style == "dip" ? seconds * 1.5 : seconds));
     n = qMin(n, leftInfo->frame_count / 2);
     n = qMin(n, rightInfo->frame_count / 2);
     if (n < 2) {

@@ -1362,6 +1362,16 @@ bool ShotcutSettings::timelineAllowTransitions() const
     return settings.value("timeline/allowTransitions", true).toBool();
 }
 
+double ShotcutSettings::timelineCutTransitionLength() const
+{
+    return qBound(0.1, settings.value("timeline/cutTransitionLength", 0.33).toDouble(), 1.0);
+}
+
+void ShotcutSettings::setTimelineCutTransitionLength(double seconds)
+{
+    settings.setValue("timeline/cutTransitionLength", qBound(0.1, seconds, 1.0));
+}
+
 void ShotcutSettings::setTimelineAllowTransitions(bool b)
 {
     if (b != timelineAllowTransitions()) {
