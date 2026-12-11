@@ -3094,6 +3094,12 @@ void TimelineDock::applyCopiedFiltersToSelectdClips()
 void TimelineDock::onShowFrame(const SharedFrame &frame)
 {
     if (MLT.isMultitrack() && m_model.tractor()) {
+        // Patti'studio (owner report: the window stutters while playing): a
+        // 60 fps project redrew the timeline 60 times a second. While playing,
+        // update it at most about 30 times a second; paused, every frame.
+        if (!MLT.isPaused() && m_uiClock.isValid() && m_uiClock.elapsed() < 30)
+            return;
+        m_uiClock.start();
         m_model.updateTrackGains(frame.get_position());
         m_model.updateTrackAudioLevels(frame);
         if (m_ignoreNextPositionChange) {

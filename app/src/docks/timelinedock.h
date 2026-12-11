@@ -28,6 +28,7 @@
 #include <QApplication>
 #include <QDateTime>
 #include <QDockWidget>
+#include <QElapsedTimer>
 #include <QQuickWidget>
 #include <QTimer>
 
@@ -297,6 +298,7 @@ private:
     int m_position{-1};
     std::unique_ptr<Timeline::UpdateCommand> m_updateCommand;
     bool m_ignoreNextPositionChange{false};
+    QElapsedTimer m_uiClock; ///< Patti'studio: limits timeline updates while playing
     QProcess *m_detectProcess{nullptr}; // Patti'studio TOOLS-002
     bool m_moveClipSynchronously{false}; // Patti'studio: moveClipToNewTrack
     int m_toolMode{SelectionTool};       // Patti'studio: V/C/H/Z tools

@@ -17,6 +17,8 @@
 
 #include "filtersdock.h"
 
+#include <QElapsedTimer>
+
 #include "Logger.h"
 #include "actions.h"
 #include "controllers/filtercontroller.h"
@@ -152,6 +154,12 @@ void FiltersDock::onSeeked(int position)
 void FiltersDock::onShowFrame(const SharedFrame &frame)
 {
     if (m_producer.producer().is_valid()) {
+        // Patti'studio: while playing, update the effect panels at most about
+        // 30 times a second (a 60 fps project made them redraw every frame).
+        static QElapsedTimer clock;
+        if (!MLT.isPaused() && clock.isValid() && clock.elapsed() < 30)
+            return;
+        clock.start();
         int position = frame.get_position();
         onSeeked(position);
     }
