@@ -4,6 +4,7 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+- Preview quality menu on the player (Low 240p / Standard 480p / High 720p / Full); default preview scale 480p.
 - Owner feedback 2026-12-11: effect tries no longer stack (undo steps the effect's panel pushes right after it is added now belong to the try); Alt + wheel sets the track height; transition cards can be dragged onto a cut; first-run background probe turns on a working hardware encoder (NVENC, Quick Sync, AMF), parallel export processing on by default, H.264 Best (CPU) preset=fast, H.264 Intel / AMD presets.
 - Color grade looks (`scripts/elements/make_grades.py`): Teal & Orange, Bleach Bypass, Cold Blue, Golden Hour, Faded Matte, Letterbox 2.39.
 - HUD presets (`scripts/elements/make_hud.py`): Kill Feed, Combo Counter, Low HP Warning, Score Popup, Victory Banner, Round Start; Text: Simple with keyframed geometry, anchored at the playhead, with previews.

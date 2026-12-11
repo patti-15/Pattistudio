@@ -898,7 +898,7 @@ int ShotcutSettings::playerPreviewScale() const
 {
     // Patti'studio: 540p preview by default keeps playback light (owner report);
     // export always renders at full resolution.
-    return settings.value("player/previewScale", 540).toInt();
+    return settings.value("player/previewScale", 480).toInt(); // Patti'studio: Standard
 }
 
 void ShotcutSettings::setPlayerPreviewScale(int i)

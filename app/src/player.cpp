@@ -406,7 +406,7 @@ Player::Player(QWidget *parent)
     m_gridButton->setCheckable(true);
     m_gridButton->setToolTip(tr("Toggle grid display on the player"));
     m_optionsToolBar->addWidget(m_gridButton);
-    // Patti'studio: Premiere-style playback resolution (Full, 1/2, 1/4, 1/8).
+    // Patti'studio: preview quality (Low 240p, Standard 480p, High 720p, Full).
     // It only lowers the preview; export always uses the project resolution.
     m_resolutionButton = new QToolButton;
     m_resolutionButton->setObjectName("playbackResolutionButton");
@@ -415,16 +415,17 @@ Player::Player(QWidget *parent)
     m_resolutionButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
     {
         auto resolutionMenu = new QMenu(m_resolutionButton);
-        const QList<QPair<QString, int>> fractions{{tr("Full"), 1},
-                                                   {QStringLiteral("1/2"), 2},
-                                                   {QStringLiteral("1/4"), 4},
-                                                   {QStringLiteral("1/8"), 8}};
-        for (const auto &fraction : fractions) {
-            const int divisor = fraction.second;
-            resolutionMenu->addAction(fraction.first, this, [this, divisor]() {
-                int scale = 0;
-                if (divisor > 1)
-                    scale = qMax(2, (MLT.profile().height() / divisor) & ~1);
+        // Owner request 2026-12-11: named preview qualities, low to high.
+        const QList<QPair<QString, int>> qualities{{tr("Low (240p)"), 240},
+                                                   {tr("Standard (480p)"), 480},
+                                                   {tr("High (720p)"), 720},
+                                                   {tr("Full"), 0}};
+        for (const auto &quality : qualities) {
+            const int height = quality.second;
+            resolutionMenu->addAction(quality.first, this, [this, height]() {
+                int scale = height;
+                if (scale >= MLT.profile().height())
+                    scale = 0; // the project is not bigger: show it as is
                 emit previewScaleRequested(scale);
             });
         }
@@ -1367,11 +1368,11 @@ void Player::showIdleStatus()
                        nullptr,
                        QPalette::AlternateBase);
     } else if (Settings.playerPreviewScale() > 0) {
-        // Patti'studio: name it as the Program monitor button does (1/4 = 270p).
-        const QString fraction = m_resolutionButton ? m_resolutionButton->text() : QString();
-        setStatusLabel(fraction.startsWith(QLatin1String("1/"))
-                           ? tr("Playback resolution: %1 (%2p)").arg(fraction).arg(Settings.playerPreviewScale())
-                           : tr("Playback resolution: %1p").arg(Settings.playerPreviewScale()),
+        // Patti'studio: name it as the Program monitor button does.
+        const QString quality = m_resolutionButton ? m_resolutionButton->text() : QString();
+        setStatusLabel(!quality.endsWith(QLatin1Char('p'))
+                           ? tr("Preview quality: %1 (%2p)").arg(quality).arg(Settings.playerPreviewScale())
+                           : tr("Preview quality: %1").arg(quality),
                        -1,
                        nullptr,
                        QPalette::AlternateBase);
@@ -1602,11 +1603,14 @@ void Player::setPreviewScaleLabel(int scale)
     const int height = MLT.profile().height();
     QString text = tr("Full");
     if (scale > 0 && scale < height) {
-        text = tr("%1p").arg(scale);
-        for (int divisor : {2, 4, 8}) {
-            if (qAbs(height / divisor - scale) <= 1)
-                text = QStringLiteral("1/%1").arg(divisor);
-        }
+        if (scale == 240)
+            text = tr("Low");
+        else if (scale == 480)
+            text = tr("Standard");
+        else if (scale == 720)
+            text = tr("High");
+        else
+            text = tr("%1p").arg(scale);
     }
     m_resolutionButton->setText(text);
 }
