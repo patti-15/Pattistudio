@@ -407,7 +407,7 @@ jobs:
             "$tag procs: $($top -join '; '); melt running: $(@(Get-Process melt -ErrorAction SilentlyContinue).Count); free MB: $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1KB))"
             # Only the screenshots of the newest features go into the log (a
             # job log over ~10 MB stalls the runner); all are in test-results.
-            if ($tag -match '^SCREENSHOT(49|50|50A|51|52|52A|53|53B|54|54A|55|55B|56|57A|57|0)$') {
+            if ($tag -match '^SCREENSHOT(49|50|50A|51|52|52A|53|53B|54|54A|55|55B|56|57A|57|58|0)$') {
               "$tag-BEGIN"
               for ($i = 0; $i -lt $s.Length; $i += 4000) { $s.Substring($i, [Math]::Min(4000, $s.Length - $i)) }
               "$tag-END"
@@ -1079,6 +1079,19 @@ jobs:
           [W.U]::Key(0x20, 0, 0, 0); [W.U]::Key(0x20, 0, 2, 0)
           Start-Sleep -Milliseconds 500
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Get-Content $_.FullName -Tail 40 | ForEach-Object { "SPLITLOG: $_" } }
+          # Owner report 2026-12-11: particles opened alone on black. Click
+          # the first Particles card: it should play over the video.
+          [W.U]::SetCursorPos(330, 665) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Milliseconds 700
+          [W.U]::SetCursorPos(497, 233) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(143, 322) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Milliseconds 1500
+          Shot "SCREENSHOT58"
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "overlay trial|overlay at" | ForEach-Object { "OVERLAY: $($_.Line)" } }
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "effect trial|transition style|effect thumbnails|beat detect" | ForEach-Object { "Cards: $($_.Line)" } }
           # Layout diagnostics (PATTISTUDIO_LAYOUT_DEBUG) from the app log.
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "layout |applyFilterAt|timeline drop|quick effect" | ForEach-Object { $_.Line } }
