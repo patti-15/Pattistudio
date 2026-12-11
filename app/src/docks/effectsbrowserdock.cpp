@@ -712,16 +712,22 @@ static const QStringList kTrendingEffects{"pattistudioBeatSync", "pattistudioBea
 // Ready-made preview clips, rendered once by scripts/elements/make_previews.py
 // on a drawn sample scene and installed with the app. Browsing the panel
 // never renders anything on the project (owner request 2026-12-10).
+static QDir previewsDir()
+{
+    auto dir = QmlApplication::dataDir();
+    dir.cd("shotcut");
+    dir.cd("elements");
+    dir.cd("previews");
+    return dir;
+}
+
 static QString previewPath(const QString &effect)
 {
     if (effect.isEmpty())
         return QString();
     QString name = effect;
     name.replace(QRegularExpression("[^A-Za-z0-9._-]"), "_");
-    auto dir = QmlApplication::dataDir();
-    dir.cd("shotcut");
-    dir.cd("elements");
-    const QString path = dir.filePath("previews/" + name + ".webp");
+    const QString path = previewsDir().filePath(name + ".webp");
     return QFileInfo::exists(path) ? path : QString();
 }
 
@@ -854,6 +860,12 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
         g.setColorAt(0, b ? QColor("#1e88e5") : QColor("#c8102e"));
         g.setColorAt(1, b ? QColor("#00bfa5") : QColor("#ff8f00"));
         q.fillRect(box, g);
+        // The sample scene of the effect previews, so all cards look alike.
+        static const QImage shotA(previewsDir().filePath("_shot_a.png"));
+        static const QImage shotB(previewsDir().filePath("_shot_b.png"));
+        const QImage &image = b ? shotB : shotA;
+        if (!image.isNull())
+            q.drawImage(box, image);
         q.setPen(QColor(255, 255, 255, 220));
         QFont font = q.font();
         font.setBold(true);

@@ -80,6 +80,16 @@ def scene_frame(i):
     return img
 
 
+def save_transition_shots():
+    """Shots A and B that the panel paints its transition previews with."""
+    a = scene_frame(14).resize((OUT_W, OUT_H), Image.LANCZOS)
+    h, sat, v = a.convert("HSV").split()
+    h = h.point(lambda x: (x + 160) % 256)  # same scene, other colors
+    b = Image.merge("HSV", (h, sat, v)).convert("RGB")
+    a.save(OUT / "_shot_a.png", optimize=True)
+    b.save(OUT / "_shot_b.png", optimize=True)
+
+
 def make_scene(work):
     frames = work / "scene"
     frames.mkdir()
@@ -240,6 +250,7 @@ def main():
     only = set(sys.argv[1:])
     work = Path(tempfile.mkdtemp(prefix="pattistudio-previews-"))
     try:
+        save_transition_shots()
         video = make_scene(work)
         jobs = []
         for effect_id, (service, props) in FILTERS.items():
