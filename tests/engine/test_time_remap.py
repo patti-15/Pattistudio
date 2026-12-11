@@ -51,6 +51,22 @@ def main():
         ("rewind lands on an earlier frame", out(50) in [out(n) for n in range(9, 13)]),
         ("replay plays the part again", out(60) != out(50) and out(60) in md5[:25]),
     ]
+    # Hit Stop: normal to frame 25, hold 4 frames, then normal speed again
+    # (the source is 4 frames behind from there on).
+    hit = os.path.join(tmp, "hit")
+    os.makedirs(hit)
+    subprocess.run([args.melt, "-silent", "-profile", "atsc_720p_25", "-chain", src, "in=0", "out=99",
+                    "-link", "timeremap", "time_map=0=0;25=1;29=1;99=3.8", "image_mode=nearest",
+                    "-consumer", "avformat:" + os.path.join(hit, "%03d.png"), "vcodec=png"],
+                   check=True, capture_output=True, timeout=300)
+    hframes = sorted(os.listdir(hit))
+    hmd5 = [hashlib.md5(open(os.path.join(hit, f), "rb").read()).hexdigest() for f in hframes]
+    # hmd5[k] is output frame k: the map holds frames 25 to 28 on source 1.0 s.
+    checks += [
+        ("hit stop holds the hit frame", len(hframes) >= 90 and hmd5[25] == hmd5[28]),
+        ("hit stop plays on after the hold", hmd5[30] != hmd5[29] and hmd5[31] != hmd5[30]),
+        ("hit stop continues at about normal speed", len(set(hmd5[30:50])) >= 15),
+    ]
     ok = True
     for name, passed in checks:
         print(("PASS " if passed else "FAIL ") + name)

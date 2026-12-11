@@ -175,6 +175,8 @@ FILTERS = {
                                                        "00:00:01.500=1.5;00:00:02.000=2", "image_mode": "nearest"}),
     "pattistudioFreezeReplay": ("link:timeremap", {"map": "00:00:00.000=0;00:00:00.700=0.7;00:00:01.200=0.7;"
                                                           "00:00:02.000=1.1", "image_mode": "nearest"}),
+    "pattistudioHitStop": ("link:timeremap", {"map": "00:00:00.000=0;00:00:00.833=0.833;00:00:01.083=0.833;"
+                                                     "00:00:02.000=1.75", "image_mode": "nearest"}),
     "crop": ("crop", {"top": "30", "bottom": "30", "left": "0", "right": "0", "center": "0", "use_profile": "1"}),
     "basic3d": ("frei0r.c0rners", basic3d()),
     "frei0r.glitch0r": ("frei0r.glitch0r", {}),

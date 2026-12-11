@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">cinematic impact hit zoom shake blur glow flash combo kill fragmovie gaming</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0.12</property>
+    <property name="pattistudio:sound">sounds/Impact Hit.flac</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">affine</property>
+      <property name="transition.fill">1</property>
+      <property name="transition.distort">0</property>
+      <property name="transition.valign">middle</property>
+      <property name="transition.halign">center</property>
+      <property name="transition.threads">0</property>
+      <property name="background">color:#00000000</property>
+      <property name="shotcut:filter">affineSizePosition</property>
+      <property name="transition.rect">00:00:00.000=0.00% 0.00% 100.00% 100.00% 1;00:00:00.100~=-11.00% -11.00% 122.00% 122.00% 1;00:00:00.167=-8.98% -10.36% 119.07% 119.07% 1;00:00:00.233=-9.74% -5.80% 116.13% 116.13% 1;00:00:00.300=-5.08% -6.31% 113.20% 113.20% 1;00:00:00.367=-5.02% -4.89% 110.27% 110.27% 1;00:00:00.433=-5.27% -3.95% 107.33% 107.33% 1;00:00:00.500=-1.98% -1.76% 104.40% 104.40% 1;00:00:00.567=-0.50% -0.62% 101.47% 101.47% 1</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">avfilter.dblur</property>
+      <property name="av.angle">0</property>
+      <property name="av.radius">00:00:00.000|=0;00:00:00.100=22;00:00:00.300=0</property>
+    </filter>
+    <filter id="filter2" out="00:09:59.960">
+      <property name="mlt_service">frei0r.glow</property>
+      <property name="0">00:00:00.000|=0;00:00:00.100=0.35;00:00:00.367=0</property>
+    </filter>
+    <filter id="filter3" out="00:09:59.960">
+      <property name="mlt_service">brightness</property>
+      <property name="level">00:00:00.000|=1;00:00:00.100=1.7;00:00:00.233=1</property>
+    </filter>
+    <filter id="filter4" out="00:09:59.960">
+      <property name="mlt_service">avfilter.rgbashift</property>
+      <property name="av.rh">00:00:00.000|=0;00:00:00.100=14;00:00:00.367=0</property>
+      <property name="av.bh">00:00:00.000|=0;00:00:00.100=-14;00:00:00.367=0</property>
+    </filter>
+  </producer>
+</mlt>

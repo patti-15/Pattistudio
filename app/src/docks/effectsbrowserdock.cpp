@@ -145,7 +145,8 @@ QString EffectsBrowserDock::categoryFor(const QmlMetadata *meta)
     if (meta->type() == QmlMetadata::FilterSet) {
         static const QStringList looks{"Cinematic Film", "VHS Retro", "Dreamy Glow",
                                        "Neon Night", "Glitch Burst", "Black & White Film",
-                                       "Strobe", "Glitch", "RGB Split", "Glow", "Vignette"};
+                                       "Strobe", "Glitch", "RGB Split", "Glow", "Vignette",
+                                       "Echo Trails", "Chromatic Aberration"};
         static const QStringList textTemplates{"Kill Card", "Text Callout", "Damage Number",
                                                "Match Card", "Name Tag", "Lower Third",
                                                "Caption", "Title Center"};
@@ -690,15 +691,21 @@ static const QStringList kEssentialOverlays{"Rain", "Snow", "Bokeh Lights", "Lig
                                             "Fire", "Sparks Burst"};
 static const QStringList kEssentialEffects{"pattistudioBeatLoop", "pattistudioBeatSync", "crop",
                                            "basic3d", "pattistudioPunchZoom", "pattistudioShake",
-                                           "Patti'studio Zoom Blur In"};
+                                           "Patti'studio Zoom Blur In",
+                                           "Patti'studio Cinematic Impact"};
 static const QStringList kEssentialTransitions{"zoomin", "whipleft", "flash", "glitch"};
 // Short-form trends (CapCut help pages 2026: zoom and shake hits, beat sync,
 // velocity / speed ramps, glitch and RGB split, flash, cinematic bars).
-static const QStringList kTrendingEffects{"pattistudioBeatSync", "pattistudioBeatLoop",
+static const QStringList kTrendingEffects{"Patti'studio Cinematic Impact",
+                                          "Patti'studio Impact Frame",
+                                          "pattistudioHitStop",
+                                          "pattistudioBeatSync", "pattistudioBeatLoop",
                                           "Patti'studio Zoom Blur In",
                                           "Patti'studio Spin Blur In",
                                           "Patti'studio Flash Zoom In",
                                           "Patti'studio Shake Blur Hit",
+                                          "Patti'studio Chromatic Hit",
+                                          "Patti'studio Whip Blur Hit",
                                           "pattistudioPunchZoom", "pattistudioPulseZoom",
                                           "pattistudioImpact", "pattistudioShake",
                                           "pattistudioSpeedRamp", "pattistudioFreezeReplay",

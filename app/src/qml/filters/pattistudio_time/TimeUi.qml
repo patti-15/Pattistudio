@@ -19,7 +19,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Shotcut.Controls as Shotcut
 
-// Patti'studio Speed Ramp and Freeze & Replay. Both write the time map of
+// Patti'studio Speed Ramp, Freeze & Replay and Hit Stop. All write the time map of
 // MLT's timeremap link from a few settings: for every output frame the
 // speed is known, and the map holds the source time (seconds from the clip
 // start) where the speed changes. The moment (anchor) is the playhead when
@@ -27,7 +27,7 @@ import Shotcut.Controls as Shotcut
 Item {
     id: root
 
-    property string kind: 'ramp' // 'ramp' or 'replay'
+    property string kind: 'ramp' // 'ramp', 'replay' or 'hitstop'
 
     function fps() {
         return profile.fps > 0 ? profile.fps : 25;
@@ -45,6 +45,12 @@ Item {
     // Speed (source seconds per output second) at output frame f.
     function speedAt(f, a) {
         const r = Math.max(1, rampSpinner.value * fps());
+        if (kind === 'hitstop') {
+            // Show the hit frame `hold` times, then go on at normal speed.
+            // Frame f shows s[f], and s[f + 1] = s[f] + speed(f) / fps.
+            const hold = Math.max(2, Math.round(holdSpinner.value));
+            return (f >= a && f < a + hold - 1) ? 0 : 1;
+        }
         if (kind === 'replay') {
             const freeze = Math.round(freezeSpinner.value * fps());
             const back = replaySpinner.value; // seconds replayed
@@ -109,6 +115,7 @@ Item {
         filter.set('pattistudio.ramp', rampSpinner.value);
         filter.set('pattistudio.freeze', freezeSpinner.value);
         filter.set('pattistudio.replay', replaySpinner.value);
+        filter.set('pattistudio.hold', holdSpinner.value);
     }
 
     function saved(name, fallback) {
@@ -116,7 +123,7 @@ Item {
     }
 
     width: 350
-    height: kind === 'replay' ? 190 : 230
+    height: kind === 'hitstop' ? 130 : kind === 'replay' ? 190 : 230
     Component.onCompleted: {
         if (filter.isNew) {
             filter.set('image_mode', 'nearest');
@@ -130,10 +137,13 @@ Item {
         rampSpinner.value = saved('pattistudio.ramp', 0.25);
         freezeSpinner.value = saved('pattistudio.freeze', 0.6);
         replaySpinner.value = saved('pattistudio.replay', 1.5);
+        holdSpinner.value = saved('pattistudio.hold', 4);
         if (filter.isNew) {
             build();
             const freeze = freezeSpinner.value, lead = -0.15 * lengthSpinner.value;
-            if (kind === 'replay')
+            if (kind === 'hitstop')
+                Qt.callLater(() => application.addTimelineSound('sounds/Impact Hit.flac', 0));
+            else if (kind === 'replay')
                 Qt.callLater(() => application.addTimelineSound('sounds/Rewind.flac', freeze));
             else if (styleCombo.currentIndex === 0)
                 Qt.callLater(() => application.addTimelineSound('sounds/Slow Down.flac', lead));
@@ -264,6 +274,22 @@ Item {
             onValueChanged: buildTimer.restart()
         }
 
+        Label {
+            text: qsTr('Hold')
+            Layout.alignment: Qt.AlignRight
+            visible: root.kind === 'hitstop'
+        }
+
+        Shotcut.SliderSpinner {
+            id: holdSpinner
+
+            visible: root.kind === 'hitstop'
+            minimumValue: 2
+            maximumValue: 12
+            suffix: qsTr(' frames')
+            onValueChanged: buildTimer.restart()
+        }
+
         Button {
             Layout.columnSpan: 2
             text: qsTr('Use Playhead as the Moment')
@@ -279,7 +305,7 @@ Item {
             wrapMode: Text.WordWrap
             color: '#8a8a92'
             font.pointSize: 9
-            text: root.kind === 'replay' ? qsTr('Freezes at the moment, rewinds and plays the last seconds again in slow motion. The clip keeps its length: drag its end to the right to see the rest.') : qsTr('The clip keeps its length: slow motion pushes the end out, so drag the clip end to the right if needed.')
+            text: root.kind === 'hitstop' ? qsTr('Freezes the picture for a few frames on the hit, like in fighting games, then plays on. The clip keeps its length.') : root.kind === 'replay' ? qsTr('Freezes at the moment, rewinds and plays the last seconds again in slow motion. The clip keeps its length: drag its end to the right to see the rest.') : qsTr('The clip keeps its length: slow motion pushes the end out, so drag the clip end to the right if needed.')
         }
 
         Item {
