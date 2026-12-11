@@ -257,7 +257,9 @@ QMimeData *ElementsDock::overlayMimeData(const QString &path)
     const int index = static_cast<int>(Page::Overlays);
     if (index >= m_pages.size())
         return nullptr;
-    return buildMimeData(path, m_pages.at(index).name, false, false, true);
+    // Patti'studio: the same overlay is copied into the project once and
+    // reused (tries on the timeline would otherwise leave copies behind).
+    return buildMimeData(path, m_pages.at(index).name, false, false, false);
 }
 
 QString ElementsDock::soundsDir()

@@ -4449,6 +4449,43 @@ void TimelineDock::createColorMarker(const QString &name, const QColor &color)
     path relative to the bundled elements folder, or an absolute path.
 */
 
+bool TimelineDock::addOverlayAt(const QString &xml, int position, int maxFrames)
+{
+    if (!isMultitrackValid() || xml.isEmpty())
+        return false;
+    Mlt::Producer producer(MLT.profile(), "xml-string", xml.toUtf8().constData());
+    if (!producer.is_valid())
+        return false;
+    int length = producer.get_playtime();
+    if (maxFrames > 0 && length > maxFrames) {
+        producer.set_in_and_out(producer.get_in(), producer.get_in() + maxFrames - 1);
+        length = maxFrames;
+    }
+    position = qMax(0, position);
+    // Above the track of the selected clip (or the current track): video
+    // tracks are listed top first, so "above" is a smaller index.
+    int below = currentTrack();
+    if (!selection().isEmpty())
+        below = selection().first().y();
+    int trackIndex = -1;
+    for (int i = qMin(below, m_model.trackList().size()) - 1; i >= 0 && trackIndex < 0; --i) {
+        if (m_model.trackList().at(i).type != VideoTrackType || isTrackLocked(i))
+            continue;
+        const int first = clipIndexAtPosition(i, position);
+        const int last = clipIndexAtPosition(i, position + length - 1);
+        const bool free = first < 0
+                          || (isBlank(i, first)
+                              && (last == first || (last < 0 && first >= clipCount(i) - 1)));
+        if (free)
+            trackIndex = i;
+    }
+    if (trackIndex < 0)
+        trackIndex = addVideoTrack();
+    LOG_INFO() << "overlay at" << position << "track" << trackIndex << "frames" << length;
+    overwrite(trackIndex, position, MLT.XML(&producer), false);
+    return true;
+}
+
 void TimelineDock::addComboSound(const QString &sound, int position)
 {
     QString path = sound;

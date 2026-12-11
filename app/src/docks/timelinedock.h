@@ -242,6 +242,10 @@ public slots:
     void createOrEditSelectionMarker();
     void detectInSelectedClip(int mode); // Patti'studio TOOLS-002
     void markBeatsInSelectedClip();      // Patti'studio: beat markers
+    // Patti'studio: puts an overlay clip (particles, light leaks) at position on a
+    // free video track above the current one, adding a track when needed.
+    // maxFrames > 0 shortens it. Returns false when it could not be placed.
+    bool addOverlayAt(const QString &xml, int position, int maxFrames = 0);
     // Patti'studio: the music clip on an audio track under [start, start +
     // length), alone, so game sound does not hide the beat. Returns a copy
     // positioned in source frames (from) or nullptr when there is none.

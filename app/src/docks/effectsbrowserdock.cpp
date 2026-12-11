@@ -52,6 +52,7 @@
 
 #include <QApplication>
 #include <algorithm>
+#include <memory>
 #include <QDrag>
 #include <QLabel>
 #include <QLineEdit>
@@ -1251,11 +1252,43 @@ void EffectsBrowserDock::startTrial(const Pick &pick)
         return;
     }
     if (!pick.overlay.isEmpty()) {
-        if (auto elements = qobject_cast<ElementsDock *>(m_stickers)) {
+        // Owner report 2026-12-11: particles opened alone on black. With a
+        // timeline, try them over the video at the playhead instead.
+        auto elements = qobject_cast<ElementsDock *>(m_stickers);
+        if (!elements)
+            return;
+        if (!MLT.isMultitrack()) {
             elements->openOverlay(pick.overlay);
             emit statusMessage(tr("%1 is playing in the player: drag it onto a track above your video")
                                    .arg(pick.name));
+            return;
         }
+        endTrial(false);
+        std::unique_ptr<QMimeData> mime(elements->overlayMimeData(pick.overlay));
+        if (!mime)
+            return;
+        auto stack = MAIN.undoStack();
+        const int before = stack->index();
+        const int start = MAIN.timelineDock()->position();
+        const double seconds = 4.0;
+        m_trialBusy = true;
+        MAIN.timelineDock()->addOverlayAt(QString::fromUtf8(mime->data(Mlt::XmlMimeType)),
+                                          start,
+                                          qRound(seconds * MLT.profile().fps()));
+        m_trialBusy = false;
+        if (stack->index() == before)
+            return;
+        m_trialIndex = stack->index();
+        m_trialClock.start();
+        m_trialBefore = before;
+        m_trial = pick;
+        m_trialLabel->setText(tr("Trying <b>%1</b>: removed after it plays unless you keep it")
+                                  .arg(pick.name.toHtmlEscaped()));
+        m_trialBar->show();
+        m_trialTimer->start(qRound(seconds * 1000) + 300);
+        LOG_INFO() << "overlay trial" << pick.overlay;
+        MAIN.player()->seek(start);
+        MAIN.player()->play();
         return;
     }
     if (pick.effect.isEmpty() && pick.transition.isEmpty())
@@ -1384,9 +1417,17 @@ void EffectsBrowserDock::applyPick(const Pick &pick)
     }
     if (!pick.overlay.isEmpty()) {
         if (auto elements = qobject_cast<ElementsDock *>(m_stickers)) {
-            elements->openOverlay(pick.overlay);
-            emit statusMessage(tr("%1 opened in the player: drag it onto a track above your video")
-                                   .arg(pick.name));
+            std::unique_ptr<QMimeData> mime(MLT.isMultitrack() ? elements->overlayMimeData(pick.overlay)
+                                                               : nullptr);
+            if (mime && MAIN.timelineDock()->addOverlayAt(
+                            QString::fromUtf8(mime->data(Mlt::XmlMimeType)),
+                            MAIN.timelineDock()->position())) {
+                emit statusMessage(tr("%1 added above your video at the playhead").arg(pick.name));
+            } else {
+                elements->openOverlay(pick.overlay);
+                emit statusMessage(tr("%1 opened in the player: drag it onto a track above your video")
+                                       .arg(pick.name));
+            }
         }
         return;
     }
