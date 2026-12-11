@@ -140,6 +140,19 @@ Where this file and older docs disagree, this file is newer.
   credential store before any AI feature ships.
 - No movit GPU effects on Windows; effects are CPU.
 
+### Review findings (2026-12-11, not yet fixed)
+- Effect trial absorbs **every** undo step within 2 s after a trial starts
+  (`effectsbrowserdock.cpp`, `m_trialClock`). If the user makes a real edit in that
+  window and then presses Remove, that edit is undone too. Fix: absorb only commands
+  that touch the trial's filter/producer, not by time.
+- `TimelineDock::onShowFrame` and `FiltersDock::onShowFrame` skip frames during
+  playback (~30 Hz). The paused frame still updates, but verify the playhead lands on the
+  exact frame after stop and that audio meters don't look choppy.
+- Proxy is now on by default: first open of long recordings creates proxies (disk use,
+  CPU/GPU load). Watch for complaints; check the proxy folder setting.
+- NVENC/QSV/AMF export and hardware proxy encoding are untested in CI (no GPU).
+- `main` is far behind; PR #1 holds everything. Merge only with Kerem's approval.
+
 ## 8. Kerem's open feedback / next steps (in priority order)
 
 1. **Fluidity**: play/pause and scrubbing were heavy. v0.1.248 turns on proxy editing by
