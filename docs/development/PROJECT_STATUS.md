@@ -1,5 +1,7 @@
 # Project Status
 
+> Latest state and handoff: see [`HANDOFF.md`](../../HANDOFF.md) (2026-12-11, latest release v0.1.248).
+
 - Version: 0.1.0-dev (pre-Alpha)
 - Sprint: 1 (Alpha 0.1), started 2026-12-08
 - Team: one Claude session holds Lead, UI and Effects roles (owner instruction 2026-12-08)

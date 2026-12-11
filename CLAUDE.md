@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Read and follow [`AGENTS.md`](AGENTS.md). It holds the shared project rules.
+Read [`HANDOFF.md`](HANDOFF.md) first (latest state), then follow [`AGENTS.md`](AGENTS.md).
 
 Before any work, **identify your assigned role**:
 
