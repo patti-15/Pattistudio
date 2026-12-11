@@ -4,6 +4,8 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+- Owner feedback 2026-12-11: effect tries no longer stack (undo steps the effect's panel pushes right after it is added now belong to the try); Alt + wheel sets the track height; transition cards can be dragged onto a cut; first-run background probe turns on a working hardware encoder (NVENC, Quick Sync, AMF), parallel export processing on by default, H.264 Best (CPU) preset=fast, H.264 Intel / AMD presets.
+- Color grade looks (`scripts/elements/make_grades.py`): Teal & Orange, Bleach Bypass, Cold Blue, Golden Hour, Faded Matte, Letterbox 2.39.
 - HUD presets (`scripts/elements/make_hud.py`): Kill Feed, Combo Counter, Low HP Warning, Score Popup, Victory Banner, Round Start; Text: Simple with keyframed geometry, anchored at the playhead, with previews.
 - Beat sync: Timeline > Markers > Mark Beats finds the tempo of what is heard under the selected clip (`BeatDetector`) and adds a marker on every beat (every fourth brighter); Split at Markers cuts the selected clip at every marker inside it, one undo step.
 - Cut transitions Impact Cut, Chromatic Zoom (`frei0r.rgbsplit0r`), Pixelate (`frei0r.pixeliz0r`) and Strobe Cut; Speed row (Fast 0.2 s / Normal 0.33 s / Slow 0.6 s per side) in the Transitions section, saved as `timeline/cutTransitionLength`. Engine test `tests/engine/test_cut_transitions.py`.

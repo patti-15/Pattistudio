@@ -19,6 +19,7 @@
 #define EFFECTSBROWSERDOCK_H
 
 #include <QDockWidget>
+#include <QElapsedTimer>
 #include <QTemporaryDir>
 #include <memory>
 #include <QList>
@@ -150,6 +151,7 @@ private:
     Pick m_trial;
     bool m_trialBusy{false};
     QTimer *m_trialTimer{nullptr}; ///< takes an unkept trial back
+    QElapsedTimer m_trialClock;    ///< time since the try was added
     QPoint m_gridDragStart;
 };
 

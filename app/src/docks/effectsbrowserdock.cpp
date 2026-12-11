@@ -31,6 +31,7 @@
 #include "docks/timelinedock.h"
 #include "models/multitrackmodel.h"
 
+#include <QElapsedTimer>
 #include <QFile>
 #include <QHash>
 #include <QTemporaryDir>
@@ -146,7 +147,9 @@ QString EffectsBrowserDock::categoryFor(const QmlMetadata *meta)
         static const QStringList looks{"Cinematic Film", "VHS Retro", "Dreamy Glow",
                                        "Neon Night", "Glitch Burst", "Black & White Film",
                                        "Strobe", "Glitch", "RGB Split", "Glow", "Vignette",
-                                       "Echo Trails", "Chromatic Aberration"};
+                                       "Echo Trails", "Chromatic Aberration", "Teal & Orange",
+                                       "Bleach Bypass", "Cold Blue", "Golden Hour", "Faded Matte",
+                                       "Letterbox 2.39"};
         static const QStringList textTemplates{"Kill Card", "Text Callout", "Damage Number",
                                                "Match Card", "Name Tag", "Lower Third",
                                                "Caption", "Title Center", "Kill Feed",
@@ -356,6 +359,13 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
     // static guard (the app hung on its splash, 2026-12-10).
     QTimer::singleShot(0, this, [this]() {
         connect(MAIN.undoStack(), &QUndoStack::indexChanged, this, [this](int index) {
+            // The effect's own panel may set properties (more undo steps)
+            // right after it is added: those belong to the try.
+            if (!m_trialBusy && m_trialIndex >= 0 && index > m_trialIndex
+                && m_trialClock.elapsed() < 2000) {
+                m_trialIndex = index;
+                return;
+            }
             if (!m_trialBusy && m_trialIndex >= 0 && index != m_trialIndex) {
                 m_trialTimer->stop();
                 m_trialIndex = -1;
@@ -1316,6 +1326,7 @@ void EffectsBrowserDock::startTrial(const Pick &pick)
     if (stack->index() == before)
         return; // nothing was added
     m_trialIndex = stack->index();
+    m_trialClock.start();
     m_trialBefore = before;
     m_trial = pick;
     m_trialLabel->setText(tr("Trying <b>%1</b>: removed after it plays unless you keep it")
@@ -1401,6 +1412,10 @@ void EffectsBrowserDock::dragPick(const Pick &pick, QWidget *source)
     } else if (!pick.effect.isEmpty()) {
         mime = new QMimeData;
         mime->setData(kFilterMime, pick.effect.toUtf8());
+    } else if (!pick.transition.isEmpty()) {
+        // Dropped on the timeline, it goes on the cut nearest the drop.
+        mime = new QMimeData;
+        mime->setData("application/x-pattistudio-transition", pick.transition.toUtf8());
     }
     if (!mime)
         return;

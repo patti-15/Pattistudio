@@ -43,6 +43,7 @@
 #include <QUrl>
 #include <QtMath>
 #include <QtWidgets>
+#include <QSettings>
 #include <QtXml>
 
 // formulas to map absolute value ranges to percentages as int
@@ -68,7 +69,7 @@ static const PattistudioPreset kPattistudioPresets[] = {
      QT_TRANSLATE_NOOP("EncodeDock",
                        "H.264/AAC MP4 at visually lossless quality. Recommended default for "
                        "YouTube and archiving."),
-     "f=mp4\nmovflags=+faststart\nvcodec=libx264\nvprofile=high\npreset=medium\ncrf=18\n"
+     "f=mp4\nmovflags=+faststart\nvcodec=libx264\nvprofile=high\npreset=fast\ncrf=18\n"
      "bf=2\nprogressive=1\nacodec=aac\nar=48000\nab=320k\nmeta.preset.extension=mp4"},
     {"h264-nvenc",
      QT_TRANSLATE_NOOP("EncodeDock", "H.264 NVIDIA"),
@@ -84,6 +85,19 @@ static const PattistudioPreset kPattistudioPresets[] = {
                        "H.264 at the same quality; good for 4K."),
      "f=mp4\nmovflags=+faststart\nvcodec=hevc_nvenc\ncq=21\nprogressive=1\nacodec=aac\n"
      "ar=48000\nab=320k\nmeta.preset.extension=mp4"},
+    {"h264-qsv",
+     QT_TRANSLATE_NOOP("EncodeDock", "H.264 Intel"),
+     QT_TRANSLATE_NOOP("EncodeDock",
+                       "H.264/AAC MP4 encoded with Intel Quick Sync. Much faster than CPU on "
+                       "Intel processors with graphics."),
+     "f=mp4\nmovflags=+faststart\nvcodec=h264_qsv\nglobal_quality=20\nlook_ahead=0\nbf=2\n"
+     "progressive=1\nacodec=aac\nar=48000\nab=320k\nmeta.preset.extension=mp4"},
+    {"h264-amf",
+     QT_TRANSLATE_NOOP("EncodeDock", "H.264 AMD"),
+     QT_TRANSLATE_NOOP("EncodeDock",
+                       "H.264/AAC MP4 encoded on an AMD graphics card (AMF). Much faster than CPU."),
+     "f=mp4\nmovflags=+faststart\nvcodec=h264_amf\nrc=cqp\nqp_i=19\nqp_p=21\nqp_b=23\nbf=2\n"
+     "progressive=1\nacodec=aac\nar=48000\nab=320k\nmeta.preset.extension=mp4"},
     {"h264-draft",
      QT_TRANSLATE_NOOP("EncodeDock", "H.264 Draft"),
      QT_TRANSLATE_NOOP("EncodeDock",
@@ -259,6 +273,14 @@ EncodeDock::EncodeDock(QWidget *parent)
     ui->hwdecodeCheckBox->setChecked(Settings.encodeHardwareDecoder());
 
     on_resetButton_clicked();
+
+    // Patti'studio (owner report 2026-12-11: exports take long): the first
+    // time, look for a graphics card encoder in the background and use it.
+    // One ffmpeg probe at a time, never blocking the window.
+    if (!Settings.encodeUseHardware() && Settings.encodeHardware().isEmpty()
+        && !QSettings().contains("pattistudio/hardwareProbed")) {
+        QTimer::singleShot(6000, this, [this]() { probeHardwareEncoder(0); });
+    }
 
     LOG_DEBUG() << "end";
 }
@@ -2115,9 +2137,10 @@ void EncodeDock::on_presetsTree_clicked(const QModelIndex &index)
             resetOptions();
             loadPresetFromProperties(preset);
             const QString vcodec = QString::fromLatin1(preset.get("vcodec"));
-            if (vcodec.endsWith("_nvenc") && !pattistudioEncoderWorks(vcodec)) {
+            if ((vcodec.endsWith("_nvenc") || vcodec.endsWith("_qsv") || vcodec.endsWith("_amf"))
+                && !pattistudioEncoderWorks(vcodec)) {
                 MAIN.showStatusMessage(
-                    tr("The NVIDIA encoder (%1) is not available on this PC. "
+                    tr("The graphics card encoder (%1) is not available on this PC. "
                        "Use \"H.264 Best (CPU)\" instead.")
                         .arg(vcodec),
                     15);
@@ -3027,6 +3050,51 @@ bool EncodeDock::detectHardwareEncoders()
         Settings.setEncodeHardware(hwlist);
     }
     return !hwlist.isEmpty();
+}
+
+void EncodeDock::probeHardwareEncoder(int index)
+{
+#if defined(Q_OS_WIN)
+    static const QStringList candidates{"h264_nvenc", "h264_qsv", "h264_amf"};
+#elif defined(Q_OS_MAC)
+    static const QStringList candidates{"h264_videotoolbox"};
+#else
+    static const QStringList candidates{"h264_nvenc"};
+#endif
+    if (index >= candidates.size()) {
+        QSettings().setValue("pattistudio/hardwareProbed", true);
+        LOG_INFO() << "no hardware encoder found; exports use the CPU";
+        return;
+    }
+    const QString codec = candidates.at(index);
+    auto proc = new QProcess(this);
+    proc->setStandardOutputFile(QProcess::nullDevice());
+    proc->setStandardErrorFile(QProcess::nullDevice());
+    connect(proc, &QProcess::finished, this, [=](int exitCode, QProcess::ExitStatus status) {
+        proc->deleteLater();
+        if (status == QProcess::NormalExit && exitCode == 0) {
+            QSettings().setValue("pattistudio/hardwareProbed", true);
+            QStringList list{codec};
+            const QString hevc = QString(codec).replace("h264_", "hevc_");
+            list << hevc;
+            Settings.setEncodeHardware(list);
+            Settings.setEncodeUseHardware(true);
+            ui->hwencodeCheckBox->setChecked(true);
+            LOG_INFO() << "hardware encoder found and turned on:" << codec;
+        } else {
+            probeHardwareEncoder(index + 1);
+        }
+    });
+    connect(proc, &QProcess::errorOccurred, this, [=](QProcess::ProcessError) {
+        if (proc->state() == QProcess::NotRunning) {
+            proc->deleteLater();
+            probeHardwareEncoder(index + 1);
+        }
+    });
+    QTimer::singleShot(8000, proc, [proc]() { proc->kill(); });
+    proc->start(QFileInfo(qApp->applicationDirPath(), "ffmpeg").absoluteFilePath(),
+                {"-hide_banner", "-f", "lavfi", "-i", "color=s=640x360", "-frames", "1", "-an",
+                 "-c:v", codec, "-f", "rawvideo", "pipe:"});
 }
 
 QString &EncodeDock::defaultFormatExtension()

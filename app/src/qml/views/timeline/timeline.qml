@@ -259,12 +259,12 @@ Rectangle {
     DropArea {
         anchors.fill: parent
         onEntered: drag => {
-            if (drag.formats.indexOf('application/vnd.mlt+xml') >= 0 || drag.hasUrls || drag.formats.indexOf('application/x-pattistudio-filter') >= 0)
+            if (drag.formats.indexOf('application/vnd.mlt+xml') >= 0 || drag.hasUrls || drag.formats.indexOf('application/x-pattistudio-filter') >= 0 || drag.formats.indexOf('application/x-pattistudio-transition') >= 0)
                 drag.acceptProposedAction();
         }
         onExited: Logic.dropped()
         onPositionChanged: drag => {
-            if (drag.formats.indexOf('application/x-pattistudio-filter') >= 0)
+            if (drag.formats.indexOf('application/x-pattistudio-filter') >= 0 || drag.formats.indexOf('application/x-pattistudio-transition') >= 0)
                 Logic.dragging(drag, 1);
             else if (drag.formats.indexOf('application/vnd.mlt+xml') >= 0 || drag.hasUrls)
                 Logic.dragging(drag, drag.hasUrls ? 0 : parseInt(drag.text));
@@ -276,6 +276,13 @@ Rectangle {
                 if (timeline.currentTrack >= 0) {
                     let position = Math.round((drop.x + tracksFlickable.contentX - headerWidth) / multitrack.scaleFactor);
                     timeline.applyFilterAt(timeline.currentTrack, position, drop.getDataAsString('application/x-pattistudio-filter'));
+                    drop.acceptProposedAction();
+                }
+            } else if (drop.formats.indexOf('application/x-pattistudio-transition') >= 0) {
+                // Patti'studio (CapCut): a transition dropped between two clips.
+                if (timeline.currentTrack >= 0) {
+                    let position = Math.round((drop.x + tracksFlickable.contentX - headerWidth) / multitrack.scaleFactor);
+                    timeline.applyTransitionStyle(drop.getDataAsString('application/x-pattistudio-transition'), timeline.currentTrack, position);
                     drop.acceptProposedAction();
                 }
             } else if (drop.formats.indexOf('application/vnd.mlt+xml') >= 0) {

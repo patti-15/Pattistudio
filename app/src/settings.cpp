@@ -670,7 +670,7 @@ void ShotcutSettings::setShowHdrPlayerWarning(bool b)
 
 bool ShotcutSettings::encodeParallelProcessing() const
 {
-    return settings.value("encode/parallelProcessing", false).toBool();
+    return settings.value("encode/parallelProcessing", true).toBool(); // Patti'studio: faster export
 }
 
 void ShotcutSettings::setEncodeParallelProcessing(bool b)

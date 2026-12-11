@@ -70,6 +70,7 @@ public slots:
     void onReframeChanged();
     void on_hwencodeButton_clicked();
     bool detectHardwareEncoders();
+    void probeHardwareEncoder(int index); // Patti'studio: background, first run
 
 private slots:
     void on_presetsTree_clicked(const QModelIndex &index);

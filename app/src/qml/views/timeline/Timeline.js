@@ -153,8 +153,11 @@ function onMouseWheel(wheel) {
         } else {
             // Vertical only mouse wheel requires modifier for vertical scroll.
             if (wheel.modifiers === Qt.AltModifier) {
-                n = Math.round((application.OS === 'macOS'? wheel.angleDelta.y : wheel.angleDelta.x) / 2)
-                tracksFlickable.contentY = clamp(tracksFlickable.contentY - n, 0, scrollMax().y)
+                // Patti'studio (Premiere): Alt + wheel changes the track
+                // height, down = smaller, so more tracks fit. Windows turns
+                // Alt + wheel into a horizontal delta, so take either axis.
+                n = wheel.angleDelta.y || wheel.angleDelta.x
+                multitrack.trackHeight = Math.max(20, Math.min(400, multitrack.trackHeight + Math.round(n / 12)))
             } else {
                 n = Math.round(wheel.angleDelta.y / 2)
                 tracksFlickable.contentX = clamp(tracksFlickable.contentX - n, 0, scrollMax().x)
