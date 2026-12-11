@@ -8,8 +8,8 @@ Reads the built-in Patti'studio export presets from
 * for CPU presets, renders a 2 s 1080p60 clip through MLT (`melt`) with the
   preset's properties and verifies codec, size, frame rate and audio with
   ffprobe;
-* hardware (NVENC) presets are only rendered when --gpu is given, because CI
-  machines have no NVIDIA GPU. Without --gpu they are reported as SKIP, never
+* hardware (NVENC, Quick Sync, AMF) presets are only rendered when --gpu is given, because CI
+  machines have no GPU encoder. Without --gpu they are reported as SKIP, never
   as PASS.
 
 Usage:
@@ -29,7 +29,8 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SOURCE = os.path.join(ROOT, "app", "src", "docks", "encodedock.cpp")
-EXPECTED_CODEC = {"libx264": "h264", "h264_nvenc": "h264", "hevc_nvenc": "hevc"}
+EXPECTED_CODEC = {"libx264": "h264", "h264_nvenc": "h264", "hevc_nvenc": "hevc",
+                  "h264_qsv": "h264", "h264_amf": "h264"}
 
 
 def load_presets():
@@ -86,8 +87,8 @@ def main():
         vcodec, acodec = kv.get("vcodec"), kv.get("acodec")
         check(vcodec in have, f"[{pid}] FFmpeg has video encoder {vcodec}")
         check(acodec in have, f"[{pid}] FFmpeg has audio encoder {acodec}")
-        if "nvenc" in vcodec and not a.gpu:
-            print(f"SKIP [{pid}] render not run (needs NVIDIA GPU; use --gpu)")
+        if vcodec.endswith(("_nvenc", "_qsv", "_amf")) and not a.gpu:
+            print(f"SKIP [{pid}] render not run (needs a graphics card encoder; use --gpu)")
             continue
         out = os.path.join(d, f"{pid}.{kv.get('meta.preset.extension', 'mp4')}")
         props = [f"{k}={v}" for k, v in kv.items() if not k.startswith("meta.")]
