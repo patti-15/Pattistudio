@@ -506,9 +506,19 @@ QVariantMap QmlApplication::detectBeat()
             return result;
         start = info->start;
         length = info->frame_count;
-        source.reset(new Mlt::Producer(MLT.profile(),
-                                       "xml-string",
-                                       MLT.XML(MAIN.multitrack()).toUtf8().constData()));
+        // Owner report 2026-12-11: game sound (+5 dB) over the music (-5 dB)
+        // hid the beat. Use the music clip on an audio track alone when
+        // there is one; otherwise what is heard under the clip.
+        const int window = qBound(qRound(10 * fps), length, qRound(60 * fps));
+        int from = start;
+        source.reset(timeline->musicUnder(start, window, from, clip.y()));
+        if (source) {
+            start = from;
+        } else {
+            source.reset(new Mlt::Producer(MLT.profile(),
+                                           "xml-string",
+                                           MLT.XML(MAIN.multitrack()).toUtf8().constData()));
+        }
     } else if (MLT.producer() && MLT.producer()->is_valid()) {
         source.reset(
             new Mlt::Producer(MLT.profile(), "xml-string", MLT.XML().toUtf8().constData()));

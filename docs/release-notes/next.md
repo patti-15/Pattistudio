@@ -17,3 +17,4 @@
 ## Fixes
 
 - Trying effects one after another no longer stacks them: the previous try is removed when you click the next card.
+- Beat Sync and Mark Beats listen to the music on an audio track by itself, so louder game sound no longer throws the beat off.

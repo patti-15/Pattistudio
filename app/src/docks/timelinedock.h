@@ -241,6 +241,10 @@ public slots:
     void createOrEditSelectionMarker();
     void detectInSelectedClip(int mode); // Patti'studio TOOLS-002
     void markBeatsInSelectedClip();      // Patti'studio: beat markers
+    // Patti'studio: the music clip on an audio track under [start, start +
+    // length), alone, so game sound does not hide the beat. Returns a copy
+    // positioned in source frames (from) or nullptr when there is none.
+    Mlt::Producer *musicUnder(int start, int length, int &from, int skipTrack = -1);
     void splitSelectedClipAtMarkers();   // Patti'studio: cut on the beat
     void createMarker();
     void createColorMarker(const QString &name, const QColor &color);

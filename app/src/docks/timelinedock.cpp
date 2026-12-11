@@ -4197,6 +4197,47 @@ void TimelineDock::detectInSelectedClip(int mode)
     m_detectProcess->start(QFileInfo(qApp->applicationDirPath(), "ffmpeg").absoluteFilePath(), args);
 }
 
+Mlt::Producer *TimelineDock::musicUnder(int start, int length, int &from, int skipTrack)
+{
+    // Prefer a track marked as background music, then any audio track, the
+    // one whose clip covers most of the range.
+    int bestTrack = -1, bestClip = -1, bestCover = 0, bestScore = -1;
+    for (int t = 0; t < m_model.trackList().size(); ++t) {
+        if (t == skipTrack || m_model.trackList().at(t).type != AudioTrackType)
+            continue;
+        const int clip = clipIndexAtPosition(t, start);
+        if (clip < 0 || isBlank(t, clip) || isTransition(t, clip))
+            continue;
+        auto info = m_model.getClipInfo(t, clip);
+        if (!info || !info->producer || !info->producer->is_valid())
+            continue;
+        // It must already play at start, so beat times line up with it.
+        if (info->start > start)
+            continue;
+        const int cover = qMin(start + length, info->start + info->frame_count) - start;
+        const int score = (m_model.getTrackRole(t) == BackgroundMusicAudioRole ? 1000000 : 0) + cover;
+        if (cover > 0 && score > bestScore) {
+            bestScore = score;
+            bestTrack = t;
+            bestClip = clip;
+            bestCover = cover;
+        }
+    }
+    if (bestTrack < 0 || bestCover < qRound(4 * MLT.profile().fps()))
+        return nullptr;
+    auto info = m_model.getClipInfo(bestTrack, bestClip);
+    auto copy = new Mlt::Producer(MLT.profile(),
+                                  "xml-string",
+                                  MLT.XML(info->producer).toUtf8().constData());
+    if (!copy->is_valid()) {
+        delete copy;
+        return nullptr;
+    }
+    from = info->frame_in + qMax(0, start - info->start);
+    LOG_INFO() << "beat source: audio track" << bestTrack << "clip" << bestClip << "from" << from;
+    return copy;
+}
+
 void TimelineDock::markBeatsInSelectedClip()
 {
     const auto selected = selection();
@@ -4218,15 +4259,22 @@ void TimelineDock::markBeatsInSelectedClip()
         emit showStatusMessage(tr("The clip is too short to find a beat (4 s or more)"));
         return;
     }
-    // What is heard under the clip (all tracks), like Beat Sync. The tempo
-    // comes from up to the first minute and is kept for the whole clip.
-    Mlt::Producer source(MLT.profile(),
-                         "xml-string",
-                         MLT.XML(MAIN.multitrack()).toUtf8().constData());
-    if (!source.is_valid())
+    // The music on an audio track under the clip, alone (owner report: game
+    // sound louder than the music hid the beat); else what is heard there.
+    // The tempo comes from up to the first minute and is kept for the clip.
+    const int window = qMin(length, qRound(60 * fps));
+    int from = start;
+    std::unique_ptr<Mlt::Producer> source(musicUnder(start, window, from));
+    if (!source) {
+        from = start;
+        source.reset(new Mlt::Producer(MLT.profile(),
+                                       "xml-string",
+                                       MLT.XML(MAIN.multitrack()).toUtf8().constData()));
+    }
+    if (!source->is_valid())
         return;
     QApplication::setOverrideCursor(Qt::WaitCursor);
-    const auto beat = BeatDetector::analyzeProducer(source, start, qMin(length, qRound(60 * fps)), fps);
+    const auto beat = BeatDetector::analyzeProducer(*source, from, window, fps);
     QApplication::restoreOverrideCursor();
     LOG_INFO() << "mark beats: bpm" << beat.bpm << "first" << beat.firstBeat << "confidence"
                << beat.confidence;
