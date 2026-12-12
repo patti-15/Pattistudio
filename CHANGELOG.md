@@ -4,6 +4,8 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+- v0.1.258 overnight performance round (PR #2): zoom / shake without rotation on `qtblend` instead of `affine`; cut transitions and marked presets (`pattistudio:active`, `scripts/elements/mark_active_ranges.py`) cover only the frames they change; animated blurs on `avfilter.gblur` instead of `frei0r.IIRblur` (6-9x faster, no streaks at 0.85); effect try absorbs only filter parameter steps; fixes for clips left zoomed in after shakes, Pixelate cut blocks and Cinematic Impact glow. Benchmarks in `docs/development/PERFORMANCE.md`, tool `tests/engine/bench_effects.py`; new tests `test_fast_motion.py`, `test_active_ranges.py`.
+
 - Proxy editing on by default (proxy/enabled, proxy/useHardware default true; software fallback stays); proxies follow the preview quality. Overlays try / add over the video on the timeline (`TimelineDock::addOverlayAt`).
 - Preview quality menu on the player (Low 240p / Standard 480p / High 720p / Full); default preview scale 480p.
 - Owner feedback 2026-12-11: effect tries no longer stack (undo steps the effect's panel pushes right after it is added now belong to the try); Alt + wheel sets the track height; transition cards can be dragged onto a cut; first-run background probe turns on a working hardware encoder (NVENC, Quick Sync, AMF), parallel export processing on by default, H.264 Best (CPU) preset=fast, H.264 Intel / AMD presets.
