@@ -9,11 +9,22 @@
     <property name="shotcut:filtersClipboard">1</property>
     <property name="pattistudio:keywords">letterbox 2.39 cinemascope bars widescreen cinematic movie</property>
     <filter id="filter0" out="00:09:59.960">
-      <property name="mlt_service">qtcrop</property>
-      <property name="rect">0 12.8% 100% 74.4%</property>
-      <property name="color">#ff000000</property>
-      <property name="radius">0</property>
-      <property name="shotcut:filter">pattistudioBars</property>
+      <property name="mlt_service">avfilter.drawbox</property>
+      <property name="av.x">0</property>
+      <property name="av.y">0</property>
+      <property name="av.w">iw</property>
+      <property name="av.h">ih*0.128</property>
+      <property name="av.color">black</property>
+      <property name="av.t">fill</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">avfilter.drawbox</property>
+      <property name="av.x">0</property>
+      <property name="av.y">ih*0.872</property>
+      <property name="av.w">iw</property>
+      <property name="av.h">ih*0.128+1</property>
+      <property name="av.color">black</property>
+      <property name="av.t">fill</property>
     </filter>
   </producer>
 </mlt>

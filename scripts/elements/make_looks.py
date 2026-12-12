@@ -63,6 +63,19 @@ def write(name, filters, keywords):
     print('wrote', path)
 
 
+def bars(top):
+    """Static black bars, `top` of the frame height each, as two filled
+    boxes sized from the frame height (they fit every preview size). Drawn
+    in YUV: Cinematic Bars (qtcrop) takes every frame through RGBA and back,
+    which halved the speed of the looks with bars (bench_effects.py at
+    1080p, one core: Letterbox 42 -> 82 fps, Cinematic Film 18 -> 25 fps).
+    The animated Cinematic Bars effect keeps qtcrop."""
+    return [('avfilter.drawbox', {'av.x': 0, 'av.y': 0, 'av.w': 'iw', 'av.h': 'ih*%g' % top,
+                                  'av.color': 'black', 'av.t': 'fill'}),
+            ('avfilter.drawbox', {'av.x': 0, 'av.y': 'ih*%g' % (1 - top), 'av.w': 'iw',
+                                  'av.h': 'ih*%g+1' % top, 'av.color': 'black', 'av.t': 'fill'})]
+
+
 def dict_affine(props):
     """A zoom / shake movement. Without rotation it is a qtblend filter,
     which passes untouched frames through for free (affine redraws every
@@ -138,9 +151,7 @@ def main():
         ('frei0r.saturat0r', {'0': 0.115}),
         ('grain', {'noise': 12, 'contrast': 100, 'brightness': 100}),
         ('vignette', {'radius': 0.6, 'smooth': 1.0, 'opacity': 0.35, 'mode': 1}),
-        ('qtcrop', {'rect': '0 12.2% 100% 75.6%', 'color': '#ff000000', 'radius': 0,
-                    'shotcut:filter': 'pattistudioBars'}),
-    ], 'cinematic film movie look teal orange grade grain bars trend')
+    ] + bars(0.122), 'cinematic film movie look teal orange grade grain bars trend')
 
     # VHS: chroma shift, scanlines, noise, washed colors, a wobble, and the
     # PLAY label with the tape time.

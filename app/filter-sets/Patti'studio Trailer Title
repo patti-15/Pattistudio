@@ -29,6 +29,7 @@
       <property name="shotcut:filter">dynamicText</property>
       <property name="shotcut:usePointSize">1</property>
       <property name="shotcut:pointSize">220</property>
+      <property name="pattistudio:active">0.000 3.200</property>
     </filter>
     <filter id="filter1" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
@@ -48,6 +49,7 @@
       <property name="shotcut:filter">dynamicText</property>
       <property name="shotcut:usePointSize">1</property>
       <property name="shotcut:pointSize">40</property>
+      <property name="pattistudio:active">0.000 3.200</property>
     </filter>
     <filter id="filter2" out="00:09:59.960">
       <property name="mlt_service">brightness</property>

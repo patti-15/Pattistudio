@@ -227,6 +227,15 @@ Premiere Pro montage toolkits, without hurting speed.
   natural size in a rectangle that shrinks. Local melt 7.22 ignores text
   opacity keys, so the Trailer Title preview shows both lines from the start.
 
+## 8d. Optimization round 2026-12-12 evening (branch `claude/montage-2`)
+
+- `dynamictext` presets are limited to their visible keys (qtext paints at
+  opacity 0 with no early out). Kill Card on a 10 s clip went from 53 to 142 fps.
+- Static bars (Letterbox 2.39, Cinematic Film) use `make_looks.bars()`, two
+  drawbox fills. The look keeps no Cinematic Bars panel; the animated effect
+  still uses qtcrop.
+- Numbers and what was tried: `docs/development/PERFORMANCE.md`.
+
 ## 9. Where approvals and notes are kept
 
 - `CHANGELOG.md` and `docs/release-notes/` — what shipped.

@@ -3,11 +3,11 @@
 
 Teal & Orange, Bleach Bypass, Cold Blue, Golden Hour, Faded Matte and a
 2.39:1 Letterbox, built from Color Grading (lift / gamma / gain),
-saturation, glow, vignette and crop bars, so every part stays editable.
+saturation, glow, vignette and bars (filled boxes, see make_looks.bars()).
 
     python3 scripts/elements/make_grades.py
 """
-from make_looks import grade, write
+from make_looks import bars, grade, write
 
 
 def sat(value):
@@ -44,10 +44,7 @@ def main():
         sat(0.1),
     ], 'faded matte film vintage lifted blacks aesthetic color grade')
     # 2.39:1 inside 16:9: the picture is 16/9 / 2.39 = 74.4 % high.
-    write('Letterbox 2.39', [
-        ('qtcrop', {'rect': '0 12.8% 100% 74.4%', 'color': '#ff000000', 'radius': 0,
-                    'shotcut:filter': 'pattistudioBars'}),
-    ], 'letterbox 2.39 cinemascope bars widescreen cinematic movie')
+    write('Letterbox 2.39', bars(0.128), 'letterbox 2.39 cinemascope bars widescreen cinematic movie')
 
 
 if __name__ == '__main__':

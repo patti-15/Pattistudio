@@ -29,6 +29,7 @@
       <property name="shotcut:filter">dynamicText</property>
       <property name="shotcut:usePointSize">1</property>
       <property name="shotcut:pointSize">200</property>
+      <property name="pattistudio:active">0.000 1.400</property>
     </filter>
     <filter id="filter1" out="00:09:59.960">
       <property name="mlt_service">avfilter.rgbashift</property>

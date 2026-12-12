@@ -46,6 +46,12 @@ def number_is(target):
     return check
 
 
+def invisible(v):
+    """A text geometry 'x y w h opacity' with opacity 0."""
+    nums = re.findall(r'-?\d+(?:\.\d+)?', v)
+    return len(nums) == 5 and float(nums[-1]) == 0.0
+
+
 # Effect values that leave the picture untouched, per service. Properties
 # not listed (blur type, ...) do not matter for this.
 IDENTITY = {
@@ -63,6 +69,10 @@ IDENTITY = {
                     'av.brightness': number_is(0), 'av.gamma': number_is(1),
                     'av.gamma_r': number_is(1), 'av.gamma_g': number_is(1),
                     'av.gamma_b': number_is(1)},
+    # A text card that fades in and out: qtext draws the frame through RGBA
+    # even at opacity 0 (no early out for the geometry opacity), which made
+    # every text template cost ~4x over the whole clip, not just its seconds.
+    'dynamictext': {'geometry': invisible},
     # lagfun at decay 0 keeps no trail: the output is the input frame.
     'avfilter.lagfun': {'av.decay': number_is(0)},
     # Glow at 0 is not quite the untouched picture (it brightens): limiting

@@ -39,11 +39,22 @@
       <property name="mode">1</property>
     </filter>
     <filter id="filter4" out="00:09:59.960">
-      <property name="mlt_service">qtcrop</property>
-      <property name="rect">0 12.2% 100% 75.6%</property>
-      <property name="color">#ff000000</property>
-      <property name="radius">0</property>
-      <property name="shotcut:filter">pattistudioBars</property>
+      <property name="mlt_service">avfilter.drawbox</property>
+      <property name="av.x">0</property>
+      <property name="av.y">0</property>
+      <property name="av.w">iw</property>
+      <property name="av.h">ih*0.122</property>
+      <property name="av.color">black</property>
+      <property name="av.t">fill</property>
+    </filter>
+    <filter id="filter5" out="00:09:59.960">
+      <property name="mlt_service">avfilter.drawbox</property>
+      <property name="av.x">0</property>
+      <property name="av.y">ih*0.878</property>
+      <property name="av.w">iw</property>
+      <property name="av.h">ih*0.122+1</property>
+      <property name="av.color">black</property>
+      <property name="av.t">fill</property>
     </filter>
   </producer>
 </mlt>

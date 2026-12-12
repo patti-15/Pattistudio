@@ -28,6 +28,7 @@
       <property name="shotcut:filter">dynamicText</property>
       <property name="shotcut:usePointSize">1</property>
       <property name="shotcut:pointSize">96</property>
+      <property name="pattistudio:active">0.000 1.000</property>
     </filter>
     <filter id="filter1" out="00:09:59.960">
       <property name="argument">FIGHT!</property>
@@ -47,6 +48,7 @@
       <property name="shotcut:filter">dynamicText</property>
       <property name="shotcut:usePointSize">1</property>
       <property name="shotcut:pointSize">120</property>
+      <property name="pattistudio:active">0.000 2.500</property>
     </filter>
   </producer>
 </mlt>
