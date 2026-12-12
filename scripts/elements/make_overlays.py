@@ -333,6 +333,47 @@ def speed_lines(rng):
     return frames, emitter(rng, frames, 170, 'rect', make)
 
 
+def hit_marker(rng):
+    """The shooter hit marker: four short white strokes around the centre
+    pop out and fade (put it on the frame a shot lands; sound Hit Marker)."""
+    frames = 12
+    cx, cy = W / 2, H / 2
+    parts = []
+    for k in range(4):
+        ang = math.radians(45 + 90 * k)
+
+        def fn(f, ang=ang):
+            t = f / frames
+            r = 46 + 34 * (1 - (1 - t) ** 3)
+            return dict(x=cx + math.cos(ang) * r, y=cy + math.sin(ang) * r,
+                        size=90 - 24 * t, opacity=1.0 if t < 0.55 else (1 - t) / 0.45,
+                        color=(1, 1, 1), rot=math.degrees(ang) - 90, aspect=0.11)
+        parts.append(Particle('rect', fn, 0, frames))
+    return frames, parts
+
+
+def energy_ring(rng):
+    """An energy shockwave ring that bursts out from the centre (ultimates,
+    explosions, beat drops)."""
+    frames = 20
+    cx, cy = W / 2, H / 2
+    parts = []
+    count = 160
+    for i in range(count):
+        ang = 2 * math.pi * i / count + rng.uniform(-0.02, 0.02)
+        wobble = rng.uniform(0.985, 1.015)
+
+        def fn(f, ang=ang, wobble=wobble):
+            t = f / frames
+            r = (60 + 900 * (1 - (1 - t) ** 2)) * wobble
+            # One colour: a colour change doubles the layers (see lottie()).
+            return dict(x=cx + math.cos(ang) * r, y=cy + math.sin(ang) * r,
+                        size=52 * (1 - 0.6 * t), opacity=(1 - t) ** 1.5,
+                        color=(0.55, 0.82, 1.0), rot=0)
+        parts.append(Particle('soft', fn, 0, frames))
+    return frames, parts
+
+
 OVERLAYS = {
     'Sparks Burst': sparks,
     'Explosion': explosion,
@@ -347,6 +388,8 @@ OVERLAYS = {
     'Dust Motes': dust_motes,
     'Fireworks': fireworks,
     'Speed Lines': speed_lines,
+    'Hit Marker': hit_marker,
+    'Energy Ring': energy_ring,
 }
 
 

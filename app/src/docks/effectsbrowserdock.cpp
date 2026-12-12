@@ -808,9 +808,11 @@ static const QStringList kTrailerEffects{"Patti'studio Trailer Title",
                                          "Patti'studio Edit CC"};
 static const QStringList kTrailerTransitions{"trailerhit", "invertflash", "impactcut", "flash",
                                              "dip", "whipleft"};
-static const QStringList kTrailerOverlays{"Speed Lines", "Light Leak", "Sparks Burst", "Smoke",
-                                          "Explosion", "Dust Motes"};
-static const QStringList kTrailerSounds{"Trailer Boom", "Riser", "Impact Hit", "Woosh"};
+static const QStringList kTrailerOverlays{"Speed Lines", "Energy Ring", "Hit Marker",
+                                          "Light Leak",  "Sparks Burst", "Smoke",
+                                          "Explosion",   "Dust Motes"};
+static const QStringList kTrailerSounds{"Trailer Boom", "Riser", "Impact Hit", "Hit Marker",
+                                        "Woosh"};
 
 
 // Ready-made preview clips, rendered once by scripts/elements/make_previews.py
