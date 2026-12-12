@@ -87,7 +87,51 @@ def slow_down():
     return out
 
 
+def trailer_boom():
+    """A trailer "braam" hit: a deep sub drop, a noise crack and a long dark
+    tail with a slow echo, for beat drops and title slams."""
+    rnd = random.Random(23)
+    n = int(RATE * 2.6)
+    out, lp, lp2, phase, phase2 = [], 0.0, 0.0, 0.0, 0.0
+    for i in range(n):
+        t = i / RATE
+        f = 32 + 70 * math.exp(-t / 0.08)
+        phase += 2 * math.pi * f / RATE
+        phase2 += 2 * math.pi * 55 * 1.5 / RATE
+        sub = math.sin(phase) * env(t, 0.004, 0.7)
+        brass = (math.sin(phase2) + 0.5 * math.sin(2 * phase2)) * 0.22 * env(t, 0.03, 0.9)
+        noise = rnd.uniform(-1, 1)
+        lp += 0.3 * (noise - lp)
+        crack = lp * env(t, 0.001, 0.05)
+        lp2 += 0.02 * (noise - lp2)
+        rumble = lp2 * 3.0 * env(t, 0.02, 1.1)
+        out.append(0.95 * sub + brass + 0.8 * crack + rumble)
+    # A slow, dark echo for the tail.
+    d = int(RATE * 0.32)
+    for i in range(d, n):
+        out[i] += 0.35 * out[i - d]
+    peak = max(abs(v) for v in out) or 1.0
+    return [0.95 * v / peak for v in out]
+
+
+def riser():
+    """A 1 s rising noise-and-tone sweep that ends on the beat (Rumble Build)."""
+    rnd = random.Random(31)
+    n = int(RATE * 1.0)
+    out, phase, lp = [], 0.0, 0.0
+    for i in range(n):
+        t = i / RATE
+        f = 120 + 1400 * t ** 2
+        phase += 2 * math.pi * f / RATE
+        lp += (0.05 + 0.5 * t) * (rnd.uniform(-1, 1) - lp)
+        amp = t ** 1.6
+        out.append(amp * (0.45 * math.sin(phase) + 0.8 * lp))
+    return out
+
+
 SOUNDS = {
+    "Trailer Boom": trailer_boom,
+    "Riser": riser,
     "Impact Hit": impact_hit,
     "Critical Ding": critical_ding,
     "Rewind": rewind,

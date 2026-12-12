@@ -196,6 +196,37 @@ without asking if the tests pass**. Work done (details and numbers in
 - New CI tests: `test_fast_motion.py`, `test_active_ranges.py`;
   `test_cut_transitions.py` now requires untouched frames after the effect.
 
+## 8c. Epic trailer kit 2026-12-12 (branch `claude/epic-trailer`)
+
+Owner: more gaming effects for epic trailers, like the After Effects /
+Premiere Pro montage toolkits, without hurting speed.
+
+- `scripts/elements/make_trailer.py`: Trailer Grade, Color Isolate Red (looks),
+  Blackout Drop, Rumble Build, Shockwave Hit (hits at the playhead) and the
+  Trailer Title text template. Sounds Trailer Boom and Riser in
+  `make_sounds.py`.
+- Cut transition `trailerhit` ("Trailer Blackout") in `cutEffects()`; card
+  drawing in `EffectsBrowserDock`.
+- New "Epic Trailer" section in the effects browser (`kTrailer*` lists), placed
+  before "All effects" so the CI clicks on the first chips stay valid.
+- Speed: the looks stay in YUV (`avfilter.eq`, `avfilter.drawbox` bars instead
+  of lift_gamma_gain / saturat0r / qtcrop): Trailer Grade 45 fps at 1080p on
+  one core, the older looks with bars 16-28 fps. Shockwave's lenscorrection uses
+  nearest pixel because bilinear is not identity at k1 = 0, and it is marked
+  in `mark_active_ranges.py`.
+- Round 2 (`scripts/elements/make_montage.py`): Motion Blur (avfilter.tmix
+  1-2-1), Edit CC (eq + unsharp), Invert Hit (eq contrast -1 / saturation 0;
+  eq saturation is clamped to 0..3, so the negative is black and white),
+  Afterimage Hit (lagfun decay keyed; 0 is identity), Hype Word (text slam) and
+  the `invertflash` cut. `mark_active_ranges.py` knows eq and lagfun.
+- Every filter of a hit should be keyed over the same start frames: MLT
+  brightness on YUV and on RGBA differ a little, so a filter at rest before
+  its first key changed the look of the frames before it on Windows
+  (`test_active_ranges.py` caught Blackout Drop and Rumble Build).
+- qtext only shrinks text to fit its rectangle: the title slam is a large
+  natural size in a rectangle that shrinks. Local melt 7.22 ignores text
+  opacity keys, so the Trailer Title preview shows both lines from the start.
+
 ## 9. Where approvals and notes are kept
 
 - `CHANGELOG.md` and `docs/release-notes/` — what shipped.

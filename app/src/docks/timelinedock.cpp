@@ -4763,6 +4763,8 @@ QList<QPair<QString, QString>> TimelineDock::transitionStyles()
         {"chromazoom", tr("Chromatic Zoom")},
         {"pixelate", tr("Pixelate")},
         {"strobe", tr("Strobe Cut")},
+        {"trailerhit", tr("Trailer Blackout")},
+        {"invertflash", tr("Invert Flash")},
         {"wipeleft", tr("Wipe")},
         {"wipedown", tr("Wipe Down")},
         {"barndoor", tr("Barn Door")},
@@ -5003,6 +5005,31 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
                                            {"0", "0.5"},
                                            {"1", keys(0, "h", "0.66", n, "0.5")}};
         }
+    } else if (style == "trailerhit") {
+        // Patti'studio: the trailer beat drop. A falls to black into the cut,
+        // B slams in with a white flash and a punch-in that settles.
+        if (sideA) {
+            level(0.0);
+        } else {
+            motion(zoomRect(1.3), 0.0);
+            list << brightness(keys(0, "h", "2.6", qMax(2, n / 2), "1"));
+        }
+    } else if (style == "invertflash") {
+        // Patti'studio: two black-and-white negative frames on each side of
+        // the cut (eq contrast -1, saturation 0), B lands with a punch-in.
+        const int from = sideA ? qMax(0, a1 - 1) : 0, to = sideA ? a1 : qMin(1, n);
+        QStringList contrast, saturation;
+        if (from > 0) {
+            contrast << QStringLiteral("%1|=1").arg(from - 1);
+            saturation << QStringLiteral("%1|=1").arg(from - 1);
+        }
+        contrast << QStringLiteral("%1|=-1").arg(from) << QStringLiteral("%1|=1").arg(to + 1);
+        saturation << QStringLiteral("%1|=0").arg(from) << QStringLiteral("%1|=1").arg(to + 1);
+        list << QMap<QString, QString>{{"mlt_service", "avfilter.eq"},
+                                       {"av.contrast", contrast.join(';')},
+                                       {"av.saturation", saturation.join(';')}};
+        if (!sideA)
+            motion(zoomRect(1.2), 0.0);
     } else if (style == "shake") {
         if (sideA) {
             auto f = motionFilter(QString());

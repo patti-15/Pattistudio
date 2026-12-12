@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">shockwave shock wave ripple bulge lens distortion explosion ultimate hit trailer epic gaming</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0.1</property>
+    <property name="pattistudio:sound">sounds/Impact Hit.flac</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">avfilter.lenscorrection</property>
+      <property name="av.k1">00:00:00.067|=0;00:00:00.100=0.00;00:00:00.167=-0.55;00:00:00.233=0.32;00:00:00.300=-0.16;00:00:00.367=0.07;00:00:00.433=0.00</property>
+      <property name="av.k2">0</property>
+      <property name="av.i">nearest</property>
+      <property name="pattistudio:active">0.067 0.433</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">qtblend</property>
+      <property name="shotcut:filter">pattistudioMotionKeys</property>
+      <property name="rect">00:00:00.067=0.00% 0.00% 100.00% 100.00% 1;00:00:00.100=-8.66% -4.01% 112.00% 112.00% 1;00:00:00.167=-6.94% -6.62% 110.00% 110.00% 1;00:00:00.233=-5.20% -3.10% 108.00% 108.00% 1;00:00:00.300=-2.46% -3.50% 106.00% 106.00% 1;00:00:00.367=-1.66% -1.76% 104.00% 104.00% 1;00:00:00.433=-0.63% -0.83% 102.00% 102.00% 1;00:00:00.500=0.00% 0.00% 100.00% 100.00% 1</property>
+      <property name="pattistudio:active">0.067 0.500</property>
+    </filter>
+    <filter id="filter2" out="00:09:59.960">
+      <property name="mlt_service">brightness</property>
+      <property name="level">00:00:00.067|=1;00:00:00.100=1.6;00:00:00.267=1</property>
+      <property name="pattistudio:active">0.067 0.267</property>
+    </filter>
+    <filter id="filter3" out="00:09:59.960">
+      <property name="mlt_service">avfilter.rgbashift</property>
+      <property name="av.rh">00:00:00.067|=0;00:00:00.100=10;00:00:00.367=0</property>
+      <property name="av.bh">00:00:00.067|=0;00:00:00.100=-10;00:00:00.367=0</property>
+      <property name="pattistudio:active">0.067 0.367</property>
+    </filter>
+  </producer>
+</mlt>
