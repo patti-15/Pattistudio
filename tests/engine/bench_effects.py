@@ -8,7 +8,10 @@ keep up with 60 fps on one core are the ones that make playback stutter and
 slow down export.
 
     python3 tests/engine/bench_effects.py --melt melt [--frames 120] [--scale 1080]
-        [--only Glow] [--out bench.json]
+        [--only Glow] [--whole] [--out bench.json]
+
+Preset filters marked pattistudio:active are limited to those frames, as the
+app adds them; --whole renders them over the whole clip instead.
 
 --scale 480 renders at the player's Standard preview size (854x480) instead of
 1920x1080; that is what the player renders while editing.
@@ -64,6 +67,31 @@ def filters_of(set_path):
     return result
 
 
+def limit_to_active(f, fps=60.0):
+    """As the app adds a preset filter: one marked pattistudio:active covers
+    only those frames (AttachedFiltersModel::add, limitToActiveRange)."""
+    active = f.findtext("property[@name='pattistudio:active']")
+    if not active:
+        return
+    first, last = (round(float(x) * fps) for x in active.split())
+    for p in f.findall("property"):
+        name = p.get("name")
+        if name.startswith(("shotcut:", "pattistudio:", "_")) or name == "mlt_service":
+            continue
+        if p.text and "=" in p.text and first:
+            keys = []
+            for part in p.text.split(";"):
+                k, _, v = part.partition("=")
+                h, m, sec = k[:12].split(":") if ":" in k else (0, 0, 0)
+                kind = k[12:] if ":" in k else ""
+                frame = round((int(h) * 3600 + int(m) * 60 + float(sec)) * fps) if ":" in k \
+                    else int(re.match(r"\d+", k).group(0))
+                keys.append("%d%s=%s" % (max(0, frame - first), kind, v))
+            p.text = ";".join(keys)
+    f.set("in", str(first))
+    f.set("out", str(last + 1))
+
+
 def write_xml(path, source, filters, frames):
     mlt = ET.Element("mlt", {"LC_NUMERIC": "C"})
     producer = ET.SubElement(mlt, "producer", {"id": "p0", "in": "0", "out": str(frames - 1)})
@@ -93,6 +121,8 @@ def main():
     ap.add_argument("--scale", type=int, default=1080, help="output height (1080 or 480)")
     ap.add_argument("--threads", type=int, default=1)
     ap.add_argument("--only", help="substring of the filter set names to run")
+    ap.add_argument("--whole", action="store_true",
+                    help="ignore pattistudio:active (filters over the whole clip)")
     ap.add_argument("--out")
     args = ap.parse_args()
 
@@ -110,6 +140,10 @@ def main():
         sets = [s for s in sets if args.only.lower() in os.path.basename(s).lower()]
     runs = [("(none)", [])] + [(os.path.basename(s)[len("Patti'studio "):], filters_of(s))
                                for s in sets]
+    if not args.whole:
+        for _, filters in runs:
+            for f in filters:
+                limit_to_active(f)
     results = []
     base = None
     print("%-28s %8s %8s  %s" % ("effect", "fps", "x none", "services"))
