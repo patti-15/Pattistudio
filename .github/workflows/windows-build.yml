@@ -236,6 +236,10 @@ jobs:
       - name: Preset active ranges test (limited filters render the same; bundled melt)
         run: python3 tests/engine/test_active_ranges.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
 
+      - name: Export stress test (60 s 1080p60 with effects; timings; bundled melt)
+        timeout-minutes: 25
+        run: python3 tests/engine/stress_export.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg --ffprobe ffprobe --workdir "$(cygpath -m "$PWD/stress-test")" 2>&1 | tee artifacts/stress-export.txt; test "${PIPESTATUS[0]}" -eq 0
+
       - name: Pixel art sharp scaling test (bundled melt, rescale=nearest)
         run: python3 tests/engine/test_pixel_art.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
 

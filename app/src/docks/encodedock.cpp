@@ -171,6 +171,21 @@ static bool isHardwareEncoder(const QString &vcodec)
            || vcodec.endsWith("_videotoolbox");
 }
 
+// Patti'studio: frames rendered at once by an export (MLT real_time). A
+// hardware encoder (NVENC, Quick Sync, AMF, ...) needs almost no CPU, so the
+// render can use all cores but one; a CPU encoder (libx264) needs its own.
+// Stress project (60 s 1080p60, effects, 4 cores, scripts/ci/make_stress_project.py):
+// render without encoding 80 s at 2 threads, 63 s at 4.
+static int exportRenderThreads(const QString &vcodec, bool parallel)
+{
+    const int cores = QThread::idealThreadCount();
+    if (!parallel || cores <= 2)
+        return 1;
+    if (isHardwareEncoder(vcodec))
+        return qBound(2, cores - 1, 12);
+    return qBound(2, cores - 2, 8);
+}
+
 EncodeDock::EncodeDock(QWidget *parent)
     : QDockWidget(parent)
     , ui(new Ui::EncodeDock)
@@ -2221,14 +2236,10 @@ bool EncodeDock::exportWithPreset(Mlt::Properties &preset, const QString &fileNa
     Settings.setEncodePath(QFileInfo(fileName).path());
     m_outputFilenames = QStringList(fileName);
     MLT.purgeMemoryPool();
-    int threadCount = QThread::idealThreadCount();
-    if (threadCount > 2 && ui->parallelCheckbox->isChecked())
-        threadCount = qBound(2, threadCount - 2, 8); // Patti'studio: up to 8 frames at once
-    else
-        threadCount = 1;
+    const int threadCount = exportRenderThreads(vcodec, ui->parallelCheckbox->isChecked());
     enqueueAnalysis();
     enqueueMelt(m_outputFilenames, Settings.playerGPU() ? -1 : -threadCount);
-    LOG_INFO() << "simple export" << fileName << preset.get("vcodec") << preset.get("width")
+    LOG_INFO() << "simple export" << threadCount << "render threads" << fileName << preset.get("vcodec") << preset.get("width")
                << preset.get("height") << preset.get("r");
     return true;
 }
@@ -2318,11 +2329,9 @@ void EncodeDock::on_encodeButton_clicked()
     if (seekable) {
         MLT.purgeMemoryPool();
         // Batch encode
-        int threadCount = QThread::idealThreadCount();
-        if (threadCount > 2 && ui->parallelCheckbox->isChecked())
-            threadCount = qBound(2, threadCount - 2, 8); // Patti'studio: up to 8 frames at once
-        else
-            threadCount = 1;
+        const int threadCount = exportRenderThreads(ui->videoCodecCombo->currentText(),
+                                                    ui->parallelCheckbox->isChecked());
+        LOG_INFO() << "export" << threadCount << "render threads";
         enqueueAnalysis();
         enqueueMelt(m_outputFilenames, Settings.playerGPU() ? -1 : -threadCount);
     } else if (MLT.producer()->get_int(kBackgroundCaptureProperty)) {
