@@ -64,6 +64,12 @@ def write(name, filters, keywords):
 
 
 def dict_affine(props):
+    """A zoom / shake movement. Without rotation it is a qtblend filter,
+    which passes untouched frames through for free (affine redraws every
+    frame, about 6x slower at 1080p: tests/engine/bench_effects.py)."""
+    if 'transition.fix_rotate_x' not in props:
+        return ('qtblend', {'shotcut:filter': 'pattistudioMotionKeys',
+                            'rect': props['transition.rect']})
     p = dict(AFFINE)
     p['shotcut:filter'] = 'affineSizePosition'
     p.update(props)
@@ -118,7 +124,7 @@ def main():
         ('frei0r.saturat0r', {'0': 0.1}),
         ('grain', {'noise': 30, 'contrast': 100, 'brightness': 100}),
         ('frei0r.scanline0r', {'shotcut:filter': 'scanlines'}),
-        ('affine', dict(AFFINE, **{'transition.rect': wobble, 'shotcut:filter': 'affineSizePosition'})),
+        dict_affine({'transition.rect': wobble}),
         ('dynamictext', {'argument': 'PLAY ▶\n#timecode#', 'geometry': '5% 6% 50% 20% 1',
                          'family': 'Courier New', 'size': 64, 'weight': 700, 'fgcolour': '#ffffffff',
                          'olcolour': '#aa000000', 'outline': 2, 'bgcolour': '#00000000',
@@ -147,10 +153,9 @@ def main():
         ('frei0r.rgbsplit0r', {'0': 0.5,
                                '1': bursts(1.5, 0.27, lambda i: '%.3f' % (0.5 + 0.22 * jitter(i, 5)),
                                            lambda: '0.5')}),
-        ('affine', dict(AFFINE, **{'shotcut:filter': 'affineSizePosition',
-                                   'transition.rect': bursts(1.5, 0.27,
-                                                             lambda i: rect(1.06, 2.8 * jitter(i, 6), 1.5 * jitter(i, 7)),
-                                                             lambda: rect(1.0))})),
+        dict_affine({'transition.rect': bursts(1.5, 0.27,
+                                               lambda i: rect(1.06, 2.8 * jitter(i, 6), 1.5 * jitter(i, 7)),
+                                               lambda: rect(1.0))}),
         ('brightness', {'level': bursts(1.5, 0.27, lambda i: '%.2f' % (1.0 + 0.35 * abs(jitter(i, 8))),
                                         lambda: '1')}),
     ], 'glitch burst rgb split digital distortion error trend')

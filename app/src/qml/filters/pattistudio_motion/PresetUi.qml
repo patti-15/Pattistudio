@@ -36,11 +36,19 @@ Item {
         return profile.fps > 0 ? profile.fps : 25;
     }
 
+    // Patti'studio: zooms and shakes use qtblend, which costs nothing on the
+    // frames where the picture is untouched (affine redraws every frame).
+    // Effects saved with affine keep working: the key follows the service.
+    function rectKey() {
+        return filter.get('mlt_service') === 'qtblend' ? 'rect' : 'transition.rect';
+    }
+
+    // The opacity (last value) is required: qtblend draws nothing without it.
     function rect(zoom, dx, dy) {
         const w = 100 * zoom;
         const x = -(w - 100) / 2 + dx;
         const y = -(w - 100) / 2 + dy;
-        return x.toFixed(2) + '%/' + y.toFixed(2) + '%:' + w.toFixed(2) + '%x' + w.toFixed(2) + '%';
+        return x.toFixed(2) + '% ' + y.toFixed(2) + '% ' + w.toFixed(2) + '% ' + w.toFixed(2) + '% 1';
     }
 
     // Deterministic jitter in [-1, 1] so a shake looks the same every time.
@@ -68,24 +76,24 @@ Item {
         const end = d - 1;
         switch (kind) {
         case 'punch':
-            filter.set('transition.rect', '0h=' + rect(1, 0, 0) + ';' + n + '=' + rect(1 + 0.35 * s, 0, 0));
+            filter.set(rectKey(), '0h=' + rect(1, 0, 0) + ';' + n + '=' + rect(1 + 0.35 * s, 0, 0));
             break;
         case 'pulse': {
             const peak = Math.max(1, Math.round(n * 0.35));
-            filter.set('transition.rect', '0e=' + rect(1, 0, 0) + ';' + peak + 'b=' + rect(1 + 0.25 * s, 0, 0) + ';' + n + '=' + rect(1, 0, 0));
+            filter.set(rectKey(), '0e=' + rect(1, 0, 0) + ';' + peak + 'b=' + rect(1 + 0.25 * s, 0, 0) + ';' + n + '=' + rect(1, 0, 0));
             break;
         }
         case 'zoomout':
-            filter.set('transition.rect', '0h=' + rect(1 + 0.4 * s, 0, 0) + ';' + n + '=' + rect(1, 0, 0));
+            filter.set(rectKey(), '0h=' + rect(1 + 0.4 * s, 0, 0) + ';' + n + '=' + rect(1, 0, 0));
             break;
         case 'slowzoom':
-            filter.set('transition.rect', '0=' + rect(1, 0, 0) + ';' + end + '=' + rect(1 + 0.25 * s, 0, 0));
+            filter.set(rectKey(), '0=' + rect(1, 0, 0) + ';' + end + '=' + rect(1 + 0.25 * s, 0, 0));
             break;
         case 'shake':
-            filter.set('transition.rect', shake(end, 4 * s, false));
+            filter.set(rectKey(), shake(end, 4 * s, false));
             break;
         case 'impact':
-            filter.set('transition.rect', shake(n, 6 * s, true));
+            filter.set(rectKey(), shake(n, 6 * s, true));
             break;
         case 'beatloop': {
             // A pulse every Duration seconds, for the whole clip.
@@ -96,11 +104,11 @@ Item {
                 keys.push((f + half) + 'b=' + rect(1 + 0.12 * s, 0, 0));
             }
             keys.push(end + '=' + rect(1, 0, 0));
-            filter.set('transition.rect', keys.join(';'));
+            filter.set(rectKey(), keys.join(';'));
             break;
         }
         case 'spin':
-            filter.set('transition.rect', '0h=' + rect(1 - 0.5 * s, 0, 0) + ';' + n + '=' + rect(1, 0, 0));
+            filter.set(rectKey(), '0h=' + rect(1 - 0.5 * s, 0, 0) + ';' + n + '=' + rect(1, 0, 0));
             filter.set('transition.fix_rotate_x', '0h=' + (-180 * s).toFixed(1) + ';' + n + '=0');
             break;
         case 'swing': {
@@ -109,7 +117,7 @@ Item {
             const period = Math.max(4, n * 2);
             for (let f = 0, i = 0; f <= end; f += period / 2, i++)
                 keys.push(Math.round(f) + 'c=' + ((i % 2 ? -1 : 1) * 4 * s).toFixed(2));
-            filter.set('transition.rect', rect(1 + 0.12 * s, 0, 0));
+            filter.set(rectKey(), rect(1 + 0.12 * s, 0, 0));
             filter.set('transition.fix_rotate_x', keys.join(';'));
             break;
         }

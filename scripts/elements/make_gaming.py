@@ -13,7 +13,7 @@ import sys
 from xml.sax.saxutils import escape
 
 sys.path.insert(0, os.path.dirname(__file__))
-from make_looks import AFFINE, FPS, OUT, jitter, rect, t  # noqa: E402
+from make_looks import FPS, OUT, dict_affine, jitter, rect, t  # noqa: E402
 
 
 def write(name, filters, keywords, anchor=False, lead=0.0, sound=None):
@@ -46,10 +46,7 @@ def write(name, filters, keywords, anchor=False, lead=0.0, sound=None):
 
 
 def affine(props):
-    p = dict(AFFINE)
-    p['shotcut:filter'] = 'affineSizePosition'
-    p.update(props)
-    return ('affine', p)
+    return dict_affine(props)  # qtblend unless it rotates
 
 
 def ease(start, end, frames, kind='e', after=None):

@@ -4781,7 +4781,8 @@ QString zoomRect(double zoom, double dx = 0.0, double dy = 0.0)
     const double w = 100.0 * zoom;
     const double x = -(w - 100.0) / 2.0 + dx;
     const double y = -(w - 100.0) / 2.0 + dy;
-    return QStringLiteral("%1%/%2%:%3%x%3%")
+    // The opacity (last value) is required by qtblend.
+    return QStringLiteral("%1% %2% %3% %3% 1")
         .arg(x, 0, 'f', 2)
         .arg(y, 0, 'f', 2)
         .arg(w, 0, 'f', 2);
@@ -4805,6 +4806,16 @@ QMap<QString, QString> affine()
             {"background", "color:#00000000"}};
 }
 
+// Patti'studio: zoom / shake without rotation. qtblend passes the frame
+// through untouched where the movement is at rest; affine redraws every
+// frame of the clip (about 6x slower at 1080p, tests/engine/bench_effects.py).
+QMap<QString, QString> motionFilter(const QString &rect)
+{
+    return {{"mlt_service", "qtblend"},
+            {kShotcutFilterProperty, "pattistudioMotionKeys"},
+            {"rect", rect}};
+}
+
 QMap<QString, QString> blur(const QString &amount)
 {
     return {{"mlt_service", "frei0r.IIRblur"},
@@ -4825,15 +4836,17 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
     QList<QMap<QString, QString>> list;
     const int a0 = qMax(0, len - n), a1 = len - 1;
     auto motion = [&](const QString &peakRect, double rotate) {
-        auto f = affine();
+        // Rotation stays on affine: qtblend turns around another origin.
+        auto f = rotate != 0.0 ? affine() : motionFilter(QString());
+        const char *rectKey = rotate != 0.0 ? "transition.rect" : "rect";
         // While spinning, the zoom runs ahead of the rotation (linear) so
         // the corners of the frame never show.
         const QString inType = rotate != 0.0 ? QString() : QStringLiteral("g");
         const QString outType = rotate != 0.0 ? QString() : QStringLiteral("q");
         if (sideA)
-            f["transition.rect"] = keys(a0, inType, zoomRect(1.0), a1, peakRect);
+            f[rectKey] = keys(a0, inType, zoomRect(1.0), a1, peakRect);
         else
-            f["transition.rect"] = keys(0, outType, peakRect, n, zoomRect(1.0));
+            f[rectKey] = keys(0, outType, peakRect, n, zoomRect(1.0));
         if (rotate != 0.0)
             f["transition.fix_rotate_x"] = sideA ? keys(a0, "g", "0", a1, QString::number(rotate))
                                                  : keys(0, "q", QString::number(-rotate), n, "0");
@@ -4896,8 +4909,8 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
                                        {kShotcutFilterProperty, "frei0r.rgbsplit0r"},
                                        {"0", "0.5"},
                                        {"1", split.join(';')}};
-        auto f = affine();
-        f["transition.rect"] = rect.join(';');
+        auto f = motionFilter(QString());
+        f["rect"] = rect.join(';');
         list << f;
     } else if (style == "chromazoom") {
         // Zoom punch with an RGB split that peaks on the cut.
@@ -4930,8 +4943,8 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
     } else if (style == "impactcut") {
         // A punches in; B lands with a flash, a shake and an RGB split.
         if (sideA) {
-            auto f = affine();
-            f["transition.rect"] = keys(qMax(a0, a1 - 3), "g", zoomRect(1.0), a1, zoomRect(1.25));
+            auto f = motionFilter(QString());
+            f["rect"] = keys(qMax(a0, a1 - 3), "g", zoomRect(1.0), a1, zoomRect(1.25));
             list << f;
         } else {
             QStringList shake;
@@ -4943,9 +4956,12 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
                 shake << QStringLiteral("%1=%2").arg(f).arg(
                     zoomRect(1.14, amp * (2 * (jx - qFloor(jx)) - 1), amp * (2 * (jy - qFloor(jy)) - 1)));
             }
-            shake << QStringLiteral("%1=%2").arg(frames + 2).arg(zoomRect(1.14));
-            auto f = affine();
-            f["transition.rect"] = shake.join(';');
+            // Settle back to the untouched picture instead of staying
+            // zoomed in for the rest of the clip.
+            shake << QStringLiteral("%1h=%2").arg(frames + 2).arg(zoomRect(1.14));
+            shake << QStringLiteral("%1=%2").arg(frames + 2 + qMax(6, n)).arg(zoomRect(1.0));
+            auto f = motionFilter(QString());
+            f["rect"] = shake.join(';');
             list << f;
             list << brightness(keys(0, "h", "2.8", qMax(2, n / 2), "1"));
             list << QMap<QString, QString>{{"mlt_service", "frei0r.rgbsplit0r"},
@@ -4955,8 +4971,8 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
         }
     } else if (style == "shake") {
         if (sideA) {
-            auto f = affine();
-            f["transition.rect"] = keys(a0, "g", zoomRect(1.0), a1, zoomRect(1.15));
+            auto f = motionFilter(QString());
+            f["rect"] = keys(a0, "g", zoomRect(1.0), a1, zoomRect(1.15));
             list << f;
         } else {
             QStringList shake;
@@ -4969,9 +4985,12 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
                 shake << QStringLiteral("%1=%2").arg(f).arg(
                     zoomRect(1.12, amp * (2 * (jx - qFloor(jx)) - 1), amp * (2 * (jy - qFloor(jy)) - 1)));
             }
-            shake << QStringLiteral("%1=%2").arg(frames + 2).arg(zoomRect(1.12));
-            auto f = affine();
-            f["transition.rect"] = shake.join(';');
+            // Settle back to the untouched picture instead of staying
+            // zoomed in for the rest of the clip.
+            shake << QStringLiteral("%1h=%2").arg(frames + 2).arg(zoomRect(1.12));
+            shake << QStringLiteral("%1=%2").arg(frames + 2 + qMax(6, n)).arg(zoomRect(1.0));
+            auto f = motionFilter(QString());
+            f["rect"] = shake.join(';');
             list << f;
             list << brightness(keys(0, "h", "2.2", n, "1"));
         }

@@ -230,6 +230,9 @@ jobs:
       - name: Motion effects test (punch zoom, shake, flash, blur; bundled melt)
         run: python3 tests/engine/test_motion_presets.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
 
+      - name: Fast motion test (zoom/shake on qtblend look like affine; bundled melt)
+        run: python3 tests/engine/test_fast_motion.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
+
       - name: Pixel art sharp scaling test (bundled melt, rescale=nearest)
         run: python3 tests/engine/test_pixel_art.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
 

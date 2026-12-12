@@ -16,15 +16,9 @@
       <property name="av.bh">00:00:00.000|=0;00:00:00.100=-30;00:00:00.400=0</property>
     </filter>
     <filter id="filter1" out="00:09:59.960">
-      <property name="mlt_service">affine</property>
-      <property name="transition.fill">1</property>
-      <property name="transition.distort">0</property>
-      <property name="transition.valign">middle</property>
-      <property name="transition.halign">center</property>
-      <property name="transition.threads">0</property>
-      <property name="background">color:#00000000</property>
-      <property name="shotcut:filter">affineSizePosition</property>
-      <property name="transition.rect">00:00:00.000=0.00% 0.00% 100.00% 100.00% 1;00:00:00.100=-3.15% -3.15% 104.00% 104.00% 1;00:00:00.167=-2.81% -1.88% 104.00% 104.00% 1;00:00:00.233=-1.65% -2.94% 104.00% 104.00% 1;00:00:00.300=-1.62% -1.24% 104.00% 104.00% 1;00:00:00.367=-1.66% -2.40% 104.00% 104.00% 1;00:00:00.433=-2.00% -2.00% 104.00% 104.00% 1</property>
+      <property name="mlt_service">qtblend</property>
+      <property name="shotcut:filter">pattistudioMotionKeys</property>
+      <property name="rect">00:00:00.000=0.00% 0.00% 100.00% 100.00% 1;00:00:00.100=-3.15% -3.15% 104.00% 104.00% 1;00:00:00.167=-2.81% -1.88% 104.00% 104.00% 1;00:00:00.233=-1.65% -2.94% 104.00% 104.00% 1;00:00:00.300=-1.62% -1.24% 104.00% 104.00% 1;00:00:00.367=-1.66% -2.40% 104.00% 104.00% 1;00:00:00.433=-2.00% -2.00% 104.00% 104.00% 1</property>
     </filter>
   </producer>
 </mlt>
