@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">mask_start</property>
+      <property name="shotcut:filter">maskSimpleShape</property>
+      <property name="filter">frei0r.alphaspot</property>
+      <property name="filter.0">0.3</property>
+      <property name="filter.1">0.5</property>
+      <property name="filter.2">0.5</property>
+      <property name="filter.3">0.125</property>
+      <property name="filter.4">0.22</property>
+      <property name="filter.5">0.5</property>
+      <property name="filter.6">0.3</property>
+      <property name="filter.7">1</property>
+      <property name="filter.8">0</property>
+      <property name="filter.9">0</property>
+      <property name="shotcut:rect">37.5% 28% 25% 44% 1</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">brightness</property>
+      <property name="level">0.55</property>
+    </filter>
+    <filter id="filter2" out="00:09:59.960">
+      <property name="mlt_service">avfilter.hue</property>
+      <property name="av.h">0</property>
+      <property name="av.b">0</property>
+      <property name="av.s">0</property>
+    </filter>
+    <filter id="filter3" out="00:09:59.960">
+      <property name="mlt_service">mask_apply</property>
+      <property name="transition">qtblend</property>
+      <property name="transition.threads">0</property>
+    </filter>
+  </producer>
+</mlt>

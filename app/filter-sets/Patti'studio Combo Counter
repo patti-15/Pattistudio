@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0</property>
+    <property name="pattistudio:sound">sounds/Critical Ding.flac</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="argument">x3 COMBO</property>
+      <property name="geometry">00:00:00.000=68% 36% 26% 14% 0;00:00:00.001~=68% 36% 26% 14% 1;00:00:00.080~=62% 30% 36% 24% 1;00:00:00.180~=64% 32% 32% 20% 1;00:00:01.400~=64% 32% 32% 20% 1;00:00:01.700=64% 32% 32% 20% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">106</property>
+      <property name="weight">7000</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#ffffd54f</property>
+      <property name="bgcolour">#00000000</property>
+      <property name="olcolour">#ff000000</property>
+      <property name="pad">8</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">3</property>
+      <property name="mlt_service">dynamictext</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">80</property>
+    </filter>
+  </producer>
+</mlt>

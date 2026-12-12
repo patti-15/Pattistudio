@@ -1,0 +1,1490 @@
+/*
+ * Copyright (c) 2026 Patti'studio contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "effectsbrowserdock.h"
+#include "elementsdock.h"
+
+#include "Logger.h"
+#include "controllers/filtercontroller.h"
+#include "models/attachedfiltersmodel.h"
+#include "models/metadatamodel.h"
+#include "qmltypes/qmlmetadata.h"
+#include "qmltypes/qmlapplication.h"
+#include "mltcontroller.h"
+#include "settings.h"
+#include "mainwindow.h"
+#include "player.h"
+#include "docks/timelinedock.h"
+#include "models/multitrackmodel.h"
+#include "commands/filtercommands.h"
+
+#include <QElapsedTimer>
+#include <QFile>
+#include <QHash>
+#include <QTemporaryDir>
+#include <QUrl>
+#include <QPixmap>
+#include <QDir>
+#include <QFileInfo>
+#include <QMovie>
+#include <QImageReader>
+#include <QListWidget>
+#include <QPainter>
+#include <QPainterPath>
+#include <QRegularExpression>
+#include <QUndoStack>
+#include <QGridLayout>
+#include <QPushButton>
+#include <QtMath>
+
+#include <QApplication>
+#include <algorithm>
+#include <memory>
+#include <QDrag>
+#include <QLabel>
+#include <QLineEdit>
+#include <QHeaderView>
+#include <QKeyEvent>
+#include <QTreeWidget>
+#include <QMimeData>
+#include <QMouseEvent>
+#include <QSet>
+#include <QStackedWidget>
+#include <QTimer>
+#include <QHBoxLayout>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+static const char *kFilterMime = "application/x-pattistudio-filter";
+static const int kIdRole = Qt::UserRole + 1;
+// Overlay elements (fire, smoke, sparks, ...): the item holds the file path.
+static const int kOverlayRole = Qt::UserRole + 2;
+// Transitions: the style id. Sound effects: the file path.
+static const int kTransitionRole = Qt::UserRole + 3;
+static const int kSoundRole = Qt::UserRole + 4;
+static const QSize kCardIcon(100, 56);
+
+static QStringList sections()
+{
+    return {QObject::tr("Essentials"), QObject::tr("Trending"), QObject::tr("Transitions"),
+            QObject::tr("Looks"),      QObject::tr("Sound FX"),  QObject::tr("Particles"),
+            QObject::tr("Game"),       QObject::tr("All effects")};
+}
+
+// Kind of effect by words in its name or keywords (English metadata).
+// The first matching rule wins, so the specific kinds come first.
+struct CategoryRule
+{
+    const char *category;
+    QStringList words;
+};
+
+static const QList<CategoryRule> &rules()
+{
+    static const QList<CategoryRule> list{
+        // Patti'studio one-click motion effects (punch zoom, shake, flash, ...).
+        {QT_TRANSLATE_NOOP("EffectsBrowserDock", "Trending: Zoom, Shake & Flash"), {"pattistudio"}},
+        {QT_TRANSLATE_NOOP("EffectsBrowserDock", "Text & Titles"),
+         {"text", "title", "timer", "subtitle", "typewriter", "counter"}},
+        {QT_TRANSLATE_NOOP("EffectsBrowserDock", "Particles & Noise"),
+         {"noise", "grain", "dust", "scratch", "particle", "glitch", "scan line", "ntsc", "old film",
+          "nervous", "choppy", "trails", "vhs", "tv ", "static", "dither", "snow"}},
+        {QT_TRANSLATE_NOOP("EffectsBrowserDock", "Light & Glow"),
+         {"glow", "light", "flare", "bloom", "exposure", "shine", "vignette", "spot"}},
+        {QT_TRANSLATE_NOOP("EffectsBrowserDock", "Color"),
+         {"color", "colour", "brightness", "contrast", "saturat", "hue", "white balance", "level",
+          "curve", "gamma", "lut", "vibrance", "sepia", "gradient map", "lift", "grade",
+          "temperature", "threshold", "invert", "posterize", "grayscale", "greyscale", "tint",
+          "channel"}},
+        {QT_TRANSLATE_NOOP("EffectsBrowserDock", "Blur & Sharpen"),
+         {"blur", "sharpen", "sharp", "soften", "denoise", "reduce noise", "deband", "focus",
+          "smooth"}},
+        {QT_TRANSLATE_NOOP("EffectsBrowserDock", "Frame & Crop"),
+         {"crop", "frame", "border", "pad", "size", "position", "rotate", "mirror", "flip",
+          "reframe", "corner pin", "letterbox", "aspect", "3d", "perspective", "zoom", "scale"}},
+        {QT_TRANSLATE_NOOP("EffectsBrowserDock", "Masks & Keying"),
+         {"mask", "key", "chroma", "alpha", "matte", "remover", "blend"}},
+        {QT_TRANSLATE_NOOP("EffectsBrowserDock", "Stylize & Distort"),
+         {"distort", "wave", "warp", "lens", "fisheye", "kaleidoscope", "mosaic", "pixel",
+          "cartoon", "emboss", "edge", "outline", "sketch", "charcoal", "shadow", "reflect",
+          "twirl", "bulge", "sphere", "halftone", "dance", "vertigo", "shake"}},
+        {QT_TRANSLATE_NOOP("EffectsBrowserDock", "Motion & Time"),
+         {"speed", "motion", "track", "stabiliz", "time", "reverse", "fade", "freeze", "strobe"}},
+        {QT_TRANSLATE_NOOP("EffectsBrowserDock", "Visualizers"),
+         {"visualiz", "spectrum", "waveform", "scope"}},
+    };
+    return list;
+}
+
+QStringList EffectsBrowserDock::categories()
+{
+    QStringList result;
+    // Patti'studio filter sets first: game combos and highlights, then the
+    // user's own saved presets.
+    result << tr("Looks & Styles") << tr("Game Combos & Highlights") << tr("Game Text & Cards")
+           << tr("My Presets");
+    for (const auto &rule : rules())
+        result << tr(rule.category);
+    result << tr("Other") << tr("Audio");
+    return result;
+}
+
+QString EffectsBrowserDock::categoryFor(const QmlMetadata *meta)
+{
+    if (meta->type() == QmlMetadata::FilterSet) {
+        static const QStringList looks{"Cinematic Film", "VHS Retro", "Dreamy Glow",
+                                       "Neon Night", "Glitch Burst", "Black & White Film",
+                                       "Strobe", "Glitch", "RGB Split", "Glow", "Vignette",
+                                       "Echo Trails", "Chromatic Aberration", "Teal & Orange",
+                                       "Bleach Bypass", "Cold Blue", "Golden Hour", "Faded Matte",
+                                       "Letterbox 2.39"};
+        static const QStringList textTemplates{"Kill Card", "Text Callout", "Damage Number",
+                                               "Match Card", "Name Tag", "Lower Third",
+                                               "Caption", "Title Center", "Kill Feed",
+                                               "Combo Counter", "Low HP Warning", "Score Popup",
+                                               "Victory Banner", "Round Start"};
+        if (!meta->name().startsWith(QLatin1String("Patti'studio ")))
+            return tr("My Presets");
+        if (looks.contains(meta->name().mid(13)))
+            return tr("Looks & Styles");
+        static const QStringList intros{"Zoom Blur In", "Spin Blur In", "Flash Zoom In",
+                                        "Shake Blur Hit"};
+        if (intros.contains(meta->name().mid(13)))
+            return tr("Trending: Zoom, Shake & Flash");
+        return textTemplates.contains(meta->name().mid(13)) ? tr("Game Text & Cards")
+                                                            : tr("Game Combos & Highlights");
+    }
+    if (meta->isAudio())
+        return tr("Audio");
+    const QString text = (meta->name() + ' ' + meta->keywords() + ' ' + meta->mlt_service())
+                             .toLower();
+    for (const auto &rule : rules()) {
+        for (const auto &word : rule.words) {
+            if (text.contains(word))
+                return tr(rule.category);
+        }
+    }
+    return tr("Other");
+}
+
+EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
+                                       QDockWidget *stickers,
+                                       QWidget *parent)
+    : QDockWidget(tr("Effects"), parent)
+    , m_filters(filters)
+    , m_stickers(stickers)
+{
+    setObjectName("effectsBrowserDock");
+    toggleViewAction()->setText(tr("Effects Library"));
+    auto content = new QWidget(this);
+    auto layout = new QVBoxLayout(content);
+    layout->setContentsMargins(6, 6, 6, 6);
+    layout->setSpacing(6);
+
+    // Effects | Stickers, a two-part switch on top.
+    auto switchRow = new QHBoxLayout;
+    switchRow->setSpacing(0);
+    auto makeSwitch = [content](const QString &text) {
+        auto button = new QToolButton(content);
+        button->setText(text);
+        button->setCheckable(true);
+        button->setAutoExclusive(true);
+        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        button->setStyleSheet(
+            "QToolButton { background: #222226; color: #c8c8d0; border: 1px solid #34343a;"
+            " padding: 4px 8px; font-size: 12px; }"
+            " QToolButton:hover { background: #2c2c31; }"
+            " QToolButton:checked { background: #c8102e; color: white; border-color: #e01f3d; }");
+        return button;
+    };
+    m_effectsButton = makeSwitch(tr("Effects"));
+    m_stickersButton = makeSwitch(tr("Stickers"));
+    switchRow->addWidget(m_effectsButton);
+    switchRow->addWidget(m_stickersButton);
+    layout->addLayout(switchRow);
+    connect(m_effectsButton, &QToolButton::clicked, this, [this]() { showPage(false); });
+    connect(m_stickersButton, &QToolButton::clicked, this, [this]() { showPage(true); });
+    m_stickersButton->setEnabled(m_stickers != nullptr);
+
+    m_search = new QLineEdit(content);
+    m_search->setPlaceholderText(tr("Search effects (Enter adds the first one)"));
+    m_search->setClearButtonEnabled(true);
+    m_search->installEventFilter(this);
+    connect(m_search, &QLineEdit::textChanged, this, [this]() { refreshList(); });
+    layout->addWidget(m_search);
+
+    m_stack = new QStackedWidget(content);
+    auto listPage = new QWidget(m_stack);
+    auto listLayout = new QVBoxLayout(listPage);
+    listLayout->setContentsMargins(0, 0, 0, 0);
+    m_list = new QTreeWidget(listPage);
+    m_list->setObjectName("effectsBrowserList");
+    m_list->setHeaderHidden(true);
+    m_list->setColumnCount(1);
+    m_list->setIndentation(14);
+    m_list->setUniformRowHeights(true);
+    m_list->setAnimated(false);
+    m_list->setStyleSheet("QTreeWidget#effectsBrowserList { border: none; background: transparent; }"
+                          " QTreeWidget#effectsBrowserList::item { padding: 3px 2px; }"
+                          " QTreeWidget#effectsBrowserList::item:hover { background: #26262b; }"
+                          " QTreeWidget#effectsBrowserList::item:selected { background: #3a1018;"
+                          " color: white; }");
+    m_list->viewport()->installEventFilter(this);
+    // Preview of the selected effect on the current monitor frame (owner
+    // request: see an effect before using it).
+    m_preview = new QLabel(listPage);
+    m_preview->setAlignment(Qt::AlignCenter);
+    m_preview->setMinimumHeight(110);
+    m_preview->setMaximumHeight(170);
+    m_preview->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    m_preview->setStyleSheet("background: #0e0e10; border: 1px solid #2a2a30; border-radius: 4px;"
+                             " color: #8a8a92; font-size: 11px;");
+    m_preview->setText(tr("Select an effect to preview it on the current frame"));
+    m_preview->setWordWrap(true);
+    listLayout->addWidget(m_preview);
+    m_previewTimer = new QTimer(this);
+    m_previewTimer->setSingleShot(true);
+    m_previewTimer->setInterval(250);
+    connect(m_previewTimer, &QTimer::timeout, this, &EffectsBrowserDock::requestPreview);
+    connect(m_list, &QTreeWidget::currentItemChanged, m_previewTimer, qOverload<>(&QTimer::start));
+    connect(m_list, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *item) {
+        applyItem(item);
+    });
+    // Sections, like the effect tabs in CapCut: Essentials first.
+    m_chipsRow = new QWidget(listPage);
+    auto chipsLayout = new QGridLayout(m_chipsRow);
+    chipsLayout->setContentsMargins(0, 0, 0, 0);
+    chipsLayout->setSpacing(4);
+    int chipIndex = 0;
+    for (const auto &section : sections()) {
+        auto chip = new QToolButton(m_chipsRow);
+        chip->setText(section);
+        chip->setCheckable(true);
+        chip->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        chip->setStyleSheet(
+            "QToolButton { background: #1c1c20; color: #c8c8d0; border: 1px solid #303036;"
+            " border-radius: 10px; padding: 3px 6px; font-size: 11px; }"
+            " QToolButton:hover { background: #2a2a30; }"
+            " QToolButton:checked { background: #f0f0f4; color: #111114; border-color: #f0f0f4; }");
+        connect(chip, &QToolButton::clicked, this, [this, section]() { selectSection(section); });
+        chipsLayout->addWidget(chip, chipIndex / 3, chipIndex % 3);
+        m_chips << chip;
+        ++chipIndex;
+    }
+    listLayout->insertWidget(0, m_chipsRow);
+
+    m_grid = new QListWidget(listPage);
+    m_grid->setObjectName("effectsBrowserGrid");
+    m_grid->setViewMode(QListView::IconMode);
+    m_grid->setMovement(QListView::Static);
+    m_grid->setResizeMode(QListView::Adjust);
+    // Always show the scroll bar: in icon mode with Adjust, a scroll bar that
+    // comes and goes can relayout the grid forever.
+    m_grid->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+    m_grid->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_grid->setIconSize(kCardIcon);
+    m_grid->setWordWrap(true);
+    m_grid->setSpacing(4);
+    m_grid->setUniformItemSizes(true);
+    m_grid->setMouseTracking(true);
+    m_grid->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_grid->setStyleSheet(
+        "QListWidget#effectsBrowserGrid { border: none; background: transparent; }"
+        " QListWidget#effectsBrowserGrid::item { color: #c8c8d0; border-radius: 6px; padding: 2px; }"
+        " QListWidget#effectsBrowserGrid::item:hover { background: #26262b; }"
+        " QListWidget#effectsBrowserGrid::item:selected { background: #3a1018; color: white; }");
+    m_grid->viewport()->installEventFilter(this);
+    connect(m_grid, &QListWidget::itemEntered, this, &EffectsBrowserDock::startHover);
+    connect(m_grid, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
+        startTrial(pickOf(item));
+    });
+    connect(m_grid, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *item) {
+        applyPick(pickOf(item));
+    });
+    m_hoverTimer = new QTimer(this);
+    m_hoverTimer->setInterval(42);
+    connect(m_hoverTimer, &QTimer::timeout, this, &EffectsBrowserDock::showHoverFrame);
+
+    m_views = new QStackedWidget(listPage);
+    m_views->addWidget(m_grid);
+    m_views->addWidget(m_list);
+    listLayout->addWidget(m_views, 1);
+
+    // Shown while an effect is being tried on the clip.
+    m_trialBar = new QWidget(listPage);
+    m_trialBar->setStyleSheet("background: #2a1016; border-radius: 4px;");
+    auto trialLayout = new QHBoxLayout(m_trialBar);
+    trialLayout->setContentsMargins(6, 4, 6, 4);
+    m_trialLabel = new QLabel(m_trialBar);
+    m_trialLabel->setStyleSheet("color: white; background: transparent;");
+    trialLayout->addWidget(m_trialLabel, 1);
+    auto keep = new QPushButton(tr("Keep"), m_trialBar);
+    keep->setStyleSheet("QPushButton { background: #c8102e; color: white; border: none;"
+                        " padding: 3px 12px; border-radius: 3px; }");
+    auto remove = new QPushButton(tr("Remove"), m_trialBar);
+    trialLayout->addWidget(keep);
+    trialLayout->addWidget(remove);
+    connect(keep, &QPushButton::clicked, this, [this]() { endTrial(true); });
+    connect(remove, &QPushButton::clicked, this, [this]() { endTrial(false); });
+    m_trialBar->hide();
+    listLayout->addWidget(m_trialBar);
+    // A tried effect plays once and is taken back unless Keep was pressed:
+    // nothing tried stays in the project (owner request 2026-12-10).
+    m_trialTimer = new QTimer(this);
+    m_trialTimer->setSingleShot(true);
+    connect(m_trialTimer, &QTimer::timeout, this, [this]() {
+        if (m_trialIndex < 0)
+            return;
+        const QString name = m_trial.name;
+        MAIN.player()->pause();
+        endTrial(false);
+        emit statusMessage(tr("%1 was a try and is removed: double-click the card to add it.")
+                               .arg(name));
+    });
+    // Any other edit keeps the effect being tried. Connected once the main
+    // window exists: this dock is built inside the MainWindow constructor,
+    // and MAIN there re-enters MainWindow::singleton(), which deadlocks on its
+    // static guard (the app hung on its splash, 2026-12-10).
+    QTimer::singleShot(0, this, [this]() {
+        connect(MAIN.undoStack(), &QUndoStack::indexChanged, this, [this](int index) {
+            // The effect's own panel may set properties (more undo steps)
+            // right after it is added: those belong to the try. Only filter
+            // parameter/keyframe steps are absorbed; any other edit (a cut, a
+            // move, a new clip) made in those 2 s keeps the try, so Remove
+            // never takes back the user's own work (review 2026-12-11).
+            const QUndoCommand *last = index > 0 ? MAIN.undoStack()->command(index - 1)
+                                                 : nullptr;
+            const bool filterStep = last && last->id() >= Filter::UndoIdChangeParameter
+                                    && last->id() <= Filter::UndoIdChangeKeyframe;
+            if (!m_trialBusy && m_trialIndex >= 0 && index == m_trialIndex + 1 && filterStep
+                && m_trialClock.elapsed() < 2000) {
+                m_trialIndex = index;
+                return;
+            }
+            if (!m_trialBusy && m_trialIndex >= 0 && index != m_trialIndex) {
+                m_trialTimer->stop();
+                m_trialIndex = -1;
+                m_trial = Pick();
+                m_trialBar->hide();
+            }
+        });
+    });
+
+    // Cut transition speed (owner list 2026-12-11: transitions with settings).
+    m_speedRow = new QWidget(listPage);
+    {
+        auto row = new QHBoxLayout(m_speedRow);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(4);
+        auto label = new QLabel(tr("Speed"), m_speedRow);
+        label->setStyleSheet("color: #c8c8d0; font-size: 11px;");
+        row->addWidget(label);
+        const QList<QPair<QString, double>> speeds{{tr("Fast"), 0.2},
+                                                   {tr("Normal"), 0.33},
+                                                   {tr("Slow"), 0.6}};
+        const double current = Settings.timelineCutTransitionLength();
+        for (const auto &speed : speeds) {
+            auto button = new QToolButton(m_speedRow);
+            button->setText(speed.first);
+            button->setToolTip(tr("Cut transitions play %1 s on each side of the cut")
+                                   .arg(speed.second));
+            button->setCheckable(true);
+            button->setAutoExclusive(true);
+            button->setChecked(qAbs(current - speed.second) < 0.01);
+            button->setStyleSheet(
+                "QToolButton { background: #222226; color: #c8c8d0; border: 1px solid #34343a;"
+                " border-radius: 10px; padding: 2px 10px; font-size: 11px; }"
+                " QToolButton:checked { background: #c8102e; color: white; border-color: #e01f3d; }");
+            const double seconds = speed.second;
+            connect(button, &QToolButton::clicked, this, [seconds]() {
+                Settings.setTimelineCutTransitionLength(seconds);
+            });
+            row->addWidget(button);
+        }
+        row->addStretch(1);
+    }
+    m_speedRow->hide();
+    listLayout->addWidget(m_speedRow);
+
+    m_hint = new QLabel(tr("Hover a card to see it, click to try it on the selected clip, "
+                           "double-click or drag it to add it."),
+                        listPage);
+    m_hint->setWordWrap(true);
+    m_hint->setStyleSheet("color: #8a8a92; font-size: 11px;");
+    listLayout->addWidget(m_hint);
+    m_stack->addWidget(listPage);
+    if (m_stickers) {
+        // The Stickers library lives inside this panel; its own title bar is
+        // not needed.
+        m_stickers->setParent(m_stack);
+        m_stickers->setFeatures(QDockWidget::NoDockWidgetFeatures);
+        m_stickers->setTitleBarWidget(new QWidget(m_stickers));
+        m_stack->addWidget(m_stickers);
+    }
+    layout->addWidget(m_stack, 1);
+    setWidget(content);
+
+    m_rebuildTimer = new QTimer(this);
+    m_rebuildTimer->setSingleShot(true);
+    m_rebuildTimer->setInterval(200);
+    connect(m_rebuildTimer, &QTimer::timeout, this, &EffectsBrowserDock::rebuild);
+    auto model = m_filters->metadataModel();
+    connect(model, &QAbstractItemModel::rowsInserted, m_rebuildTimer, qOverload<>(&QTimer::start));
+    connect(model, &QAbstractItemModel::modelReset, m_rebuildTimer, qOverload<>(&QTimer::start));
+
+    m_section = sections().first();
+    if (!m_chips.isEmpty())
+        m_chips.first()->setChecked(true);
+    showPage(false);
+}
+
+void EffectsBrowserDock::showEvent(QShowEvent *event)
+{
+    QDockWidget::showEvent(event);
+    if (m_entries.isEmpty())
+        rebuild();
+}
+
+void EffectsBrowserDock::focusSearch()
+{
+    if (m_search->isVisible()) {
+        m_search->setFocus(Qt::OtherFocusReason);
+        m_search->selectAll();
+    }
+}
+
+void EffectsBrowserDock::rebuild()
+{
+    m_entries.clear();
+    m_overlays.clear();
+    const QDir overlays(ElementsDock::overlaysDir());
+    for (const auto &name : overlays.entryList({"*.json"}, QDir::Files, QDir::Name))
+        m_overlays << overlays.filePath(name);
+    m_sounds.clear();
+    const QDir sounds(ElementsDock::soundsDir());
+    for (const auto &name :
+         sounds.entryList({"*.flac", "*.wav", "*.mp3", "*.ogg"}, QDir::Files, QDir::Name))
+        m_sounds << sounds.filePath(name);
+    auto model = m_filters->metadataModel();
+    QSet<QString> seen;
+    for (int i = 0; i < model->sourceRowCount(); ++i) {
+        const QmlMetadata *meta = model->getFromSource(i);
+        if (meta && meta->type() == QmlMetadata::FilterSet) {
+            // Filter sets (combined presets): shown without the "Patti'studio " prefix.
+            const QString id = meta->uniqueId();
+            if (id.isEmpty() || seen.contains(id))
+                continue;
+            seen.insert(id);
+            QString name = meta->name();
+            if (name.startsWith(QLatin1String("Patti'studio ")))
+                name = name.mid(13);
+            m_entries.append({id, name, categoryFor(meta), meta->keywords().toLower()});
+            continue;
+        }
+        if (!meta || (meta->type() != QmlMetadata::Filter && meta->type() != QmlMetadata::Link)
+            || meta->isHidden()
+            || meta->isDeprecated() || meta->isOutputOnly() || meta->isTrackOnly())
+            continue;
+        if (Settings.playerGPU() ? !meta->isGpuCompatible() : meta->needsGPU())
+            continue;
+        const QString id = meta->uniqueId();
+        if (id.isEmpty() || seen.contains(id))
+            continue;
+        seen.insert(id);
+        m_entries.append({id, meta->name(), categoryFor(meta), meta->keywords().toLower()});
+    }
+    std::sort(m_entries.begin(), m_entries.end(), [](const Entry &a, const Entry &b) {
+        return a.name.localeAwareCompare(b.name) < 0;
+    });
+    LOG_INFO() << "effects browser:" << m_entries.size() << "effects";
+    refreshList();
+}
+
+void EffectsBrowserDock::showPage(bool stickers)
+{
+    stickers = stickers && m_stickers;
+    (stickers ? m_stickersButton : m_effectsButton)->setChecked(true);
+    m_stack->setCurrentIndex(stickers ? 1 : 0);
+    m_search->setVisible(!stickers);
+}
+
+void EffectsBrowserDock::showStickers()
+{
+    showPage(true);
+}
+
+void EffectsBrowserDock::showEffects()
+{
+    showPage(false);
+}
+
+void EffectsBrowserDock::refreshList()
+{
+    m_list->clear();
+    const QString search = m_search->text().trimmed().toLower();
+    auto addEffect = [this](QTreeWidgetItem *parent, const Entry &entry) {
+        auto item = parent ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(m_list);
+        item->setText(0, entry.name);
+        item->setToolTip(0, entry.category);
+        item->setData(0, kIdRole, entry.id);
+    };
+    auto addOverlay = [this](QTreeWidgetItem *parent, const QString &path, const QString &suffix) {
+        auto item = parent ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(m_list);
+        item->setText(0, QFileInfo(path).completeBaseName() + suffix);
+        item->setToolTip(0, tr("Full-frame overlay: drag it onto the timeline above your video"));
+        item->setData(0, kOverlayRole, path);
+    };
+    if (!search.isEmpty()) {
+        // Search: one flat list of matches, best first (name starts with it).
+        // Video effects before audio effects; audio ones are marked.
+        QList<const Entry *> found[4];
+        const QString audio = tr("Audio");
+        for (const auto &entry : std::as_const(m_entries)) {
+            const QString name = entry.name.toLower();
+            const int group = entry.category == audio ? 2 : 0;
+            if (name.startsWith(search))
+                found[group] << &entry;
+            else if (name.contains(search) || entry.keywords.contains(search))
+                found[group + 1] << &entry;
+        }
+        // The keyers go before Chroma Hold (owner report: searching "chroma"
+        // and pressing Enter added Chroma Hold, which does not key anything).
+        static const QStringList preferred{"frei0r.bluescreen0r", "frei0r.select0r"};
+        for (auto &list : found)
+            std::stable_sort(list.begin(), list.end(), [](const Entry *x, const Entry *y) {
+                const int px = preferred.indexOf(x->id), py = preferred.indexOf(y->id);
+                return (px < 0 ? 99 : px) < (py < 0 ? 99 : py);
+            });
+        for (const auto &list : found) {
+            for (auto entry : list) {
+                addEffect(nullptr, *entry);
+                if (entry->category == audio) {
+                    auto item = m_list->topLevelItem(m_list->topLevelItemCount() - 1);
+                    item->setText(0, tr("%1 (audio)").arg(entry->name));
+                }
+            }
+        }
+        int topCount = 0;
+        for (const auto &path : std::as_const(m_overlays)) {
+            if (QFileInfo(path).completeBaseName().toLower().contains(search)) {
+                addOverlay(nullptr, path, tr(" (overlay)"));
+                // Names that start with the search go to the top, in A-Z order.
+                if (QFileInfo(path).completeBaseName().toLower().startsWith(search))
+                    m_list->insertTopLevelItem(topCount++, m_list->takeTopLevelItem(
+                                                               m_list->topLevelItemCount() - 1));
+            }
+        }
+        if (m_list->topLevelItemCount() > 0)
+            m_list->setCurrentItem(m_list->topLevelItem(0));
+        m_views->setCurrentWidget(m_grid);
+        m_preview->hide();
+        refreshGrid();
+        return;
+    }
+    if (m_section != tr("All effects")) {
+        // The cards preview themselves; the big preview is for the list.
+        m_views->setCurrentWidget(m_grid);
+        m_preview->hide();
+        refreshGrid();
+        return;
+    }
+    stopHover();
+    m_views->setCurrentWidget(m_list);
+    m_preview->show();
+    auto addFolder = [this](const QString &name) {
+        auto folder = new QTreeWidgetItem(m_list);
+        folder->setFlags(Qt::ItemIsEnabled);
+        QFont font = folder->font(0);
+        font.setBold(true);
+        folder->setFont(0, font);
+        folder->setText(0, name);
+        return folder;
+    };
+    {
+        auto folder = addFolder(QString());
+        for (const auto &style : TimelineDock::transitionStyles()) {
+            auto item = new QTreeWidgetItem(folder);
+            item->setText(0, style.second);
+            item->setToolTip(0, tr("Put the playhead on a cut and double-click"));
+            item->setData(0, kTransitionRole, style.first);
+        }
+        folder->setText(0, QStringLiteral("%1  (%2)").arg(tr("Transitions")).arg(folder->childCount()));
+    }
+    if (!m_sounds.isEmpty()) {
+        auto folder = addFolder(QString());
+        for (const auto &path : std::as_const(m_sounds)) {
+            auto item = new QTreeWidgetItem(folder);
+            item->setText(0, QFileInfo(path).completeBaseName());
+            item->setToolTip(0, tr("Double-click adds it at the playhead; drag it onto the timeline"));
+            item->setData(0, kSoundRole, path);
+        }
+        folder->setText(0, QStringLiteral("%1  (%2)").arg(tr("Sound Effects")).arg(folder->childCount()));
+    }
+    // Fire, smoke, sparks and other particle overlays first: they are not
+    // filters but full-frame animations placed above the video.
+    if (!m_overlays.isEmpty()) {
+        auto folder = new QTreeWidgetItem(m_list);
+        folder->setFlags(Qt::ItemIsEnabled);
+        QFont font = folder->font(0);
+        font.setBold(true);
+        folder->setFont(0, font);
+        for (const auto &path : std::as_const(m_overlays))
+            addOverlay(folder, path, QString());
+        folder->setText(0, QStringLiteral("%1  (%2)")
+                               .arg(tr("Fire, Smoke & Particles"))
+                               .arg(folder->childCount()));
+    }
+    // Folders by kind, like the effects bin in Premiere.
+    for (const auto &category : categories()) {
+        QTreeWidgetItem *folder = nullptr;
+        for (const auto &entry : std::as_const(m_entries)) {
+            if (entry.category != category)
+                continue;
+            if (!folder) {
+                folder = new QTreeWidgetItem(m_list);
+                folder->setFlags(Qt::ItemIsEnabled);
+                QFont font = folder->font(0);
+                font.setBold(true);
+                folder->setFont(0, font);
+            }
+            addEffect(folder, entry);
+        }
+        if (folder)
+            folder->setText(0, QStringLiteral("%1  (%2)").arg(category).arg(folder->childCount()));
+    }
+}
+
+void EffectsBrowserDock::applyItem(QTreeWidgetItem *item)
+{
+    applyPick(pickOf(item));
+}
+
+bool EffectsBrowserDock::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_search && event->type() == QEvent::KeyPress) {
+        auto key = static_cast<QKeyEvent *>(event)->key();
+        if (key == Qt::Key_Return || key == Qt::Key_Enter) {
+            applyItem(m_list->currentItem());
+            return true;
+        }
+        if (key == Qt::Key_Down) {
+            m_list->setFocus();
+            return true;
+        }
+    } else if (m_grid && watched == m_grid->viewport()) {
+        if (event->type() == QEvent::Leave) {
+            stopHover();
+        } else if (event->type() == QEvent::MouseButtonPress) {
+            auto me = static_cast<QMouseEvent *>(event);
+            if (me->button() == Qt::LeftButton)
+                m_gridDragStart = me->pos();
+        } else if (event->type() == QEvent::MouseMove) {
+            auto me = static_cast<QMouseEvent *>(event);
+            if ((me->buttons() & Qt::LeftButton) && !m_gridDragStart.isNull()
+                && (me->pos() - m_gridDragStart).manhattanLength()
+                       >= QApplication::startDragDistance()) {
+                auto item = m_grid->itemAt(m_gridDragStart);
+                m_gridDragStart = QPoint();
+                stopHover();
+                dragPick(pickOf(item), m_grid);
+                return true;
+            }
+            if (!m_grid->itemAt(me->pos()))
+                stopHover();
+        } else if (event->type() == QEvent::MouseButtonRelease) {
+            m_gridDragStart = QPoint();
+        }
+    } else if (watched == m_list->viewport()) {
+        if (event->type() == QEvent::MouseButtonPress) {
+            auto me = static_cast<QMouseEvent *>(event);
+            if (me->button() == Qt::LeftButton)
+                m_dragStart = me->pos();
+        } else if (event->type() == QEvent::MouseMove) {
+            auto me = static_cast<QMouseEvent *>(event);
+            if ((me->buttons() & Qt::LeftButton) && !m_dragStart.isNull()
+                && (me->pos() - m_dragStart).manhattanLength()
+                       >= QApplication::startDragDistance()) {
+                startDrag();
+                return true;
+            }
+        } else if (event->type() == QEvent::MouseButtonRelease) {
+            m_dragStart = QPoint();
+        }
+    }
+    return QDockWidget::eventFilter(watched, event);
+}
+
+void EffectsBrowserDock::startDrag()
+{
+    auto item = m_list->itemAt(m_dragStart);
+    m_dragStart = QPoint();
+    dragPick(pickOf(item), m_list);
+}
+
+// ---------------------------------------------------------------------------
+// Patti'studio: CapCut-style cards (owner request 2026-12-10). Sections on
+// top, a grid of thumbnails below. Hover plays the card's preview, a click
+// tries the effect on the selected clip in the player (Keep / Remove), a
+// double-click or a drag adds it for good.
+// ---------------------------------------------------------------------------
+
+
+// The few things the owner uses most, on top of the library.
+static const QStringList kEssentialOverlays{"Rain", "Snow", "Bokeh Lights", "Light Leak",
+                                            "Fire", "Sparks Burst"};
+static const QStringList kEssentialEffects{"pattistudioBeatLoop", "pattistudioBeatSync", "crop",
+                                           "basic3d", "pattistudioPunchZoom", "pattistudioShake",
+                                           "Patti'studio Zoom Blur In",
+                                           "Patti'studio Cinematic Impact"};
+static const QStringList kEssentialTransitions{"zoomin", "whipleft", "flash", "glitch",
+                                               "impactcut"};
+// Short-form trends (CapCut help pages 2026: zoom and shake hits, beat sync,
+// velocity / speed ramps, glitch and RGB split, flash, cinematic bars).
+static const QStringList kTrendingEffects{"Patti'studio Cinematic Impact",
+                                          "Patti'studio Impact Frame",
+                                          "pattistudioHitStop",
+                                          "pattistudioBeatSync", "pattistudioBeatLoop",
+                                          "Patti'studio Zoom Blur In",
+                                          "Patti'studio Spin Blur In",
+                                          "Patti'studio Flash Zoom In",
+                                          "Patti'studio Shake Blur Hit",
+                                          "Patti'studio Chromatic Hit",
+                                          "Patti'studio Whip Blur Hit",
+                                          "pattistudioPunchZoom", "pattistudioPulseZoom",
+                                          "pattistudioImpact", "pattistudioShake",
+                                          "pattistudioSpeedRamp", "pattistudioFreezeReplay",
+                                          "pattistudioZoomFocus", "pattistudioFlashIn",
+                                          "pattistudioSpinIn", "pattistudioSwing",
+                                          "pattistudioSlowZoom", "pattistudioBars",
+                                          "pattistudioBlurIn", "frei0r.glitch0r",
+                                          "frei0r.rgbsplit0r"};
+
+
+// Ready-made preview clips, rendered once by scripts/elements/make_previews.py
+// on a drawn sample scene and installed with the app. Browsing the panel
+// never renders anything on the project (owner request 2026-12-10).
+static QDir previewsDir()
+{
+    auto dir = QmlApplication::dataDir();
+    dir.cd("shotcut");
+    dir.cd("elements");
+    dir.cd("previews");
+    return dir;
+}
+
+static QString previewPath(const QString &effect)
+{
+    if (effect.isEmpty())
+        return QString();
+    QString name = effect;
+    name.replace(QRegularExpression("[^A-Za-z0-9._-]"), "_");
+    const QString path = previewsDir().filePath(name + ".webp");
+    return QFileInfo::exists(path) ? path : QString();
+}
+
+static QString overlayPreviewPath(const QString &overlay)
+{
+    const QFileInfo info(overlay);
+    return info.dir().filePath(info.completeBaseName() + ".webp");
+}
+
+// The animated preview of a card, or empty when it has none.
+static QString moviePath(const QString &overlay, const QString &effect)
+{
+    if (!overlay.isEmpty())
+        return overlayPreviewPath(overlay);
+    return previewPath(effect);
+}
+
+EffectsBrowserDock::Pick EffectsBrowserDock::pickOf(const QTreeWidgetItem *item)
+{
+    Pick pick;
+    if (!item)
+        return pick;
+    pick.effect = item->data(0, kIdRole).toString();
+    pick.overlay = item->data(0, kOverlayRole).toString();
+    pick.transition = item->data(0, kTransitionRole).toString();
+    pick.sound = item->data(0, kSoundRole).toString();
+    pick.name = item->text(0);
+    return pick;
+}
+
+EffectsBrowserDock::Pick EffectsBrowserDock::pickOf(const QListWidgetItem *item)
+{
+    Pick pick;
+    if (!item)
+        return pick;
+    pick.effect = item->data(kIdRole).toString();
+    pick.overlay = item->data(kOverlayRole).toString();
+    pick.transition = item->data(kTransitionRole).toString();
+    pick.sound = item->data(kSoundRole).toString();
+    pick.name = item->text();
+    return pick;
+}
+
+void EffectsBrowserDock::selectSection(const QString &section)
+{
+    m_section = section;
+    m_speedRow->setVisible(section == tr("Transitions"));
+    for (auto chip : std::as_const(m_chips))
+        chip->setChecked(chip->text() == section);
+    m_search->blockSignals(true);
+    m_search->clear();
+    m_search->blockSignals(false);
+    refreshList();
+}
+
+QPixmap EffectsBrowserDock::cardIcon(const Pick &pick)
+{
+    QPixmap pixmap(kCardIcon * devicePixelRatioF());
+    pixmap.setDevicePixelRatio(devicePixelRatioF());
+    pixmap.fill(QColor("#141418"));
+    QPainter p(&pixmap);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QRectF box(QPointF(0, 0), QSizeF(kCardIcon));
+    const QString movie = moviePath(pick.overlay, pick.effect);
+    if (!movie.isEmpty()) {
+        QImageReader reader(movie);
+        if (!pick.effect.isEmpty() && reader.imageCount() > 3)
+            reader.jumpToImage(reader.imageCount() * 2 / 5); // the effect at work
+        reader.setScaledSize(kCardIcon * devicePixelRatioF());
+        const QImage image = reader.read();
+        if (!image.isNull())
+            p.drawImage(box, image);
+    } else if (!pick.sound.isEmpty()) {
+        // A waveform drawn from the name, so every sound looks a bit different.
+        QLinearGradient g(box.topLeft(), box.bottomRight());
+        g.setColorAt(0, QColor("#2a1a3a"));
+        g.setColorAt(1, QColor("#16222e"));
+        p.fillRect(box, g);
+        p.setPen(QPen(QColor("#e0b0ff"), 2));
+        const uint seed = qHash(pick.sound);
+        for (int i = 0; i < 22; ++i) {
+            const double v = qAbs(qSin((seed % 97) * 0.37 + i * 0.9)) * (1.0 - qAbs(i - 8) / 24.0);
+            const double h = 6 + v * 36;
+            const double x = 12 + i * 4.2;
+            p.drawLine(QPointF(x, box.center().y() - h / 2), QPointF(x, box.center().y() + h / 2));
+        }
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 255, 255, 200));
+        QPolygonF play;
+        play << QPointF(box.right() - 22, box.bottom() - 20) << QPointF(box.right() - 22, box.bottom() - 8)
+             << QPointF(box.right() - 12, box.bottom() - 14);
+        p.drawPolygon(play);
+    } else if (!pick.transition.isEmpty()) {
+        p.end();
+        return transitionFrame(pick.transition, 0.45);
+    } else {
+        // No ready-made preview: the effect's initials on a dark card.
+        QLinearGradient g(box.topLeft(), box.bottomRight());
+        g.setColorAt(0, QColor("#3a1018"));
+        g.setColorAt(1, QColor("#1a1a22"));
+        p.fillRect(box, g);
+        p.setPen(QColor("#f0f0f4"));
+        QFont font = p.font();
+        font.setBold(true);
+        font.setPixelSize(18);
+        p.setFont(font);
+        QString initials;
+        for (const auto &word : pick.name.split(QRegularExpression("[\\s:]+"), Qt::SkipEmptyParts))
+            if (initials.size() < 2 && word.at(0).isLetterOrNumber())
+                initials += word.at(0).toUpper();
+        p.drawText(box, Qt::AlignCenter, initials);
+    }
+    return pixmap;
+}
+
+// Two shots, A (the current frame or a warm card) and B (a cool card),
+// painted at progress t of a transition style.
+QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
+{
+    const qreal dpr = devicePixelRatioF();
+    QPixmap out(kCardIcon * dpr);
+    out.setDevicePixelRatio(dpr);
+    out.fill(Qt::black);
+    const QRectF box(QPointF(0, 0), QSizeF(kCardIcon));
+    auto shot = [&](bool b) {
+        QPixmap pm(kCardIcon * dpr);
+        pm.setDevicePixelRatio(dpr);
+        QPainter q(&pm);
+        q.setRenderHint(QPainter::Antialiasing);
+        QLinearGradient g(box.topLeft(), box.bottomRight());
+        g.setColorAt(0, b ? QColor("#1e88e5") : QColor("#c8102e"));
+        g.setColorAt(1, b ? QColor("#00bfa5") : QColor("#ff8f00"));
+        q.fillRect(box, g);
+        // The sample scene of the effect previews, so all cards look alike.
+        static const QImage shotA(previewsDir().filePath("_shot_a.png"));
+        static const QImage shotB(previewsDir().filePath("_shot_b.png"));
+        const QImage &image = b ? shotB : shotA;
+        if (!image.isNull())
+            q.drawImage(box, image);
+        q.setPen(QColor(255, 255, 255, 220));
+        QFont font = q.font();
+        font.setBold(true);
+        font.setPixelSize(22);
+        q.setFont(font);
+        q.drawText(box.adjusted(6, 0, 0, -4), Qt::AlignLeft | Qt::AlignBottom, b ? "B" : "A");
+        return pm;
+    };
+    const QPixmap a = shot(false), b = shot(true);
+    QPainter p(&out);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    p.setRenderHint(QPainter::Antialiasing);
+    const bool first = t < 0.5;
+    const double u = first ? t * 2.0 : (t - 0.5) * 2.0; // 0..1 within each half
+    const double inA = u * u * u;                       // speeds up into the cut
+    const double outB = 1.0 - qPow(1.0 - u, 3.0);       // slows down after it
+    auto drawScaled = [&](const QPixmap &pm, double zoom, double angle, QPointF shift) {
+        p.save();
+        p.translate(box.center() + shift);
+        p.rotate(angle);
+        p.scale(zoom, zoom);
+        p.translate(-box.center());
+        p.drawPixmap(box, pm, QRectF(QPointF(0, 0), QSizeF(pm.size())));
+        p.restore();
+    };
+    const double w = box.width(), h = box.height();
+    if (style == "dissolve") {
+        p.drawPixmap(box, a, QRectF(a.rect()));
+        p.setOpacity(t);
+        p.drawPixmap(box, b, QRectF(b.rect()));
+    } else if (style == "dip" || style == "flash") {
+        p.drawPixmap(box, first ? a : b, QRectF(a.rect()));
+        p.setOpacity(first ? inA : 1.0 - outB);
+        p.fillRect(box, style == "flash" ? Qt::white : Qt::black);
+    } else if (style == "zoomin" || style == "zoomout" || style == "blur") {
+        double zoom = 1.0;
+        if (style == "zoomin")
+            zoom = first ? 1.0 + 0.8 * inA : 1.6 - 0.6 * outB;
+        else if (style == "zoomout")
+            zoom = first ? 1.0 : 2.0 - outB;
+        drawScaled(first ? a : b, zoom, 0.0, QPointF());
+        p.setOpacity(0.35 * (first ? inA : 1.0 - outB));
+        drawScaled(first ? a : b, zoom * 1.08, 0.0, QPointF()); // a hint of blur
+    } else if (style == "spin") {
+        const double angle = first ? 90.0 * inA : -90.0 * (1.0 - outB);
+        const double zoom = first ? 1.0 + 1.6 * u : 2.6 - 1.6 * u;
+        drawScaled(first ? a : b, zoom, angle, QPointF());
+    } else if (style == "whipleft" || style == "whipright" || style == "slideup") {
+        const double sign = style == "whipright" ? 1.0 : -1.0;
+        const bool vertical = style == "slideup";
+        const double d = first ? inA : -(1.0 - outB);
+        const QPointF shift = vertical ? QPointF(0, -d * h) : QPointF(sign * d * w, 0);
+        drawScaled(first ? a : b, 1.0, 0.0, shift);
+        drawScaled(first ? b : a, 1.0, 0.0,
+                   shift + (vertical ? QPointF(0, first ? h : -h) : QPointF(first ? -sign * w : sign * w, 0)));
+    } else if (style == "pixelate") {
+        const double amount = first ? inA : 1.0 - outB;
+        const int blocks = qMax(4, int(64 * (1.0 - amount)));
+        const QPixmap &src = first ? a : b;
+        const QPixmap small = src.scaled(blocks, qMax(2, blocks * 9 / 16), Qt::IgnoreAspectRatio,
+                                         Qt::SmoothTransformation);
+        p.setRenderHint(QPainter::SmoothPixmapTransform, false);
+        p.drawPixmap(box, small, QRectF(small.rect()));
+    } else if (style == "strobe") {
+        p.drawPixmap(box, first ? a : b, QRectF(a.rect()));
+        const int step = int(t * 20);
+        if (t > 0.35 && t < 0.65)
+            p.fillRect(box, step % 2 ? Qt::white : Qt::black);
+    } else if (style == "chromazoom" || style == "impactcut") {
+        const double amp = first ? inA : 1.0 - outB;
+        const double zoom = style == "chromazoom" ? (first ? 1.0 + 0.5 * inA : 1.4 - 0.4 * outB)
+                                                  : (first ? 1.0 + 0.25 * inA : 1.14);
+        const int step = int(t * 24);
+        const double jx = qSin(step * 12.9898 + 78.233) * 43758.5453;
+        const double r = style == "impactcut" && !first ? 2 * (jx - qFloor(jx)) - 1 : 0.0;
+        drawScaled(first ? a : b, zoom, 0.0, QPointF(r * 6 * amp, -r * 4 * amp));
+        p.setCompositionMode(QPainter::CompositionMode_Plus);
+        p.setOpacity(0.45 * amp);
+        drawScaled(first ? a : b, zoom, 0.0, QPointF(10 * amp, 0));
+        p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+        if (style == "impactcut" && !first) {
+            p.setOpacity(0.7 * amp);
+            p.fillRect(box, Qt::white);
+        }
+    } else if (style == "shake" || style == "glitch") {
+        const double amp = first ? inA : 1.0 - outB;
+        const int step = int(t * 24);
+        const double jx = qSin(step * 12.9898 + 78.233) * 43758.5453;
+        const double r = 2 * (jx - qFloor(jx)) - 1;
+        if (style == "shake") {
+            drawScaled(first ? a : b, 1.12, 0.0, QPointF(r * 6 * amp, -r * 4 * amp));
+            if (!first) {
+                p.setOpacity(0.6 * amp);
+                p.fillRect(box, Qt::white);
+            }
+        } else {
+            drawScaled(first ? a : b, 1.0, 0.0, QPointF(r * 8 * amp, 0));
+            p.setCompositionMode(QPainter::CompositionMode_Plus);
+            p.setOpacity(0.5 * amp);
+            drawScaled(first ? a : b, 1.0, 0.0, QPointF(-r * 10 * amp, 0));
+        }
+    } else {
+        // Wipes: B revealed through a growing shape.
+        p.drawPixmap(box, a, QRectF(a.rect()));
+        QPainterPath path;
+        if (style == "wipeleft")
+            path.addRect(QRectF(0, 0, w * t, h));
+        else if (style == "wipedown")
+            path.addRect(QRectF(0, 0, w, h * t));
+        else if (style == "barndoor")
+            path.addRect(QRectF(w / 2 * (1 - t), 0, w * t, h));
+        else if (style == "iris")
+            path.addEllipse(box.center(), w * 0.65 * t, w * 0.65 * t);
+        else if (style == "clock") {
+            path.moveTo(box.center());
+            path.arcTo(QRectF(box.center() - QPointF(w, w), QSizeF(2 * w, 2 * w)), 90, -360 * t);
+            path.closeSubpath();
+        } else { // diagonal
+            QPolygonF poly;
+            poly << QPointF(0, 0) << QPointF((w + h) * t, 0) << QPointF(0, (w + h) * t);
+            path.addPolygon(poly);
+        }
+        p.setClipPath(path);
+        p.drawPixmap(box, b, QRectF(b.rect()));
+    }
+    return out;
+}
+
+QListWidgetItem *EffectsBrowserDock::addCard(const Pick &pick)
+{
+    auto item = new QListWidgetItem(m_grid);
+    item->setText(pick.name);
+    item->setToolTip(pick.name);
+    item->setData(kIdRole, pick.effect);
+    item->setData(kOverlayRole, pick.overlay);
+    item->setData(kTransitionRole, pick.transition);
+    item->setData(kSoundRole, pick.sound);
+    item->setIcon(QIcon(cardIcon(pick)));
+    item->setSizeHint(QSize(kCardIcon.width() + 8, kCardIcon.height() + 30));
+    return item;
+}
+
+void EffectsBrowserDock::refreshGrid()
+{
+    stopHover();
+    m_grid->clear();
+    const QString search = m_search->text().trimmed().toLower();
+    auto effectPick = [this](const QString &id) {
+        Pick pick;
+        for (const auto &entry : std::as_const(m_entries)) {
+            if (entry.id == id) {
+                pick.effect = id;
+                pick.name = entry.name;
+                break;
+            }
+        }
+        return pick;
+    };
+    auto overlayPick = [](const QString &path) {
+        Pick pick;
+        pick.overlay = path;
+        pick.name = QFileInfo(path).completeBaseName();
+        return pick;
+    };
+    auto soundPick = [](const QString &path) {
+        Pick pick;
+        pick.sound = path;
+        pick.name = QFileInfo(path).completeBaseName();
+        return pick;
+    };
+    QList<Pick> picks;
+    const auto styles = TimelineDock::transitionStyles();
+    if (!search.isEmpty()) {
+        // Search results as cards: effects (best first), overlays,
+        // transitions and sounds whose names match.
+        for (int i = 0; i < m_list->topLevelItemCount(); ++i)
+            picks << pickOf(m_list->topLevelItem(i));
+        for (const auto &style : styles)
+            if (style.second.toLower().contains(search) || style.first.contains(search)
+                || QStringLiteral("transition").startsWith(search))
+                picks << Pick{{}, {}, style.first, {}, style.second};
+        for (const auto &path : std::as_const(m_sounds))
+            if (QFileInfo(path).completeBaseName().toLower().contains(search))
+                picks << soundPick(path);
+    } else if (m_section == tr("Essentials")) {
+        for (const auto &path : std::as_const(m_overlays))
+            if (kEssentialOverlays.contains(QFileInfo(path).completeBaseName()))
+                picks << overlayPick(path);
+        for (const auto &id : kEssentialEffects)
+            picks << effectPick(id);
+        for (const auto &style : styles)
+            if (kEssentialTransitions.contains(style.first))
+                picks << Pick{{}, {}, style.first, {}, style.second};
+    } else if (m_section == tr("Trending")) {
+        for (const auto &id : kTrendingEffects)
+            picks << effectPick(id);
+        for (const auto &entry : std::as_const(m_entries))
+            if (entry.category == tr("Looks & Styles"))
+                picks << effectPick(entry.id);
+    } else if (m_section == tr("Looks")) {
+        for (const auto &entry : std::as_const(m_entries))
+            if (entry.category == tr("Looks & Styles"))
+                picks << effectPick(entry.id);
+    } else if (m_section == tr("Transitions")) {
+        for (const auto &style : styles)
+            picks << Pick{{}, {}, style.first, {}, style.second};
+    } else if (m_section == tr("Sound FX")) {
+        for (const auto &path : std::as_const(m_sounds))
+            picks << soundPick(path);
+    } else if (m_section == tr("Particles")) {
+        for (const auto &path : std::as_const(m_overlays))
+            picks << overlayPick(path);
+    } else if (m_section == tr("Game")) {
+        for (const auto &entry : std::as_const(m_entries))
+            if (entry.category == tr("Game Combos & Highlights")
+                || entry.category == tr("Game Text & Cards") || entry.category == tr("My Presets"))
+                picks << effectPick(entry.id);
+    }
+    for (const auto &pick : std::as_const(picks))
+        if (!pick.isEmpty())
+            addCard(pick);
+    if (m_grid->count() > 0)
+        m_grid->setCurrentRow(0, QItemSelectionModel::NoUpdate);
+}
+
+void EffectsBrowserDock::startHover(QListWidgetItem *item)
+{
+    if (item == m_hoverItem)
+        return;
+    stopHover();
+    if (!item)
+        return;
+    m_hoverItem = item;
+    m_hoverFrame = 0;
+    const Pick pick = pickOf(item);
+    const QString movie = moviePath(pick.overlay, pick.effect);
+    if (!movie.isEmpty()) {
+        m_hoverMovie = new QMovie(movie, QByteArray(), this);
+        m_hoverMovie->setScaledSize(kCardIcon * devicePixelRatioF());
+        connect(m_hoverMovie, &QMovie::frameChanged, this, [this]() {
+            if (m_hoverItem && m_hoverMovie) {
+                QPixmap frame = m_hoverMovie->currentPixmap();
+                frame.setDevicePixelRatio(devicePixelRatioF());
+                m_hoverItem->setIcon(QIcon(frame));
+            }
+        });
+        m_hoverMovie->start();
+    } else if (!pick.transition.isEmpty()) {
+        m_hoverTimer->start();
+    }
+    showLargePreview(pick);
+}
+
+void EffectsBrowserDock::stopHover()
+{
+    m_hoverTimer->stop();
+    if (m_hoverMovie) {
+        m_hoverMovie->stop();
+        m_hoverMovie->deleteLater();
+        m_hoverMovie = nullptr;
+    }
+    if (m_hoverItem)
+        m_hoverItem->setIcon(QIcon(cardIcon(pickOf(m_hoverItem))));
+    m_hoverItem = nullptr;
+}
+
+// Transitions are painted, not rendered: two cards and the move between them.
+void EffectsBrowserDock::showHoverFrame()
+{
+    if (!m_hoverItem)
+        return m_hoverTimer->stop();
+    const Pick pick = pickOf(m_hoverItem);
+    if (pick.transition.isEmpty())
+        return m_hoverTimer->stop();
+    ++m_hoverFrame;
+    // 1.2 s loop: A, the transition, B, a short pause.
+    const double t = qBound(0.0, ((m_hoverFrame % 36) - 6) / 24.0, 1.0);
+    const QPixmap frame = transitionFrame(pick.transition, t);
+    m_hoverItem->setIcon(QIcon(frame));
+    if (m_previewMovie == nullptr && m_preview->isVisible()) {
+        const QSize box(m_preview->width() - 4, m_preview->height() - 4);
+        m_preview->setPixmap(
+            frame.scaled(box * devicePixelRatioF(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    }
+}
+
+void EffectsBrowserDock::showLargePreview(const Pick &pick)
+{
+    if (m_previewMovie) {
+        m_previewMovie->stop();
+        m_previewMovie->deleteLater();
+        m_previewMovie = nullptr;
+    }
+    m_preview->setPixmap(QPixmap());
+    const QString movie = moviePath(pick.overlay, pick.effect);
+    if (!movie.isEmpty()) {
+        m_previewMovie = new QMovie(movie, QByteArray(), this);
+        const QSize box(m_preview->width() - 4, m_preview->height() - 4);
+        m_previewMovie->setScaledSize(QSize(box.height() * 16 / 9, box.height()).boundedTo(
+            QSize(box.width(), box.width() * 9 / 16)));
+        m_preview->setMovie(m_previewMovie);
+        m_previewMovie->start();
+    } else if (!pick.sound.isEmpty()) {
+        m_preview->setText(tr("%1\nClick to listen. Double-click adds it at the playhead.")
+                               .arg(pick.name));
+    } else if (!pick.transition.isEmpty()) {
+        m_preview->setText(tr("%1\nPut the playhead on a cut, then click to try it.").arg(pick.name));
+    } else if (!pick.effect.isEmpty()) {
+        QmlMetadata *meta = m_filters->metadata(pick.effect);
+        if (meta && meta->isAudio())
+            m_preview->setText(tr("%1 is an audio effect: add it and play to hear it.").arg(pick.name));
+        else
+            m_preview->setText(tr("%1\nClick to try it on the selected clip.").arg(pick.name));
+    } else {
+        m_preview->setText(tr("Select an effect to see it"));
+    }
+}
+
+// Click: try it in the player. A tried effect or transition is a normal
+// undoable edit; trying another one first takes the last one back.
+void EffectsBrowserDock::startTrial(const Pick &pick)
+{
+    if (!pick.sound.isEmpty()) {
+        if (auto elements = qobject_cast<ElementsDock *>(m_stickers))
+            elements->previewSound(pick.sound);
+        return;
+    }
+    if (!pick.overlay.isEmpty()) {
+        // Owner report 2026-12-11: particles opened alone on black. With a
+        // timeline, try them over the video at the playhead instead.
+        auto elements = qobject_cast<ElementsDock *>(m_stickers);
+        if (!elements)
+            return;
+        if (!MLT.isMultitrack()) {
+            elements->openOverlay(pick.overlay);
+            emit statusMessage(tr("%1 is playing in the player: drag it onto a track above your video")
+                                   .arg(pick.name));
+            return;
+        }
+        endTrial(false);
+        std::unique_ptr<QMimeData> mime(elements->overlayMimeData(pick.overlay));
+        if (!mime)
+            return;
+        auto stack = MAIN.undoStack();
+        const int before = stack->index();
+        const int start = MAIN.timelineDock()->position();
+        const double seconds = 4.0;
+        m_trialBusy = true;
+        MAIN.timelineDock()->addOverlayAt(QString::fromUtf8(mime->data(Mlt::XmlMimeType)),
+                                          start,
+                                          qRound(seconds * MLT.profile().fps()));
+        m_trialBusy = false;
+        if (stack->index() == before)
+            return;
+        m_trialIndex = stack->index();
+        m_trialClock.start();
+        m_trialBefore = before;
+        m_trial = pick;
+        m_trialLabel->setText(tr("Trying <b>%1</b>: removed after it plays unless you keep it")
+                                  .arg(pick.name.toHtmlEscaped()));
+        m_trialBar->show();
+        m_trialTimer->start(qRound(seconds * 1000) + 300);
+        LOG_INFO() << "overlay trial" << pick.overlay;
+        MAIN.player()->seek(start);
+        MAIN.player()->play();
+        return;
+    }
+    if (pick.effect.isEmpty() && pick.transition.isEmpty())
+        return;
+    QmlMetadata *meta = pick.effect.isEmpty() ? nullptr : m_filters->metadata(pick.effect);
+    if (meta && meta->isAudio()) {
+        // Audio effects need listening: no quick try.
+        showLargePreview(pick);
+        return;
+    }
+    endTrial(false);
+    auto stack = MAIN.undoStack();
+    const int before = stack->index();
+    int start = -1;
+    // How long the try plays before it is taken back.
+    double seconds = 2.5;
+    m_trialBusy = true;
+    if (!pick.transition.isEmpty()) {
+        if (!MLT.isMultitrack()) {
+            m_trialBusy = false;
+            emit statusMessage(tr("Transitions go between two clips in the timeline."));
+            return;
+        }
+        const int track = MAIN.timelineDock()->currentTrack();
+        const int right = MAIN.timelineDock()->nearestCut(track, MAIN.timelineDock()->position());
+        if (right >= 0) {
+            auto info = MAIN.timelineDock()->model()->getClipInfo(track, right);
+            if (info)
+                start = qMax(0, info->start - qRound(MLT.profile().fps()));
+        }
+        MAIN.timelineDock()->applyTransitionStyle(pick.transition);
+    } else {
+        auto attached = m_filters->attachedModel();
+        if (!attached->isProducerSelected()) {
+            m_trialBusy = false;
+            emit statusMessage(tr("Select a clip first to try the effect on it."));
+            return;
+        }
+        if (attached->isSourceClip()) {
+            // Effects on a clip in the Source player are not undo steps, so a
+            // try could not be taken back.
+            m_trialBusy = false;
+            emit statusMessage(tr("Select a clip in the timeline to try the effect on it."));
+            return;
+        }
+        attached->addById(pick.effect);
+        if (MLT.isMultitrack() && !MAIN.timelineDock()->selection().isEmpty()) {
+            const QPoint clip = MAIN.timelineDock()->selection().first();
+            auto info = MAIN.timelineDock()->model()->getClipInfo(clip.y(), clip.x());
+            if (info) {
+                start = info->start;
+                seconds = info->frame_count / qMax(1.0, MLT.profile().fps());
+                // Game combos and the time effects (Hit Stop, Speed Ramp,
+                // Freeze & Replay) play at the playhead: show them from just
+                // before it.
+                if (meta
+                    && ((meta->type() == QmlMetadata::FilterSet
+                         && categoryFor(meta) == tr("Game Combos & Highlights"))
+                        || pick.effect == QLatin1String("pattistudioHitStop")
+                        || pick.effect == QLatin1String("pattistudioSpeedRamp")
+                        || pick.effect == QLatin1String("pattistudioFreezeReplay"))) {
+                    start = qMax(info->start,
+                                 MAIN.timelineDock()->position() - qRound(MLT.profile().fps()));
+                    seconds = 3.0;
+                }
+            }
+        } else if (MLT.producer()) {
+            start = 0;
+            seconds = MLT.producer()->get_playtime() / qMax(1.0, MLT.profile().fps());
+        }
+        seconds = qBound(2.0, seconds, 5.0);
+    }
+    m_trialBusy = false;
+    if (stack->index() == before)
+        return; // nothing was added
+    m_trialIndex = stack->index();
+    m_trialClock.start();
+    m_trialBefore = before;
+    m_trial = pick;
+    m_trialLabel->setText(tr("Trying <b>%1</b>: removed after it plays unless you keep it")
+                              .arg(pick.name.toHtmlEscaped()));
+    m_trialBar->show();
+    m_trialTimer->start(qRound(seconds * 1000) + 300);
+    LOG_INFO() << "effect trial" << (pick.effect.isEmpty() ? pick.transition : pick.effect);
+    if (start >= 0) {
+        MAIN.player()->seek(start);
+        MAIN.player()->play();
+    }
+}
+
+void EffectsBrowserDock::endTrial(bool keep)
+{
+    if (m_trialIndex < 0)
+        return;
+    auto stack = MAIN.undoStack();
+    const int index = m_trialIndex;
+    m_trialIndex = -1;
+    m_trialTimer->stop();
+    m_trialBar->hide();
+    if (!keep && stack->index() == index) {
+        // A preset can be several undo steps (its effects, a sound): take
+        // back all of them.
+        m_trialBusy = true;
+        while (stack->index() > m_trialBefore && stack->canUndo())
+            stack->undo();
+        m_trialBusy = false;
+        LOG_INFO() << "effect trial removed";
+    } else if (keep) {
+        emit statusMessage(tr("%1 added").arg(m_trial.name));
+    }
+    m_trial = Pick();
+}
+
+void EffectsBrowserDock::applyPick(const Pick &pick)
+{
+    if (m_trialIndex >= 0 && m_trial.effect == pick.effect && m_trial.transition == pick.transition
+        && !pick.isEmpty() && (!pick.effect.isEmpty() || !pick.transition.isEmpty())) {
+        endTrial(true); // double-click on the effect being tried keeps it
+        return;
+    }
+    endTrial(false);
+    if (!pick.sound.isEmpty()) {
+        if (MLT.isMultitrack())
+            MAIN.timelineDock()->addComboSound(pick.sound, MAIN.timelineDock()->position());
+        else
+            emit statusMessage(tr("Open the timeline to add sounds at the playhead."));
+        return;
+    }
+    if (!pick.transition.isEmpty()) {
+        MAIN.timelineDock()->applyTransitionStyle(pick.transition);
+        return;
+    }
+    if (!pick.overlay.isEmpty()) {
+        if (auto elements = qobject_cast<ElementsDock *>(m_stickers)) {
+            std::unique_ptr<QMimeData> mime(MLT.isMultitrack() ? elements->overlayMimeData(pick.overlay)
+                                                               : nullptr);
+            if (mime && MAIN.timelineDock()->addOverlayAt(
+                            QString::fromUtf8(mime->data(Mlt::XmlMimeType)),
+                            MAIN.timelineDock()->position())) {
+                emit statusMessage(tr("%1 added above your video at the playhead").arg(pick.name));
+            } else {
+                elements->openOverlay(pick.overlay);
+                emit statusMessage(tr("%1 opened in the player: drag it onto a track above your video")
+                                       .arg(pick.name));
+            }
+        }
+        return;
+    }
+    if (pick.effect.isEmpty())
+        return;
+    auto attached = m_filters->attachedModel();
+    if (!attached->isProducerSelected()) {
+        emit statusMessage(tr("Select a clip first, or drag the effect onto a clip."));
+        return;
+    }
+    if (attached->addById(pick.effect) >= 0)
+        emit statusMessage(tr("%1 added").arg(pick.name));
+}
+
+void EffectsBrowserDock::dragPick(const Pick &pick, QWidget *source)
+{
+    QMimeData *mime = nullptr;
+    auto elements = qobject_cast<ElementsDock *>(m_stickers);
+    if (!pick.overlay.isEmpty() && elements) {
+        mime = elements->overlayMimeData(pick.overlay);
+    } else if (!pick.sound.isEmpty() && elements) {
+        mime = elements->soundMimeData(pick.sound);
+    } else if (!pick.effect.isEmpty()) {
+        mime = new QMimeData;
+        mime->setData(kFilterMime, pick.effect.toUtf8());
+    } else if (!pick.transition.isEmpty()) {
+        // Dropped on the timeline, it goes on the cut nearest the drop.
+        mime = new QMimeData;
+        mime->setData("application/x-pattistudio-transition", pick.transition.toUtf8());
+    }
+    if (!mime)
+        return;
+    auto drag = new QDrag(source);
+    drag->setMimeData(mime);
+    drag->exec(Qt::CopyAction);
+}
+
+void EffectsBrowserDock::requestPreview()
+{
+    // The list view shows the same ready-made previews as the cards.
+    const Pick pick = pickOf(m_list->currentItem());
+    showLargePreview(pick);
+    if (!pick.sound.isEmpty())
+        if (auto elements = qobject_cast<ElementsDock *>(m_stickers))
+            elements->previewSound(pick.sound);
+}

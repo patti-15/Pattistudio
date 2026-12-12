@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0.1</property>
+    <property name="pattistudio:sound">sounds/Impact Hit.flac</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">qtblend</property>
+      <property name="shotcut:filter">pattistudioMotionKeys</property>
+      <property name="rect">00:00:00.000=0.00% 0.00% 100.00% 100.00% 1;00:00:00.100~=0.00% 0.00% 100.00% 100.00% 1;00:00:00.170~=-10.00% -10.00% 120.00% 120.00% 1;00:00:00.700=0.00% 0.00% 100.00% 100.00% 1</property>
+      <property name="pattistudio:active">0.000 0.700</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">qtblend</property>
+      <property name="shotcut:filter">pattistudioMotionKeys</property>
+      <property name="rect">00:00:00.000=0.00% 0.00% 100.00% 100.00% 1;00:00:00.150=0.00% 0.00% 100.00% 100.00% 1;00:00:00.183=0.00% -0.55% 103.67% 103.67% 1;00:00:00.217=-3.33% -0.50% 103.33% 103.33% 1;00:00:00.250=0.00% -2.55% 103.00% 103.00% 1;00:00:00.283=-2.67% -2.27% 102.67% 102.67% 1;00:00:00.317=-0.00% -0.35% 102.33% 102.33% 1;00:00:00.350=-2.00% -0.30% 102.00% 102.00% 1;00:00:00.383=0.00% -1.42% 101.67% 101.67% 1;00:00:00.417=-1.33% -1.13% 101.33% 101.33% 1;00:00:00.450=0.00% -0.15% 101.00% 101.00% 1;00:00:00.483=-0.67% -0.10% 100.67% 100.67% 1;00:00:00.517=-0.00% -0.28% 100.33% 100.33% 1;00:00:00.550=0.00% 0.00% 100.00% 100.00% 1</property>
+      <property name="pattistudio:active">0.000 0.550</property>
+    </filter>
+    <filter id="filter2" out="00:09:59.960">
+      <property name="mlt_service">brightness</property>
+      <property name="level">00:00:00.000=1;00:00:00.100=2.4;00:00:00.280=1</property>
+      <property name="pattistudio:active">0.000 0.280</property>
+    </filter>
+  </producer>
+</mlt>

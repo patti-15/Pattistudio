@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0</property>
+    <property name="pattistudio:sound">sounds/Impact Hit.flac</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="argument">ROUND 1</property>
+      <property name="geometry">00:00:00.000=20% 36% 60% 26% 0;00:00:00.001~=20% 36% 60% 26% 1;00:00:00.950|=20% 36% 60% 26% 1;00:00:01.000|=50% 49% 0% 0% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">128</property>
+      <property name="weight">7000</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#ffffffff</property>
+      <property name="bgcolour">#00000000</property>
+      <property name="olcolour">#ff000000</property>
+      <property name="pad">8</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">2</property>
+      <property name="mlt_service">dynamictext</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">96</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="argument">FIGHT!</property>
+      <property name="geometry">00:00:00.000|=50% 49% 0% 0% 0;00:00:01.000~=10% 30% 80% 38% 1;00:00:01.150~=20% 36% 60% 26% 1;00:00:02.200=20% 36% 60% 26% 1;00:00:02.500=20% 36% 60% 26% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">160</property>
+      <property name="weight">7000</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#ffff5252</property>
+      <property name="bgcolour">#00000000</property>
+      <property name="olcolour">#ff000000</property>
+      <property name="pad">8</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">2</property>
+      <property name="mlt_service">dynamictext</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">120</property>
+    </filter>
+  </producer>
+</mlt>

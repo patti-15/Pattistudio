@@ -1,0 +1,1271 @@
+name: Windows build
+
+# Builds the portable Patti'studio Windows folder with MSYS2 UCRT64,
+# runs the upstream unit tests and the engine render test, and uploads
+# the portable build as a workflow artifact.
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    # Windows minutes are limited: skip the build when only docs or notes change.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'assets/icons/lucide/**'
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      statuses: write
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: msys2 {0}
+    env:
+      # Compiler cache kept between runs; cuts the C++ build time on rebuilds.
+      CCACHE_DIR: ${{ github.workspace }}\.ccache
+      CCACHE_MAXSIZE: 2G
+      CCACHE_BASEDIR: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-cc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ccache
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-qt6-declarative
+            mingw-w64-ucrt-x86_64-qt6-multimedia
+            mingw-w64-ucrt-x86_64-qt6-charts
+            mingw-w64-ucrt-x86_64-qt6-websockets
+            mingw-w64-ucrt-x86_64-qt6-5compat
+            mingw-w64-ucrt-x86_64-qt6-svg
+            mingw-w64-ucrt-x86_64-qt6-imageformats
+            mingw-w64-ucrt-x86_64-qt6-tools
+            mingw-w64-ucrt-x86_64-qt6-translations
+            mingw-w64-ucrt-x86_64-mlt
+            mingw-w64-ucrt-x86_64-ffmpeg
+            mingw-w64-ucrt-x86_64-fftw
+            mingw-w64-ucrt-x86_64-frei0r-plugins
+            mingw-w64-ucrt-x86_64-libebur128
+            mingw-w64-ucrt-x86_64-libsamplerate
+            mingw-w64-ucrt-x86_64-rtaudio
+            mingw-w64-ucrt-x86_64-rubberband
+            mingw-w64-ucrt-x86_64-sox
+            mingw-w64-ucrt-x86_64-rnnoise
+            mingw-w64-ucrt-x86_64-sdl2
+            autotools
+            gettext-devel
+            perl-XML-Parser
+
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-ucrt64-${{ github.sha }}
+          restore-keys: ccache-ucrt64-
+
+      - name: Record toolchain versions
+        run: |
+          mkdir -p artifacts
+          {
+            echo "commit: $GITHUB_SHA"
+            pacman -Q | grep -E 'qt6-base|qt6-declarative|mlt|ffmpeg|frei0r|gcc |cmake'
+          } | tee artifacts/versions.txt
+
+      - name: Configure
+        run: |
+          cmake -S app -B build -G Ninja \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PWD/install" \
+            -DWINDOWS_DEPLOY=OFF \
+            -DSHOTCUT_BUILD_TESTS=ON \
+            -DCLANG_FORMAT=OFF \
+            -DSHOTCUT_VERSION="0.1.$GITHUB_RUN_NUMBER"
+
+      - name: Build
+        run: |
+          ccache -z
+          cmake --build build --parallel
+          ccache -s
+
+      - name: Upstream unit tests
+        timeout-minutes: 20
+        run: |
+          # On Windows MLT ignores MLT_REPOSITORY and loads modules from
+          # <exe dir>\..\lib\mlt (MSYS2 build uses NODEPLOY). Test executables live in
+          # build/tests, so mirror the MLT modules and data into build/.
+          mkdir -p build/lib build/share
+          cp -r "$MINGW_PREFIX/lib/mlt" build/lib/
+          cp -r "$MINGW_PREFIX/share/mlt" build/share/
+          export PATH="$PWD/build/CuteLogger:$PATH"
+          ctest --test-dir build --output-on-failure
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+      - name: Install
+        run: cmake --install build
+
+      - name: Build swh LADSPA audio plugins (compressor, limiter, reverb, EQ)
+        # Same source and branch as upstream Shotcut's Windows build.
+        continue-on-error: true
+        run: |
+          git clone --depth 1 -b shotcut https://github.com/ddennedy/ladspa-swh.git ladspa-swh
+          cd ladspa-swh
+          # makestub.pl only needs any(), which core List::Util provides.
+          sed -i 's/use List::MoreUtils qw(any);/use List::Util qw(any);/' makestub.pl
+          ./autogen.sh --prefix="$MINGW_PREFIX" --disable-nls
+          make -j"$(nproc)" LDFLAGS=-no-undefined
+          mkdir -p ../ladspa-out && cp .libs/*.dll ../ladspa-out/
+          ls ../ladspa-out | wc -l
+
+      - name: Build MLT OpenCV module (motion tracker)
+        # MSYS2's MLT is built without OpenCV. Build only that module from the
+        # same MLT version and drop it next to the packaged modules.
+        continue-on-error: true
+        run: |
+          pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-opencv
+          v=$(pkg-config --modversion mlt-framework-7)
+          echo "MLT $v"
+          git clone --depth 1 -b "v$v" https://github.com/mltframework/mlt.git mlt-src
+          off=""
+          for m in AVFORMAT DECKLINK FREI0R GDK JACKRACK KDENLIVE MOVIT NORMALIZE OLDFILM OPENFX \
+                   PLACEBO PLUS PLUSGPL QT6 RESAMPLE RTAUDIO RUBBERBAND RNNOISE SDL2 SOX VIDSTAB \
+                   VORBIS XINE; do off="$off -DMOD_$m=OFF"; done
+          cmake -S mlt-src -B mlt-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_INSTALL_PREFIX="$PWD/mlt-opencv" -DCLANG_FORMAT=OFF -DMOD_OPENCV=ON $off
+          cmake --build mlt-build --target mltopencv
+          mkdir -p opencv-out/lib opencv-out/share
+          find mlt-build -iname 'libmltopencv*.dll' -exec cp -v {} opencv-out/lib/ \;
+          cp -rv mlt-src/src/modules/opencv opencv-out/share/opencv
+          rm -f opencv-out/share/opencv/*.c* opencv-out/share/opencv/*.h opencv-out/share/opencv/CMakeLists.txt
+
+      - name: Runtime deps of MLT's LADSPA module (jack, lilv)
+        # libmltladspa.dll links against these; without them the module does not load.
+        continue-on-error: true
+        run: |
+          objdump -p "$MINGW_PREFIX/lib/mlt/libmltladspa.dll" | grep "DLL Name" || true
+          for pkg in jack2 lilv; do
+            pacman -S --noconfirm --needed "mingw-w64-ucrt-x86_64-$pkg" || echo "package $pkg not available"
+          done
+          ldd "$MINGW_PREFIX/lib/mlt/libmltladspa.dll" | grep -i "not found" || echo "all deps found"
+
+      - name: Package portable folder
+        run: LADSPA_EXTRA_DIR="$PWD/ladspa-out" OPENCV_MODULE_DIR="$PWD/opencv-out" scripts/windows/package-msys2.sh install dist/Pattistudio
+
+      - name: Inventory available MLT services (bundled melt)
+        run: |
+          # MSYS2 may export LADSPA_PATH (ladspa-sdk); a user's PC does not, so
+          # test what the app finds on its own (<app>/lib/ladspa).
+          echo "LADSPA_PATH in MSYS2: ${LADSPA_PATH:-<unset>}"
+          unset LADSPA_PATH
+          ls dist/Pattistudio/lib/ladspa | wc -l
+          ldd dist/Pattistudio/lib/ladspa/fast_lookahead_limiter_1913.dll 2>/dev/null | grep -iv "windows\|system32" || true
+          for t in filters transitions producers consumers; do
+            dist/Pattistudio/bin/melt.exe -query "$t" > "artifacts/mlt-$t.txt" 2>&1 || true
+          done
+          wc -l artifacts/mlt-*.txt
+          grep -c 'frei0r\.' artifacts/mlt-filters.txt || true
+          grep 'ladspa\.' artifacts/mlt-filters.txt | head -5 || true
+          grep -c 'ladspa\.' artifacts/mlt-filters.txt || true
+          grep -c 'movit\.' artifacts/mlt-filters.txt || true
+          grep 'opencv' artifacts/mlt-filters.txt || echo 'no opencv filters'
+          du -sh dist/Pattistudio
+
+      - name: Engine render test (bundled melt)
+        timeout-minutes: 20
+        run: |
+          python3 tests/engine/test_render_pipeline.py \
+            --melt dist/Pattistudio/bin/melt.exe \
+            --ffmpeg ffmpeg --ffprobe ffprobe \
+            --workdir "$PWD/engine-test" 2>&1 | grep -v '^+' | tee artifacts/engine-test.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Demo project for the UI screenshot
+        run: python3 scripts/ci/make_demo_project.py "$(cygpath -m "$PWD/engine-test")" engine-test/demo.mlt
+
+      - name: Export preset test (bundled melt + ffmpeg)
+        timeout-minutes: 20
+        run: |
+          python3 tests/engine/test_export_presets.py \
+            --melt dist/Pattistudio/bin/melt.exe \
+            --ffmpeg dist/Pattistudio/bin/ffmpeg.exe --ffprobe ffprobe \
+            --workdir "$PWD/preset-test" 2>&1 | tee artifacts/export-presets.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Effect preset test (bundled melt)
+        timeout-minutes: 20
+        run: |
+          python3 tests/engine/test_effect_presets.py \
+            --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg \
+            --workdir "$PWD/fx-test" 2>&1 | tee artifacts/effect-presets.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Effect audit (every video effect in the Effects panel, informational)
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          python3 tests/engine/audit_effects.py \
+            --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg \
+            --workdir "$PWD/fx-audit" --out artifacts/effect-audit.json 2>&1 | tee artifacts/effect-audit.txt
+
+      - name: Motion effects test (punch zoom, shake, flash, blur; bundled melt)
+        run: python3 tests/engine/test_motion_presets.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
+
+      - name: Fast motion test (zoom/shake on qtblend look like affine; bundled melt)
+        run: python3 tests/engine/test_fast_motion.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
+
+      - name: Preset active ranges test (limited filters render the same; bundled melt)
+        run: python3 tests/engine/test_active_ranges.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
+
+      - name: Export stress test (60 s 1080p60 with effects; timings; bundled melt)
+        timeout-minutes: 25
+        run: python3 tests/engine/stress_export.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg --ffprobe ffprobe --workdir "$(cygpath -m "$PWD/stress-test")" 2>&1 | tee artifacts/stress-export.txt; test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Pixel art sharp scaling test (bundled melt, rescale=nearest)
+        run: python3 tests/engine/test_pixel_art.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
+
+      - name: Freeze & Replay / Speed Ramp time map test (bundled melt, timeremap)
+        run: python3 tests/engine/test_time_remap.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
+
+      - name: Gaming cut transitions test (Impact Cut, Chromatic Zoom, Pixelate, Strobe Cut; bundled melt)
+        run: python3 tests/engine/test_cut_transitions.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
+
+      - name: Chroma key test (green screen on V2 over V1, bundled melt)
+        run: python3 tests/engine/test_chroma_key.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
+
+      - name: Premiere-style Crop test (bundled melt, qtcrop)
+        run: |
+          # Crop 30 % from the right: the left part must stay where it was
+          # (not re-centered) and the cut part must be empty (black here).
+          dist/Pattistudio/bin/melt.exe -silent engine-test/clipA.mp4 in=60 out=60 \
+            -attach qtcrop rect="0 0 1344 1080" color=#00000000 radius=0 \
+            -consumer avformat:crop-test.png width=1920 height=1080 2>&1 | tail -2
+          dist/Pattistudio/bin/melt.exe -silent engine-test/clipA.mp4 in=60 out=60 \
+            -consumer avformat:crop-ref.png width=1920 height=1080 2>&1 | tail -2
+          python3 - <<'PY'
+          import subprocess, sys
+          def load(p):
+              return subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', p, '-f', 'rawvideo',
+                                     '-pix_fmt', 'rgb24', '-'], check=True, capture_output=True).stdout
+          crop, ref = load('crop-test.png'), load('crop-ref.png')
+          w, h = 1920, 1080
+          assert len(crop) == len(ref) == w * h * 3, (len(crop), len(ref))
+          def px(img, x, y): i = (y * w + x) * 3; return img[i:i + 3]
+          y = h // 3
+          left_same = all(max(abs(p - q) for p, q in zip(px(crop, x, y), px(ref, x, y))) < 24 for x in (100, 400, 900, 1200))
+          right_dark = all(sum(px(crop, x, y)) < 60 for x in (1500, 1700, 1880))
+          print('crop test: left unchanged', left_same, 'right cut', right_dark)
+          sys.exit(0 if left_same and right_dark else 1)
+          PY
+
+      - name: Overlay elements test (fire, smoke, sparks; bundled melt)
+        run: |
+          # Every overlay must load in the bundled MLT (glaxnimate producer) and
+          # draw something on a transparent frame. A contact sheet goes to the log.
+          mkdir -p ov && i=0 && inputs=() && graph="" && fail=0
+          for f in app/elements/overlays/*.json; do
+            n=$(basename "$f" .json); fr=40
+            case "$n" in "Sparks Burst") fr=12;; Explosion) fr=14;; esac
+            # Play from the start up to the frame (a seek alone may not advance
+            # the animation) and keep the last image.
+            mkdir -p "ov/seq$i"
+            dist/Pattistudio/bin/melt.exe -silent "$f" in=0 out=$fr \
+              -consumer avformat:"ov/seq$i/%04d.png" vcodec=png pix_fmt=rgba width=1920 height=1080 2>&1 | tail -1
+            last=$(ls "ov/seq$i"/*.png 2>/dev/null | sort | tail -1)
+            [ -n "$last" ] && cp "$last" "ov/$i.png"
+            echo "overlay $n: $(ls "ov/seq$i" | wc -l) frames rendered"
+            if [ ! -s "ov/$i.png" ]; then echo "overlay FAILED to render: $n"; fail=1; continue; fi
+            alpha=$(ffmpeg -loglevel error -i "ov/$i.png" -vf "alphaextract,scale=64:36" -f rawvideo -pix_fmt gray - | od -An -tu1 -v | awk '{for(i=1;i<=NF;i++){s+=$i;c++}} END{printf "%.1f", s/c}')
+            echo "overlay $n: frame $fr, mean alpha $alpha"
+            awk -v a="$alpha" 'BEGIN{exit !(a > 0.5)}' || { echo "overlay EMPTY: $n"; fail=1; }
+            inputs+=(-i "ov/$i.png")
+            graph="$graph[$((i+1)):v]scale=480:270[o$i];color=c=0x303040:s=480x270:d=1[b$i];[b$i][o$i]overlay[v$i];"
+            i=$((i+1))
+          done
+          if [ $i -gt 0 ]; then
+            layout=""; for k in $(seq 0 $((i-1))); do layout="$layout|$(( (k%4)*480 ))_$(( (k/4)*270 ))"; done
+            stack=""; for k in $(seq 0 $((i-1))); do stack="$stack[v$k]"; done
+            ffmpeg -loglevel error -y -f lavfi -i nullsrc=s=16x16:d=1 "${inputs[@]}" \
+              -filter_complex "${graph}${stack}xstack=inputs=$i:layout=${layout#|}:fill=black" \
+              -frames:v 1 -q:v 4 ov/sheet.jpg && { echo "OVERLAYS-BEGIN"; base64 -w 0 ov/sheet.jpg; echo; echo "OVERLAYS-END"; }
+          fi
+          exit $fail
+
+      - name: Transition test (bundled melt)
+        timeout-minutes: 20
+        run: |
+          python3 tests/engine/test_transitions.py \
+            --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg \
+            --workdir "$PWD/transition-test" 2>&1 | tee artifacts/transitions.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Basic 3D filter test (bundled melt)
+        timeout-minutes: 20
+        run: |
+          python3 tests/engine/test_basic3d.py \
+            --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg \
+            --workdir "$PWD/basic3d-test" 2>&1 | tee artifacts/basic3d.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Export format test (bundled melt)
+        timeout-minutes: 20
+        run: |
+          python3 tests/engine/test_export_formats.py \
+            --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg --ffprobe ffprobe \
+            --workdir "$PWD/format-test" 2>&1 | tee artifacts/export-formats.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Audio test (bundled melt)
+        timeout-minutes: 20
+        run: |
+          unset LADSPA_PATH
+          extra=""
+          ls ladspa-out/*.dll >/dev/null 2>&1 && extra="--require-ladspa"
+          python3 tests/engine/test_audio.py $extra \
+            --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg \
+            --workdir "$PWD/audio-test" 2>&1 | tee artifacts/audio.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Scene / silence detection test (bundled ffmpeg)
+        timeout-minutes: 10
+        run: |
+          python3 tests/engine/test_detection.py \
+            --ffmpeg dist/Pattistudio/bin/ffmpeg.exe \
+            --workdir "$PWD/detect-test" 2>&1 | tee artifacts/detection.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Launch smoke test
+        timeout-minutes: 20
+        run: |
+          # Start the GUI headless for 20 s with an isolated settings folder; it must
+          # still be running (no crash, no missing DLL/QML) when we stop it.
+          export QT_QPA_PLATFORM=offscreen
+          ./dist/Pattistudio/bin/pattistudio.exe --appdata "$PWD/smoke-appdata" --noupgrade \
+            > artifacts/smoke-stdout.txt 2>&1 &
+          pid=$!
+          sleep 20
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "pattistudio.exe still running after 20 s: OK" | tee artifacts/smoke-result.txt
+            kill "$pid" || true
+          else
+            code=0; wait "$pid" || code=$?
+            echo "pattistudio.exe exited early with code $code" | tee artifacts/smoke-result.txt
+            tail -n 60 artifacts/smoke-stdout.txt || true
+            find smoke-appdata -name '*.txt' -o -name '*.log' | xargs -r tail -n 60
+            # 127 from MSYS bash usually means a missing DLL: list unresolved imports.
+            ldd dist/Pattistudio/bin/pattistudio.exe | grep -i "not found" || true
+            exit 1
+          fi
+
+      - name: UI screenshot (outside MSYS2, printed to log as base64 JPEG)
+        timeout-minutes: 20
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRAIL_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        # Runs pattistudio.exe from plain PowerShell (no MSYS2 PATH) to prove the
+        # portable folder is self-contained, then captures the desktop twice:
+        # with a clip selected, and with the right panels collapsed (F8).
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $env:PATTISTUDIO_LAYOUT_DEBUG = "1"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(int f,int x,int y,int d,int e); [DllImport("user32.dll")] public static extern void keybd_event(byte k,byte s,int f,int e); [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(System.IntPtr h, out int pid); public static string Foreground() { int pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); try { return System.Diagnostics.Process.GetProcessById(pid).ProcessName; } catch { return "?" + pid; } } [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int c); public static void Front() { foreach (var p in System.Diagnostics.Process.GetProcessesByName("pattistudio")) { if (p.MainWindowHandle != System.IntPtr.Zero) { keybd_event(0x12,0,0,0); keybd_event(0x12,0,2,0); SetForegroundWindow(p.MainWindowHandle); System.Threading.Thread.Sleep(150); return; } } } public static void Key(byte k,byte s,int f,int e) { string fg = Foreground(); if ((f & 2) == 0 && !fg.StartsWith("pattistudio", System.StringComparison.OrdinalIgnoreCase)) { Front(); fg = Foreground(); } if ((f & 2) == 0 && !fg.StartsWith("pattistudio", System.StringComparison.OrdinalIgnoreCase)) { System.Console.WriteLine("KEY SKIPPED: " + k + " would go to " + fg); return; } keybd_event(k,s,f,e); }'
+          function Shot([string]$tag) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\artifacts\$tag.png")
+            $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+            $ep = New-Object System.Drawing.Imaging.EncoderParameters 1
+            $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]50)
+            $ms = New-Object System.IO.MemoryStream
+            $bmp.Save($ms, $codec, $ep)
+            $s = [Convert]::ToBase64String($ms.ToArray())
+            "$tag screen $($b.Width)x$($b.Height), jpeg $($ms.Length) bytes"
+            Set-Content -Path "$PWD\artifacts\last-shot.txt" -Value $tag
+            # Keys go to the foreground window: if it is not the app (a crash),
+            # a Ctrl+C reaches the runner's console and kills the job.
+            "$tag foreground: $([W.U]::Foreground())"
+            if ($tag -match '^SCREENSHOT(0|0B|10|54A)$') { [Wins]::Dump() -split "`n" | ForEach-Object { "$tag window: $_" } }
+            # Where the app's own log stops (a startup hang, 2026-12-10).
+            if ($tag -match '^SCREENSHOT(0B|10)$') {
+              Get-ChildItem -Path "home-appdata", "shot-appdata" -Filter "shotcut-log.txt" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $f = $_.FullName; Get-Content $f -Tail 25 | ForEach-Object { "$tag applog $($f.Split('\')[-3]): $_" } }
+            }
+            # Resource trail (a runner once died from starvation mid-test).
+            $top = Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 4 | ForEach-Object { "$($_.ProcessName) $([int]($_.WorkingSet64/1MB))MB cpu $([int]$_.CPU)s" }
+            "$tag procs: $($top -join '; '); melt running: $(@(Get-Process melt -ErrorAction SilentlyContinue).Count); free MB: $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1KB))"
+            # Only the screenshots of the newest features go into the log (a
+            # job log over ~10 MB stalls the runner); all are in test-results.
+            if ($tag -match '^SCREENSHOT(49|50|50A|51|52|52A|53|53B|54|54A|55|55B|56|57A|57|58|0)$') {
+              "$tag-BEGIN"
+              for ($i = 0; $i -lt $s.Length; $i += 4000) { $s.Substring($i, [Math]::Min(4000, $s.Length - $i)) }
+              "$tag-END"
+            }
+          }
+          # Lists the visible top-level windows and the texts of dialogs, so a
+          # dialog hidden behind the splash or another window can be read.
+          Add-Type -TypeDefinition @'
+          using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
+          public static class Wins {
+            delegate bool EnumProc(IntPtr h, IntPtr l);
+            [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+            [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
+            [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+            [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
+            static string Text(IntPtr h) { var b = new StringBuilder(512); GetWindowText(h, b, 512); return b.ToString(); }
+            static string Cls(IntPtr h) { var b = new StringBuilder(128); GetClassName(h, b, 128); return b.ToString(); }
+            public static string Dump() {
+              var lines = new List<string>();
+              EnumWindows((h, l) => {
+                if (!IsWindowVisible(h)) return true;
+                string t = Text(h); if (t.Length == 0) return true;
+                int pid; GetWindowThreadProcessId(h, out pid); string pn = "?";
+                try { pn = System.Diagnostics.Process.GetProcessById(pid).ProcessName; } catch {}
+                string line = pn + " [" + Cls(h) + "] " + t;
+                if (Cls(h) == "#32770") {
+                  var parts = new List<string>();
+                  EnumChildWindows(h, (c, l2) => { string ct = Text(c); if (ct.Length > 0) parts.Add(ct.Replace("\r", " ").Replace("\n", " ")); return true; }, IntPtr.Zero);
+                  line += " :: " + string.Join(" | ", parts);
+                }
+                lines.Add(line); return true;
+              }, IntPtr.Zero);
+              return string.Join("\n", lines);
+            }
+          }
+          '@
+          # Newer runner images show the runner's own terminal window on top of
+          # the desktop (2026-12-10): minimize it, or the app opens behind it
+          # and key presses reach the runner console.
+          Get-Process WindowsTerminal, conhost -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | ForEach-Object { "minimize $($_.ProcessName)#$($_.Id)"; [W.U]::ShowWindow($_.MainWindowHandle, 6) | Out-Null }
+          # Resource trail every 5 s from a separate process (a runner stalled
+          # ~3 min into this step on 2026-12-10; this shows what grew first).
+          # The trail is also sent as a commit status ("ui-trail") every 15 s:
+          # when the runner dies its log is lost, the statuses are not.
+          @'
+          $n = 0
+          while ($true) {
+            $os = Get-CimInstance Win32_OperatingSystem
+            $top = Get-Process | Sort-Object CPU -Descending | Select-Object -First 4 | ForEach-Object { "$($_.ProcessName)#$($_.Id) cpu $([int]$_.CPU)s $([int]($_.WorkingSet64/1MB))MB h$($_.HandleCount) t$($_.Threads.Count)" }
+            $d = Get-PSDrive -Name D -ErrorAction SilentlyContinue
+            $line = "free $([int]($os.FreePhysicalMemory/1KB))MB disk $([int]($d.Free/1GB))GB procs $(@(Get-Process).Count) melt $(@(Get-Process melt -ErrorAction SilentlyContinue).Count) | $($top -join ' ; ')"
+            [Console]::Out.WriteLine("WATCH $(Get-Date -Format HH:mm:ss) $line"); [Console]::Out.Flush()
+            if ($n % 3 -eq 0) {
+              $last = Get-Content "artifacts\last-shot.txt" -ErrorAction SilentlyContinue
+              $text = "$(Get-Date -Format HH:mm:ss) after $last; $line"
+              try {
+                Invoke-RestMethod -Method Post -TimeoutSec 5 -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/statuses/$env:TRAIL_SHA" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -ContentType 'application/json' -Body (@{ state = 'pending'; context = 'ui-trail'; description = $text.Substring(0, [Math]::Min(139, $text.Length)) } | ConvertTo-Json) | Out-Null
+              } catch { [Console]::Out.WriteLine("WATCH status post failed: $($_.Exception.Message)") }
+            }
+            $n++
+            Start-Sleep -Seconds 5
+          }
+          '@ | Set-Content -Path "watch.ps1"
+          $watch = Start-Process -FilePath "pwsh" -NoNewWindow -PassThru -ArgumentList '-NoProfile', '-File', "$PWD\watch.ps1"
+          # Home screen: start without a project (fresh settings).
+          $h = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\home-appdata", '--noupgrade' -PassThru
+          Start-Sleep -Seconds 30
+          if ($h.HasExited) { "pattistudio.exe (home) exited early with code $($h.ExitCode)"; exit 1 }
+          Shot "SCREENSHOT0"
+          # UI-006: Home > New Project opens the shape / resolution / fps window.
+          [W.U]::SetCursorPos(123, 136) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT0B"
+          [W.U]::Key(0x1B, 0, 0, 0); [W.U]::Key(0x1B, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          Stop-Process -Id $h.Id -Force
+          Start-Sleep -Seconds 3
+          $p = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\shot-appdata", '--noupgrade', "$PWD\engine-test\demo.mlt" -PassThru
+          Start-Sleep -Seconds 35
+          if ($p.HasExited) { "pattistudio.exe exited early with code $($p.ExitCode)"; exit 1 }
+          # Click the first timeline clip so the Properties panel shows clip settings.
+          [W.U]::SetCursorPos(473, 560) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 4
+          Shot "SCREENSHOT"
+          # 2026-12-09 rail: Media, Effects, Properties, Effect Controls; one left panel at a time.
+          foreach ($r in @(@(185, "SCREENSHOT38A"), @(245, "SCREENSHOT38B"), @(310, "SCREENSHOT38C"), @(125, "SCREENSHOT38D"))) {
+            [W.U]::SetCursorPos(40, $r[0]) | Out-Null
+            [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+            Start-Sleep -Seconds 2
+            Shot $r[1]
+          }
+          # Effect Controls (rail) quick effect: Motion adds Size, Position & Rotate.
+          [W.U]::SetCursorPos(473, 560) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(40, 310) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT6A"
+          [W.U]::SetCursorPos(135, 171) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT6"
+          # Effect Controls: add Basic 3D, click it in the list and press Delete;
+          # only the effect goes away (not the clip).
+          [W.U]::SetCursorPos(423, 171) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(200, 235) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT44A"
+          [W.U]::Key(0x2E, 0, 0, 0); [W.U]::Key(0x2E, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT44"
+          # Crop quick effect (Premiere-style edges).
+          [W.U]::SetCursorPos(327, 171) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT43"
+          # Effects panel (rail): select clipB, search "invert", Enter adds it to clipB.
+          [W.U]::SetCursorPos(760, 560) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(40, 185) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          foreach ($k in 0x49, 0x4E, 0x56, 0x45, 0x52, 0x54) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT34A"
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT34B"
+          # Drag: search "sepia" and drag the first match onto clipA.
+          [W.U]::SetCursorPos(240, 170) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x41, 0, 0, 0); [W.U]::Key(0x41, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          foreach ($k in 0x53, 0x45, 0x50, 0x49, 0x41) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(170, 200) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          for ($i = 1; $i -le 20; $i++) { [W.U]::SetCursorPos(170 + 12 * $i, 200 + 18 * $i) | Out-Null; Start-Sleep -Milliseconds 60 }
+          Start-Sleep -Milliseconds 500
+          Shot "SCREENSHOT34C"
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(400, 513) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT34D"
+          # Seek into clipB on the ruler: the Program monitor must show inverted colors.
+          [W.U]::SetCursorPos(755, 513) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT34"
+          [W.U]::SetCursorPos(245, 513) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          # Properties (rail) for clipB: clip settings with the compact Speed box.
+          [W.U]::SetCursorPos(760, 560) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(40, 245) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT7"
+          # Properties > Color: open the section, set Brightness to 150 %, seek into clipB.
+          [W.U]::SetCursorPos(110, 314) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT35A"
+          [W.U]::SetCursorPos(205, 346) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Milliseconds 500
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x41, 0, 0, 0)
+          [W.U]::Key(0x41, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          foreach ($k in 0x31, 0x35, 0x30, 0x0D) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(760, 513) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT35"
+          # Opacity: two clicks on the slider track (page steps down). It must
+          # stay changed, not jump back to 100 % (owner report).
+          foreach ($n in 1, 2) {
+            [W.U]::SetCursorPos(150, 284) | Out-Null
+            [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+            Start-Sleep -Milliseconds 1500
+          }
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT42"
+          # Scrubby numbers (owner request): press on Scale and drag right 60 px.
+          [W.U]::SetCursorPos(205, 201) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          for ($i = 1; $i -le 12; $i++) { [W.U]::SetCursorPos(205 + 5 * $i, 201) | Out-Null; Start-Sleep -Milliseconds 40 }
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT46"
+          [W.U]::SetCursorPos(245, 513) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          # Right-click the clip: Premiere-like menu with Unlink Audio near the top.
+          [W.U]::SetCursorPos(473, 560) | Out-Null
+          [W.U]::mouse_event(8, 0, 0, 0, 0); [W.U]::mouse_event(16, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT8"
+          [W.U]::Key(0x1B, 0, 0, 0); [W.U]::Key(0x1B, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          # Right-click the Timeline panel title: Unlock Panel menu.
+          [W.U]::SetCursorPos(110, 446) | Out-Null
+          [W.U]::mouse_event(8, 0, 0, 0, 0); [W.U]::mouse_event(16, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT9"
+          [W.U]::Key(0x1B, 0, 0, 0); [W.U]::Key(0x1B, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          # Drag the clip above the top video track: a new track (V2) is created.
+          [W.U]::SetCursorPos(473, 560) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          # Only a short drag onto the ruler (tall tracks used to need half a track height).
+          foreach ($y in 550, 535, 520, 512, 508) { Start-Sleep -Milliseconds 150; [W.U]::SetCursorPos(478, $y) | Out-Null }
+          Start-Sleep -Milliseconds 700
+          Shot "SCREENSHOT5A"
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT5"
+          # Acceptance step 20: Undo (Ctrl+Z) puts the clip back on V1, Redo (Ctrl+Shift+Z) moves it to V2 again.
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x5A, 0, 0, 0)
+          [W.U]::Key(0x5A, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          Start-Sleep -Seconds 8
+          Shot "SCREENSHOT11"
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x10, 0, 0, 0); [W.U]::Key(0x5A, 0, 0, 0)
+          [W.U]::Key(0x5A, 0, 2, 0); [W.U]::Key(0x10, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          Start-Sleep -Seconds 3
+          # Acceptance steps 21-24: save (Ctrl+S), close, reopen; the new V2 track must survive.
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x53, 0, 0, 0)
+          [W.U]::Key(0x53, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          Start-Sleep -Seconds 4
+          Stop-Process -Id $p.Id -Force
+          Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          # Effects applied in the UI must be in the saved project and in a render.
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "applyFilterAt|timeline drop|quick effect" | ForEach-Object { "first run: $($_.Line)" } }
+          Select-String -Path "engine-test\demo.mlt" -Pattern 'name="transition.rect">([^<]+)<' -AllMatches | ForEach-Object { $_.Matches } | ForEach-Object { "Saved transform rect: $($_.Groups[1].Value)" }
+          "Saved project filter services:"
+          Select-String -Path "engine-test\demo.mlt" -Pattern 'name="mlt_service">([^<]+)<' -AllMatches | ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Group-Object | ForEach-Object { "  $($_.Name) x$($_.Count)" }
+          & "dist\Pattistudio\bin\melt.exe" -silent "engine-test\demo.mlt" in=480 out=480 -consumer "avformat:$PWD\artifacts\render-480.png" 2>&1 | Select-Object -Last 3
+          if (Test-Path "artifacts\render-480.png") {
+            $rb = [System.Drawing.Bitmap]::FromFile("$PWD\artifacts\render-480.png")
+            $ms2 = New-Object System.IO.MemoryStream
+            $rb.Save($ms2, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            $s2 = [Convert]::ToBase64String($ms2.ToArray())
+            "RENDER480-BEGIN"
+            for ($i = 0; $i -lt $s2.Length; $i += 4000) { $s2.Substring($i, [Math]::Min(4000, $s2.Length - $i)) }
+            "RENDER480-END"
+            $rb.Dispose()
+          } else { "render-480.png was not written" }
+          $tracks = (Select-String -Path "engine-test\demo.mlt" -Pattern '<track ' -AllMatches).Matches.Count
+          "Saved project track entries (incl. background): $tracks"
+          $p = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\shot-appdata", '--noupgrade', "$PWD\engine-test\demo.mlt" -PassThru
+          Start-Sleep -Seconds 35
+          if ($p.HasExited) { "pattistudio.exe (reopen) exited early with code $($p.ExitCode)"; exit 1 }
+          Shot "SCREENSHOT10"
+          # Razor Tool (C): click the clip to cut it there, then back to Selection (V).
+          [W.U]::SetCursorPos(433, 600) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::Key(0x43, 0, 0, 0); [W.U]::Key(0x43, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(373, 600) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT12"
+          [W.U]::Key(0x56, 0, 0, 0); [W.U]::Key(0x56, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          # Paste Attributes: copy the V2 clip (has Motion), zoom to fit, select clipB on V1, Ctrl+Alt+V.
+          [W.U]::SetCursorPos(493, 600) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x43, 0, 0, 0)
+          [W.U]::Key(0x43, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(942, 474) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(815, 690) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x12, 0, 0, 0); [W.U]::Key(0x56, 0, 0, 0)
+          [W.U]::Key(0x56, 0, 2, 0); [W.U]::Key(0x12, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT13"
+          # Zoom Tool (Z): two clicks zoom in around the pointer.
+          [W.U]::Key(0x5A, 0, 0, 0); [W.U]::Key(0x5A, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT14A"
+          [W.U]::SetCursorPos(490, 620) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT14B"
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          $zt = Get-Date
+          Start-Sleep -Seconds 5
+          Shot "SCREENSHOT14"
+          Start-Sleep -Seconds 10
+          Shot "SCREENSHOT14C"
+          "Zoom responsiveness: app responding = $((Get-Process -Id $p.Id).Responding) after $([int]((Get-Date) - $zt).TotalSeconds) s"
+          # Hand Tool (H): drag left 250 px to scroll the timeline, then back to Selection (V).
+          [W.U]::Key(0x48, 0, 0, 0); [W.U]::Key(0x48, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(777, 620) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          for ($i = 1; $i -le 10; $i++) { [W.U]::SetCursorPos(777 - 48 * $i, 620) | Out-Null; Start-Sleep -Milliseconds 50 }
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT15"
+          [W.U]::Key(0x56, 0, 0, 0); [W.U]::Key(0x56, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          # Track Select Forward: open the tools menu arrow, pick the third entry (after Ripple, Rolling), click a clip.
+          [W.U]::SetCursorPos(231, 476) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT18"
+          foreach ($k in 0x28, 0x28, 0x28, 0x0D) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 200 }
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(394, 620) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT19"
+          [W.U]::Key(0x56, 0, 0, 0); [W.U]::Key(0x56, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          # Slip Tool (Y): drag clipB left 60 px; the label shows the new source In while dragging.
+          # clipB uses its whole source, so the slip is refused with a status message (SCREENSHOT21).
+          [W.U]::Key(0x59, 0, 0, 0); [W.U]::Key(0x59, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(490, 620) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          for ($i = 1; $i -le 6; $i++) { [W.U]::SetCursorPos(490 - 19 * $i, 620) | Out-Null; Start-Sleep -Milliseconds 80 }
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT20"
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT21"
+          [W.U]::Key(0x56, 0, 0, 0); [W.U]::Key(0x56, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          # Slide Tool (U): clipB is the last clip on V1, so it has no next neighbour;
+          # the drag is refused with a status message (SCREENSHOT22).
+          [W.U]::Key(0x55, 0, 0, 0); [W.U]::Key(0x55, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(490, 620) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          for ($i = 1; $i -le 6; $i++) { [W.U]::SetCursorPos(490 - 19 * $i, 620) | Out-Null; Start-Sleep -Milliseconds 80 }
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT22"
+          [W.U]::Key(0x56, 0, 0, 0); [W.U]::Key(0x56, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          # Cut clipB in two with the Razor so Slip and Slide have spare media and neighbours.
+          [W.U]::Key(0x43, 0, 0, 0); [W.U]::Key(0x43, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(480, 620) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          # Slip (Y) the right piece 40 px right: it shows earlier source frames.
+          [W.U]::Key(0x59, 0, 0, 0); [W.U]::Key(0x59, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(586, 620) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          for ($i = 1; $i -le 4; $i++) { [W.U]::SetCursorPos(586 + 19 * $i, 620) | Out-Null; Start-Sleep -Milliseconds 80 }
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT23"
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT24"
+          # Slide (U) the left piece 40 px left: the gap before it shrinks, the right piece starts earlier.
+          [W.U]::Key(0x55, 0, 0, 0); [W.U]::Key(0x55, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(375, 620) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          for ($i = 1; $i -le 4; $i++) { [W.U]::SetCursorPos(375 - 19 * $i, 620) | Out-Null; Start-Sleep -Milliseconds 80 }
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT25"
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT26"
+          # Rolling Edit (N): drag the cut between the two pieces (screen x ~655) 40 px right.
+          [W.U]::Key(0x4E, 0, 0, 0); [W.U]::Key(0x4E, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(394, 620) | Out-Null
+          Start-Sleep -Milliseconds 300
+          [W.U]::SetCursorPos(414, 620) | Out-Null
+          Start-Sleep -Milliseconds 500
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          for ($i = 1; $i -le 8; $i++) { [W.U]::SetCursorPos(414 + 10 * $i, 620) | Out-Null; Start-Sleep -Milliseconds 80 }
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT27"
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT28"
+          [W.U]::Key(0x56, 0, 0, 0); [W.U]::Key(0x56, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          # Ctrl+R (Premiere Speed/Duration) on the selected clip opens Properties with the speed box.
+          [W.U]::SetCursorPos(643, 620) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x52, 0, 0, 0)
+          [W.U]::Key(0x52, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT29"
+          # TOOLS-002: right-click the clip > More > Detect Scene Changes (Up wraps to the
+          # last entries: Up Up = More, then in More Up x3 = Detect Scene Changes).
+          [W.U]::Key(0x1B, 0, 0, 0); [W.U]::Key(0x1B, 0, 2, 0)
+          [W.U]::SetCursorPos(643, 620) | Out-Null
+          [W.U]::mouse_event(8, 0, 0, 0, 0); [W.U]::mouse_event(16, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          foreach ($k in 0x26, 0x26, 0x27, 0x26, 0x26, 0x26) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 300 }
+          Shot "SCREENSHOT30A"
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
+          Start-Sleep -Milliseconds 1500
+          Shot "SCREENSHOT30"
+          # TIMELINE-004: Timeline menu > Track Operations > Add Effects Track (Down, Right,
+          # Down x3, Enter): a new top track with a red-pink kind strip. Undo afterwards.
+          [W.U]::SetCursorPos(97, 476) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          foreach ($k in 0x28, 0x27, 0x28, 0x28, 0x28) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 300 }
+          Shot "SCREENSHOT31A"
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT31"
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x5A, 0, 0, 0)
+          [W.U]::Key(0x5A, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          # Premiere "Apply Default Transition": seek on the ruler, select the long clip,
+          # split it (Ctrl+K), then Ctrl+D puts a dissolve on that cut.
+          [W.U]::SetCursorPos(600, 502) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(700, 640) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x4B, 0, 0, 0)
+          [W.U]::Key(0x4B, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT32A"
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x44, 0, 0, 0)
+          [W.U]::Key(0x44, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT32"
+          # Stickers: Effects (rail) > Stickers switch; look at the item grid.
+          [W.U]::SetCursorPos(40, 185) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(320, 137) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT33A"
+          # Drag the first sticker onto the video clip on V1: it must land above
+          # the video (V2 or a new track), not inside V1.
+          [W.U]::SetCursorPos(140, 340) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          for ($i = 1; $i -le 20; $i++) { [W.U]::SetCursorPos(140 + 26 * $i, 340 + 17 * $i) | Out-Null; Start-Sleep -Milliseconds 60 }
+          Start-Sleep -Milliseconds 500
+          Shot "SCREENSHOT33B"
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT33"
+          # Owner report: double-clicking a sound froze the app. Sounds tab, then
+          # double-click the first sound; the app must still respond.
+          [W.U]::SetCursorPos(178, 215) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT41A"
+          [W.U]::SetCursorPos(160, 350) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Milliseconds 120
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 6
+          $p.Refresh()
+          "Sound double-click: app responding = $($p.Responding), exited = $($p.HasExited)"
+          Shot "SCREENSHOT41"
+          [W.U]::SetCursorPos(40, 125) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          # Playback resolution (Program monitor): open the menu, pick 1/4 (Down x3, Enter).
+          [W.U]::SetCursorPos(561, 347) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT16"
+          foreach ($k in 0x28, 0x28, 0x28, 0x0D) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 200 }
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT17"
+          # UI-007: the red Export button opens the simple Export window; Enter exports.
+          [W.U]::SetCursorPos(959, 67) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT36A"
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
+          Start-Sleep -Seconds 30
+          Shot "SCREENSHOT36"
+          Get-ChildItem -Path $env:USERPROFILE -Filter "demo.mp4" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { "Simple export file: $($_.FullName) $($_.Length) bytes" }
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "simple export" | ForEach-Object { $_.Line } }
+          # Default track height (Ctrl+=): V1 and A1 both visible, audio waveforms centered.
+          [W.U]::SetCursorPos(245, 513) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Milliseconds 500
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0xBB, 0, 0, 0)
+          [W.U]::Key(0xBB, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT37"
+          # Effects panel: the "Fire, Smoke & Particles" overlay folder, then
+          # search "fire" (animated preview) and Enter opens it in the player.
+          [W.U]::SetCursorPos(40, 185) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          # The Effects half of the Effects | Stickers switch.
+          [W.U]::SetCursorPos(143, 140) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(240, 170) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x41, 0, 0, 0); [W.U]::Key(0x41, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          [W.U]::Key(0x08, 0, 0, 0); [W.U]::Key(0x08, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT45B"
+          foreach ($k in 0x46, 0x49, 0x52, 0x45) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT45A"
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
+          Start-Sleep -Seconds 4
+          Shot "SCREENSHOT45"
+          "Overlay open: app responding = $($p.Responding), exited = $($p.HasExited)"
+          # Trending effect: select a V1 clip, search "punch", Enter adds Zoom: Punch In,
+          # then Effect Controls shows its Strength / Duration panel.
+          [W.U]::SetCursorPos(800, 640) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(40, 185) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(240, 172) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x41, 0, 0, 0); [W.U]::Key(0x41, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          foreach ($k in 0x50, 0x55, 0x4E, 0x43, 0x48) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT47A"
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(40, 310) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT47"
+          # Magnet: drag the first V2 clip right until its left edge nears a V1
+          # clip edge; the yellow guide line must show while holding.
+          [W.U]::SetCursorPos(330, 575) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0)
+          for ($i = 1; $i -le 66; $i++) { [W.U]::SetCursorPos(330 + 4 * $i, 575) | Out-Null; Start-Sleep -Milliseconds 40 }
+          Start-Sleep -Milliseconds 400
+          Shot "SCREENSHOT48"
+          [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "magnet snap" | Select-Object -Last 5 | ForEach-Object { "Magnet: $($_.Line)" } }
+          # Colored markers: keys 1-4 at four playhead positions, then 1 again on the
+          # last one (recolor). Right arrow moves the playhead one frame.
+          foreach ($mk in 0x31, 0x32, 0x33, 0x34) {
+            [W.U]::Key($mk, 0, 0, 0); [W.U]::Key($mk, 0, 2, 0); Start-Sleep -Milliseconds 300
+            for ($r = 0; $r -lt 15; $r++) { [W.U]::Key(0x27, 0, 0, 0); [W.U]::Key(0x27, 0, 2, 0); Start-Sleep -Milliseconds 40 }
+          }
+          [W.U]::Key(0x25, 0, 0, 0); [W.U]::Key(0x25, 0, 2, 0); Start-Sleep -Milliseconds 200
+          for ($r = 0; $r -lt 14; $r++) { [W.U]::Key(0x25, 0, 0, 0); [W.U]::Key(0x25, 0, 2, 0); Start-Sleep -Milliseconds 40 }
+          [W.U]::Key(0x31, 0, 0, 0); [W.U]::Key(0x31, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT49"
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "Marker: " | ForEach-Object { "Markers: $($_.Line)" } }
+          # Combined preset: click inside a V1 clip (moves the playhead there with
+          # the selection), search "critical", Enter adds Critical Hit at the
+          # playhead: three effects on the clip and the Impact Hit sound on an audio track.
+          [W.U]::SetCursorPos(800, 640) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(40, 185) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(240, 172) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x41, 0, 0, 0); [W.U]::Key(0x41, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          foreach ($k in 0x43, 0x52, 0x49, 0x54, 0x49, 0x43, 0x41, 0x4C) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT50A"
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(40, 310) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT50"
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "combo " | ForEach-Object { "Combo: $($_.Line)" } }
+          # Zoom Focus: search "focus", Enter adds it; Effect Controls shows
+          # Edit Focus Box; clicking it shows the box on the whole frame.
+          [W.U]::SetCursorPos(40, 185) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(240, 172) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x41, 0, 0, 0); [W.U]::Key(0x41, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          foreach ($k in 0x5A, 0x4F, 0x4F, 0x4D, 0x20, 0x46, 0x4F, 0x43) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 150 }
+          Start-Sleep -Seconds 2
+          [W.U]::Key(0x0D, 0, 0, 0); [W.U]::Key(0x0D, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(40, 310) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT51"
+          # CapCut-style cards: Transitions section, hover the first card (it
+          # plays), then click Zoom In (tries it at the cut nearest the playhead).
+          [W.U]::SetCursorPos(40, 185) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(240, 172) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x41, 0, 0, 0); [W.U]::Key(0x41, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          [W.U]::Key(0x2E, 0, 0, 0); [W.U]::Key(0x2E, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT54A"
+          [W.U]::SetCursorPos(282, 203) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(140, 310) | Out-Null
+          Start-Sleep -Milliseconds 700
+          Shot "SCREENSHOT54"
+          # Select a clip on V1 first: a try works on timeline clips only.
+          [W.U]::SetCursorPos(400, 665) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 1
+          # First Trending card (Cinematic Impact).
+          [W.U]::SetCursorPos(143, 322) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Milliseconds 900
+          Shot "SCREENSHOT55"
+          # The try is taken back after it plays (2-5 s) unless kept.
+          Start-Sleep -Seconds 6
+          Shot "SCREENSHOT55B"
+          # Transitions section: the Speed row and the new gaming cuts.
+          [W.U]::SetCursorPos(496, 203) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(330, 360) | Out-Null
+          [W.U]::mouse_event(0x0800, 0, 0, -600, 0)
+          Start-Sleep -Seconds 1
+          [W.U]::SetCursorPos(143, 322) | Out-Null
+          Start-Sleep -Milliseconds 800
+          Shot "SCREENSHOT56"
+          # Owner report 2026-12-11: after a cut the player went black. Cut V1
+          # at the playhead (Ctrl+K), play on and look at the player.
+          [W.U]::SetCursorPos(470, 551) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Milliseconds 700
+          [W.U]::SetCursorPos(330, 665) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Milliseconds 700
+          [W.U]::Key(0x11, 0, 0, 0); [W.U]::Key(0x4B, 0, 0, 0); [W.U]::Key(0x4B, 0, 2, 0); [W.U]::Key(0x11, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          Shot "SCREENSHOT57A"
+          [W.U]::Key(0x20, 0, 0, 0); [W.U]::Key(0x20, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT57"
+          [W.U]::Key(0x20, 0, 0, 0); [W.U]::Key(0x20, 0, 2, 0)
+          Start-Sleep -Milliseconds 500
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Get-Content $_.FullName -Tail 40 | ForEach-Object { "SPLITLOG: $_" } }
+          # Owner request 2026-12-12: play / pause and seeking must be smooth.
+          # Home, play 5 s, pause, 10 frame steps, edit point jumps, L / J
+          # shuttle, play 3 s; the app logs "playback:", "seeks:" and
+          # "slow seek:" lines (VideoWidget stats), printed as PLAYBACK.
+          [W.U]::Key(0x24, 0, 0, 0); [W.U]::Key(0x24, 0, 2, 0)
+          Start-Sleep -Milliseconds 800
+          [W.U]::Key(0x20, 0, 0, 0); [W.U]::Key(0x20, 0, 2, 0)
+          Start-Sleep -Seconds 5
+          [W.U]::Key(0x20, 0, 0, 0); [W.U]::Key(0x20, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          for ($i = 0; $i -lt 10; $i++) { [W.U]::Key(0x27, 0, 0, 0); [W.U]::Key(0x27, 0, 2, 0); Start-Sleep -Milliseconds 120 }
+          foreach ($k in 0x28, 0x28, 0x26, 0x26) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 400 }
+          [W.U]::Key(0x4C, 0, 0, 0); [W.U]::Key(0x4C, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::Key(0x4C, 0, 0, 0); [W.U]::Key(0x4C, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::Key(0x4B, 0, 0, 0); [W.U]::Key(0x4B, 0, 2, 0)
+          Start-Sleep -Milliseconds 800
+          [W.U]::Key(0x4A, 0, 0, 0); [W.U]::Key(0x4A, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::Key(0x4B, 0, 0, 0); [W.U]::Key(0x4B, 0, 2, 0)
+          Start-Sleep -Milliseconds 800
+          [W.U]::Key(0x20, 0, 0, 0); [W.U]::Key(0x20, 0, 2, 0)
+          Start-Sleep -Seconds 3
+          [W.U]::Key(0x20, 0, 0, 0); [W.U]::Key(0x20, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "playback:|seeks:|slow seek:|proxy:|Make proxy" | ForEach-Object { "PLAYBACK: $($_.Line)" } }
+          # Owner report 2026-12-11: particles opened alone on black. Click
+          # the first Particles card: it should play over the video.
+          [W.U]::SetCursorPos(330, 665) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Milliseconds 700
+          [W.U]::SetCursorPos(497, 233) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::SetCursorPos(143, 322) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Milliseconds 1500
+          Shot "SCREENSHOT58"
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "overlay trial|overlay at" | ForEach-Object { "OVERLAY: $($_.Line)" } }
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "effect trial|transition style|effect thumbnails|beat detect" | ForEach-Object { "Cards: $($_.Line)" } }
+          # Layout diagnostics (PATTISTUDIO_LAYOUT_DEBUG) from the app log.
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "layout |applyFilterAt|timeline drop|quick effect" | ForEach-Object { $_.Line } }
+          # Shift+F7 = hide the left panels (media, effect controls).
+          [W.U]::Key(0x10, 0, 0, 0); [W.U]::Key(0x76, 0, 0, 0)
+          [W.U]::Key(0x76, 0, 2, 0); [W.U]::Key(0x10, 0, 2, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT2"
+          # Shift+F9 = Focus Preview: hides the remaining (right) panel too.
+          [W.U]::Key(0x10, 0, 0, 0); [W.U]::Key(0x78, 0, 0, 0)
+          [W.U]::Key(0x78, 0, 2, 0); [W.U]::Key(0x10, 0, 2, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT3"
+          # The simple export (UI-007) should have finished by now.
+          Start-Sleep -Seconds 20
+          Get-ChildItem -Path "$env:USERPROFILE\Videos" -Filter "demo.mp4" -ErrorAction SilentlyContinue | ForEach-Object { "Simple export file at end: $($_.FullName) $($_.Length) bytes" }
+          if ((Test-Path "$env:USERPROFILE\Videos\demo.mp4") -and (Test-Path "dist\Pattistudio\bin\ffprobe.exe")) { & "dist\Pattistudio\bin\ffprobe.exe" -v error -show_entries stream=codec_name,width,height,r_frame_rate -of compact "$env:USERPROFILE\Videos\demo.mp4" 2>&1 | ForEach-Object { "Simple export probe: $_" } }
+          # Export button opens the Export panel (Patti'studio presets on top).
+          [W.U]::SetCursorPos(970, 76) | Out-Null
+          [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0)
+          Start-Sleep -Seconds 3
+          Shot "SCREENSHOT4"
+          Stop-Process -Id $p.Id -Force
+          Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
+          # Update window (owner request): pretend to be 0.1.1 so the latest
+          # release shows as an update with its notes and size; then the real
+          # version, which is newer than every release: "up to date".
+          $env:PATTISTUDIO_UPDATE_TEST_VERSION = "0.1.1"
+          $u = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\update-appdata" -PassThru
+          Start-Sleep -Seconds 2
+          Shot "SCREENSHOT52A"
+          Start-Sleep -Seconds 10
+          Shot "SCREENSHOT52"
+          Stop-Process -Id $u.Id -Force
+          Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
+          Remove-Item Env:PATTISTUDIO_UPDATE_TEST_VERSION
+          $u = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\update-appdata" -PassThru
+          Start-Sleep -Seconds 9
+          Shot "SCREENSHOT53"
+          Start-Sleep -Seconds 6
+          Shot "SCREENSHOT53B"
+          Stop-Process -Id $u.Id -Force
+          Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
+          Get-ChildItem -Path "update-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "update" | ForEach-Object { "Update: $($_.Line)" } }
+          Stop-Process -Id $watch.Id -Force -ErrorAction SilentlyContinue
+          try {
+            Invoke-RestMethod -Method Post -TimeoutSec 5 -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/statuses/$env:TRAIL_SHA" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -ContentType 'application/json' -Body (@{ state = 'success'; context = 'ui-trail'; description = 'UI step finished' } | ConvertTo-Json) | Out-Null
+          } catch { "status post failed: $($_.Exception.Message)" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: artifacts/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pattistudio-windows-portable
+          path: dist/Pattistudio
+          retention-days: 30
+
+      # DIST-001: Windows installer (Inno Setup 6), per-user, no admin prompt.
+      - name: Build Setup.exe (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress | Out-Null
+          }
+          $version = "0.1.$env:GITHUB_RUN_NUMBER"
+          & $iscc /Q "/DAppVersion=$version" "/DSourceDir=$PWD\dist\Pattistudio" "/DOutputDir=$PWD\installer-out" installer\pattistudio.iss
+          if ($LASTEXITCODE -ne 0) { throw "iscc failed: $LASTEXITCODE" }
+          $setup = Get-Item "installer-out\Pattistudio-$version-Setup.exe"
+          $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower()
+          [IO.File]::WriteAllText("$($setup.FullName).sha256", "$hash  $($setup.Name)`n")
+          "Setup: $($setup.Name) $($setup.Length) bytes sha256 $hash"
+
+      # Install, update over the same folder, and check that an existing
+      # project file is left as it was and still opens and renders.
+      - name: Installer and update test
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem "installer-out\*-Setup.exe")[0].FullName
+          $dir = "$env:LOCALAPPDATA\Programs\Pattistudio"
+          New-Item -ItemType Directory -Force "$env:USERPROFILE\Documents\OldProjects" | Out-Null
+          Copy-Item "engine-test\demo.mlt" "$env:USERPROFILE\Documents\OldProjects\old.mlt"
+          $before = (Get-FileHash "$env:USERPROFILE\Documents\OldProjects\old.mlt").Hash
+          Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
+          if (-not (Test-Path "$dir\bin\pattistudio.exe")) { throw "first install missing" }
+          if (-not (Test-Path "$dir\unins000.exe")) { throw "uninstaller missing" }
+          # A stale file from an "older version" must be gone after the update.
+          New-Item -ItemType File -Force "$dir\lib\stale-from-old-version.dll" | Out-Null
+          Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
+          if (Test-Path "$dir\lib\stale-from-old-version.dll") { throw "stale file survived the update" }
+          if (-not (Test-Path "$dir\bin\pattistudio.exe")) { throw "update install missing" }
+          $after = (Get-FileHash "$env:USERPROFILE\Documents\OldProjects\old.mlt").Hash
+          if ($before -ne $after) { throw "old project changed by the update" }
+          & "$dir\bin\melt.exe" -silent "$env:USERPROFILE\Documents\OldProjects\old.mlt" in=100 out=100 -consumer "avformat:$PWD\artifacts\installed-old-project.png" 2>&1 | Select-Object -Last 3
+          if (-not (Test-Path "artifacts\installed-old-project.png")) { throw "installed melt could not render the old project" }
+          $p = Start-Process -FilePath "$dir\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\installed-appdata", '--noupgrade', "$env:USERPROFILE\Documents\OldProjects\old.mlt" -PassThru
+          Start-Sleep -Seconds 25
+          if ($p.HasExited) { throw "installed app exited early: $($p.ExitCode)" }
+          Stop-Process -Id $p.Id -Force
+          Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
+          $after2 = (Get-FileHash "$env:USERPROFILE\Documents\OldProjects\old.mlt").Hash
+          if ($before -ne $after2) { throw "old project changed by opening it" }
+          "Installer test passed: install, update over it, stale files removed, old project unchanged and renders"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pattistudio-Setup
+          path: installer-out/
+          retention-days: 30
+
+      # Publishing an update: run this workflow by hand (workflow_dispatch).
+      # The app's updater reads the latest release and its .sha256 file.
+      - name: Publish release (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = "0.1.$env:GITHUB_RUN_NUMBER"
+          $files = Get-ChildItem "installer-out\*" | ForEach-Object { $_.FullName }
+          gh release create "v$version" @files --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Patti'studio $version" --notes-file docs/release-notes/next.md
+
+      # Public releases-only repository (patti-15/pattistudio-releases): the
+      # installed app reads it too, so updates keep working once the main
+      # repository is private. Needs the RELEASES_TOKEN secret (a fine-grained
+      # token with Contents: write on that repository only); skipped without it.
+      - name: Publish to the releases-only repository (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if (-not $env:GH_TOKEN) { "RELEASES_TOKEN not set; skipped"; exit 0 }
+          $version = "0.1.$env:GITHUB_RUN_NUMBER"
+          $files = Get-ChildItem "installer-out\*" | ForEach-Object { $_.FullName }
+          gh release create "v$version" @files --repo patti-15/pattistudio-releases --title "Patti'studio $version" --notes-file docs/release-notes/next.md

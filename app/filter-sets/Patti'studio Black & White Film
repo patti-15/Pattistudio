@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">black white film old movie noir grayscale grain flicker</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">frei0r.saturat0r</property>
+      <property name="0">0.0</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">lift_gamma_gain</property>
+      <property name="lift_r">0.02</property>
+      <property name="lift_g">0.02</property>
+      <property name="lift_b">0.02</property>
+      <property name="gamma_r">1.0</property>
+      <property name="gamma_g">1.0</property>
+      <property name="gamma_b">1.0</property>
+      <property name="gain_r">1.05</property>
+      <property name="gain_g">1.05</property>
+      <property name="gain_b">1.05</property>
+      <property name="shotcut:filter_version">1</property>
+    </filter>
+    <filter id="filter2" out="00:09:59.960">
+      <property name="mlt_service">grain</property>
+      <property name="noise">35</property>
+      <property name="contrast">100</property>
+      <property name="brightness">100</property>
+    </filter>
+    <filter id="filter3" out="00:09:59.960">
+      <property name="mlt_service">oldfilm</property>
+      <property name="delta">8</property>
+      <property name="every">30</property>
+      <property name="brightnessdelta_up">12</property>
+      <property name="brightnessdelta_down">18</property>
+      <property name="brightnessdelta_every">60</property>
+      <property name="unevendevelop_up">30</property>
+      <property name="unevendevelop_down">10</property>
+      <property name="unevendevelop_duration">70</property>
+    </filter>
+    <filter id="filter4" out="00:09:59.960">
+      <property name="mlt_service">vignette</property>
+      <property name="radius">0.55</property>
+      <property name="smooth">1.0</property>
+      <property name="opacity">0.5</property>
+      <property name="mode">1</property>
+    </filter>
+  </producer>
+</mlt>

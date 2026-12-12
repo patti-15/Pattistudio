@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">impact frame hit black white contrast anime kill fragmovie gaming</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0.12</property>
+    <property name="pattistudio:sound">sounds/Impact Hit.flac</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">frei0r.saturat0r</property>
+      <property name="0">00:00:00.000|=0.125;00:00:00.100|=0;00:00:00.200|=0.125</property>
+      <property name="pattistudio:active">0.000 0.200</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">frei0r.contrast0r</property>
+      <property name="0">00:00:00.000|=0.5;00:00:00.100|=0.95;00:00:00.200|=0.5</property>
+      <property name="pattistudio:active">0.000 0.200</property>
+    </filter>
+    <filter id="filter2" out="00:09:59.960">
+      <property name="mlt_service">brightness</property>
+      <property name="level">00:00:00.000|=1;00:00:00.100|=1.25;00:00:00.200|=1</property>
+      <property name="pattistudio:active">0.000 0.200</property>
+    </filter>
+  </producer>
+</mlt>

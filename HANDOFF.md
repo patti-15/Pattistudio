@@ -1,0 +1,204 @@
+# HANDOFF — Patti'studio (read this first)
+
+Written 2026-12-11 by the Claude session that held all roles (Lead, UI, Effects)
+from 2026-12-08 to 2026-12-11. It is for the next AI agent or developer.
+Read this file, then `AGENTS.md`, then `docs/development/PROJECT_STATUS.md`.
+Where this file and older docs disagree, this file is newer.
+
+## 1. What the product is
+
+- Patti'studio is a **Windows video editor for gaming content** (montages, edits,
+  shorts). It is a fork of **Shotcut** (Qt 6 / QML / MLT), GPL-3.0.
+- Owner: **Kerem**. Talk to him in **Turkish**. Code, UI text, docs and commit
+  messages are in **English**.
+- Kerem's reference PC: Windows 11, RTX 5060, 32 GB RAM. He tests the portable
+  build or Setup.exe from GitHub Releases and sends feedback with screenshots.
+- Target feel: Premiere Pro / CapCut-like layout and fluidity. Use them as **layout
+  inspiration only**; never copy Adobe or CapCut assets, logos or icons.
+
+## 2. Non-negotiable rules
+
+1. Never claim a test, build or benchmark that was not run. Say what was verified
+   and how (CI step name, screenshot, log line).
+2. Non-destructive editing; never modify source media.
+3. GPL compliance; keep the `// Patti'studio:` comment on project-specific blocks
+   inside `app/` so upstream merges stay cheap.
+4. Credentials only in the OS credential store or GitHub secrets. Never in source,
+   logs, screenshots or handoffs.
+5. Do not send the user's private media to AI providers without his approval.
+6. No telemetry, accounts, payments, cloud sync, marketplaces or generative-AI media
+   (`docs/design/OUT_OF_SCOPE.md`). No game logos or game assets.
+7. **Publishing a release needs Kerem's explicit approval every time.** He usually
+   says "yayınla" / "güncellemeyi yayınla" once the batch he asked for is done.
+8. Kerem's priority right now: **performance and fluidity over new features.**
+   His words: the app must feel smooth like Premiere.
+9. Kerem asked the agent to keep working without stopping until he says stop
+   ("ben dur diyene kadar durma"). Post short Turkish progress updates with
+   screenshots.
+
+## 3. Repository and branches
+
+- Repo: `patti-15/Pattistudio` (private). Public download mirror:
+  `patti-15/pattistudio-releases` (filled by CI if the `RELEASES_TOKEN` secret exists).
+- All work so far is on branch **`claude/project-thread-b1qin0`**, open as
+  **PR #1** into `main`. It has not been merged. ~270 commits.
+- Upstream Shotcut lives in `app/` (subtree, base `5364ad6b`, 2026-12-05).
+- Layout:
+  - `app/` — Shotcut source with Patti'studio changes (C++ in `app/src`, QML in `app/src/qml`).
+  - `scripts/elements/` — Python generators for presets (see section 6).
+  - `tests/engine/` — melt/ffmpeg based engine tests (run in CI on Windows).
+  - `docs/` — design, architecture, development, release notes.
+  - `.github/workflows/windows-build.yml` — the only CI; builds, tests, packages, releases.
+
+## 4. Build, test, release
+
+### CI (the source of truth)
+- Every push to the PR branch runs `windows-build.yml` on `windows-latest` with MSYS2:
+  build (ccache, ~3 min warm), upstream unit tests, MLT inventory, many engine tests,
+  a launch smoke test and a long **UI screenshot** step that drives the real app.
+- UI screenshots are printed into the job log as base64 between
+  `SCREENSHOTNN-BEGIN` / `SCREENSHOTNN-END`. Fetch the log with
+  `gh api repos/patti-15/Pattistudio/actions/jobs/<job_id>/logs`, strip the
+  timestamp prefix from each line, join and base64-decode.
+- The UI step sends keys/clicks with Win32 calls; keys only reach the app if
+  `pattistudio` is the foreground window. Click coordinates are tied to the CI
+  window layout (1024x768); if a panel layout changes, coordinates must be updated.
+- CI Python has **no PIL**; keep tests PIL-free (use rawvideo via ffmpeg pipes).
+- The runner has no GPU: NVENC/QSV/AMF are never really tested in CI
+  (`test_export_presets.py` skips `_qsv`/`_amf` without `--gpu`).
+
+### Local (Linux container)
+- Full local build is not possible on Ubuntu 24.04 (Qt 6.4; Shotcut needs ≥ 6.8).
+  Use syntax checks: `g++ <flags> -fsyntax-only src/<file>.cpp` and
+  `qmllint` for QML. `encodedock.cpp` has a known local-only Qt-version error
+  (QDomDocument::setContent); ignore it.
+- Engine tests run locally with melt 7.22 + ffmpeg. Local melt lacks
+  `frei0r.camerashake`, so the Camera Shake check fails locally only.
+
+### Releasing (only with Kerem's approval)
+1. Make sure the PR CI run for the head commit is green.
+2. Dispatch: `gh api -X POST repos/patti-15/Pattistudio/actions/workflows/windows-build.yml/dispatches -f ref=claude/project-thread-b1qin0`
+3. The run publishes `v0.1.<run_number>` with notes from `docs/release-notes/next.md`,
+   portable zip + Setup.exe (Inno Setup). The app's update checker
+   (`app/src/updatechecker.cpp`) finds it.
+4. After success: add the entry to `CHANGELOG`, reset `docs/release-notes/next.md` to
+   `## What's new` / `## Fixes`, push.
+- Published so far: v0.1.170, 176, 190, 220, 229, 237, 242, **248 (latest, 2026-12-11)**.
+- See `docs/development/RELEASE_GUIDE.md` for installer/update details.
+
+## 5. What has been built (high level)
+
+- **Premiere-like UI**: Home, Editing/Color/Effects/Audio/Graphics workspaces,
+  collapsible side panels, Effect Controls, Source/Program tabs, tools
+  (Selection, Razor, Track Select, Hand, Zoom), Alt+wheel = track height.
+- **Effects browser** (`app/src/docks/effectsbrowserdock.cpp`): sections Essentials,
+  Trending, Transitions, Looks, Sound FX, Particles, Game, All effects. Hover preview,
+  **click = trial** on the selected clip (removed unless "Keep"), double-click or drag = add.
+  Trials absorb follow-up undo steps for 2 s so trying effects never stacks.
+  Time effects (Hit Stop, Speed Ramp, Freeze & Replay) are tried from playhead − 1 s.
+  Overlays/particles are tried on a free track above (`TimelineDock::addOverlayAt`).
+- **Transitions on cuts** (`TimelineDock::cutEffects()` / `applyTransitionStyle`):
+  dissolve, zoom, whip, impact cut, chromatic zoom, pixelate, strobe and more.
+  Drag a transition card onto a cut (mime `application/x-pattistudio-transition`).
+  Speed row Fast/Normal/Slow → setting `timeline/cutTransitionLength`.
+- **Gaming tools**: Hit Stop, Speed Ramp, Freeze & Replay (QML in
+  `app/src/qml/filters/pattistudio_time/`, `TimeUi.qml`, MLT `timeremap`),
+  zoom/beat effects (`pattistudio_motion`, `pattistudio_zoomfocus`),
+  **Mark Beats** / **Split at Markers** in timeline menus. Beat detection uses the
+  music clip under the selection (`TimelineDock::musicUnder`, prefers the background
+  music role) instead of the full mix.
+- **Presets** (filter-sets, text templates, overlays, looks, HUD, sounds) generated by
+  `scripts/elements/make_*.py`; previews by `make_previews.py`.
+- **Export**: presets incl. H.264 NVENC/QSV/AMF; one-time hardware encoder probe
+  (`EncodeDock::probeHardwareEncoder`); parallel processing on; thread count
+  `qBound(2, cores - 2, 8)`.
+- **Performance**: preview resolution Low 240p / Standard 480p (default) / High 720p /
+  Full at the player's bottom right; timeline and filters UI updates throttled to ~30 Hz
+  during playback; **proxy editing on by default** (hardware encode with software fallback).
+- **Installer + auto update** (Inno Setup, `updatechecker.cpp`).
+
+## 6. How presets are made
+
+- Run the generator, e.g. `python3 scripts/elements/make_gaming.py`; it writes JSON/MLT
+  preset files under `app/src/qml/...` / `share/shotcut/elements/`. Then
+  `make_previews.py` renders preview thumbnails/animations with melt.
+- New presets must be added to the matching list in the effects browser (e.g.
+  `textTemplates`, `looks`, `kEssentialTransitions`) and covered by
+  `tests/engine/test_effect_presets.py` or a dedicated test, and that test added to CI.
+- MLT notes: `dynamictext` geometry opacity works; discrete keyframes use `|`;
+  frei0r filters cost a small RGBA round-trip diff on Windows (~1.9 mean), so pixel
+  thresholds need slack (≥ 3.0); animated WebP merges identical frames.
+
+## 7. Known issues and lessons
+
+- Never use `MAIN.` inside constructors (deadlock at startup).
+- When inserting code by string anchor, check the anchor does not also appear in a
+  doc comment (`\qmlmethod ...`) — that once caused a link failure.
+- Ctrl+Alt+B and Ctrl+Alt+K are taken; Mark Beats / Split at Markers have no shortcut.
+- `hwaccel d3d11 av_hwdevice_ctx_create() failed` shows on the CI runner (no GPU); harmless there.
+- AI API key is stored in plain QSettings upstream (AI-001) — must move to the OS
+  credential store before any AI feature ships.
+- No movit GPU effects on Windows; effects are CPU.
+
+### Review findings (2026-12-11, not yet fixed)
+- Effect trial absorbs **every** undo step within 2 s after a trial starts
+  (`effectsbrowserdock.cpp`, `m_trialClock`). If the user makes a real edit in that
+  window and then presses Remove, that edit is undone too. Fix: absorb only commands
+  that touch the trial's filter/producer, not by time.
+- `TimelineDock::onShowFrame` and `FiltersDock::onShowFrame` skip frames during
+  playback (~30 Hz). The paused frame still updates, but verify the playhead lands on the
+  exact frame after stop and that audio meters don't look choppy.
+- Proxy is now on by default: first open of long recordings creates proxies (disk use,
+  CPU/GPU load). Watch for complaints; check the proxy folder setting.
+- NVENC/QSV/AMF export and hardware proxy encoding are untested in CI (no GPU).
+- `main` is far behind; PR #1 holds everything. Merge only with Kerem's approval.
+
+## 8. Kerem's open feedback / next steps (in priority order)
+
+1. **Fluidity**: play/pause and scrubbing were heavy. v0.1.248 turns on proxy editing by
+   default; wait for his test. If still heavy, next ideas: lower preview scale while
+   scrubbing, check `Player`/`MLT` seek path (`Mlt::Controller::seek`, consumer
+   `real_time`/drop frames), avoid QML repaint storms in `timeline.qml` on frame change,
+   profile audio waveform and thumbnail generation during playback.
+2. **Render speed**: a 3–4 min video was too slow (15+ min before fixes). Now faster with
+   NVENC + parallel processing, but he wants more. Check that hardware encode is actually
+   selected on his PC and that heavy filters (frei0r) aren't the bottleneck.
+3. Verify with him: Hit Stop (longer default hold ≈ 0.13 s, max 30 frames) and particle
+   trial in v0.1.248.
+4. Lower priority: remaining phases of the plan (pro tools, more gaming presets).
+   Docs still describing older state: `PROJECT_STATUS.md`, `TASKS.md` — update them as
+   you go.
+
+## 8b. Overnight round 2026-12-12 (PR #2, branch `claude/night-perf-effects`)
+
+Owner (Turkish, 2026-12-12 04:40): keep optimizing all night; **may publish
+without asking if the tests pass**. Work done (details and numbers in
+`docs/development/PERFORMANCE.md`):
+
+- Review finding fixed: an effect try absorbs only filter parameter/keyframe
+  steps (`effectsbrowserdock.cpp`), not every undo step within 2 s.
+- `tests/engine/bench_effects.py`: fps of every preset with melt (run under
+  `xvfb-run -a` on Linux, else Qt filters fail silently).
+- Zoom/shake without rotation moved from `affine` to `qtblend` (presets, motion
+  effects, cut transitions). Hidden meta `pattistudioMotionKeys` is their panel.
+  Older projects with affine keep working (`rectKey()` in `PresetUi.qml`).
+- Cut transitions (`limitToActiveRange()` in `timelinedock.cpp`) and presets
+  marked `pattistudio:active` (`scripts/elements/mark_active_ranges.py`,
+  applied in `AttachedFiltersModel::add()`) cover only the frames they change.
+- Bugs fixed on the way: Impact Cut / Shake cut, Impact motion effect and Shake
+  Blur Hit left the clip zoomed in; Pixelate cut left 2-4 px blocks on both
+  clips; Cinematic Impact's glow brightened the whole clip after the hit.
+- Animated blurs in presets and cut transitions: `frei0r.IIRblur` ->
+  `avfilter.gblur` with per-frame sigma keys (`iirSigma()`), 6-9x faster; IIR
+  at 0.85 (Blur cut) broke into streaks.
+- MLT 7.42 on Windows still rounds through RGBA in a qtblend at rest (~1.1
+  mean diff); `test_active_ranges.py` allows that per qtblend filter.
+- New CI tests: `test_fast_motion.py`, `test_active_ranges.py`;
+  `test_cut_transitions.py` now requires untouched frames after the effect.
+
+## 9. Where approvals and notes are kept
+
+- `CHANGELOG.md` and `docs/release-notes/` — what shipped.
+- `docs/agents/*_STATUS.md` and `docs/agents/handoffs/` — older per-role status.
+- The previous agent also kept an approvals log outside the repo; the release approval
+  rule above is what matters.
