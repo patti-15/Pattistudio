@@ -17,6 +17,8 @@
 
 #include "util.h"
 
+#include <limits>
+
 #include "FlatpakWrapperGenerator.h"
 #include "Logger.h"
 #include "dialogs/transcodedialog.h"
@@ -1430,6 +1432,30 @@ bool Util::isUserLink(Mlt::Link *link)
 {
     return link && link->is_valid() && !link->get_int("_loader")
            && !link->get_int(kShotcutHiddenProperty);
+}
+
+bool Util::keyframeRange(const QString &value, double fps, int *first, int *last)
+{
+    // Patti'studio: shifting by 0 gives the keys as plain frame numbers.
+    const QString keys = shiftKeyframes(value, 0, fps);
+    if (keys.isEmpty())
+        return false;
+    int lo = std::numeric_limits<int>::max(), hi = -1;
+    for (const QString &key : keys.split(';', Qt::SkipEmptyParts)) {
+        int i = 0;
+        while (i < key.size() && key.at(i).isDigit())
+            ++i;
+        const int frame = key.left(i).toInt();
+        lo = qMin(lo, frame);
+        hi = qMax(hi, frame);
+    }
+    if (hi < 0)
+        return false;
+    if (first)
+        *first = lo;
+    if (last)
+        *last = hi;
+    return true;
 }
 
 QString Util::shiftKeyframes(const QString &value, int frames, double fps)

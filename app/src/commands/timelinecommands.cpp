@@ -3158,11 +3158,29 @@ void AddCutEffectsCommand::redo()
         if (!filter.is_valid())
             continue;
         for (auto it = item.properties.cbegin(); it != item.properties.cend(); ++it) {
-            if (it.key() != "mlt_service")
+            if (it.key() != "mlt_service" && !it.key().startsWith("_pattistudio:"))
                 filter.set(it.key().toUtf8().constData(), it.value().toUtf8().constData());
         }
         filter.set(kShotcutHashProperty, QUuid::createUuid().toByteArray().constData());
-        filter.set_in_and_out(info->frame_in, info->frame_out);
+        // Patti'studio: a cut effect covers only the frames it changes, so
+        // the rest of the clip plays and exports at full speed. The filter
+        // in/out relative to the clip is kept the way pasted filters keep it.
+        if (item.properties.contains("_pattistudio:activeIn")) {
+            const int in = qBound(info->frame_in,
+                                  info->frame_in
+                                      + item.properties.value("_pattistudio:activeIn").toInt(),
+                                  info->frame_out);
+            const int out = qBound(in,
+                                   info->frame_in
+                                       + item.properties.value("_pattistudio:activeOut").toInt(),
+                                   info->frame_out);
+            filter.set_in_and_out(in, out);
+            filter.set(kFilterInProperty, in - info->frame_in);
+            if (out != info->frame_out)
+                filter.set(kFilterOutProperty, out - in);
+        } else {
+            filter.set_in_and_out(info->frame_in, info->frame_out);
+        }
         info->producer->attach(filter);
         infos << info;
     }

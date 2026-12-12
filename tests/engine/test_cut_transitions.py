@@ -20,15 +20,18 @@ import tempfile
 N = 8  # frames on side B, like 0.33 s at 24 fps
 
 # Side B key shapes (the cut is frame 0, the effect is gone by frame N + 2).
+# Each filter covers only its keys (in=0, out=last key), as the app adds them
+# (limitToActiveRange() in timelinedock.cpp): the rest of the clip is not
+# filtered at all, so it is untouched and plays at full speed.
 CASES = {
-    "Pixelate": [["-filter", "frei0r.pixeliz0r", "in=0", "out=39",
-                  f"0=0h=0.09;{N}=0.002", f"1=0h=0.09;{N}=0.002"]],
-    "Chromatic Zoom": [["-filter", "frei0r.rgbsplit0r", "in=0", "out=39",
+    "Pixelate": [["-filter", "frei0r.pixeliz0r", "in=0", f"out={N}",
+                  f"0=0h=0.09;{N}=0", f"1=0h=0.09;{N}=0"]],
+    "Chromatic Zoom": [["-filter", "frei0r.rgbsplit0r", "in=0", f"out={N}",
                         "0=0.5", f"1=0h=0.62;{N}=0.5"]],
-    "Strobe Cut": [["-filter", "brightness", "in=0", "out=39",
+    "Strobe Cut": [["-filter", "brightness", "in=0", "out=5",
                     "level=0|=0.25;1|=2.6;2|=0.25;3|=2.6;4|=0.25;5|=1"]],
-    "Impact Cut": [["-filter", "brightness", "in=0", "out=39", f"level=0h=2.8;{N // 2}=1"],
-                   ["-filter", "frei0r.rgbsplit0r", "in=0", "out=39", "0=0.5", f"1=0h=0.66;{N}=0.5"]],
+    "Impact Cut": [["-filter", "brightness", "in=0", f"out={N // 2}", f"level=0h=2.8;{N // 2}=1"],
+                   ["-filter", "frei0r.rgbsplit0r", "in=0", f"out={N}", "0=0.5", f"1=0h=0.66;{N}=0.5"]],
 }
 
 
@@ -64,15 +67,14 @@ def main():
         data = open(out, "rb").read()
         return [data[i:i + FRAME] for i in range(0, len(data) - FRAME + 1, FRAME)]
 
-    # "Back to normal" allows a small difference: frei0r filters convert the
-    # frame to RGBA and back even at their rest value (1.9 on Windows).
+    # After the effect the filters are out of range: the frame is untouched.
     plain = render("plain", [])
     failures = 0
     for name, filters in CASES.items():
         got = render(name, filters)
         hit, after = diff(got[0], plain[0]), diff(got[N + 4], plain[N + 4])
         for label, ok, value in ((f"visible on the cut", hit > 4.0, hit),
-                                 (f"back to normal by frame {N + 4}", after < 3.0, after)):
+                                 (f"untouched by frame {N + 4}", after < 0.5, after)):
             print(("PASS" if ok else "FAIL") + f" [{name}] {label} (mean diff {value:.2f})")
             failures += not ok
     print(f"\n{failures} failure(s); workdir: {tmp}")

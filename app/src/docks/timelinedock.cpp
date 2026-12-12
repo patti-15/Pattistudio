@@ -4922,8 +4922,9 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
                                                    : keys(0, "h", "0.62", n, "0.5")}};
     } else if (style == "pixelate") {
         // Blocks grow into the cut and shrink after it (game-style).
-        const QString v = sideA ? keys(a0, "d", "0.002", a1, "0.09")
-                                : keys(0, "h", "0.09", n, "0.002");
+        // 0 is the untouched picture (0.002 left 2-4 px blocks on the whole clip).
+        const QString v = sideA ? keys(a0, "d", "0", a1, "0.09")
+                                : keys(0, "h", "0.09", n, "0");
         list << QMap<QString, QString>{{"mlt_service", "frei0r.pixeliz0r"},
                                        {kShotcutFilterProperty, "frei0r.pixeliz0r"},
                                        {"0", v},
@@ -4996,6 +4997,39 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
         }
     }
     return list;
+}
+
+// Patti'studio: a cut effect only changes the picture between its first and
+// last key (both ends are the untouched picture, or the clip's end). Limit
+// the filter to that range so MLT skips it on every other frame of the clip:
+// frei0r and avfilter effects cost their full price even when idle (a blur
+// at amount 0 still runs at a third of the unfiltered speed).
+// The keys are moved to count from the new in point.
+void limitToActiveRange(QMap<QString, QString> &filter, double fps)
+{
+    int first = std::numeric_limits<int>::max(), last = -1;
+    for (auto it = filter.cbegin(); it != filter.cend(); ++it) {
+        if (it.key() == "mlt_service" || it.key().startsWith("shotcut:"))
+            continue;
+        int a, b;
+        if (Util::keyframeRange(it.value(), fps, &a, &b)) {
+            first = qMin(first, a);
+            last = qMax(last, b);
+        }
+    }
+    if (last < 0)
+        return;
+    for (auto it = filter.begin(); it != filter.end(); ++it) {
+        if (it.key() == "mlt_service" || it.key().startsWith("shotcut:"))
+            continue;
+        if (first > 0) {
+            const QString shifted = Util::shiftKeyframes(it.value(), -first, fps);
+            if (!shifted.isEmpty())
+                it.value() = shifted;
+        }
+    }
+    filter.insert(QStringLiteral("_pattistudio:activeIn"), QString::number(first));
+    filter.insert(QStringLiteral("_pattistudio:activeOut"), QString::number(last));
 }
 
 } // namespace
@@ -5077,10 +5111,14 @@ bool TimelineDock::applyTransitionStyle(const QString &style, int trackIndex, in
         return false;
     }
     auto command = new Timeline::AddCutEffectsCommand(m_model, name);
-    for (const auto &f : cutEffects(style, true, leftInfo->frame_count, n))
+    for (auto f : cutEffects(style, true, leftInfo->frame_count, n)) {
+        limitToActiveRange(f, MLT.profile().fps());
         command->addFilter(trackIndex, right - 1, f);
-    for (const auto &f : cutEffects(style, false, rightInfo->frame_count, n))
+    }
+    for (auto f : cutEffects(style, false, rightInfo->frame_count, n)) {
+        limitToActiveRange(f, MLT.profile().fps());
         command->addFilter(trackIndex, right, f);
+    }
     MAIN.undoStack()->push(command);
     emit showStatusMessage(tr("%1 transition added at the cut").arg(name));
     return true;

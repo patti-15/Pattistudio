@@ -127,6 +127,9 @@ public:
     // the result uses frame numbers. Returns an empty string when `value` is
     // not keyframed.
     static QString shiftKeyframes(const QString &value, int frames, double fps);
+    // Patti'studio: first and last key frame of a keyframed MLT value
+    // ("12=...;30~=..." or clock times). False if the value has no keys.
+    static bool keyframeRange(const QString &value, double fps, int *first, int *last);
 };
 
 #endif // UTIL_H
