@@ -15,9 +15,10 @@
       <property name="pattistudio:active">0.000 0.933</property>
     </filter>
     <filter id="filter1" out="00:09:59.960">
-      <property name="mlt_service">frei0r.IIRblur</property>
-      <property name="1">0.99</property>
-      <property name="0">00:00:00.000e=0.35;00:00:00.467=0</property>
+      <property name="mlt_service">avfilter.gblur</property>
+      <property name="shotcut:filter">blur_gaussian_av</property>
+      <property name="av.sigma">00:00:00.000=4.00;00:00:00.033=3.04;00:00:00.067=2.57;00:00:00.100=2.16;00:00:00.133=1.83;00:00:00.167=1.56;00:00:00.200=1.31;00:00:00.233=1.10;00:00:00.267=0.91;00:00:00.300=0.71;00:00:00.333=0.46;00:00:00.367=0.26;00:00:00.400=0.11;00:00:00.433=0.03;00:00:00.467=0.00</property>
+      <property name="av.sigmaV">00:00:00.000=4.00;00:00:00.033=3.04;00:00:00.067=2.57;00:00:00.100=2.16;00:00:00.133=1.83;00:00:00.167=1.56;00:00:00.200=1.31;00:00:00.233=1.10;00:00:00.267=0.91;00:00:00.300=0.71;00:00:00.333=0.46;00:00:00.367=0.26;00:00:00.400=0.11;00:00:00.433=0.03;00:00:00.467=0.00</property>
       <property name="pattistudio:active">0.000 0.467</property>
     </filter>
     <filter id="filter2" out="00:09:59.960">

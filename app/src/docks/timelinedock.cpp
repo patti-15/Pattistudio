@@ -80,6 +80,7 @@
 
 #include <QtMath>
 #include <cmath>
+#include <functional>
 
 static const char *kFileUrlProtocol = "file://";
 static const char *kFilesUrlDelimiter = ",file://";
@@ -4816,12 +4817,41 @@ QMap<QString, QString> motionFilter(const QString &rect)
             {"rect", rect}};
 }
 
-QMap<QString, QString> blur(const QString &amount)
+// Patti'studio: IIR blur strength -> Gaussian blur sigma (px at 1080p) that
+// looks the same (fitted with melt, scripts/elements/make_looks.py). gblur
+// is ~10x faster than frei0r.IIRblur while active, and IIR blur breaks into
+// streaks from about 0.85 (the "blur" cut).
+double iirSigma(double amount)
 {
-    return {{"mlt_service", "frei0r.IIRblur"},
-            {kShotcutFilterProperty, "blur_gaussian"},
-            {"0", amount},
-            {"1", "0.99"}};
+    static const double table[][2] = {{0, 0},      {0.05, 0.8}, {0.1, 1.2}, {0.2, 2},
+                                      {0.3, 3},    {0.35, 4},   {0.4, 5.5}, {0.45, 7},
+                                      {0.5, 9},    {0.55, 11.5}, {0.6, 15}, {0.65, 19},
+                                      {0.7, 25},   {0.75, 32},  {0.8, 40},  {0.85, 50}};
+    const int n = int(sizeof(table) / sizeof(table[0]));
+    for (int i = 1; i < n; ++i) {
+        if (amount <= table[i][0]) {
+            const double p = qMax(0.0, amount - table[i - 1][0])
+                             / (table[i][0] - table[i - 1][0]);
+            return table[i - 1][1] + (table[i][1] - table[i - 1][1]) * p;
+        }
+    }
+    return table[n - 1][1];
+}
+
+// A Gaussian blur keyed on every frame from f1 to f2; strength(p) is the
+// IIR blur strength at p in [0, 1].
+QMap<QString, QString> blur(int f1, int f2, const std::function<double(double)> &strength)
+{
+    QStringList list;
+    for (int f = f1; f <= f2; ++f) {
+        const double p = f2 > f1 ? double(f - f1) / (f2 - f1) : 1.0;
+        list << QStringLiteral("%1=%2").arg(f).arg(iirSigma(strength(p)), 0, 'f', 2);
+    }
+    // sigmaV too: the Blur: Gaussian panel keeps both in step.
+    return {{"mlt_service", "avfilter.gblur"},
+            {kShotcutFilterProperty, "blur_gaussian_av"},
+            {"av.sigma", list.join(';')},
+            {"av.sigmaV", list.join(';')}};
 }
 
 QMap<QString, QString> brightness(const QString &level)
@@ -4853,8 +4883,11 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
         list << f;
     };
     auto blurOf = [&](double amount) {
-        const QString v = QString::number(amount);
-        list << blur(sideA ? keys(a0, "d", "0", a1, v) : keys(0, "h", v, n, "0"));
+        // Side A: quadratic in to the cut; side B: cubic out from it.
+        if (sideA)
+            list << blur(a0, a1, [=](double p) { return amount * p * p; });
+        else
+            list << blur(0, n, [=](double p) { return amount * (1 - p) * (1 - p) * (1 - p); });
     };
     auto level = [&](double peak) {
         const QString v = QString::number(peak);

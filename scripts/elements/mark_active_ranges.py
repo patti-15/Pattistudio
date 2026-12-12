@@ -52,6 +52,7 @@ IDENTITY = {
     'qtblend': {'rect': rect_is_full},
     'affine': {'transition.rect': rect_is_full, 'transition.fix_rotate_x': number_is(0)},
     'frei0r.IIRblur': {'0': number_is(0)},
+    'avfilter.gblur': {'av.sigma': number_is(0), 'av.sigmaV': number_is(0)},
     'brightness': {'level': number_is(1)},
     'avfilter.dblur': {'av.radius': number_is(0)},
     'avfilter.rgbashift': {k: number_is(0) for k in

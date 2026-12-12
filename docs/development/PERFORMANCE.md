@@ -14,7 +14,8 @@ display there, otherwise they fail silently and look free.
 | `brightness`, `box_blur` | ~140 fps (skip at rest) | box r=10 ~33 fps |
 | `qtblend` (rect) | ~137 fps (skip at rest) | ~27-30 fps |
 | `affine` | **~22 fps** (redraws every frame) | ~17 fps |
-| `frei0r.IIRblur` | ~50 fps | 10 fps (0.3) / 3.3 fps (0.55) |
+| `frei0r.IIRblur` | ~50 fps | 2-10 fps, and **streaks from 0.85** |
+| `avfilter.gblur` | identity at sigma 0 | ~62 fps at any sigma |
 | `frei0r.glow` | ~33 fps, and **0 still brightens** | ~17 fps |
 | `frei0r.saturat0r` | ~37 fps | |
 | `frei0r.rgbsplit0r` | ~37 fps | |
@@ -61,17 +62,24 @@ Rules that follow:
 | Impact Frame | 36 | 114 |
 | Whip Blur Hit | 7.5 | 42 |
 | Cinematic Impact | 7.0 | 19 |
-| Spin Blur In / Zoom Blur In | 4.7 / 6.4 | 10 / 15 (the blur itself is the cost now) |
+| Spin Blur In / Zoom Blur In | 4.7 / 6.4 | 41 / 72 (with the Gaussian blur) |
+| Shake Blur Hit | 6.8 | 42 |
 
 On a longer clip the "after" numbers approach the unfiltered speed, because
 the effect frames are a smaller share of it.
 
+## IIR blur -> Gaussian blur
+
+Presets and cut transitions that animated `frei0r.IIRblur` now animate
+`avfilter.gblur` (panel "Blur: Gaussian", `blur_gaussian_av`) with one key
+per frame: sigma = `iirSigma(amount)` (table in `make_looks.py` and
+`timelinedock.cpp`), fitted with melt on a test chart and an edge profile
+(30-46 dB per frame against the IIR presets). Both blurs are in pixels, so
+preview scaling changes them the same way. The user-facing Blur In / Blur Out
+motion effects still use IIR blur (their panel shows its amount).
+
 ## Ideas not done yet
 
-- IIR blur is very slow while active (3-10 fps at 1080p). `box_blur` is ~10x
-  faster and skips at rest, but IIR amount maps to a box radius very
-  non-linearly (0.3 -> 2, 0.55 -> 8, 0.7 -> 16, 0.85 -> 40 px), so a swap changes
-  the look of blur animations; needs the owner's eye.
 - Glow looks (Dreamy Glow, Neon Night, Golden Hour, Glow): `mask_start`
   (box_blur r = 23 x amount) + `mask_apply` (frei0r.screen) matches frei0r glow
   within 44 dB at +40 % speed, but shows as two mask filters in Effect Controls.

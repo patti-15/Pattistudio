@@ -188,6 +188,11 @@ without asking if the tests pass**. Work done (details and numbers in
 - Bugs fixed on the way: Impact Cut / Shake cut, Impact motion effect and Shake
   Blur Hit left the clip zoomed in; Pixelate cut left 2-4 px blocks on both
   clips; Cinematic Impact's glow brightened the whole clip after the hit.
+- Animated blurs in presets and cut transitions: `frei0r.IIRblur` ->
+  `avfilter.gblur` with per-frame sigma keys (`iirSigma()`), 6-9x faster; IIR
+  at 0.85 (Blur cut) broke into streaks.
+- MLT 7.42 on Windows still rounds through RGBA in a qtblend at rest (~1.1
+  mean diff); `test_active_ranges.py` allows that per qtblend filter.
 - New CI tests: `test_fast_motion.py`, `test_active_ranges.py`;
   `test_cut_transitions.py` now requires untouched frames after the effect.
 

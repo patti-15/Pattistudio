@@ -76,6 +76,34 @@ def dict_affine(props):
     return ('affine', p)
 
 
+# frei0r IIR blur amount -> avfilter.gblur sigma (px at 1080p) that looks the
+# same (30-46 dB, fitted with melt on a test chart). gblur is ~10x faster
+# while active and IIR blur breaks into streaks from about 0.85.
+IIR_TO_SIGMA = ((0, 0), (0.05, 0.8), (0.1, 1.2), (0.2, 2), (0.3, 3), (0.35, 4), (0.4, 5.5),
+                (0.45, 7), (0.5, 9), (0.55, 11.5), (0.6, 15), (0.65, 19), (0.7, 25),
+                (0.75, 32), (0.8, 40), (0.85, 50))
+
+
+def iir_sigma(amount):
+    for (a0, s0), (a1, s1) in zip(IIR_TO_SIGMA, IIR_TO_SIGMA[1:]):
+        if amount <= a1:
+            return s0 + (s1 - s0) * max(0.0, amount - a0) / (a1 - a0)
+    return IIR_TO_SIGMA[-1][1]
+
+
+def blur_out(amount, frames):
+    """A Gaussian blur from IIR-blur strength `amount` easing out (quadratic,
+    as an "e" key) to sharp over `frames`, one key per frame."""
+    keys = []
+    for f in range(frames + 1):
+        p = f / frames
+        a = amount * (1 - p) ** 2
+        keys.append('%s=%.2f' % (t(f), iir_sigma(a)))
+    # sigmaV too: the Blur: Gaussian panel keeps both in step.
+    return ('avfilter.gblur', {'shotcut:filter': 'blur_gaussian_av', 'av.sigma': ';'.join(keys),
+                               'av.sigmaV': ';'.join(keys)})
+
+
 def grade(lift, gamma, gain):
     p = {}
     for prefix, rgb in (('lift', lift), ('gamma', gamma), ('gain', gain)):
@@ -184,7 +212,7 @@ def main():
     n = int(0.45 * FPS)
     write('Zoom Blur In', [
         dict_affine({'transition.rect': '%sq=%s;%s=%s' % (t(0), rect(1.45), t(n), rect(1.0))}),
-        ('frei0r.IIRblur', {'1': 0.99, '0': '%se=0.55;%s=0' % (t(0), t(n))}),
+        blur_out(0.55, n),
     ], 'zoom blur in intro opener fast whoosh transition start trend')
     # Spin: a key per frame, the zoom always large enough that the turned
     # picture still covers the frame (no black corners).
@@ -202,7 +230,7 @@ def main():
         angles.append('%s=%.2f' % (t(f), -math.degrees(a)))
     write('Spin Blur In', [
         dict_affine({'transition.rect': ';'.join(rects), 'transition.fix_rotate_x': ';'.join(angles)}),
-        ('frei0r.IIRblur', {'1': 0.99, '0': '%se=0.5;%s=0' % (t(0), t(spin_n))}),
+        blur_out(0.5, spin_n),
     ], 'spin blur in intro opener rotate whoosh transition start trend')
     write('Flash Zoom In', [
         dict_affine({'transition.rect': '%sh=%s;%s=%s' % (t(0), rect(1.25), t(n), rect(1.0))}),
@@ -213,7 +241,7 @@ def main():
             '%s=%s' % (t(f), rect(1.08, 3.5 * (1 - f / 18) * jitter(f, 1), 2.5 * (1 - f / 18) * jitter(f, 2)))
             for f in range(0, 18, 2)) + ';%sh=%s;%s=%s' % (t(18), rect(1.08), t(28), rect(1.0))}),
         # (settles back to the untouched picture: it stayed 8 % zoomed in)
-        ('frei0r.IIRblur', {'1': 0.99, '0': '%se=0.35;%s=0' % (t(0), t(14))}),
+        blur_out(0.35, 14),
         ('frei0r.rgbsplit0r', {'0': '%se=0.56;%s=0.5' % (t(0), t(12)), '1': 0.5}),
     ], 'shake blur hit impact rgb split start trend punch')
 

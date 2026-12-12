@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Engine checks for the gaming cut transitions (Impact Cut, Chromatic Zoom,
-Pixelate, Strobe Cut).
+Pixelate, Strobe Cut, Blur / Zoom In).
 
 The timeline adds these as keyframed filters on the two clips at a cut
 (`cutEffects()` in app/src/docks/timelinedock.cpp). This renders a test clip
@@ -30,6 +30,10 @@ CASES = {
                         "0=0.5", f"1=0h=0.62;{N}=0.5"]],
     "Strobe Cut": [["-filter", "brightness", "in=0", "out=5",
                     "level=0|=0.25;1|=2.6;2|=0.25;3|=2.6;4|=0.25;5|=1"]],
+    # Blur, zoom and whip cuts: a Gaussian blur keyed on every frame (strong
+    # IIR blur broke into streaks and was ~10x slower).
+    "Blur Cut": [["-filter", "avfilter.gblur", "in=0", f"out={N}",
+                  "av.sigma=" + ";".join(f"{f}={50 * (1 - f / N) ** 3:.2f}" for f in range(N + 1))]],
     "Impact Cut": [["-filter", "brightness", "in=0", f"out={N // 2}", f"level=0h=2.8;{N // 2}=1"],
                    ["-filter", "frei0r.rgbsplit0r", "in=0", f"out={N}", "0=0.5", f"1=0h=0.66;{N}=0.5"]],
 }
