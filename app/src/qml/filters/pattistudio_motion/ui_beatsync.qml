@@ -30,10 +30,15 @@ Item {
         return profile.fps > 0 ? profile.fps : 25;
     }
 
+    // Patti'studio: qtblend (fast between the pulses); affine in older projects.
+    function rectKey() {
+        return filter.get('mlt_service') === 'qtblend' ? 'rect' : 'transition.rect';
+    }
+
     function rect(zoom) {
         const w = 100 * zoom;
         const x = -(w - 100) / 2;
-        return x.toFixed(2) + '%/' + x.toFixed(2) + '%:' + w.toFixed(2) + '%x' + w.toFixed(2) + '%';
+        return x.toFixed(2) + '% ' + x.toFixed(2) + '% ' + w.toFixed(2) + '% ' + w.toFixed(2) + '% 1';
     }
 
     function build() {
@@ -66,7 +71,7 @@ Item {
         }
         if (last < end)
             keys.push(end + '=' + rect(1));
-        filter.set('transition.rect', keys.join(';'));
+        filter.set(rectKey(), keys.join(';'));
         filter.set('pattistudio.strength', strengthSlider.value);
         filter.set('pattistudio.bpm', bpmSpinner.value);
         filter.set('pattistudio.every', everyCombo.currentIndex);
@@ -89,7 +94,7 @@ Item {
     width: 350
     height: 230
     Component.onCompleted: {
-        if (filter.isNew) {
+        if (filter.isNew && filter.get('mlt_service') === 'affine') {
             filter.set('transition.fill', 1);
             filter.set('transition.distort', 0);
             filter.set('transition.valign', 'middle');

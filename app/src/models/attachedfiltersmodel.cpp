@@ -551,6 +551,53 @@ void AttachedFiltersModel::doMoveService(Mlt::Producer &producer, int fromRow, i
     }
 }
 
+// Patti'studio: a preset filter marked pattistudio:active ("first last" key
+// times in seconds, see scripts/elements/mark_active_ranges.py) changes the
+// picture only between those keys. Limit the filter to those frames of the
+// clip (after the combo shift) so MLT skips it on every other frame: frei0r
+// and avfilter effects cost their full price even at rest. The keys are
+// moved to count from the new in point; the range relative to the clip is
+// kept the way pasted filters keep it, so trims and copy/paste keep working.
+static void limitToActiveRange(Mlt::Filter &filter, int comboShift)
+{
+    const QString active = QString::fromUtf8(filter.get("pattistudio:active"));
+    const QStringList range = active.split(' ', Qt::SkipEmptyParts);
+    if (range.size() != 2)
+        return;
+    const double fps = MLT.profile().fps();
+    const int first = qRound(range[0].toDouble() * fps);
+    const int last = qRound(range[1].toDouble() * fps);
+    const int clipIn = filter.get_in(), clipOut = filter.get_out();
+    const int offset = comboShift + first;
+    if (last < first || offset < 0 || clipIn + offset > clipOut)
+        return; // the effect starts after the end of the clip: leave it whole
+    for (int p = 0; p < filter.count(); ++p) {
+        const char *name = filter.get_name(p);
+        if (!name || name[0] == '_' || !qstrncmp(name, "shotcut:", 8)
+            || !qstrncmp(name, "pattistudio:", 12))
+            continue;
+        if (offset > 0) {
+            const QString shifted = Util::shiftKeyframes(QString::fromUtf8(filter.get(p)),
+                                                         -offset,
+                                                         fps);
+            if (!shifted.isEmpty())
+                filter.set(name, shifted.toUtf8().constData());
+        }
+    }
+    const int in = clipIn + offset;
+    const int out = qMin(clipOut, in + (last - first) + 1);
+    filter.set_in_and_out(in, out);
+    filter.set(kFilterInProperty, offset);
+    if (out != clipOut)
+        filter.set(kFilterOutProperty, out - in);
+    // The keys now count from the range start: a set saved from this clip
+    // applies the same way again.
+    filter.set("pattistudio:active",
+               QStringLiteral("0 %1").arg((last - first) / fps, 0, 'f', 3).toUtf8().constData());
+    if (filter.get("pattistudio:comboShift"))
+        filter.set("pattistudio:comboShift", 0);
+}
+
 /*!
     \qmlmethod int AttachedFiltersModel::add(Metadata meta)
     \brief Adds the filter described by \a meta to the attached filters list.
@@ -713,6 +760,7 @@ int AttachedFiltersModel::add(QmlMetadata *meta)
                                        m_producer->get(kFilterOutProperty)
                                            ? m_producer->get_int(kFilterOutProperty)
                                            : m_producer->get_out());
+                limitToActiveRange(*filter, anchored ? shift : 0);
                 if (isSourceClip()) {
                     doAddService(*m_producer, *filter, insertRow);
                 } else {

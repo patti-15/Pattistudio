@@ -64,10 +64,44 @@ def write(name, filters, keywords):
 
 
 def dict_affine(props):
+    """A zoom / shake movement. Without rotation it is a qtblend filter,
+    which passes untouched frames through for free (affine redraws every
+    frame, about 6x slower at 1080p: tests/engine/bench_effects.py)."""
+    if 'transition.fix_rotate_x' not in props:
+        return ('qtblend', {'shotcut:filter': 'pattistudioMotionKeys',
+                            'rect': props['transition.rect']})
     p = dict(AFFINE)
     p['shotcut:filter'] = 'affineSizePosition'
     p.update(props)
     return ('affine', p)
+
+
+# frei0r IIR blur amount -> avfilter.gblur sigma (px at 1080p) that looks the
+# same (30-46 dB, fitted with melt on a test chart). gblur is ~10x faster
+# while active and IIR blur breaks into streaks from about 0.85.
+IIR_TO_SIGMA = ((0, 0), (0.05, 0.8), (0.1, 1.2), (0.2, 2), (0.3, 3), (0.35, 4), (0.4, 5.5),
+                (0.45, 7), (0.5, 9), (0.55, 11.5), (0.6, 15), (0.65, 19), (0.7, 25),
+                (0.75, 32), (0.8, 40), (0.85, 50))
+
+
+def iir_sigma(amount):
+    for (a0, s0), (a1, s1) in zip(IIR_TO_SIGMA, IIR_TO_SIGMA[1:]):
+        if amount <= a1:
+            return s0 + (s1 - s0) * max(0.0, amount - a0) / (a1 - a0)
+    return IIR_TO_SIGMA[-1][1]
+
+
+def blur_out(amount, frames):
+    """A Gaussian blur from IIR-blur strength `amount` easing out (quadratic,
+    as an "e" key) to sharp over `frames`, one key per frame."""
+    keys = []
+    for f in range(frames + 1):
+        p = f / frames
+        a = amount * (1 - p) ** 2
+        keys.append('%s=%.2f' % (t(f), iir_sigma(a)))
+    # sigmaV too: the Blur: Gaussian panel keeps both in step.
+    return ('avfilter.gblur', {'shotcut:filter': 'blur_gaussian_av', 'av.sigma': ';'.join(keys),
+                               'av.sigmaV': ';'.join(keys)})
 
 
 def grade(lift, gamma, gain):
@@ -112,13 +146,15 @@ def main():
     # PLAY label with the tape time.
     wobble = ';'.join('%s|=%s' % (t(f), rect(1.03, 0.4 * jitter(f, 3), 0.6 * jitter(f, 4) if f % 40 < 4 else 0))
                       for f in range(0, SECONDS * FPS, 2))
+    # The movement comes first: qtblend draws with the alpha of its input,
+    # and frei0r filters may leave alpha below opaque (Windows CI 2026-12-12).
     write('VHS Retro', [
+        dict_affine({'transition.rect': wobble}),
         ('frei0r.rgbsplit0r', {'0': 0.5, '1': 0.52}),
         grade((0.04, 0.03, 0.06), (1.05, 1.0, 1.0), (0.95, 0.95, 1.0)),
         ('frei0r.saturat0r', {'0': 0.1}),
         ('grain', {'noise': 30, 'contrast': 100, 'brightness': 100}),
         ('frei0r.scanline0r', {'shotcut:filter': 'scanlines'}),
-        ('affine', dict(AFFINE, **{'transition.rect': wobble, 'shotcut:filter': 'affineSizePosition'})),
         ('dynamictext', {'argument': 'PLAY ▶\n#timecode#', 'geometry': '5% 6% 50% 20% 1',
                          'family': 'Courier New', 'size': 64, 'weight': 700, 'fgcolour': '#ffffffff',
                          'olcolour': '#aa000000', 'outline': 2, 'bgcolour': '#00000000',
@@ -144,13 +180,12 @@ def main():
 
     # Glitch bursts: every 1-2 s a 0.25 s burst of RGB split and jumps.
     write('Glitch Burst', [
+        dict_affine({'transition.rect': bursts(1.5, 0.27,
+                                               lambda i: rect(1.06, 2.8 * jitter(i, 6), 1.5 * jitter(i, 7)),
+                                               lambda: rect(1.0))}),
         ('frei0r.rgbsplit0r', {'0': 0.5,
                                '1': bursts(1.5, 0.27, lambda i: '%.3f' % (0.5 + 0.22 * jitter(i, 5)),
                                            lambda: '0.5')}),
-        ('affine', dict(AFFINE, **{'shotcut:filter': 'affineSizePosition',
-                                   'transition.rect': bursts(1.5, 0.27,
-                                                             lambda i: rect(1.06, 2.8 * jitter(i, 6), 1.5 * jitter(i, 7)),
-                                                             lambda: rect(1.0))})),
         ('brightness', {'level': bursts(1.5, 0.27, lambda i: '%.2f' % (1.0 + 0.35 * abs(jitter(i, 8))),
                                         lambda: '1')}),
     ], 'glitch burst rgb split digital distortion error trend')
@@ -177,7 +212,7 @@ def main():
     n = int(0.45 * FPS)
     write('Zoom Blur In', [
         dict_affine({'transition.rect': '%sq=%s;%s=%s' % (t(0), rect(1.45), t(n), rect(1.0))}),
-        ('frei0r.IIRblur', {'1': 0.99, '0': '%se=0.55;%s=0' % (t(0), t(n))}),
+        blur_out(0.55, n),
     ], 'zoom blur in intro opener fast whoosh transition start trend')
     # Spin: a key per frame, the zoom always large enough that the turned
     # picture still covers the frame (no black corners).
@@ -195,7 +230,7 @@ def main():
         angles.append('%s=%.2f' % (t(f), -math.degrees(a)))
     write('Spin Blur In', [
         dict_affine({'transition.rect': ';'.join(rects), 'transition.fix_rotate_x': ';'.join(angles)}),
-        ('frei0r.IIRblur', {'1': 0.99, '0': '%se=0.5;%s=0' % (t(0), t(spin_n))}),
+        blur_out(0.5, spin_n),
     ], 'spin blur in intro opener rotate whoosh transition start trend')
     write('Flash Zoom In', [
         dict_affine({'transition.rect': '%sh=%s;%s=%s' % (t(0), rect(1.25), t(n), rect(1.0))}),
@@ -204,11 +239,17 @@ def main():
     write('Shake Blur Hit', [
         dict_affine({'transition.rect': ';'.join(
             '%s=%s' % (t(f), rect(1.08, 3.5 * (1 - f / 18) * jitter(f, 1), 2.5 * (1 - f / 18) * jitter(f, 2)))
-            for f in range(0, 18, 2)) + ';%s=%s' % (t(18), rect(1.08))}),
-        ('frei0r.IIRblur', {'1': 0.99, '0': '%se=0.35;%s=0' % (t(0), t(14))}),
+            for f in range(0, 18, 2)) + ';%sh=%s;%s=%s' % (t(18), rect(1.08), t(28), rect(1.0))}),
+        # (settles back to the untouched picture: it stayed 8 % zoomed in)
+        blur_out(0.35, 14),
         ('frei0r.rgbsplit0r', {'0': '%se=0.56;%s=0.5' % (t(0), t(12)), '1': 0.5}),
     ], 'shake blur hit impact rgb split start trend punch')
 
 
 if __name__ == '__main__':
     main()
+    # Mark the frames each filter changes (see mark_active_ranges.py).
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import mark_active_ranges
+    mark_active_ranges.main()
