@@ -152,7 +152,7 @@ QString EffectsBrowserDock::categoryFor(const QmlMetadata *meta)
                                        "Echo Trails", "Chromatic Aberration", "Teal & Orange",
                                        "Bleach Bypass", "Cold Blue", "Golden Hour", "Faded Matte",
                                        "Letterbox 2.39", "Trailer Grade", "Color Isolate Red",
-                                       "Motion Blur", "Edit CC"};
+                                       "Motion Blur", "Edit CC", "Sniper Scope"};
         static const QStringList textTemplates{"Kill Card", "Text Callout", "Damage Number",
                                                "Match Card", "Name Tag", "Lower Third",
                                                "Caption", "Title Center", "Kill Feed",
@@ -762,6 +762,7 @@ static const QStringList kTrendingEffects{"Patti'studio Cinematic Impact",
                                           "Patti'studio Shockwave Hit",
                                           "Patti'studio Invert Hit",
                                           "Patti'studio Afterimage Hit",
+                                          "Patti'studio Damage Flash",
                                           "Patti'studio Hype Word",
                                           "pattistudioHitStop",
                                           "pattistudioBeatSync", "pattistudioBeatLoop",
@@ -801,13 +802,17 @@ static const QStringList kTrailerEffects{"Patti'studio Trailer Title",
                                          "Patti'studio Hype Word",
                                          "Patti'studio Invert Hit",
                                          "Patti'studio Afterimage Hit",
+                                         "Patti'studio Damage Flash",
+                                         "Patti'studio Sniper Scope",
                                          "Patti'studio Motion Blur",
                                          "Patti'studio Edit CC"};
 static const QStringList kTrailerTransitions{"trailerhit", "invertflash", "impactcut", "flash",
                                              "dip", "whipleft"};
-static const QStringList kTrailerOverlays{"Light Leak", "Sparks Burst", "Smoke", "Explosion",
-                                          "Dust Motes"};
-static const QStringList kTrailerSounds{"Trailer Boom", "Riser", "Impact Hit", "Woosh"};
+static const QStringList kTrailerOverlays{"Speed Lines", "Energy Ring", "Hit Marker",
+                                          "Light Leak",  "Sparks Burst", "Smoke",
+                                          "Explosion",   "Dust Motes"};
+static const QStringList kTrailerSounds{"Trailer Boom", "Riser", "Impact Hit", "Hit Marker",
+                                        "Woosh"};
 
 
 // Ready-made preview clips, rendered once by scripts/elements/make_previews.py

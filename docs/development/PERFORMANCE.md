@@ -78,6 +78,33 @@ per frame: sigma = `iirSigma(amount)` (table in `make_looks.py` and
 preview scaling changes them the same way. The user-facing Blur In / Blur Out
 motion effects still use IIR blur (their panel shows its amount).
 
+## Text cards and static bars (2026-12-12, evening)
+
+`bench_effects.py`, 1080p, one core, this container:
+
+| Preset | Before | After | Change |
+| --- | --- | --- | --- |
+| Kill Card, 10 s clip | 53 fps | 142 fps | Text limited to its seconds |
+| Round Start, 10 s clip | ~45 fps | 123 fps | Same |
+| Letterbox 2.39 | 42 fps | 76 fps | Bars are two `avfilter.drawbox` fills (YUV) instead of `qtcrop` (RGBA) |
+| Cinematic Film | 17.6 fps | 23.5 fps | Same |
+
+- qtext (Text: Simple, used by every text card) ignores the fifth geometry
+  value (MLT 7.22 to 7.42) that the text presets used to fade in and out. The
+  cards never faded and stayed on screen for the whole clip, and qtext took
+  every frame through RGBA. `mark_active_ranges.py` now writes those keys as
+  the `opacity` property, which qtext reads and skips at 0 (the Text: Simple
+  panel shows it as Opacity). It also limits the card to its keys.
+- Static bars are filled boxes sized from the frame height (`make_looks.bars()`).
+  The animated Cinematic Bars effect keeps `qtcrop`, because its keys are in
+  pixels.
+- Tried and not done:
+  - Saturation through `avfilter.hue` before the grade.
+  - YUV filters first in a look.
+  - `avfilter.rgbashift` for the VHS colour split. It matches exactly
+    (rh -4, bh 4) but is not faster.
+  - All of these gave no gain or changed the look (3-11 mean diff).
+
 ## Ideas not done yet
 
 - Glow looks (Dreamy Glow, Neon Night, Golden Hour, Glow): `mask_start`

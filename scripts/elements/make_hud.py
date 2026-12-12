@@ -9,6 +9,7 @@ shapes and the user's own words.
     python3 scripts/elements/make_hud.py
 """
 import os
+import sys
 from xml.sax.saxutils import escape
 
 OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'filter-sets')
@@ -107,3 +108,7 @@ def main():
 
 if __name__ == '__main__':
     main()
+    # Mark the frames each filter changes (see mark_active_ranges.py).
+    sys.path.insert(0, os.path.dirname(__file__))
+    import mark_active_ranges
+    mark_active_ranges.main()

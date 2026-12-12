@@ -27,6 +27,7 @@
       <property name="shotcut:filter">dynamicText</property>
       <property name="shotcut:usePointSize">1</property>
       <property name="shotcut:pointSize">45</property>
+      <property name="opacity">00:00:00.000=1;00:00:00.001i=1;00:00:00.350~=1;00:00:03.000i=1;00:00:03.350=1</property>
     </filter>
   </producer>
 </mlt>

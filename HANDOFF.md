@@ -125,7 +125,7 @@ Where this file and older docs disagree, this file is newer.
 - New presets must be added to the matching list in the effects browser (e.g.
   `textTemplates`, `looks`, `kEssentialTransitions`) and covered by
   `tests/engine/test_effect_presets.py` or a dedicated test, and that test added to CI.
-- MLT notes: `dynamictext` geometry opacity works; discrete keyframes use `|`;
+- MLT notes: `dynamictext` fades need the `opacity` property (qtext ignores the geometry opacity; `mark_active_ranges.py` adds it); discrete keyframes use `|`;
   frei0r filters cost a small RGBA round-trip diff on Windows (~1.9 mean), so pixel
   thresholds need slack (≥ 3.0); animated WebP merges identical frames.
 
@@ -226,6 +226,19 @@ Premiere Pro montage toolkits, without hurting speed.
 - qtext only shrinks text to fit its rectangle: the title slam is a large
   natural size in a rectangle that shrinks. Local melt 7.22 ignores text
   opacity keys, so the Trailer Title preview shows both lines from the start.
+
+## 8d. Optimization round 2026-12-12 evening (branch `claude/montage-2`)
+
+- Text cards: qtext ignores the geometry opacity (MLT 7.22-7.42), so the
+  cards never faded and stayed on screen for the whole clip. The HANDOFF note
+  "geometry opacity works" was wrong. `mark_active_ranges.py` now copies those
+  keys to the `opacity` property and limits the card to its keys. Kill Card on
+  a 10 s clip went from 53 to 142 fps. Write new text fades as `opacity` keys,
+  or keep the fifth geometry value and run the marker.
+- Static bars (Letterbox 2.39, Cinematic Film) use `make_looks.bars()`, two
+  drawbox fills. The look keeps no Cinematic Bars panel; the animated effect
+  still uses qtcrop.
+- Numbers and what was tried: `docs/development/PERFORMANCE.md`.
 
 ## 9. Where approvals and notes are kept
 

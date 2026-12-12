@@ -129,7 +129,24 @@ def riser():
     return out
 
 
+def hit_marker():
+    """A short metallic tick for the shooter hit marker."""
+    rnd = random.Random(41)
+    n = int(RATE * 0.12)
+    out, hp_prev, hp = [], 0.0, 0.0
+    for i in range(n):
+        t = i / RATE
+        noise = rnd.uniform(-1, 1)
+        hp = 0.6 * (hp + noise - hp_prev)  # high-pass: a bright click
+        hp_prev = noise
+        tone = math.sin(2 * math.pi * 3100 * t) + 0.5 * math.sin(2 * math.pi * 4650 * t)
+        out.append(env(t, 0.0005, 0.018) * (0.55 * tone + 0.6 * hp))
+    peak = max(abs(v) for v in out) or 1.0
+    return [0.9 * v / peak for v in out]
+
+
 SOUNDS = {
+    "Hit Marker": hit_marker,
     "Trailer Boom": trailer_boom,
     "Riser": riser,
     "Impact Hit": impact_hit,

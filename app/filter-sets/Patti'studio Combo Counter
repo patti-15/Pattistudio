@@ -28,6 +28,8 @@
       <property name="shotcut:filter">dynamicText</property>
       <property name="shotcut:usePointSize">1</property>
       <property name="shotcut:pointSize">80</property>
+      <property name="opacity">00:00:00.000=0;00:00:00.001~=1;00:00:00.080~=1;00:00:00.180~=1;00:00:01.400~=1;00:00:01.700=0</property>
+      <property name="pattistudio:active">0.000 1.700</property>
     </filter>
   </producer>
 </mlt>
