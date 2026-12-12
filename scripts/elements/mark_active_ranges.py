@@ -60,7 +60,9 @@ IDENTITY = {
     'frei0r.rgbsplit0r': {'0': number_is(0.5), '1': number_is(0.5)},
     'avfilter.lenscorrection': {'av.k1': number_is(0), 'av.k2': number_is(0)},
     'avfilter.eq': {'av.contrast': number_is(1), 'av.saturation': number_is(1),
-                    'av.brightness': number_is(0), 'av.gamma': number_is(1)},
+                    'av.brightness': number_is(0), 'av.gamma': number_is(1),
+                    'av.gamma_r': number_is(1), 'av.gamma_g': number_is(1),
+                    'av.gamma_b': number_is(1)},
     # lagfun at decay 0 keeps no trail: the output is the input frame.
     'avfilter.lagfun': {'av.decay': number_is(0)},
     # Glow at 0 is not quite the untouched picture (it brightens): limiting

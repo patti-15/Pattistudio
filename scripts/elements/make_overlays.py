@@ -9,7 +9,7 @@ WebP thumbnail for the Stickers panel. Nothing here comes from a third party:
 the shapes, colours and motion are computed below, with a fixed random seed so
 the output is reproducible.
 
-    python3 scripts/elements/make_overlays.py app/elements/overlays
+    python3 scripts/elements/make_overlays.py app/elements/overlays [name ...]
 """
 
 import json
@@ -310,6 +310,28 @@ def fireworks(rng):
             parts.append(Particle('soft', fn, start, min(frames, start + life)))
     return frames, parts
 
+def speed_lines(rng):
+    """Anime / montage speed lines: thin white streaks flicker around the
+    edges and point at the centre (owner request 2026-12-12, gaming edits)."""
+    frames = 50
+    cx, cy = W / 2, H / 2
+    reach = math.hypot(W, H) / 2
+
+    def make(rng):
+        ang = rng.uniform(0, 2 * math.pi)
+        length = rng.uniform(260, 620)
+        r0 = rng.uniform(0.62, 0.95) * reach
+        life = rng.uniform(3, 7)
+
+        def fn(t, ang=ang, length=length, r0=r0):
+            r = r0 - 80 * t  # a little inward rush
+            # Lottie turns clockwise; a rect's long side is vertical (90 deg).
+            return dict(x=cx + math.cos(ang) * r, y=cy + math.sin(ang) * r, size=length,
+                        opacity=0.85 * (1 - 0.5 * t), color=(1, 1, 1),
+                        rot=math.degrees(ang) - 90, aspect=0.012)
+        return life, fn
+    return frames, emitter(rng, frames, 170, 'rect', make)
+
 
 OVERLAYS = {
     'Sparks Burst': sparks,
@@ -324,6 +346,7 @@ OVERLAYS = {
     'Floating Hearts': hearts,
     'Dust Motes': dust_motes,
     'Fireworks': fireworks,
+    'Speed Lines': speed_lines,
 }
 
 
@@ -480,7 +503,8 @@ def thumbnail(frames, parts, path):
             elif p.kind == 'rect':
                 w, h = max(1, d * st.get('aspect', 1)), max(1, d)
                 im = Image.new('RGBA', (int(w) + 1, int(h) + 1), tuple(int(255 * c) for c in st['color']) + (255,))
-                im = im.rotate(st['rot'], expand=True)
+                # PIL turns counter-clockwise, Lottie clockwise.
+                im = im.rotate(-st['rot'], expand=True)
             else:
                 im = sprite(p.kind, d, st['color'], min(1, st['opacity']))
             x, y = int(st['x'] * sx - im.width / 2), int(st['y'] * sx - im.height / 2)
@@ -494,8 +518,11 @@ def thumbnail(frames, parts, path):
 
 def main():
     out = Path(sys.argv[1] if len(sys.argv) > 1 else 'app/elements/overlays')
+    only = set(sys.argv[2:])  # optional overlay names: write only these
     out.mkdir(parents=True, exist_ok=True)
     for name, make in OVERLAYS.items():
+        if only and name not in only:
+            continue
         frames, parts = make(random.Random(name))
         data = lottie(name, frames, parts)
         (out / f'{name}.json').write_text(json.dumps(data, separators=(',', ':')))

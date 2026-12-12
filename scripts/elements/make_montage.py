@@ -11,6 +11,8 @@ What montage editors add with plug-ins in After Effects / Premiere Pro:
     saturation and sharpening).
   - Invert Hit: three black-and-white negative frames and a punch-in.
   - Afterimage Hit: a short ghost trail that fades after the hit.
+  - Damage Flash: the picture flushes red and shakes.
+  - Sniper Scope: a round scope view with a crosshair.
   - Hype Word: a word (CLUTCH, ACE, ...) slams in with a colour split and a
     shake, then fades (the text is editable).
 
@@ -60,6 +62,32 @@ def main():
         ('brightness', {'level': '%s|=1;%s=1.35;%s=1' % (t(hit - 1), t(hit), t(hit + 4))}),
     ], 'afterimage ghost trail echo hit flick montage edit gaming',
         anchor=True, lead=hit / FPS, sound='sounds/Woosh.flac')
+
+    # Damage Flash: the picture flushes red and shakes, like taking a hit
+    # in game (eq gamma per channel works in YUV, no RGBA round trip).
+    n = int(0.3 * FPS)
+    write('Damage Flash', [
+        ('avfilter.eq', {
+            'av.gamma_r': '%s=1;%s=1.8;%s=1' % (t(hit - 1), t(hit), t(hit + n)),
+            'av.gamma_g': '%s=1;%s=0.72;%s=1' % (t(hit - 1), t(hit), t(hit + n)),
+            'av.gamma_b': '%s=1;%s=0.72;%s=1' % (t(hit - 1), t(hit), t(hit + n))}),
+        affine({'transition.rect': ';'.join(['%s=%s' % (t(hit - 1), rect(1.0))] +
+                                            shake_after(hit, n, 2.5, 1.05))}),
+    ], 'damage hit red flash hurt pain shake low hp montage edit gaming',
+        anchor=True, lead=hit / FPS, sound='sounds/Impact Hit.flac')
+
+    # Sniper Scope: a round scope view with a crosshair (a look for the clip
+    # or the part of it you cut out). No zoom of its own: a zoom (qtblend)
+    # made it 3x slower (19 vs 64 fps); add Punch Zoom or Zoom Focus for one.
+    cross = 'black@0.8'
+    write('Sniper Scope', [
+        ('vignette', {'radius': 0.36, 'smooth': 0.06, 'opacity': 0, 'mode': 1}),
+        # Lines 0.3% of the height thick, so they show at every preview size.
+        ('avfilter.drawbox', {'av.x': 'iw*0.3', 'av.y': 'ih*0.4985', 'av.w': 'iw*0.4',
+                              'av.h': 'ih*0.003+1', 'av.color': cross, 'av.t': 'fill'}),
+        ('avfilter.drawbox', {'av.x': 'iw/2-ih*0.0015', 'av.y': 'ih*0.14', 'av.w': 'ih*0.003+1',
+                              'av.h': 'ih*0.72', 'av.color': cross, 'av.t': 'fill'}),
+    ], 'sniper scope zoom crosshair aim awp sight montage edit look gaming')
 
     # Hype Word: a word slams down with a colour split and a shake.
     big, final = '-10% 22% 120% 56%', '20% 36% 60% 26%'
