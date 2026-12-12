@@ -182,6 +182,8 @@ void ProxyManager::generateVideoProxy(Mlt::Producer &producer,
     FfmpegJob *job = new FfmpegJob(fileName, command.args, true);
     if (!command.fallbackArgs.isEmpty())
         job->setFallbackArgs(command.fallbackArgs);
+    if (!command.softwareArgs.isEmpty())
+        job->setFallbackArgs(command.softwareArgs); // Patti'studio: libx264 last
     job->setLabel(QObject::tr("Make proxy for %1").arg(Util::baseName(resource)));
     job->setTarget(fileName);
     if (replace) {

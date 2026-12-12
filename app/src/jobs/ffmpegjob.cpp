@@ -40,7 +40,6 @@ FfmpegJob::FfmpegJob(const QString &name,
     , m_duration(0.0)
     , m_previousPercent(0)
     , m_isOpenLog(isOpenLog)
-    , m_triedFallback(false)
 {
     QAction *action = new QAction(tr("Open"), this);
     action->setData("Open");
@@ -58,9 +57,11 @@ FfmpegJob::~FfmpegJob()
     }
 }
 
+// Patti'studio: each call adds a retry (hardware decode -> software decode
+// -> software encoder); they are tried in order while the job fails.
 void FfmpegJob::setFallbackArgs(const QStringList &args)
 {
-    m_fallbackArgs = args;
+    m_fallbackArgs.append(args);
 }
 
 void FfmpegJob::start()
@@ -105,16 +106,19 @@ static double timeToSeconds(QString time)
 void FfmpegJob::onFinished(int exitCode, QProcess::ExitStatus exitStatus)
 {
     const bool failed = exitStatus != QProcess::NormalExit || exitCode != 0;
-    if (failed && !stopped() && !m_triedFallback && !m_fallbackArgs.isEmpty()) {
-        m_triedFallback = true;
+    if (failed && !stopped() && !m_fallbackArgs.isEmpty()) {
+        const QStringList next = m_fallbackArgs.takeFirst();
         m_duration = 0.0;
         m_previousPercent = 0;
-        const QString message(tr("Hardware decode or scale failed; retrying with a software "
-                                 "decoder and scaler."));
+        const QString message = next.contains(QStringLiteral("libx264"))
+                                    ? tr("Hardware encoding failed; retrying with the software "
+                                         "encoder.")
+                                    : tr("Hardware decode or scale failed; retrying with a software "
+                                         "decoder and scaler.");
         appendToLog(message + QLatin1Char('\n'));
         LOG_INFO() << message;
         m_args = QStringList{QStringLiteral("-hide_banner")};
-        m_args.append(m_fallbackArgs);
+        m_args.append(next);
         QTimer::singleShot(0, this, [this]() { start(); });
         return;
     }

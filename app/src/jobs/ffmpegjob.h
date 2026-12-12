@@ -47,11 +47,10 @@ protected slots:
 
 private:
     QStringList m_args;
-    QStringList m_fallbackArgs;
+    QList<QStringList> m_fallbackArgs; // Patti'studio: tried in order
     double m_duration;
     int m_previousPercent;
     bool m_isOpenLog;
-    bool m_triedFallback;
 };
 
 #endif // FFMPEGJOB_H

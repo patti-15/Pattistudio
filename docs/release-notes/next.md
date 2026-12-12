@@ -4,3 +4,4 @@
 - **Play starts faster:** playback now starts after 3 prepared frames instead of 8 (on a slow PC the first frame came 0.2-0.6 s after pressing Play).
 
 ## Fixes
+- Proxies are now made even when the hardware encoder does not work on the PC: the last retry uses the software encoder (before, no proxy was made and the preview stayed on the full-size video).

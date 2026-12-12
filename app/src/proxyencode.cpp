@@ -470,5 +470,16 @@ ProxyVideoCommand buildProxyVideoCommand(const ProxyVideoRequest &request)
     command.args = assemble(request, primary);
     if (hasFallback)
         command.fallbackArgs = assemble(request, fallback);
+    // Patti'studio: the retries above keep the hardware encoder. Where it
+    // does not work (seen on the Windows CI VM: h264_mf failed, no proxy was
+    // made and seeking stayed on the full-size recording), end with libx264.
+    if (!command.args.contains(QStringLiteral("libx264"))) {
+        const ProxyPiece software = softwarePiece(request,
+                                                  tags,
+                                                  {QStringLiteral("-pix_fmt"),
+                                                   QStringLiteral("yuv420p")},
+                                                  false);
+        command.softwareArgs = assemble(request, software);
+    }
     return command;
 }
