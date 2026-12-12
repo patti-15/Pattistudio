@@ -209,7 +209,8 @@ def main():
     write('Shake Blur Hit', [
         dict_affine({'transition.rect': ';'.join(
             '%s=%s' % (t(f), rect(1.08, 3.5 * (1 - f / 18) * jitter(f, 1), 2.5 * (1 - f / 18) * jitter(f, 2)))
-            for f in range(0, 18, 2)) + ';%s=%s' % (t(18), rect(1.08))}),
+            for f in range(0, 18, 2)) + ';%sh=%s;%s=%s' % (t(18), rect(1.08), t(28), rect(1.0))}),
+        # (settles back to the untouched picture: it stayed 8 % zoomed in)
         ('frei0r.IIRblur', {'1': 0.99, '0': '%se=0.35;%s=0' % (t(0), t(14))}),
         ('frei0r.rgbsplit0r', {'0': '%se=0.56;%s=0.5' % (t(0), t(12)), '1': 0.5}),
     ], 'shake blur hit impact rgb split start trend punch')

@@ -64,8 +64,12 @@ Item {
             const a = amplitude * fall;
             keys.push(f + '=' + rect(1 + 2 * amplitude / 100, a * jitter(f, 1), a * jitter(f, 2)));
         }
-        if (decay)
-            keys.push((frames + 2) + '=' + rect(1 + 2 * amplitude / 100, 0, 0));
+        if (decay) {
+            // Settle back to the untouched picture (it stayed zoomed in for
+            // the rest of the clip).
+            keys.push((frames + 2) + 'h=' + rect(1 + 2 * amplitude / 100, 0, 0));
+            keys.push((frames + 2 + Math.max(6, Math.round(frames / 2))) + '=' + rect(1, 0, 0));
+        }
         return keys.join(';');
     }
 
