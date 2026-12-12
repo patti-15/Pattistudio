@@ -4763,6 +4763,7 @@ QList<QPair<QString, QString>> TimelineDock::transitionStyles()
         {"chromazoom", tr("Chromatic Zoom")},
         {"pixelate", tr("Pixelate")},
         {"strobe", tr("Strobe Cut")},
+        {"trailerhit", tr("Trailer Blackout")},
         {"wipeleft", tr("Wipe")},
         {"wipedown", tr("Wipe Down")},
         {"barndoor", tr("Barn Door")},
@@ -5002,6 +5003,15 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
                                            {kShotcutFilterProperty, "frei0r.rgbsplit0r"},
                                            {"0", "0.5"},
                                            {"1", keys(0, "h", "0.66", n, "0.5")}};
+        }
+    } else if (style == "trailerhit") {
+        // Patti'studio: the trailer beat drop. A falls to black into the cut,
+        // B slams in with a white flash and a punch-in that settles.
+        if (sideA) {
+            level(0.0);
+        } else {
+            motion(zoomRect(1.3), 0.0);
+            list << brightness(keys(0, "h", "2.6", qMax(2, n / 2), "1"));
         }
     } else if (style == "shake") {
         if (sideA) {

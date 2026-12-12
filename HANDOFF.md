@@ -196,6 +196,28 @@ without asking if the tests pass**. Work done (details and numbers in
 - New CI tests: `test_fast_motion.py`, `test_active_ranges.py`;
   `test_cut_transitions.py` now requires untouched frames after the effect.
 
+## 8c. Epic trailer kit 2026-12-12 (branch `claude/epic-trailer`)
+
+Owner: more gaming effects for epic trailers, like the After Effects /
+Premiere Pro montage toolkits, without hurting speed.
+
+- `scripts/elements/make_trailer.py`: Trailer Grade, Color Isolate Red (looks),
+  Blackout Drop, Rumble Build, Shockwave Hit (hits at the playhead) and the
+  Trailer Title text template. Sounds Trailer Boom and Riser in
+  `make_sounds.py`.
+- Cut transition `trailerhit` ("Trailer Blackout") in `cutEffects()`; card
+  drawing in `EffectsBrowserDock`.
+- New "Epic Trailer" section in the effects browser (`kTrailer*` lists), placed
+  before "All effects" so the CI clicks on the first chips stay valid.
+- Speed: the looks stay in YUV (`avfilter.eq`, `avfilter.drawbox` bars instead
+  of lift_gamma_gain / saturat0r / qtcrop): Trailer Grade 45 fps at 1080p on
+  one core, the older looks with bars 16-28 fps. Shockwave's lenscorrection uses
+  nearest pixel because bilinear is not identity at k1 = 0, and it is marked
+  in `mark_active_ranges.py`.
+- qtext only shrinks text to fit its rectangle: the title slam is a large
+  natural size in a rectangle that shrinks. Local melt 7.22 ignores text
+  opacity keys, so the Trailer Title preview shows both lines from the start.
+
 ## 9. Where approvals and notes are kept
 
 - `CHANGELOG.md` and `docs/release-notes/` — what shipped.

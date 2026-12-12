@@ -82,7 +82,7 @@ static QStringList sections()
 {
     return {QObject::tr("Essentials"), QObject::tr("Trending"), QObject::tr("Transitions"),
             QObject::tr("Looks"),      QObject::tr("Sound FX"),  QObject::tr("Particles"),
-            QObject::tr("Game"),       QObject::tr("All effects")};
+            QObject::tr("Game"),       QObject::tr("Epic Trailer"), QObject::tr("All effects")};
 }
 
 // Kind of effect by words in its name or keywords (English metadata).
@@ -151,12 +151,12 @@ QString EffectsBrowserDock::categoryFor(const QmlMetadata *meta)
                                        "Strobe", "Glitch", "RGB Split", "Glow", "Vignette",
                                        "Echo Trails", "Chromatic Aberration", "Teal & Orange",
                                        "Bleach Bypass", "Cold Blue", "Golden Hour", "Faded Matte",
-                                       "Letterbox 2.39"};
+                                       "Letterbox 2.39", "Trailer Grade", "Color Isolate Red"};
         static const QStringList textTemplates{"Kill Card", "Text Callout", "Damage Number",
                                                "Match Card", "Name Tag", "Lower Third",
                                                "Caption", "Title Center", "Kill Feed",
                                                "Combo Counter", "Low HP Warning", "Score Popup",
-                                               "Victory Banner", "Round Start"};
+                                               "Victory Banner", "Round Start", "Trailer Title"};
         if (!meta->name().startsWith(QLatin1String("Patti'studio ")))
             return tr("My Presets");
         if (looks.contains(meta->name().mid(13)))
@@ -756,6 +756,8 @@ static const QStringList kEssentialTransitions{"zoomin", "whipleft", "flash", "g
 // velocity / speed ramps, glitch and RGB split, flash, cinematic bars).
 static const QStringList kTrendingEffects{"Patti'studio Cinematic Impact",
                                           "Patti'studio Impact Frame",
+                                          "Patti'studio Blackout Drop",
+                                          "Patti'studio Shockwave Hit",
                                           "pattistudioHitStop",
                                           "pattistudioBeatSync", "pattistudioBeatLoop",
                                           "Patti'studio Zoom Blur In",
@@ -772,6 +774,30 @@ static const QStringList kTrendingEffects{"Patti'studio Cinematic Impact",
                                           "pattistudioSlowZoom", "pattistudioBars",
                                           "pattistudioBlurIn", "frei0r.glitch0r",
                                           "frei0r.rgbsplit0r"};
+
+
+// Patti'studio: the epic trailer kit (owner request 2026-12-12: what
+// trailer and montage editors build in After Effects / Premiere Pro). The
+// trailer presets first, then the effects, cuts, particles and sounds that
+// trailers use with them.
+static const QStringList kTrailerEffects{"Patti'studio Trailer Title",
+                                         "Patti'studio Blackout Drop",
+                                         "Patti'studio Rumble Build",
+                                         "Patti'studio Shockwave Hit",
+                                         "Patti'studio Trailer Grade",
+                                         "Patti'studio Color Isolate Red",
+                                         "Patti'studio Cinematic Impact",
+                                         "Patti'studio Impact Frame",
+                                         "pattistudioBars",
+                                         "pattistudioSpeedRamp",
+                                         "pattistudioHitStop",
+                                         "pattistudioFreezeReplay",
+                                         "Patti'studio Echo Trails"};
+static const QStringList kTrailerTransitions{"trailerhit", "impactcut", "flash", "dip",
+                                             "whipleft"};
+static const QStringList kTrailerOverlays{"Light Leak", "Sparks Burst", "Smoke", "Explosion",
+                                          "Dust Motes"};
+static const QStringList kTrailerSounds{"Trailer Boom", "Riser", "Impact Hit", "Woosh"};
 
 
 // Ready-made preview clips, rendered once by scripts/elements/make_previews.py
@@ -995,6 +1021,11 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
                                          Qt::SmoothTransformation);
         p.setRenderHint(QPainter::SmoothPixmapTransform, false);
         p.drawPixmap(box, small, QRectF(small.rect()));
+    } else if (style == "trailerhit") {
+        // A falls to black; B slams in with a flash and settles from a punch-in.
+        drawScaled(first ? a : b, first ? 1.0 : 1.3 - 0.3 * outB, 0.0, QPointF());
+        p.setOpacity(first ? inA : 0.85 * (1.0 - outB));
+        p.fillRect(box, first ? Qt::black : Qt::white);
     } else if (style == "strobe") {
         p.drawPixmap(box, first ? a : b, QRectF(a.rect()));
         const int step = int(t * 20);
@@ -1144,6 +1175,18 @@ void EffectsBrowserDock::refreshGrid()
     } else if (m_section == tr("Particles")) {
         for (const auto &path : std::as_const(m_overlays))
             picks << overlayPick(path);
+    } else if (m_section == tr("Epic Trailer")) {
+        for (const auto &id : kTrailerEffects)
+            picks << effectPick(id);
+        for (const auto &style : styles)
+            if (kTrailerTransitions.contains(style.first))
+                picks << Pick{{}, {}, style.first, {}, style.second};
+        for (const auto &path : std::as_const(m_overlays))
+            if (kTrailerOverlays.contains(QFileInfo(path).completeBaseName()))
+                picks << overlayPick(path);
+        for (const auto &path : std::as_const(m_sounds))
+            if (kTrailerSounds.contains(QFileInfo(path).completeBaseName()))
+                picks << soundPick(path);
     } else if (m_section == tr("Game")) {
         for (const auto &entry : std::as_const(m_entries))
             if (entry.category == tr("Game Combos & Highlights")
