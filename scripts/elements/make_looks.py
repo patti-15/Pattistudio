@@ -217,3 +217,8 @@ def main():
 
 if __name__ == '__main__':
     main()
+    # Mark the frames each filter changes (see mark_active_ranges.py).
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import mark_active_ranges
+    mark_active_ranges.main()

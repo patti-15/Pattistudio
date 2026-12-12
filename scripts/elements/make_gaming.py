@@ -84,7 +84,9 @@ def main():
                                                     3.5 * (1 - f / n) * jitter(f, 2)))
                      for f in range(2, n + 1, 2)))}),
         ('avfilter.dblur', {'av.angle': 0, 'av.radius': '%s|=0;%s=22;%s=0' % (t(0), t(hit), t(hit + 6))}),
-        ('frei0r.glow', {'0': '%s|=0;%s=0.35;%s=0' % (t(0), t(hit), t(hit + 8))}),
+        # frei0r glow at 0 still brightens the picture: the glow covers only
+        # the hit (pattistudio:active), it used to brighten the whole clip.
+        ('frei0r.glow', {'0': '%s|=0;%s=0.35;%s=0' % (t(hit - 1), t(hit), t(hit + 8))}),
         ('brightness', {'level': '%s|=1;%s=1.7;%s=1' % (t(0), t(hit), t(hit + 4))}),
         ('avfilter.rgbashift', {'av.rh': '%s|=0;%s=14;%s=0' % (t(0), t(hit), t(hit + 8)),
                                 'av.bh': '%s|=0;%s=-14;%s=0' % (t(0), t(hit), t(hit + 8))}),
@@ -121,3 +123,6 @@ def main():
 
 if __name__ == '__main__':
     main()
+    # Mark the frames each filter changes (see mark_active_ranges.py).
+    import mark_active_ranges
+    mark_active_ranges.main()

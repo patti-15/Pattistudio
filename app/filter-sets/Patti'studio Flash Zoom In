@@ -12,10 +12,12 @@
       <property name="mlt_service">qtblend</property>
       <property name="shotcut:filter">pattistudioMotionKeys</property>
       <property name="rect">00:00:00.000h=-12.50% -12.50% 125.00% 125.00% 1;00:00:00.433=0.00% 0.00% 100.00% 100.00% 1</property>
+      <property name="pattistudio:active">0.000 0.433</property>
     </filter>
     <filter id="filter1" out="00:09:59.960">
       <property name="mlt_service">brightness</property>
       <property name="level">00:00:00.000e=3.2;00:00:00.300=1</property>
+      <property name="pattistudio:active">0.000 0.300</property>
     </filter>
   </producer>
 </mlt>

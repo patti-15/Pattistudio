@@ -17,11 +17,13 @@
       <property name="mlt_service">frei0r.IIRblur</property>
       <property name="1">0.99</property>
       <property name="0">00:00:00.000e=0.35;00:00:00.467=0</property>
+      <property name="pattistudio:active">0.000 0.467</property>
     </filter>
     <filter id="filter2" out="00:09:59.960">
       <property name="mlt_service">frei0r.rgbsplit0r</property>
       <property name="0">00:00:00.000e=0.56;00:00:00.400=0.5</property>
       <property name="1">0.5</property>
+      <property name="pattistudio:active">0.000 0.400</property>
     </filter>
   </producer>
 </mlt>
