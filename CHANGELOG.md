@@ -4,6 +4,8 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+- v0.1.264 smoother preview (PR #3): `VideoWidget` logs playback timing ("playback:", "seeks:", "slow seek:") and the Windows UI step plays / pauses / steps / shuttles the demo; consumer prefill 8 -> 3 (first frame after Play 0.2-0.6 s -> ~0.1 s on the CI runner); an opened project makes its missing proxies in the background; proxy jobs end with a software decode + libx264 retry when the hardware encoder fails (`ProxyVideoCommand::softwareArgs`, FfmpegJob retries in order). Measured on the runner: reverse play 1.5 -> 31 fps, jumps 300-400 ms -> under 110 ms.
+
 - v0.1.258 overnight performance round (PR #2): zoom / shake without rotation on `qtblend` instead of `affine`; cut transitions and marked presets (`pattistudio:active`, `scripts/elements/mark_active_ranges.py`) cover only the frames they change; animated blurs on `avfilter.gblur` instead of `frei0r.IIRblur` (6-9x faster, no streaks at 0.85); effect try absorbs only filter parameter steps; fixes for clips left zoomed in after shakes, Pixelate cut blocks and Cinematic Impact glow. Benchmarks in `docs/development/PERFORMANCE.md`, tool `tests/engine/bench_effects.py`; new tests `test_fast_motion.py`, `test_active_ranges.py`.
 
 - Proxy editing on by default (proxy/enabled, proxy/useHardware default true; software fallback stays); proxies follow the preview quality. Overlays try / add over the video on the timeline (`TimelineDock::addOverlayAt`).
