@@ -1111,7 +1111,7 @@ jobs:
           Start-Sleep -Seconds 3
           [W.U]::Key(0x20, 0, 0, 0); [W.U]::Key(0x20, 0, 2, 0)
           Start-Sleep -Seconds 1
-          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "playback:|seeks:|slow seek:|proxy" | ForEach-Object { "PLAYBACK: $($_.Line)" } }
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "playback:|seeks:|slow seek:|proxy:|Make proxy" | ForEach-Object { "PLAYBACK: $($_.Line)" } }
           # Owner report 2026-12-11: particles opened alone on black. Click
           # the first Particles card: it should play over the video.
           [W.U]::SetCursorPos(330, 665) | Out-Null

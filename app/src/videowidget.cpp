@@ -41,6 +41,12 @@
 #include <immintrin.h>
 #endif
 
+// Patti'studio (owner: play must start without a hitch): frames rendered
+// before playback starts. With real_time 1 the first frame waits for all of
+// them; 8 took 210-660 ms at 60 fps on the Windows CI runner (VideoWidget
+// playback stats). Frames that come late after the start are dropped anyway.
+static const int kPlayPrefill = 3;
+
 using namespace Mlt;
 
 namespace {
@@ -556,7 +562,7 @@ int VideoWidget::reconfigure(bool isMulti)
             m_consumer->set("0.deinterlacer",
                             property("deinterlacer").toString().toLatin1().constData());
             m_consumer->set("0.buffer", qMax(25, qRound(profile().fps())));
-            m_consumer->set("0.prefill", 8);
+            m_consumer->set("0.prefill", kPlayPrefill);
             m_consumer->set("0.drop_max", qRound(profile().fps() / 4.0));
             if (property("keyer").isValid())
                 m_consumer->set("0.keyer", property("keyer").toInt());
@@ -568,7 +574,7 @@ int VideoWidget::reconfigure(bool isMulti)
             m_consumer->set("deinterlacer",
                             property("deinterlacer").toString().toLatin1().constData());
             m_consumer->set("buffer", qMax(25, qRound(profile().fps())));
-            m_consumer->set("prefill", 8);
+            m_consumer->set("prefill", kPlayPrefill);
             m_consumer->set("drop_max", qRound(profile().fps() / 4.0));
             if (property("keyer").isValid())
                 m_consumer->set("keyer", property("keyer").toInt());
@@ -1033,7 +1039,9 @@ void VideoWidget::statsPlay(double speed)
                           .arg(st.firstMs)
                           .arg(st.maxGapMs)
                           .arg(st.hitches)
-                          .arg(m_droppedByMlt.load())
+                          .arg(qMax(m_droppedByMlt.load(),
+                                    m_consumer ? m_consumer->get_int("drop_count") - st.dropStart
+                                               : 0))
                           .arg(m_droppedAtDisplay.load());
     }
     statsFlushSeeks();
@@ -1045,6 +1053,7 @@ void VideoWidget::statsPlay(double speed)
     st.hitches = 0;
     m_droppedByMlt = 0;
     m_droppedAtDisplay = 0;
+    st.dropStart = m_consumer ? m_consumer->get_int("drop_count") : 0;
     if (speed != 0.0)
         st.clock.start();
     else

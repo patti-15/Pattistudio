@@ -4288,6 +4288,20 @@ void MainWindow::onProducerOpened(bool withReopen)
             m_player->switchToTab(Player::ProjectTabIndex);
             m_timelineDock->selectMultitrack();
             m_timelineDock->setSelection();
+            // Patti'studio (owner: seeking must be smooth): a project opened
+            // with proxies on only used proxies that already existed, so clips
+            // without one stayed on the original (a seek in a long-GOP game
+            // recording takes ~0.3-0.5 s, in a proxy ~10 ms). Make the missing
+            // ones in the background; each replaces its clip when done.
+            QTimer::singleShot(2000, this, [this]() {
+                if (!Settings.proxyEnabled() || !isMultitrackValid())
+                    return;
+                Mlt::Producer producer(multitrack());
+                if (producer.is_valid()) {
+                    LOG_INFO() << "proxy: making missing proxies of the opened project";
+                    ProxyManager::generateIfNotExistsAll(producer);
+                }
+            });
         }
     }
     if (MLT.isClip()) {

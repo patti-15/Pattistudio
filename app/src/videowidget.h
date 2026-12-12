@@ -197,6 +197,7 @@ private:
         qint64 lastMs{0};
         qint64 maxGapMs{0};
         int hitches{0};
+        int dropStart{0}; // consumer drop_count when playing started
         int seekTarget{-1};
         QElapsedTimer seekClock;
         int seeks{0};
