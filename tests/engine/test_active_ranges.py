@@ -125,10 +125,16 @@ def main():
             failed += 1
             continue
         worst = max((diff(x, y), i) for i, (x, y) in enumerate(zip(a, b)))
-        ok = worst[0] < 1.0
+        # MLT 7.42 (Windows) still sends a qtblend at rest through RGBA and
+        # back (about 1.1 mean diff per filter, tests/engine/test_fast_motion.py):
+        # the whole-clip reference is that much off where the limited filter
+        # leaves the frame untouched. MLT 7.22 passes it through (diff 0).
+        qtblends = sum(">qtblend<" in blk for blk in blocks)
+        limit = 1.0 + 1.5 * qtblends
+        ok = worst[0] < limit
         failed += not ok
-        print("%s  %s: largest mean diff %.2f (frame %d)" % ("ok  " if ok else "FAIL", name,
-                                                             worst[0], worst[1]))
+        print("%s  %s: largest mean diff %.2f (frame %d, limit %.1f)"
+              % ("ok  " if ok else "FAIL", name, worst[0], worst[1], limit))
     print("active ranges: %d/%d passed" % (total - failed, total))
     return 1 if failed or not total else 0
 
