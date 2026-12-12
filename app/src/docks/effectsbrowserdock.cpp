@@ -30,6 +30,7 @@
 #include "player.h"
 #include "docks/timelinedock.h"
 #include "models/multitrackmodel.h"
+#include "commands/filtercommands.h"
 
 #include <QElapsedTimer>
 #include <QFile>
@@ -361,8 +362,15 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
     QTimer::singleShot(0, this, [this]() {
         connect(MAIN.undoStack(), &QUndoStack::indexChanged, this, [this](int index) {
             // The effect's own panel may set properties (more undo steps)
-            // right after it is added: those belong to the try.
-            if (!m_trialBusy && m_trialIndex >= 0 && index > m_trialIndex
+            // right after it is added: those belong to the try. Only filter
+            // parameter/keyframe steps are absorbed; any other edit (a cut, a
+            // move, a new clip) made in those 2 s keeps the try, so Remove
+            // never takes back the user's own work (review 2026-12-11).
+            const QUndoCommand *last = index > 0 ? MAIN.undoStack()->command(index - 1)
+                                                 : nullptr;
+            const bool filterStep = last && last->id() >= Filter::UndoIdChangeParameter
+                                    && last->id() <= Filter::UndoIdChangeKeyframe;
+            if (!m_trialBusy && m_trialIndex >= 0 && index == m_trialIndex + 1 && filterStep
                 && m_trialClock.elapsed() < 2000) {
                 m_trialIndex = index;
                 return;
