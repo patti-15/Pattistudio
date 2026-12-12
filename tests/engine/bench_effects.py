@@ -47,11 +47,15 @@ colorspace=709
 """
 
 
-def make_source(path, frames):
+def make_source(path, frames, height=1080):
+    """A 60 fps test clip; height 480 is like the app's proxy (every frame a
+    key frame), so the numbers show the effect cost of preview playback."""
     seconds = frames / 60.0 + 1
+    w = int(round(height * 16 / 9 / 2)) * 2
+    gop = "1" if height < 1080 else "60"
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y",
-                    "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=60:duration=%g" % seconds,
-                    "-c:v", "libx264", "-preset", "veryfast", "-g", "60",
+                    "-f", "lavfi", "-i", "testsrc2=size=%dx%d:rate=60:duration=%g" % (w, height, seconds),
+                    "-c:v", "libx264", "-preset", "veryfast", "-g", gop,
                     "-pix_fmt", "yuv420p", path], check=True)
 
 
@@ -120,6 +124,8 @@ def main():
     ap.add_argument("--frames", type=int, default=120)
     ap.add_argument("--scale", type=int, default=1080, help="output height (1080 or 480)")
     ap.add_argument("--threads", type=int, default=1)
+    ap.add_argument("--source-height", type=int, default=1080,
+                    help="test clip height (480 = like playing from a proxy)")
     ap.add_argument("--only", help="substring of the filter set names to run")
     ap.add_argument("--whole", action="store_true",
                     help="ignore pattistudio:active (filters over the whole clip)")
@@ -128,7 +134,7 @@ def main():
 
     tmp = tempfile.mkdtemp(prefix="bench_effects_")
     source = os.path.join(tmp, "src.mp4")
-    make_source(source, args.frames)
+    make_source(source, args.frames, args.source_height)
     h = args.scale
     w = int(round(h * 16 / 9 / 2)) * 2
     profile = os.path.join(tmp, "profile.txt")

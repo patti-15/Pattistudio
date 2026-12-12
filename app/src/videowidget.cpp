@@ -270,6 +270,7 @@ void VideoWidget::renderVideo() {}
 
 void VideoWidget::onFrameDisplayed(const SharedFrame &frame)
 {
+    statsFrameShown(frame.get_position());
     m_mutex.lock();
     m_sharedFrame = frame;
     m_mutex.unlock();
@@ -995,6 +996,7 @@ void VideoWidget::showFrame(Mlt::Frame frame, QByteArray p016Buffer)
     m_mutex.lock();
     m_sharedFrame = SharedFrame(frame);
     m_mutex.unlock();
+    statsFrameShown(m_sharedFrame.get_position());
     bool isVui = m_sharedFrame.get_int(kShotcutVuiMetaProperty) && !m_hideVui;
     if (!isVui && source() != QmlUtilities::blankVui()) {
         m_savedQmlSource = source();
@@ -1009,6 +1011,95 @@ void VideoWidget::showFrame(Mlt::Frame frame, QByteArray p016Buffer)
         emit imageReady();
     }
     m_frameSemaphore.release();
+}
+
+// Patti'studio: playback timing in the log, to check that play / pause and
+// seeking stay smooth (owner report; read by the Windows CI UI step).
+void VideoWidget::statsPlay(double speed)
+{
+    PlaybackStats &st = m_stats;
+    if (st.speed != 0.0 && st.clock.isValid()) {
+        const qint64 ms = st.clock.elapsed();
+        const double fps = ms > 0 ? st.frames * 1000.0 / ms : 0.0;
+        LOG_INFO().noquote() << QStringLiteral(
+                          "playback: speed %1, %2 frames shown in %3 ms (%4 fps, project %5 fps), "
+                          "first frame after %6 ms, longest gap %7 ms, %8 hitches, "
+                          "%9 dropped by MLT, %10 dropped at display")
+                          .arg(st.speed)
+                          .arg(st.frames)
+                          .arg(ms)
+                          .arg(fps, 0, 'f', 1)
+                          .arg(MLT.profile().fps(), 0, 'f', 2)
+                          .arg(st.firstMs)
+                          .arg(st.maxGapMs)
+                          .arg(st.hitches)
+                          .arg(m_droppedByMlt.load())
+                          .arg(m_droppedAtDisplay.load());
+    }
+    statsFlushSeeks();
+    st.speed = speed;
+    st.frames = 0;
+    st.firstMs = -1;
+    st.lastMs = 0;
+    st.maxGapMs = 0;
+    st.hitches = 0;
+    m_droppedByMlt = 0;
+    m_droppedAtDisplay = 0;
+    if (speed != 0.0)
+        st.clock.start();
+    else
+        st.clock.invalidate();
+}
+
+void VideoWidget::statsSeek(int position)
+{
+    m_stats.seekTarget = position;
+    m_stats.seekClock.start();
+}
+
+void VideoWidget::statsFrameShown(int position)
+{
+    PlaybackStats &st = m_stats;
+    if (st.speed != 0.0 && st.clock.isValid()) {
+        const qint64 now = st.clock.elapsed();
+        if (st.firstMs < 0) {
+            st.firstMs = now;
+        } else {
+            const qint64 gap = now - st.lastMs;
+            st.maxGapMs = qMax(st.maxGapMs, gap);
+            // A hitch: the picture stood still for more than two frames.
+            const double frameMs = 1000.0 / qMax(1.0, MLT.profile().fps() * qAbs(st.speed));
+            if (gap > 2.0 * qMax(frameMs, 1000.0 / 60.0))
+                ++st.hitches;
+        }
+        st.lastMs = now;
+        ++st.frames;
+    }
+    if (st.seekTarget >= 0 && position == st.seekTarget && st.seekClock.isValid()) {
+        const qint64 ms = st.seekClock.elapsed();
+        st.seekTarget = -1;
+        ++st.seeks;
+        st.seekTotalMs += ms;
+        st.seekMaxMs = qMax(st.seekMaxMs, ms);
+        if (ms > 150)
+            LOG_INFO() << "slow seek: frame" << position << "shown after" << ms << "ms";
+        if (st.seeks >= 50)
+            statsFlushSeeks();
+    }
+}
+
+void VideoWidget::statsFlushSeeks()
+{
+    PlaybackStats &st = m_stats;
+    if (st.seeks > 0) {
+        LOG_INFO().noquote() << QStringLiteral("seeks: %1, average %2 ms, slowest %3 ms")
+                          .arg(st.seeks)
+                          .arg(st.seekTotalMs / st.seeks)
+                          .arg(st.seekMaxMs);
+    }
+    st.seeks = 0;
+    st.seekTotalMs = 0;
+    st.seekMaxMs = 0;
 }
 
 void VideoWidget::setGrid(int grid)
@@ -1068,6 +1159,8 @@ void VideoWidget::setSnapToGrid(bool snap)
 void VideoWidget::on_frame_show(mlt_consumer, VideoWidget *widget, mlt_event_data data)
 {
     auto frame = Mlt::EventData(data).to_frame();
+    if (frame.is_valid() && !frame.get_int("rendered"))
+        ++widget->m_droppedByMlt; // Patti'studio: playback stats
     if (frame.is_valid() && frame.get_int("rendered")) {
         int timeout = (widget->consumer()->get_int("real_time") > 0) ? 0 : 1000;
         if (widget->m_frameRenderer) {
@@ -1079,6 +1172,8 @@ void VideoWidget::on_frame_show(mlt_consumer, VideoWidget *widget, mlt_event_dat
                                           Q_ARG(Mlt::Frame, frame));
             } else if (!Settings.playerRealtime()) {
                 LOG_WARNING() << "VideoWidget dropped frame" << frame.get_position();
+            } else {
+                ++widget->m_droppedAtDisplay; // Patti'studio: playback stats
             }
         } else {
             // New QVideoSink path: pre-convert P016 on this thread then hand off to GUI
@@ -1108,6 +1203,8 @@ void VideoWidget::on_frame_show(mlt_consumer, VideoWidget *widget, mlt_event_dat
                     Qt::QueuedConnection);
             } else if (!Settings.playerRealtime()) {
                 LOG_WARNING() << "VideoWidget dropped frame" << frame.get_position();
+            } else {
+                ++widget->m_droppedAtDisplay; // Patti'studio: playback stats
             }
         }
     }
