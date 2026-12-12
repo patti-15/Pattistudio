@@ -1085,6 +1085,33 @@ jobs:
           [W.U]::Key(0x20, 0, 0, 0); [W.U]::Key(0x20, 0, 2, 0)
           Start-Sleep -Milliseconds 500
           Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Get-Content $_.FullName -Tail 40 | ForEach-Object { "SPLITLOG: $_" } }
+          # Owner request 2026-12-12: play / pause and seeking must be smooth.
+          # Home, play 5 s, pause, 10 frame steps, edit point jumps, L / J
+          # shuttle, play 3 s; the app logs "playback:", "seeks:" and
+          # "slow seek:" lines (VideoWidget stats), printed as PLAYBACK.
+          [W.U]::Key(0x24, 0, 0, 0); [W.U]::Key(0x24, 0, 2, 0)
+          Start-Sleep -Milliseconds 800
+          [W.U]::Key(0x20, 0, 0, 0); [W.U]::Key(0x20, 0, 2, 0)
+          Start-Sleep -Seconds 5
+          [W.U]::Key(0x20, 0, 0, 0); [W.U]::Key(0x20, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          for ($i = 0; $i -lt 10; $i++) { [W.U]::Key(0x27, 0, 0, 0); [W.U]::Key(0x27, 0, 2, 0); Start-Sleep -Milliseconds 120 }
+          foreach ($k in 0x28, 0x28, 0x26, 0x26) { [W.U]::Key($k, 0, 0, 0); [W.U]::Key($k, 0, 2, 0); Start-Sleep -Milliseconds 400 }
+          [W.U]::Key(0x4C, 0, 0, 0); [W.U]::Key(0x4C, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::Key(0x4C, 0, 0, 0); [W.U]::Key(0x4C, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::Key(0x4B, 0, 0, 0); [W.U]::Key(0x4B, 0, 2, 0)
+          Start-Sleep -Milliseconds 800
+          [W.U]::Key(0x4A, 0, 0, 0); [W.U]::Key(0x4A, 0, 2, 0)
+          Start-Sleep -Seconds 2
+          [W.U]::Key(0x4B, 0, 0, 0); [W.U]::Key(0x4B, 0, 2, 0)
+          Start-Sleep -Milliseconds 800
+          [W.U]::Key(0x20, 0, 0, 0); [W.U]::Key(0x20, 0, 2, 0)
+          Start-Sleep -Seconds 3
+          [W.U]::Key(0x20, 0, 0, 0); [W.U]::Key(0x20, 0, 2, 0)
+          Start-Sleep -Seconds 1
+          Get-ChildItem -Path "shot-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "playback:|seeks:|slow seek:|proxy:|Make proxy" | ForEach-Object { "PLAYBACK: $($_.Line)" } }
           # Owner report 2026-12-11: particles opened alone on black. Click
           # the first Particles card: it should play over the video.
           [W.U]::SetCursorPos(330, 665) | Out-Null

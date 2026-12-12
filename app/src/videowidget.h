@@ -33,8 +33,10 @@ inline HdrTransfer hdrTransferFromTrc(const QString &trc)
     return HdrTransfer::SDR;
 }
 
+#include <atomic>
 #include <memory>
 #include <QAbstractVideoBuffer>
+#include <QElapsedTimer>
 #include <QMutex>
 #include <QPointer>
 #include <QQuickWidget>
@@ -81,6 +83,7 @@ public:
 
     void play(double speed = 1.0) override
     {
+        statsPlay(speed);
         Controller::play(speed);
         if (speed == 0)
             emit paused();
@@ -89,6 +92,9 @@ public:
     }
     void seek(int position) override
     {
+        if (Settings.playerPauseAfterSeek())
+            statsPlay(0.0);
+        statsSeek(position);
         Controller::seek(position);
         if (Settings.playerPauseAfterSeek())
             emit paused();
@@ -96,6 +102,7 @@ public:
     void refreshConsumer(bool scrubAudio = false) override;
     void pause(int position = -1) override
     {
+        statsPlay(0.0);
         Controller::pause();
         emit paused();
     }
@@ -177,6 +184,32 @@ private:
     std::unique_ptr<RenderThread> m_renderThread;
     QPointer<QVideoSink> m_videoSink;
     FrameRenderer *m_frameRenderer;
+
+    // Patti'studio (owner: play / pause and seeking must be smooth): playback
+    // timing in the log ("playback:", "seeks:", "slow seek:"). GUI thread,
+    // except the two drop counters (consumer thread).
+    struct PlaybackStats
+    {
+        QElapsedTimer clock;
+        double speed{0.0};
+        int frames{0};
+        qint64 firstMs{-1};
+        qint64 lastMs{0};
+        qint64 maxGapMs{0};
+        int hitches{0};
+        int dropStart{0}; // consumer drop_count when playing started
+        int seekTarget{-1};
+        QElapsedTimer seekClock;
+        int seeks{0};
+        qint64 seekTotalMs{0};
+        qint64 seekMaxMs{0};
+    } m_stats;
+    std::atomic<int> m_droppedByMlt{0};
+    std::atomic<int> m_droppedAtDisplay{0};
+    void statsPlay(double speed);
+    void statsSeek(int position);
+    void statsFrameShown(int position);
+    void statsFlushSeeks();
 
     static void on_frame_show(mlt_consumer, VideoWidget *widget, mlt_event_data);
     void pushFrameToSink(const SharedFrame &frame, QByteArray p016Buffer = {});

@@ -691,6 +691,38 @@ private slots:
                       QStringList({QStringLiteral("-codec:v"), QStringLiteral("libx264")}));
         checkAbsent(command.args, QStringList({QStringLiteral("h264_nvenc")}));
         checkTail(command.args, QStringLiteral("1"));
+        // Already libx264: no last-resort retry.
+        QVERIFY(command.softwareArgs.isEmpty());
+    }
+
+    // Patti'studio: when the hardware encoder fails too (Windows CI VM:
+    // h264_mf), the last retry is software decode, scale and libx264.
+    void hardwareEncoderEndsWithLibx264Retry()
+    {
+        ProxyVideoRequest request = baseRequest();
+        request.policy = ProxyHwPolicy::Windows;
+        request.scanMode = kProxyScanAutomatic;
+        request.codecName = QStringLiteral("h264");
+        request.pictureWidth = 1920;
+        request.pictureHeight = 1080;
+
+        const ProxyVideoCommand command = buildProxyVideoCommand(request);
+        QVERIFY(command.args.contains(QStringLiteral("h264_mf")));
+        QVERIFY(command.fallbackArgs.contains(QStringLiteral("h264_mf")));
+        QVERIFY(!command.softwareArgs.isEmpty());
+        checkSequence(command.softwareArgs,
+                      QStringList({QStringLiteral("-pix_fmt"),
+                                   QStringLiteral("yuv420p"),
+                                   QStringLiteral("-codec:v"),
+                                   QStringLiteral("libx264")}));
+        checkAbsent(command.softwareArgs,
+                    QStringList({QStringLiteral("-hwaccel"),
+                                 QStringLiteral("h264_mf"),
+                                 QStringLiteral("scale_d3d11")}));
+        QCOMPARE(videoFilter(command.softwareArgs),
+                 QStringLiteral("yadif=deint=interlaced,scale=width=-2:height=540:"
+                                "in_range=mpeg:out_range=mpeg"));
+        checkTail(command.softwareArgs, QStringLiteral("1"));
     }
 };
 

@@ -64,6 +64,10 @@ struct ProxyVideoCommand
 {
     QStringList args;
     QStringList fallbackArgs;
+    // Patti'studio: last resort when a hardware encoder fails too (a PC or
+    // VM without one): software decode, scale and libx264. Empty when args
+    // already use libx264.
+    QStringList softwareArgs;
 };
 
 ProxyHwPolicy nativeProxyHwPolicy();
