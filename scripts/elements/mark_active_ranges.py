@@ -46,12 +46,6 @@ def number_is(target):
     return check
 
 
-def invisible(v):
-    """A text geometry 'x y w h opacity' with opacity 0."""
-    nums = re.findall(r'-?\d+(?:\.\d+)?', v)
-    return len(nums) == 5 and float(nums[-1]) == 0.0
-
-
 # Effect values that leave the picture untouched, per service. Properties
 # not listed (blur type, ...) do not matter for this.
 IDENTITY = {
@@ -69,10 +63,8 @@ IDENTITY = {
                     'av.brightness': number_is(0), 'av.gamma': number_is(1),
                     'av.gamma_r': number_is(1), 'av.gamma_g': number_is(1),
                     'av.gamma_b': number_is(1)},
-    # A text card that fades in and out: qtext draws the frame through RGBA
-    # even at opacity 0 (no early out for the geometry opacity), which made
-    # every text template cost ~4x over the whole clip, not just its seconds.
-    'dynamictext': {'geometry': invisible},
+    # A text card that fades in and out (opacity keys, see text_opacity()).
+    'dynamictext': {'opacity': number_is(0)},
     # lagfun at decay 0 keeps no trail: the output is the input frame.
     'avfilter.lagfun': {'av.decay': number_is(0)},
     # Glow at 0 is not quite the untouched picture (it brightens): limiting
@@ -132,6 +124,31 @@ def active_range(service, props):
     return first, last
 
 
+GEOMETRY_KEY = re.compile(r'^(.*?)=\s*(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(-?\d+(?:\.\d+)?)\s*$')
+
+
+def text_opacity(service, props):
+    """Keyed opacity of a text card, taken from its keyed geometry.
+
+    The text presets fade in and out with the fifth geometry value, but MLT's
+    qtext (MLT 7.22 to 7.42) ignores it: the cards stayed on screen for the
+    whole clip, and qtext took every frame through RGBA. qtext reads the
+    separate "opacity" property, which dynamictext passes on, and skips the
+    frame at 0. None if the geometry is not keyed with an opacity."""
+    if service != 'dynamictext' or 'geometry' not in props:
+        return None
+    parts = [p for p in props['geometry'].split(';') if p.strip()]
+    keys = []
+    for part in parts:
+        m = GEOMETRY_KEY.match(part.strip())
+        if not m or not KEY.match(m.group(1).strip()):
+            return None
+        keys.append('%s=%s' % (m.group(1).strip(), m.group(6)))
+    if len(keys) < 2:
+        return None
+    return ';'.join(keys)
+
+
 FILTER = re.compile(r'(<filter\b[^>]*>)(.*?)(\s*</filter>)', re.S)
 PROP = re.compile(r'<property name="([^"]+)">(.*?)</property>', re.S)
 
@@ -141,10 +158,15 @@ def mark(text):
         head, body, tail = m.groups()
         body = re.sub(r'\s*<property name="pattistudio:active">.*?</property>', '', body)
         props = {n: v for n, v in PROP.findall(body)}
+        indent = re.search(r'\n(\s*)<property', body)
+        indent = indent.group(1) if indent else '      '
+        opacity = text_opacity(props.get('mlt_service', ''), props)
+        if opacity:
+            body = re.sub(r'\s*<property name="opacity">.*?</property>', '', body)
+            body += '\n%s<property name="opacity">%s</property>' % (indent, opacity)
+            props['opacity'] = opacity
         r = active_range(props.get('mlt_service', ''), props)
         if r:
-            indent = re.search(r'\n(\s*)<property', body)
-            indent = indent.group(1) if indent else '      '
             body += '\n%s<property name="pattistudio:active">%.3f %.3f</property>' % (indent, r[0], r[1])
         return head + body + tail
     return FILTER.sub(repl, text)

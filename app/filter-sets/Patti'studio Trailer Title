@@ -29,6 +29,7 @@
       <property name="shotcut:filter">dynamicText</property>
       <property name="shotcut:usePointSize">1</property>
       <property name="shotcut:pointSize">220</property>
+      <property name="opacity">00:00:00.000=0;00:00:00.033~=1;00:00:00.167~=1;00:00:02.800~=1;00:00:03.200=0</property>
       <property name="pattistudio:active">0.000 3.200</property>
     </filter>
     <filter id="filter1" out="00:09:59.960">
@@ -49,6 +50,7 @@
       <property name="shotcut:filter">dynamicText</property>
       <property name="shotcut:usePointSize">1</property>
       <property name="shotcut:pointSize">40</property>
+      <property name="opacity">00:00:00.000=0;00:00:00.500=0;00:00:00.900=1;00:00:02.800=1;00:00:03.200=0</property>
       <property name="pattistudio:active">0.000 3.200</property>
     </filter>
     <filter id="filter2" out="00:09:59.960">

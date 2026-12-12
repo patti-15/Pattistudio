@@ -89,12 +89,12 @@ motion effects still use IIR blur (their panel shows its amount).
 | Letterbox 2.39 | 42 fps | 76 fps | Bars are two `avfilter.drawbox` fills (YUV) instead of `qtcrop` (RGBA) |
 | Cinematic Film | 17.6 fps | 23.5 fps | Same |
 
-- qtext (Text: Simple, used by every text card) has no early out for the
-  geometry opacity. It took every frame through RGBA and painted at opacity 0
-  for the whole clip. `mark_active_ranges.py` now limits a `dynamictext`
-  whose geometry starts and ends at opacity 0 to its keys.
-  - Local melt 7.22 ignores geometry opacity, so `test_active_ranges.py` can
-    only check this on Windows (MLT 7.42).
+- qtext (Text: Simple, used by every text card) ignores the fifth geometry
+  value (MLT 7.22 to 7.42) that the text presets used to fade in and out. The
+  cards never faded and stayed on screen for the whole clip, and qtext took
+  every frame through RGBA. `mark_active_ranges.py` now writes those keys as
+  the `opacity` property, which qtext reads and skips at 0 (the Text: Simple
+  panel shows it as Opacity). It also limits the card to its keys.
 - Static bars are filled boxes sized from the frame height (`make_looks.bars()`).
   The animated Cinematic Bars effect keeps `qtcrop`, because its keys are in
   pixels.
