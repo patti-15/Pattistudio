@@ -169,6 +169,28 @@ Where this file and older docs disagree, this file is newer.
    Docs still describing older state: `PROJECT_STATUS.md`, `TASKS.md` — update them as
    you go.
 
+## 8b. Overnight round 2026-12-12 (PR #2, branch `claude/night-perf-effects`)
+
+Owner (Turkish, 2026-12-12 04:40): keep optimizing all night; **may publish
+without asking if the tests pass**. Work done (details and numbers in
+`docs/development/PERFORMANCE.md`):
+
+- Review finding fixed: an effect try absorbs only filter parameter/keyframe
+  steps (`effectsbrowserdock.cpp`), not every undo step within 2 s.
+- `tests/engine/bench_effects.py`: fps of every preset with melt (run under
+  `xvfb-run -a` on Linux, else Qt filters fail silently).
+- Zoom/shake without rotation moved from `affine` to `qtblend` (presets, motion
+  effects, cut transitions). Hidden meta `pattistudioMotionKeys` is their panel.
+  Older projects with affine keep working (`rectKey()` in `PresetUi.qml`).
+- Cut transitions (`limitToActiveRange()` in `timelinedock.cpp`) and presets
+  marked `pattistudio:active` (`scripts/elements/mark_active_ranges.py`,
+  applied in `AttachedFiltersModel::add()`) cover only the frames they change.
+- Bugs fixed on the way: Impact Cut / Shake cut, Impact motion effect and Shake
+  Blur Hit left the clip zoomed in; Pixelate cut left 2-4 px blocks on both
+  clips; Cinematic Impact's glow brightened the whole clip after the hit.
+- New CI tests: `test_fast_motion.py`, `test_active_ranges.py`;
+  `test_cut_transitions.py` now requires untouched frames after the effect.
+
 ## 9. Where approvals and notes are kept
 
 - `CHANGELOG.md` and `docs/release-notes/` — what shipped.
