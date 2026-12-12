@@ -86,13 +86,17 @@ def main():
     # Blackout Drop: dark for 0.4 s into the drop, then the slam on the playhead.
     hit = int(0.4 * FPS)
     n = int(0.5 * FPS)
+    # Every filter starts keyed at 0 with the brightness, so the frames of the
+    # fade to black pass through the same filters whether the preset is
+    # limited to its active frames or not (MLT brightness on YUV and on RGBA
+    # differ a little on a dark frame: test_active_ranges.py).
     write('Blackout Drop', [
         ('brightness', {'level': '%s=1;%s=0;%s|=0;%s=2.2;%s=1' % (
             t(0), t(hit - 3), t(hit - 1), t(hit), t(hit + 5))}),
-        affine({'transition.rect': ';'.join(['%s=%s' % (t(hit - 1), rect(1.0))] +
+        affine({'transition.rect': ';'.join(['%s=%s' % (t(0), rect(1.0)), '%s=%s' % (t(hit - 1), rect(1.0))] +
                                             shake_after(hit, n, 5.0, 1.25))}),
-        ('avfilter.rgbashift', {'av.rh': '%s|=0;%s=16;%s=0' % (t(hit - 1), t(hit), t(hit + 7)),
-                                'av.bh': '%s|=0;%s=-16;%s=0' % (t(hit - 1), t(hit), t(hit + 7))}),
+        ('avfilter.rgbashift', {'av.rh': '%s|=0;%s|=0;%s=16;%s=0' % (t(0), t(hit - 1), t(hit), t(hit + 7)),
+                                'av.bh': '%s|=0;%s|=0;%s=-16;%s=0' % (t(0), t(hit - 1), t(hit), t(hit + 7))}),
     ], 'blackout drop beat drop bass black flash slam punch shake trailer epic hit gaming',
         anchor=True, lead=hit / FPS, sound='sounds/Trailer Boom.flac')
 
@@ -102,7 +106,9 @@ def main():
                                    2.5 * (f / hit) ** 2 * jitter(f, 8)))
              for f in range(0, hit, 2)]
     write('Rumble Build', [
-        affine({'transition.rect': ';'.join(build + ['%s=%s' % (t(hit), rect(1.0))])}),
+        # The motion stays keyed (at rest) while the flash fades, like above.
+        affine({'transition.rect': ';'.join(build + ['%s=%s' % (t(hit), rect(1.0)),
+                                                     '%s=%s' % (t(hit + 6), rect(1.0))])}),
         ('brightness', {'level': '%s=1;%s=0.82;%s=1.9;%s=1' % (t(0), t(hit - 1), t(hit), t(hit + 6))}),
     ], 'rumble build up riser shake push in tension drop trailer epic hit gaming',
         anchor=True, lead=1.0, sound='sounds/Trailer Boom.flac')
