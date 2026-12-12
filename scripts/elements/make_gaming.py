@@ -95,19 +95,19 @@ def main():
 
     # Chromatic Hit: the colour channels split at the hit and snap back.
     write('Chromatic Hit', [
-        ('avfilter.rgbashift', {'av.rh': '%s|=0;%s=30;%s=0' % (t(0), t(hit), t(hit + 9)),
-                                'av.bh': '%s|=0;%s=-30;%s=0' % (t(0), t(hit), t(hit + 9))}),
         affine({'transition.rect': '%s=%s;%s' % (t(0), rect(1.0), ';'.join(
             '%s=%s' % (t(hit + f), rect(1.04, 2.5 * (1 - f / 10) * jitter(f, 3), 2 * (1 - f / 10) * jitter(f, 4)))
             for f in range(0, 11, 2)))}),
+        ('avfilter.rgbashift', {'av.rh': '%s|=0;%s=30;%s=0' % (t(0), t(hit), t(hit + 9)),
+                                'av.bh': '%s|=0;%s=-30;%s=0' % (t(0), t(hit), t(hit + 9))}),
     ], 'chromatic aberration hit rgb split shift glitch gaming',
         anchor=True, lead=0.12)
 
     # Whip Blur Hit: a sideways directional blur and push at the hit.
     write('Whip Blur Hit', [
-        ('avfilter.dblur', {'av.angle': 0, 'av.radius': '%s|=0;%s=40;%s=0' % (t(0), t(hit), t(hit + 6))}),
         affine({'transition.rect': '%s=%s;%s=%s;%s~=%s' % (
             t(0), rect(1.0), t(hit), rect(1.1, -6), t(hit + 7), rect(1.0))}),
+        ('avfilter.dblur', {'av.angle': 0, 'av.radius': '%s|=0;%s=40;%s=0' % (t(0), t(hit), t(hit + 6))}),
     ], 'whip directional motion blur hit swipe fast gaming',
         anchor=True, lead=0.12, sound='sounds/Woosh.flac')
 

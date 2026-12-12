@@ -12,16 +12,16 @@
     <property name="pattistudio:lead">0.12</property>
     <property name="pattistudio:sound">sounds/Woosh.flac</property>
     <filter id="filter0" out="00:09:59.960">
-      <property name="mlt_service">avfilter.dblur</property>
-      <property name="av.angle">0</property>
-      <property name="av.radius">00:00:00.000|=0;00:00:00.100=40;00:00:00.300=0</property>
-      <property name="pattistudio:active">0.000 0.300</property>
-    </filter>
-    <filter id="filter1" out="00:09:59.960">
       <property name="mlt_service">qtblend</property>
       <property name="shotcut:filter">pattistudioMotionKeys</property>
       <property name="rect">00:00:00.000=0.00% 0.00% 100.00% 100.00% 1;00:00:00.100=-11.00% -5.00% 110.00% 110.00% 1;00:00:00.333~=0.00% 0.00% 100.00% 100.00% 1</property>
       <property name="pattistudio:active">0.000 0.333</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">avfilter.dblur</property>
+      <property name="av.angle">0</property>
+      <property name="av.radius">00:00:00.000|=0;00:00:00.100=40;00:00:00.300=0</property>
+      <property name="pattistudio:active">0.000 0.300</property>
     </filter>
   </producer>
 </mlt>

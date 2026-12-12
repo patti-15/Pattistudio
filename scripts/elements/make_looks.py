@@ -118,13 +118,15 @@ def main():
     # PLAY label with the tape time.
     wobble = ';'.join('%s|=%s' % (t(f), rect(1.03, 0.4 * jitter(f, 3), 0.6 * jitter(f, 4) if f % 40 < 4 else 0))
                       for f in range(0, SECONDS * FPS, 2))
+    # The movement comes first: qtblend draws with the alpha of its input,
+    # and frei0r filters may leave alpha below opaque (Windows CI 2026-12-12).
     write('VHS Retro', [
+        dict_affine({'transition.rect': wobble}),
         ('frei0r.rgbsplit0r', {'0': 0.5, '1': 0.52}),
         grade((0.04, 0.03, 0.06), (1.05, 1.0, 1.0), (0.95, 0.95, 1.0)),
         ('frei0r.saturat0r', {'0': 0.1}),
         ('grain', {'noise': 30, 'contrast': 100, 'brightness': 100}),
         ('frei0r.scanline0r', {'shotcut:filter': 'scanlines'}),
-        dict_affine({'transition.rect': wobble}),
         ('dynamictext', {'argument': 'PLAY ▶\n#timecode#', 'geometry': '5% 6% 50% 20% 1',
                          'family': 'Courier New', 'size': 64, 'weight': 700, 'fgcolour': '#ffffffff',
                          'olcolour': '#aa000000', 'outline': 2, 'bgcolour': '#00000000',
@@ -150,12 +152,12 @@ def main():
 
     # Glitch bursts: every 1-2 s a 0.25 s burst of RGB split and jumps.
     write('Glitch Burst', [
-        ('frei0r.rgbsplit0r', {'0': 0.5,
-                               '1': bursts(1.5, 0.27, lambda i: '%.3f' % (0.5 + 0.22 * jitter(i, 5)),
-                                           lambda: '0.5')}),
         dict_affine({'transition.rect': bursts(1.5, 0.27,
                                                lambda i: rect(1.06, 2.8 * jitter(i, 6), 1.5 * jitter(i, 7)),
                                                lambda: rect(1.0))}),
+        ('frei0r.rgbsplit0r', {'0': 0.5,
+                               '1': bursts(1.5, 0.27, lambda i: '%.3f' % (0.5 + 0.22 * jitter(i, 5)),
+                                           lambda: '0.5')}),
         ('brightness', {'level': bursts(1.5, 0.27, lambda i: '%.2f' % (1.0 + 0.35 * abs(jitter(i, 8))),
                                         lambda: '1')}),
     ], 'glitch burst rgb split digital distortion error trend')
