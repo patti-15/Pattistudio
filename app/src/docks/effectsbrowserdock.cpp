@@ -151,12 +151,14 @@ QString EffectsBrowserDock::categoryFor(const QmlMetadata *meta)
                                        "Strobe", "Glitch", "RGB Split", "Glow", "Vignette",
                                        "Echo Trails", "Chromatic Aberration", "Teal & Orange",
                                        "Bleach Bypass", "Cold Blue", "Golden Hour", "Faded Matte",
-                                       "Letterbox 2.39", "Trailer Grade", "Color Isolate Red"};
+                                       "Letterbox 2.39", "Trailer Grade", "Color Isolate Red",
+                                       "Motion Blur", "Edit CC"};
         static const QStringList textTemplates{"Kill Card", "Text Callout", "Damage Number",
                                                "Match Card", "Name Tag", "Lower Third",
                                                "Caption", "Title Center", "Kill Feed",
                                                "Combo Counter", "Low HP Warning", "Score Popup",
-                                               "Victory Banner", "Round Start", "Trailer Title"};
+                                               "Victory Banner", "Round Start", "Trailer Title",
+                                               "Hype Word"};
         if (!meta->name().startsWith(QLatin1String("Patti'studio ")))
             return tr("My Presets");
         if (looks.contains(meta->name().mid(13)))
@@ -758,6 +760,9 @@ static const QStringList kTrendingEffects{"Patti'studio Cinematic Impact",
                                           "Patti'studio Impact Frame",
                                           "Patti'studio Blackout Drop",
                                           "Patti'studio Shockwave Hit",
+                                          "Patti'studio Invert Hit",
+                                          "Patti'studio Afterimage Hit",
+                                          "Patti'studio Hype Word",
                                           "pattistudioHitStop",
                                           "pattistudioBeatSync", "pattistudioBeatLoop",
                                           "Patti'studio Zoom Blur In",
@@ -792,9 +797,14 @@ static const QStringList kTrailerEffects{"Patti'studio Trailer Title",
                                          "pattistudioSpeedRamp",
                                          "pattistudioHitStop",
                                          "pattistudioFreezeReplay",
-                                         "Patti'studio Echo Trails"};
-static const QStringList kTrailerTransitions{"trailerhit", "impactcut", "flash", "dip",
-                                             "whipleft"};
+                                         "Patti'studio Echo Trails",
+                                         "Patti'studio Hype Word",
+                                         "Patti'studio Invert Hit",
+                                         "Patti'studio Afterimage Hit",
+                                         "Patti'studio Motion Blur",
+                                         "Patti'studio Edit CC"};
+static const QStringList kTrailerTransitions{"trailerhit", "invertflash", "impactcut", "flash",
+                                             "dip", "whipleft"};
 static const QStringList kTrailerOverlays{"Light Leak", "Sparks Burst", "Smoke", "Explosion",
                                           "Dust Motes"};
 static const QStringList kTrailerSounds{"Trailer Boom", "Riser", "Impact Hit", "Woosh"};
@@ -1026,6 +1036,16 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
         drawScaled(first ? a : b, first ? 1.0 : 1.3 - 0.3 * outB, 0.0, QPointF());
         p.setOpacity(first ? inA : 0.85 * (1.0 - outB));
         p.fillRect(box, first ? Qt::black : Qt::white);
+    } else if (style == "invertflash") {
+        // A negative black-and-white flash on the cut, B punches in.
+        const QPixmap &src = first ? a : b;
+        if (t > 0.4 && t < 0.6) {
+            QImage negative = src.toImage().convertToFormat(QImage::Format_Grayscale8);
+            negative.invertPixels();
+            drawScaled(QPixmap::fromImage(negative), first ? 1.0 : 1.2 - 0.2 * outB, 0.0, QPointF());
+        } else {
+            drawScaled(src, first ? 1.0 : 1.2 - 0.2 * outB, 0.0, QPointF());
+        }
     } else if (style == "strobe") {
         p.drawPixmap(box, first ? a : b, QRectF(a.rect()));
         const int step = int(t * 20);

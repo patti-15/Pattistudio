@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Engine checks for the gaming cut transitions (Impact Cut, Chromatic Zoom,
-Pixelate, Strobe Cut, Blur / Zoom In, Trailer Blackout).
+Pixelate, Strobe Cut, Blur / Zoom In, Trailer Blackout, Invert Flash).
 
 The timeline adds these as keyframed filters on the two clips at a cut
 (`cutEffects()` in app/src/docks/timelinedock.cpp). This renders a test clip
@@ -41,6 +41,11 @@ CASES = {
     "Trailer Blackout": [["-filter", "brightness", "in=0", f"out={N // 2}", f"level=0h=2.6;{N // 2}=1"],
                          ["-filter", "qtblend", "in=0", f"out={N}",
                           f"rect=0q=-15% -15% 130% 130% 1;{N}=0% 0% 100% 100% 1"]],
+    # Invert Flash, side B: two black-and-white negative frames, a punch-in.
+    "Invert Flash": [["-filter", "avfilter.eq", "in=0", "out=2", "av.contrast=0|=-1;2|=1",
+                      "av.saturation=0|=0;2|=1"],
+                     ["-filter", "qtblend", "in=0", f"out={N}",
+                      f"rect=0q=-10% -10% 120% 120% 1;{N}=0% 0% 100% 100% 1"]],
 }
 
 

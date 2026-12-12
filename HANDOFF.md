@@ -214,6 +214,15 @@ Premiere Pro montage toolkits, without hurting speed.
   one core, the older looks with bars 16-28 fps. Shockwave's lenscorrection uses
   nearest pixel because bilinear is not identity at k1 = 0, and it is marked
   in `mark_active_ranges.py`.
+- Round 2 (`scripts/elements/make_montage.py`): Motion Blur (avfilter.tmix
+  1-2-1), Edit CC (eq + unsharp), Invert Hit (eq contrast -1 / saturation 0;
+  eq saturation is clamped to 0..3, so the negative is black and white),
+  Afterimage Hit (lagfun decay keyed; 0 is identity), Hype Word (text slam) and
+  the `invertflash` cut. `mark_active_ranges.py` knows eq and lagfun.
+- Every filter of a hit should be keyed over the same start frames: MLT
+  brightness on YUV and on RGBA differ a little, so a filter at rest before
+  its first key changed the look of the frames before it on Windows
+  (`test_active_ranges.py` caught Blackout Drop and Rumble Build).
 - qtext only shrinks text to fit its rectangle: the title slam is a large
   natural size in a rectangle that shrinks. Local melt 7.22 ignores text
   opacity keys, so the Trailer Title preview shows both lines from the start.
