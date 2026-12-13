@@ -36,6 +36,7 @@ class QLineEdit;
 class QPushButton;
 class QSpinBox;
 class QTimer;
+class QToolButton;
 class QVBoxLayout;
 namespace Mlt {
 class Producer;
@@ -67,6 +68,7 @@ private:
         QSpinBox *from{nullptr};
         QComboBox *verdict{nullptr};
         QPushButton *color{nullptr};
+        QToolButton *highlight{nullptr};
     };
 
     QWidget *iconField(QLineEdit *edit);

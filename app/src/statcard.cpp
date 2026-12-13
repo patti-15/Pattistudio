@@ -17,6 +17,8 @@
 
 #include "statcard.h"
 
+#include <algorithm>
+
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QFileInfo>
@@ -223,6 +225,8 @@ QJsonObject Card::toJson() const
         r["from"] = row.from;
         if (row.color.isValid())
             r["color"] = colorName(row.color);
+        if (row.highlight)
+            r["highlight"] = true;
         rowsJson.append(r);
     }
     json["rows"] = rowsJson;
@@ -301,6 +305,7 @@ Card Card::fromJson(const QJsonObject &json)
             row.verdict = r.value("verdict").toInt(0);
             row.from = qBound(0, r.value("from").toInt(0), 100);
             row.color = QColor(r.value("color").toString());
+            row.highlight = r.value("highlight").toBool();
             s.rows << row;
         }
     }
@@ -578,7 +583,8 @@ bool isAnimatedAfterFill(const Card &s)
     return s.barEffect == "stripes" || s.barEffect == "shine" || s.barEffect == "liquid"
            || s.iconEffect == "pulse" || s.iconEffect == "float" || s.badgeEffect == "pulse"
            || s.badgeEffect == "bounce" || s.titleStyle.effect == "shine"
-           || s.labelStyle.effect == "shine" || s.valueStyle.effect == "shine";
+           || s.labelStyle.effect == "shine" || s.valueStyle.effect == "shine"
+           || std::any_of(s.rows.cbegin(), s.rows.cend(), [](const Row &r) { return r.highlight; });
 }
 
 // ---- Layout -----------------------------------------------------------
@@ -1254,7 +1260,31 @@ void paint(QPainter &p, const Card &s, const QSize &frame, double seconds)
         // Bar, name and number
         const QRectF bar = unit(barX, y + (l.rowH - l.barH) / 2, barW, l.barH);
         const QColor color = row.color.isValid() ? row.color : s.barFillColor;
+        // The key stat glows once its bar is full, after a short white flash.
+        const double highlightT = row.highlight ? seconds - begin - s.fillSeconds * 0.9 : -1.0;
+        if (highlightT > 0) {
+            const double pulse = 0.5 + 0.5 * qSin(2 * M_PI * 1.2 * highlightT - M_PI / 2);
+            const double radius = s.barRadius * k;
+            p.save();
+            p.setPen(Qt::NoPen);
+            for (int g = 4; g >= 1; --g) {
+                QColor halo = color.lighter(115);
+                halo.setAlpha(qBound(0, int((30 + 40 * pulse) * qMin(1.0, highlightT * 4)), 255));
+                p.setBrush(halo);
+                const double grow = g * 4.0 * k;
+                p.drawRoundedRect(bar.adjusted(-grow, -grow, grow, grow), radius + grow, radius + grow);
+            }
+            p.restore();
+        }
         drawBar(p, s, bar, color, fill, velocity, t < 1.0, seconds, i, k);
+        if (highlightT > 0 && highlightT < 0.6) {
+            const double flash = qExp(-highlightT * 7.0) * (1.0 - highlightT / 0.6);
+            p.save();
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(255, 255, 255, qBound(0, int(200 * flash), 255)));
+            p.drawRoundedRect(bar, s.barRadius * k, s.barRadius * k);
+            p.restore();
+        }
         p.save();
         const Look labelLook = lookAt(s.labelAnim, seconds - begin, k);
         if (applyLook(p, labelLook, bar.center())) {

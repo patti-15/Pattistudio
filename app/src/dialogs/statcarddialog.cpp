@@ -193,7 +193,7 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         form->addRow(tr("Title icon"), iconField(headerIcon));
         addHeading(form, tr("Stats"));
         auto header = new QLabel(tr("Icon (emoji or image)  ·  Name  ·  From → Value (0-100)  ·  "
-                                    "Bar color  ·  Badge"),
+                                    "Bar color  ·  Badge  ·  ★ Key stat"),
                                  this);
         header->setStyleSheet("color: #9a9aa4;");
         form->addRow(header);
@@ -690,6 +690,13 @@ void StatCardDialog::addRow(const StatCard::Row &row)
         r.verdict->addItem(v.first, v.second);
     r.verdict->setCurrentIndex(qMax(0, r.verdict->findData(row.verdict)));
     layout->addWidget(r.verdict);
+    r.highlight = new QToolButton(r.widget);
+    r.highlight->setText(QStringLiteral("★"));
+    r.highlight->setCheckable(true);
+    r.highlight->setChecked(row.highlight);
+    r.highlight->setToolTip(tr("Key stat: the bar flashes and keeps glowing once it is full"));
+    layout->addWidget(r.highlight);
+    connect(r.highlight, &QToolButton::toggled, this, &StatCardDialog::replay);
     auto remove = new QToolButton(r.widget);
     remove->setText(QStringLiteral("✕"));
     remove->setToolTip(tr("Remove this stat"));
@@ -739,7 +746,8 @@ StatCard::Card StatCardDialog::settings() const
                                 r.value->value(),
                                 r.verdict->currentData().toInt(),
                                 r.from->value(),
-                                r.color->property("color").value<QColor>()};
+                                r.color->property("color").value<QColor>(),
+                                r.highlight->isChecked()};
     return s;
 }
 

@@ -45,6 +45,7 @@ struct Row
     int verdict{0}; ///< -3..3 arrows down/up, 0 a neutral dot, 99 none
     int from{0};   ///< where the bar starts, e.g. the "before" value
     QColor color;  ///< the bar color of this row; invalid uses the card's
+    bool highlight{false}; ///< the key stat: its bar flashes and glows once it is full
 };
 
 enum Verdict { NoVerdict = 99 };
