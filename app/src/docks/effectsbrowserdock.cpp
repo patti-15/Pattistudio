@@ -88,7 +88,7 @@ static QStringList sections()
             QObject::tr("Looks"),      QObject::tr("Sound FX"),  QObject::tr("Particles"),
             QObject::tr("Game"),       QObject::tr("Epic Trailer"), QObject::tr("All effects"),
             // Patti'studio: added last so the chips above keep their places.
-            QObject::tr("Recent"),     QObject::tr("Favorites"),   QObject::tr("How Good Is It")};
+            QObject::tr("Recent"),     QObject::tr("Favorites"),   QObject::tr("Templates")};
 }
 
 // Patti'studio: Recent and Favorites remember picks by a short key, so a
@@ -1299,7 +1299,7 @@ void EffectsBrowserDock::refreshGrid()
     } else if (m_section == tr("Particles")) {
         for (const auto &path : std::as_const(m_overlays))
             picks << overlayPick(path);
-    } else if (m_section == tr("How Good Is It")) {
+    } else if (m_section == tr("Templates")) {
         // Patti'studio: the stat card template, the other cards of the series
         // (comparison, verdict, match, guest), then the stat card per theme.
         picks << statCard;
