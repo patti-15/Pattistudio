@@ -356,8 +356,8 @@ static void drawBadge(QPainter &p, const Card &s, int verdict, const QRectF &box
     p.restore();
 }
 
-static void drawBar(QPainter &p, const Card &s, const QRectF &bar, double fill, double seconds,
-                    double k)
+static void drawBar(QPainter &p, const Card &s, const QRectF &bar, double fill, bool moving,
+                    double seconds, double k)
 {
     const double radius = 3.0 * k;
     p.setPen(QPen(s.borderColor, 1.5 * k));
@@ -428,7 +428,7 @@ static void drawBar(QPainter &p, const Card &s, const QRectF &bar, double fill, 
             p.setBrush(shine);
             p.drawRect(filled);
         }
-        if (s.barEffect == "glow" && fill < 0.999) {
+        if (s.barEffect == "glow" && moving) {
             // The leading edge glows while the bar moves.
             QLinearGradient edge(QPointF(filled.right() - 14 * k, 0), QPointF(filled.right(), 0));
             edge.setColorAt(0, QColor(255, 255, 255, 0));
@@ -515,7 +515,7 @@ void paint(QPainter &p, const Card &s, const QSize &frame, double seconds)
         drawIcon(p, row.icon, iconBox, s.textColor);
 
         const QRectF bar = unit(barX, y + 8, barW, kRowH - 16);
-        drawBar(p, s, bar, fill, seconds, k);
+        drawBar(p, s, bar, fill, t < 1.0, seconds, k);
         p.setFont(labelFont(s, 30 * k));
         QRectF labelRect = bar;
         if (s.showValue) {
