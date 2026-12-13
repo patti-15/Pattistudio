@@ -279,6 +279,15 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
+        // Patti'studio: Alt + wheel on a header sizes only this track.
+        onWheel: wheel => {
+            if (wheel.modifiers === Qt.AltModifier) {
+                root.adjustTrackHeight(index, (wheel.angleDelta.y || wheel.angleDelta.x) / 6);
+                wheel.accepted = true;
+            } else {
+                wheel.accepted = false;
+            }
+        }
         onClicked: mouse => {
             // Patti'studio: Alt+click a layer to clip it to the stat card
             // below it (like Alt+click between layers in Photoshop).
@@ -339,7 +348,12 @@ Rectangle {
                     height: parent.height
                     width: nameEdit.width
                     hoverEnabled: true
-                    onClicked: {
+                    onClicked: mouse => {
+                        // Patti'studio: Alt+click on the name clips the layer too.
+                        if ((mouse.modifiers & Qt.AltModifier) && trackHeadRoot.isVideo) {
+                            timeline.toggleClipToLayerBelow(index);
+                            return;
+                        }
                         if (!timeline.isFloating()) {
                             nameEdit.focus = true;
                             nameEdit.selectAll();

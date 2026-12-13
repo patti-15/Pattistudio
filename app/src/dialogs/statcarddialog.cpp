@@ -58,6 +58,7 @@
 #include <QThreadPool>
 #include <QTimer>
 #include <atomic>
+#include <filesystem>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QtMath>
@@ -285,7 +286,8 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
                                 0.5, tr(" s"));
         if (editing) {
             length->setEnabled(false);
-            length->setToolTip(tr("Trim the clip on the timeline to change its length."));
+            length->setToolTip(tr("Drag the end of the clip on the timeline to change its length. "
+                                 "After the entrance the card keeps moving in a loop."));
         }
         addChoice(form, tr("Position"), [](Card &c) -> QString & { return c.position; },
                   {{"center", tr("Center")}, {"left", tr("Left")}, {"right", tr("Right")}});
@@ -596,6 +598,11 @@ void StatCardDialog::addTextStyle(QFormLayout *form,
 {
     using namespace StatCard;
     auto fontBox = new QFontComboBox(this);
+    // A list of the fonts installed on this computer, each shown in its own
+    // look; a click opens it (an editable box looked like a plain text field).
+    fontBox->setEditable(false);
+    fontBox->setMaxVisibleItems(20);
+    fontBox->setToolTip(tr("Fonts installed on this computer. Type the first letters to jump."));
     fontBox->setCurrentFont(QFont(style(m_settings).font));
     connect(fontBox, &QFontComboBox::currentFontChanged, this, &StatCardDialog::changed);
     m_readers << [fontBox, style](Card &c) { style(c).font = fontBox->currentFont().family(); };
@@ -903,13 +910,74 @@ int frameRepeat(double fps)
     return fps > 31.0 ? qMax(1, qRound(fps / 30.0)) : 1;
 }
 
-static int frameCount(const StatCard::Card &settings, double fps)
+// The longest a card clip can be made on the timeline (without an exit
+// animation, which has to end with the clip).
+static constexpr double kMaxSeconds = 180.0;
+
+// The frame files of a card and which drawn frame each one shows. The
+// entrance is drawn once; after it the idle loop (kLoopSeconds) repeats as
+// hard links to the frames already drawn, so a longer clip costs no drawing
+// and almost no disk space.
+struct FramePlan
+{
+    int files{1};
+    QVector<int> source; // source[i] == i: draw it, else link to that frame
+};
+
+static FramePlan framePlan(const StatCard::Card &settings, double fps)
 {
     const double drawnFps = fps / frameRepeat(fps);
-    const double seconds = StatCard::needsFullLength(settings)
-                               ? settings.durationSeconds
-                               : qMin(settings.durationSeconds, StatCard::animationSeconds(settings));
-    return qMax(1, qCeil(seconds * drawnFps) + 1);
+    const bool exit = settings.exitAnim.type != "none";
+    const double seconds = exit ? settings.durationSeconds
+                                : qMax(settings.durationSeconds, kMaxSeconds);
+    FramePlan plan;
+    plan.files = qMax(1, qCeil(seconds * drawnFps));
+    plan.source.resize(plan.files);
+    const int loopStart = qCeil(StatCard::loopStartSeconds(settings) * drawnFps);
+    const int loop = qRound(StatCard::loopSeconds(settings) * drawnFps);
+    const double exitStart = settings.durationSeconds - settings.exitAnim.delay
+                             - settings.exitAnim.duration - 0.1;
+    for (int i = 0; i < plan.files; ++i) {
+        int source = i;
+        if (exit && i / drawnFps >= exitStart)
+            source = i; // the exit is drawn frame by frame
+        else if (loop <= 0 && i > loopStart)
+            source = loopStart; // nothing moves any more
+        else if (loop > 0 && i >= loopStart + loop)
+            source = loopStart + (i - loopStart) % loop;
+        plan.source[i] = source;
+    }
+    return plan;
+}
+
+static QString framePath(const QDir &dir, int i)
+{
+    return dir.filePath(QStringLiteral("frame_%1.png").arg(i, 4, 10, QChar('0')));
+}
+
+// A hard link where the disk supports it, a copy otherwise.
+static bool linkFrame(const QString &from, const QString &to, bool &linksWork)
+{
+    if (linksWork) {
+        std::error_code error;
+        std::filesystem::create_hard_link(std::filesystem::path(from.toStdU16String()),
+                                          std::filesystem::path(to.toStdU16String()),
+                                          error);
+        if (!error)
+            return true;
+        LOG_WARNING() << "stat card: no hard links here, copying frames:"
+                      << QString::fromStdString(error.message());
+        linksWork = false;
+    }
+    return QFile::copy(from, to);
+}
+
+static int framesRendered(const QString &folder)
+{
+    QFile done(QDir(folder).filePath("done"));
+    if (!done.open(QIODevice::ReadOnly))
+        return 0;
+    return done.readAll().trimmed().toInt();
 }
 
 static QString cacheRoot()
@@ -922,6 +990,7 @@ static QString folderFor(const StatCard::Card &settings, const QSize &frame, dou
     QByteArray key = QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact);
     key += QByteArray::number(frame.width()) + 'x' + QByteArray::number(frame.height());
     key += '@' + QByteArray::number(fps, 'f', 3);
+    key += "/loop1"; // renders before the idle loop started over after 5 s
     const QString hash = QCryptographicHash::hash(key, QCryptographicHash::Sha1).toHex().left(16);
     return QDir(cacheRoot()).filePath(hash);
 }
@@ -964,7 +1033,7 @@ QString render(const StatCard::Card &settings, const QSize &size, double fps, QW
     removeOldRenders();
     const QString folder = folderFor(settings, size, fps);
     QDir dir(folder);
-    if (QFile::exists(dir.filePath("done"))) {
+    if (framesRendered(folder) > 0) {
         touch(dir.filePath("done"));
         return folder; // rendered before
     }
@@ -972,12 +1041,17 @@ QString render(const StatCard::Card &settings, const QSize &size, double fps, QW
         LOG_ERROR() << "stat card: cannot create" << folder;
         return {};
     }
-    const int frames = frameCount(settings, fps);
+    const FramePlan plan = framePlan(settings, fps);
+    QVector<int> draw;
+    for (int i = 0; i < plan.files; ++i)
+        if (plan.source.at(i) == i)
+            draw << i;
+    const int frames = draw.size();
     const double drawnFps = fps / frameRepeat(fps);
     QProgressDialog progress(QObject::tr("Rendering the stat card..."),
                              QObject::tr("Cancel"),
                              0,
-                             frames,
+                             frames + 1,
                              parent);
     progress.setWindowModality(Qt::WindowModal);
     progress.setMinimumDuration(300);
@@ -987,13 +1061,12 @@ QString render(const StatCard::Card &settings, const QSize &size, double fps, QW
     std::atomic<bool> cancelled{false};
     QThreadPool pool;
     pool.setMaxThreadCount(qMax(1, QThread::idealThreadCount() - 1));
-    for (int i = 0; i < frames; ++i) {
+    for (int i : draw) {
         pool.start([&, i]() {
             if (cancelled || failed)
                 return;
             const QImage image = StatCard::renderFrame(settings, size, i / drawnFps);
-            QImageWriter writer(
-                dir.filePath(QStringLiteral("frame_%1.png").arg(i, 4, 10, QChar('0'))));
+            QImageWriter writer(framePath(dir, i));
             writer.setQuality(85); // light compression: fast to write and to read
             if (!writer.write(image)) {
                 LOG_ERROR() << "stat card: cannot write frame" << i << writer.errorString();
@@ -1009,11 +1082,32 @@ QString render(const StatCard::Card &settings, const QSize &size, double fps, QW
     }
     if (cancelled || failed)
         return {};
+    // The rest of the clip: links to the idle loop.
+    bool linksWork = true;
+    int files = plan.files;
+    const int copyLimit = qCeil(settings.durationSeconds * drawnFps) + 1;
+    for (int i = 0; i < plan.files; ++i) {
+        const int source = plan.source.at(i);
+        if (source == i)
+            continue;
+        if (!linksWork && i >= copyLimit) {
+            files = i; // copies would fill the disk: the clip ends here
+            break;
+        }
+        const QString to = framePath(dir, i);
+        QFile::remove(to);
+        if (!linkFrame(framePath(dir, source), to, linksWork)) {
+            LOG_ERROR() << "stat card: cannot write frame" << i;
+            return {};
+        }
+    }
     StatCard::renderMask(settings, size).save(dir.filePath("mask.png"));
     QFile done(dir.filePath("done"));
-    done.open(QIODevice::WriteOnly);
-    progress.setValue(frames);
-    LOG_INFO() << "stat card rendered" << frames << "frames to" << folder;
+    if (done.open(QIODevice::WriteOnly))
+        done.write(QByteArray::number(files));
+    done.close();
+    progress.setValue(frames + 1);
+    LOG_INFO() << "stat card rendered" << frames << "frames," << files << "files to" << folder;
     return folder;
 }
 
@@ -1033,12 +1127,15 @@ QString producerXml(const StatCard::Card &settings, int frames, QWidget *parent)
         LOG_ERROR() << "stat card: qimage cannot open" << resource;
         return {};
     }
-    // The last frame holds for as long as the clip is made.
-    const int length = qMax(frames, qRound(MLT.profile().fps() * 4 * 3600));
-    producer.set("ttl", frameRepeat(MLT.profile().fps()));
+    // The clip can be made as long as there are frame files: past them an
+    // image sequence would start over.
+    const int repeat = frameRepeat(MLT.profile().fps());
+    const int files = framesRendered(folder);
+    const int length = qMax(1, (files > 0 ? files : 1) * repeat);
+    producer.set("ttl", repeat);
     producer.set(kShotcutSequenceProperty, 1);
     producer.set("length", producer.frames_to_time(length, mlt_time_clock));
-    producer.set_in_and_out(0, qMax(0, frames - 1));
+    producer.set_in_and_out(0, qBound(0, frames - 1, length - 1));
     producer.set(kShotcutCaptionProperty,
                  settings.title.isEmpty() ? QObject::tr("Stat Card").toUtf8().constData()
                                           : QObject::tr("Stat Card: %1")
@@ -1066,7 +1163,7 @@ bool fixResource(const QString &settingsJson, const QSize &frame, double fps, bo
     const QString folder = folderFor(settings, frame, fps);
     const QString expected = mask ? QDir::fromNativeSeparators(QDir(folder).filePath("mask.png"))
                                   : sequencePath(folder);
-    const bool rendered = QFile::exists(QDir(folder).filePath("done"));
+    const bool rendered = framesRendered(folder) > 0;
     if (rendered && QDir::fromNativeSeparators(resource) == expected) {
         touch(QDir(folder).filePath("done"));
         return false;

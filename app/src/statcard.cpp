@@ -578,6 +578,17 @@ double animationSeconds(const Card &s)
     return end + 0.1;
 }
 
+double loopStartSeconds(const Card &s)
+{
+    // The entrance is over and the bars have settled.
+    return animationSeconds(s) + 1.0;
+}
+
+double loopSeconds(const Card &s)
+{
+    return isAnimatedAfterFill(s) ? kLoopSeconds : 0.0;
+}
+
 bool isAnimatedAfterFill(const Card &s)
 {
     return s.barEffect == "stripes" || s.barEffect == "shine" || s.barEffect == "liquid"
@@ -850,7 +861,10 @@ static void drawLiquid(QPainter &p, const QRectF &inner, double fill, double vel
     const double h = inner.height();
     // Waves grow while the bar moves and calm down to a gentle ripple.
     const double amp = h * (0.07 + qMin(0.22, qAbs(velocity) * 0.12));
-    const double phase = seconds * 7.0 + seed * 1.3;
+    // Every motion here repeats within kLoopSeconds (frequencies are steps of
+    // 1 / kLoopSeconds), so the clip can loop it without a jump.
+    const double phase = 2 * M_PI * 1.2 * seconds + seed * 1.3;
+    const double phase2 = 2 * M_PI * 1.6 * seconds + seed * 1.7;
     auto wave = [&](double offset, double phaseShift, double scale) {
         QPainterPath path;
         path.moveTo(inner.left() - 2 * k, inner.top() - 2 * k);
@@ -860,7 +874,7 @@ static void drawLiquid(QPainter &p, const QRectF &inner, double fill, double vel
             const double x = edge + offset
                              + scale * amp
                                    * (qSin(2 * M_PI * yr * 1.1 + phase + phaseShift)
-                                      + 0.45 * qSin(2 * M_PI * yr * 2.3 - 1.3 * (phase + phaseShift)));
+                                      + 0.45 * qSin(2 * M_PI * yr * 2.3 - phase2 - 1.3 * phaseShift));
             path.lineTo(qMax(inner.left(), x), inner.top() + yr * h);
         }
         path.lineTo(inner.left() - 2 * k, inner.bottom() + 2 * k);
@@ -889,10 +903,11 @@ static void drawLiquid(QPainter &p, const QRectF &inner, double fill, double vel
         const double x = inner.left() + (edge - inner.left() - amp * 2) * r1;
         if (x < inner.left() + 3 * k)
             continue;
-        const double rise = std::fmod(seconds * (0.5 + r2) + r2, 1.0);
+        const double speed = qRound((0.5 + r2) * 5.0) / 5.0; // steps of 0.2 a second
+        const double rise = std::fmod(seconds * speed + r2, 1.0);
         const double y = inner.bottom() - rise * h;
         const double radius = h * (0.04 + 0.05 * r2);
-        p.drawEllipse(QPointF(x + qSin(seconds * 5 + b) * 2 * k, y), radius, radius);
+        p.drawEllipse(QPointF(x + qSin(2 * M_PI * 0.8 * seconds + b) * 2 * k, y), radius, radius);
     }
     // A bright line on the surface.
     p.setPen(QPen(QColor(255, 255, 255, 120), 1.5 * k));
@@ -965,7 +980,7 @@ static void drawBar(QPainter &p, const Card &s, const QRectF &bar, const QColor 
             if (s.barEffect == "stripes") {
                 p.setClipRect(filled, Qt::IntersectClip);
                 const double gap = 22.0 * k;
-                const double offset = std::fmod(seconds * 40.0 * k, gap);
+                const double offset = std::fmod(seconds * 2.0 * gap, gap); // one gap every 0.5 s
                 QPainterPath stripes;
                 for (double x = filled.left() - filled.height() - gap + offset; x < filled.right();
                      x += gap) {
@@ -978,9 +993,9 @@ static void drawBar(QPainter &p, const Card &s, const QRectF &bar, const QColor 
                 p.setBrush(QColor(255, 255, 255, 45));
                 p.drawPath(stripes);
             } else if (s.barEffect == "shine") {
-                // A light band that sweeps across the bar every 2.2 seconds.
+                // A light band that sweeps across the bar every 2.5 seconds.
                 p.setClipRect(filled, Qt::IntersectClip);
-                const double cycle = std::fmod(seconds, 2.2) / 2.2;
+                const double cycle = std::fmod(qMax(0.0, seconds), 2.5) / 2.5;
                 const double x = filled.left() - 60 * k + cycle * (filled.width() + 120 * k);
                 QLinearGradient shine(QPointF(x - 40 * k, 0), QPointF(x + 40 * k, 0));
                 shine.setColorAt(0, QColor(255, 255, 255, 0));
@@ -1089,8 +1104,24 @@ static void drawBadge(QPainter &p, const Card &s, int verdict, const QRectF &box
 
 // ---- The card -----------------------------------------------------------
 
-void paint(QPainter &p, const Card &s, const QSize &frame, double seconds)
+void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
 {
+    // After the entrance the card loops its idle motion (waves, pulses) for
+    // as long as the clip lasts; the exit still follows the clip's real time.
+    const double loopStart = loopStartSeconds(card);
+    const double loop = loopSeconds(card);
+    double motion = seconds;
+    if (loop <= 0.0)
+        motion = qMin(seconds, loopStart);
+    else if (seconds > loopStart + loop)
+        motion = loopStart + std::fmod(seconds - loopStart, loop);
+    Card looped;
+    if (motion != seconds) {
+        looped = card;
+        looped.durationSeconds = card.durationSeconds - seconds + motion;
+    }
+    const Card &s = motion != seconds ? looped : card;
+    seconds = motion;
     p.save();
     p.setRenderHint(QPainter::Antialiasing);
     p.setRenderHint(QPainter::TextAntialiasing);
@@ -1226,7 +1257,7 @@ void paint(QPainter &p, const Card &s, const QSize &frame, double seconds)
             p.save();
             Look look = lookAt(s.iconAnim, seconds - begin, k);
             if (s.iconEffect == "pulse")
-                look.scale *= 1.0 + 0.06 * qSin(2 * M_PI * 1.1 * seconds + i * 0.7);
+                look.scale *= 1.0 + 0.06 * qSin(2 * M_PI * 1.2 * seconds + i * 0.7);
             else if (s.iconEffect == "float")
                 look.offset += QPointF(0, 3.5 * k * qSin(2 * M_PI * 0.6 * seconds + i * 0.9));
             if (applyLook(p, look, iconBox.center())) {
@@ -1323,7 +1354,7 @@ void paint(QPainter &p, const Card &s, const QSize &frame, double seconds)
                 look = lookAt(anim, badgeT, k);
             }
             if (s.badgeEffect == "pulse" && badgeT > 0)
-                look.scale *= 1.0 + 0.08 * qSin(2 * M_PI * 1.3 * badgeT);
+                look.scale *= 1.0 + 0.08 * qSin(2 * M_PI * 1.2 * badgeT);
             else if (s.badgeEffect == "bounce" && badgeT > 0)
                 look.offset += QPointF(0, -qAbs(qSin(M_PI * 1.4 * badgeT)) * 5 * k
                                               * (row.verdict > 0 ? 1 : -1));
