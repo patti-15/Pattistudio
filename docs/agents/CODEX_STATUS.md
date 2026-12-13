@@ -1,7 +1,9 @@
 # Status: CODEX
 
 - Role: see `CODEX_EFFECTS.md`
-- FX-006 in review on the local working copy of `claude/project-thread-b1qin0`.
+- FX-006 submitted in PR #12. FX-007 is a separate local change on
+  `codex/highlight-mask-performance`. Both highlight presets passed
+  byte-for-byte RGB comparisons at 480p and 1080p before and after saving.
 - Windows MLT 7.42 motion tests passed 15/15. Qt 6.12.1 compiled four QML files.
 - Isolated checks with PySide6-Essentials passed for motion keys and scrub release.
 - See `docs/development/PERFORMANCE.md` for measurements and reproduction commands.

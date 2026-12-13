@@ -5,6 +5,7 @@ Keep this list current; it is the checklist for `git subtree pull`.
 
 | File | Change | Task |
 |---|---|---|
+| `app/src/qml/filters/mask_alphaspot/{ui,vui}.qml` | Static geometry and softness use the mask's internal float precision | FX-007 |
 | `app/src/docks/effectsbrowserdock.cpp` | Bound thumbnail caching and stop hidden preview work | FX-006 |
 | `app/src/qml/filters/pattistudio_motion/` | Gaussian ramps for new blurs, legacy IIR controls, short clip timing | FX-006 |
 | `app/src/qml/views/timeline/timeline.qml` | Coalesce pointer seeks and flush on release | FX-006 |

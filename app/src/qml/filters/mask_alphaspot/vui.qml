@@ -62,10 +62,13 @@ Shotcut.VuiBase {
         rect.height /= profile.height * 2;
         rect.x = rect.x / profile.width + rect.width;
         rect.y = rect.y / profile.height + rect.height;
-        filter.set(paramHorizontal, rect.x, position);
-        filter.set(paramVertical, rect.y, position);
-        filter.set(paramWidth, rect.width, position);
-        filter.set(paramHeight, rect.height, position);
+        // Patti'studio: alphaspot stores floats but compares incoming doubles.
+        // Match its precision for static masks, preserving interpolation keys.
+        const fixed = position === undefined || position < 0;
+        filter.set(paramHorizontal, fixed ? Math.fround(rect.x) : rect.x, position);
+        filter.set(paramVertical, fixed ? Math.fround(rect.y) : rect.y, position);
+        filter.set(paramWidth, fixed ? Math.fround(rect.width) : rect.width, position);
+        filter.set(paramHeight, fixed ? Math.fround(rect.height) : rect.height, position);
     }
 
     function updateFilterRect(position) {
