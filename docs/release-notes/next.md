@@ -1,5 +1,7 @@
 ## What's new
 
 - Effects browser: favorite cards show a small gold star, so they are easy to spot in every section.
+- **Stat Card (How Good Is It)** template: a flat gray card with a title, and one row per stat with an icon, a name, a bar that fills to the value you type and an up/down/same badge. Everything is editable in its own window with a live preview: texts, emoji or image icons, values, badges, all colors, the font, the bar effect (solid, gradient, glow, moving stripes, shine), fill speed, size and position. Find it in the effects browser under Game or Epic Trailer; right-click the clip and choose **Edit Stat Card** to change it later.
+- **Clip a layer to the card** (like Alt+click in Photoshop): put a background video on the track right above the card and Alt+click that track's header. The video then shows only inside the card, under its text, icons and bars. Alt+click the card's track to undo it.
 
 ## Fixes

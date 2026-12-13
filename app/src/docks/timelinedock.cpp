@@ -40,6 +40,7 @@
 #include "qmltypes/thumbnailprovider.h"
 #include "settings.h"
 #include "beatdetector.h"
+#include "dialogs/statcarddialog.h"
 #include "shotcut_mlt_properties.h"
 #include "util.h"
 #include "widgets/blipproducerwidget.h"
@@ -60,7 +61,11 @@
 #include <QDoubleSpinBox>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QJsonDocument>
 #include <QMenu>
+#include <QSettings>
+#include <QUndoStack>
+#include <memory>
 #include <QMessageBox>
 #include <QProcess>
 #include <limits>
@@ -379,6 +384,7 @@ TimelineDock::TimelineDock(QWidget *parent)
     m_clipMenu->addAction(Actions["timelineDetachAudioAction"]);
     m_clipMenu->addAction(Actions["timelineGroupAction"]);
     m_clipMenu->addSeparator();
+    m_clipMenu->addAction(Actions["timelineEditStatCardAction"]);
     m_clipMenu->addAction(Actions["timelineReplaceAction"]);
     m_clipMenu->addAction(Actions["timelineFreezeFrameAction"]);
     m_clipMenu->addAction(Actions["timelineSpeedDurationAction"]);
@@ -1299,6 +1305,16 @@ void TimelineDock::setupActions()
         action->setEnabled(m_selection.selectedClips.length() > 0);
     });
     Actions.add("timelineReplaceAction", action);
+
+    // Patti'studio: open the editor of a stat card clip.
+    action = new QAction(tr("Edit Stat Card..."), this);
+    connect(action, &QAction::triggered, this, [this]() {
+        if (!m_selection.selectedClips.isEmpty()) {
+            const QPoint selected = m_selection.selectedClips.first();
+            editStatCard(selected.y(), selected.x());
+        }
+    });
+    Actions.add("timelineEditStatCardAction", action);
 
     action = new QAction(tr("Create/Edit Marker"), this);
     action->setShortcut(QKeySequence(Qt::Key_M));
@@ -6645,6 +6661,12 @@ void TimelineDock::onTimelineRightClicked()
 
 void TimelineDock::onClipRightClicked()
 {
+    bool card = false;
+    if (!m_selection.selectedClips.isEmpty()) {
+        const QPoint selected = m_selection.selectedClips.first();
+        card = isStatCard(selected.y(), selected.x());
+    }
+    Actions["timelineEditStatCardAction"]->setVisible(card);
     m_clipMenu->popup(QCursor::pos());
 }
 
@@ -7007,4 +7029,251 @@ void TimelineDock::stopRecording()
         }
         MAIN.undoStack()->endMacro();
     }
+}
+
+// Patti'studio: stat cards and clipping a layer to one.
+
+namespace {
+
+// Adds or removes the mask that shows a track only inside a stat card panel.
+class StatCardMaskCommand : public QUndoCommand
+{
+public:
+    StatCardMaskCommand(MultitrackModel &model, int trackIndex, const QString &mask, bool add)
+        : m_model(model)
+        , m_trackIndex(trackIndex)
+        , m_mask(mask)
+        , m_add(add)
+    {
+        setText(QObject::tr("Clip layer to stat card"));
+    }
+    void redo() override { m_add ? attach() : detach(); }
+    void undo() override { m_add ? detach() : attach(); }
+
+private:
+    Mlt::Producer *track() const
+    {
+        if (m_trackIndex < 0 || m_trackIndex >= m_model.trackList().size() || !m_model.tractor())
+            return nullptr;
+        return m_model.tractor()->track(m_model.trackList().at(m_trackIndex).mlt_index);
+    }
+    void attach()
+    {
+        std::unique_ptr<Mlt::Producer> producer(track());
+        if (!producer || !producer->is_valid())
+            return;
+        Mlt::Filter filter(MLT.profile(), "shape");
+        filter.set("resource", m_mask.toUtf8().constData());
+        filter.set("use_luminance", 0); // the mask's alpha
+        filter.set("use_mix", 0);
+        filter.set("mix", 100);
+        filter.set("softness", 0);
+        filter.set("invert", 0);
+        filter.set("audio_match", 0);
+        filter.set("alpha_operation", "overwrite");
+        filter.set(kStatCardMaskProperty, 1);
+        producer->attach(filter);
+        m_model.filterAddedOrRemoved(producer.get());
+        MLT.refreshConsumer();
+    }
+    void detach()
+    {
+        std::unique_ptr<Mlt::Producer> producer(track());
+        if (!producer || !producer->is_valid())
+            return;
+        for (int i = producer->filter_count() - 1; i >= 0; --i) {
+            std::unique_ptr<Mlt::Filter> filter(producer->filter(i));
+            if (filter && filter->is_valid() && filter->get_int(kStatCardMaskProperty)) {
+                if (m_mask.isEmpty())
+                    m_mask = QString::fromUtf8(filter->get("resource"));
+                producer->detach(*filter);
+            }
+        }
+        m_model.filterAddedOrRemoved(producer.get());
+        MLT.refreshConsumer();
+    }
+
+public:
+    static constexpr const char *kStatCardMaskProperty = "pattistudio:statcardmask";
+
+private:
+    MultitrackModel &m_model;
+    int m_trackIndex;
+    QString m_mask;
+    bool m_add;
+};
+
+} // namespace
+
+bool TimelineDock::isStatCard(int trackIndex, int clipIndex)
+{
+    if (trackIndex < 0 || trackIndex >= m_model.trackList().size() || clipIndex < 0
+        || clipIndex >= clipCount(trackIndex) || isBlank(trackIndex, clipIndex)
+        || isTransition(trackIndex, clipIndex))
+        return false;
+    Mlt::Producer producer = producerForClip(trackIndex, clipIndex);
+    return StatCardClip::isCard(producer);
+}
+
+void TimelineDock::addStatCard()
+{
+    if (!isMultitrackValid()) {
+        emit showStatusMessage(tr("Open the timeline to add a stat card."));
+        return;
+    }
+    // Start from the last card made, so a series keeps its look.
+    StatCard::Card settings = StatCard::Card::defaults();
+    const QByteArray last = QSettings().value("statCard/last").toByteArray();
+    if (!last.isEmpty()) {
+        const auto doc = QJsonDocument::fromJson(last);
+        if (doc.isObject())
+            settings = StatCard::Card::fromJson(doc.object());
+    }
+    settings.panelFill = true;
+    StatCardDialog dialog(settings, &MAIN);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    settings = dialog.settings();
+    QSettings().setValue("statCard/last",
+                         QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact));
+    const int frames = qMax(1, qRound(settings.durationSeconds * MLT.profile().fps()));
+    const QString xml = StatCardClip::producerXml(settings, frames, &MAIN);
+    if (xml.isEmpty())
+        return;
+    if (addOverlayAt(xml, m_position))
+        emit showStatusMessage(tr("Stat card added. Right-click it and choose Edit Stat Card to change it."));
+}
+
+void TimelineDock::editStatCard(int trackIndex, int clipIndex)
+{
+    if (trackIndex < 0 || clipIndex < 0) {
+        if (m_selection.selectedClips.isEmpty())
+            return;
+        trackIndex = m_selection.selectedClips.first().y();
+        clipIndex = m_selection.selectedClips.first().x();
+    }
+    if (!isStatCard(trackIndex, clipIndex))
+        return;
+    if (isTrackLocked(trackIndex)) {
+        emit warnTrackLocked(trackIndex);
+        return;
+    }
+    Mlt::Producer producer = producerForClip(trackIndex, clipIndex);
+    StatCard::Card settings;
+    if (!StatCardClip::readSettings(producer, &settings))
+        return;
+    const bool panelFill = settings.panelFill; // off while a layer is clipped to it
+    StatCardDialog dialog(settings, &MAIN);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    settings = dialog.settings();
+    settings.panelFill = panelFill;
+    QSettings().setValue("statCard/last",
+                         QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact));
+    auto info = m_model.getClipInfo(trackIndex, clipIndex);
+    const int frames = info ? info->frame_count : qRound(settings.durationSeconds * MLT.profile().fps());
+    const QString xml = StatCardClip::producerXml(settings, frames, &MAIN);
+    if (xml.isEmpty())
+        return;
+    MAIN.undoStack()->push(new Timeline::ReplaceCommand(m_model, trackIndex, clipIndex, xml));
+}
+
+// Like Alt+click between two layers in Photoshop: the layer above a stat card
+// shows only inside the card's panel, under the card's text, icons and bars.
+// Here that means: the upper track gets a mask of the panel shape and moves
+// below the card track, and the card stops painting its panel. Alt+click the
+// card track again to undo it (or Ctrl+Z).
+void TimelineDock::toggleClipToLayerBelow(int trackIndex)
+{
+    const TrackList &tracks = m_model.trackList();
+    if (trackIndex < 0 || trackIndex + 1 >= tracks.size()
+        || tracks.at(trackIndex).type != VideoTrackType
+        || tracks.at(trackIndex + 1).type != VideoTrackType) {
+        emit showStatusMessage(tr("Alt+click the video track above a stat card to use it as "
+                                  "the card's background."));
+        return;
+    }
+    const int upper = trackIndex;
+    const int lower = trackIndex + 1;
+    if (isTrackLocked(upper) || isTrackLocked(lower)) {
+        emit warnTrackLocked(isTrackLocked(upper) ? upper : lower);
+        return;
+    }
+    auto cardsOn = [this](int track) {
+        QList<int> cards;
+        for (int i = 0; i < clipCount(track); ++i)
+            if (isStatCard(track, i))
+                cards << i;
+        return cards;
+    };
+    auto hasMask = [this](int track) {
+        std::unique_ptr<Mlt::Producer> producer(
+            m_model.tractor()->track(m_model.trackList().at(track).mlt_index));
+        if (!producer || !producer->is_valid())
+            return false;
+        for (int i = 0; i < producer->filter_count(); ++i) {
+            std::unique_ptr<Mlt::Filter> filter(producer->filter(i));
+            if (filter && filter->get_int(StatCardMaskCommand::kStatCardMaskProperty))
+                return true;
+        }
+        return false;
+    };
+    // Render every card first: nothing changes if the user cancels.
+    auto cardXml = [this](int track, const QList<int> &cards, bool panelFill) {
+        QList<QPair<int, QString>> result;
+        for (int clip : cards) {
+            Mlt::Producer producer = producerForClip(track, clip);
+            StatCard::Card settings;
+            if (!StatCardClip::readSettings(producer, &settings))
+                continue;
+            settings.panelFill = panelFill;
+            auto info = m_model.getClipInfo(track, clip);
+            const QString xml = StatCardClip::producerXml(settings,
+                                                          info ? info->frame_count : 1,
+                                                          &MAIN);
+            if (xml.isEmpty())
+                return QList<QPair<int, QString>>();
+            result << qMakePair(clip, xml);
+        }
+        return result;
+    };
+
+    const QList<int> upperCards = cardsOn(upper);
+    if (!upperCards.isEmpty() && hasMask(lower)) {
+        // Already clipped: the card is on top. Release the layer below it.
+        const auto xmls = cardXml(upper, upperCards, true);
+        if (xmls.isEmpty())
+            return;
+        MAIN.undoStack()->beginMacro(tr("Release layer from stat card"));
+        for (const auto &pair : xmls)
+            MAIN.undoStack()->push(
+                new Timeline::ReplaceCommand(m_model, upper, pair.first, pair.second));
+        MAIN.undoStack()->push(new StatCardMaskCommand(m_model, lower, QString(), false));
+        MAIN.undoStack()->push(new Timeline::MoveTrackCommand(m_model, lower, upper));
+        MAIN.undoStack()->endMacro();
+        emit showStatusMessage(tr("The layer is no longer clipped to the stat card."));
+        return;
+    }
+    const QList<int> lowerCards = cardsOn(lower);
+    if (lowerCards.isEmpty()) {
+        emit showStatusMessage(tr("Alt+click the video track right above a stat card to use it "
+                                  "as the card's background."));
+        return;
+    }
+    Mlt::Producer first = producerForClip(lower, lowerCards.first());
+    StatCard::Card settings;
+    if (!StatCardClip::readSettings(first, &settings))
+        return;
+    const QString mask = StatCardClip::maskPath(settings, &MAIN);
+    const auto xmls = cardXml(lower, lowerCards, false);
+    if (mask.isEmpty() || xmls.isEmpty())
+        return;
+    MAIN.undoStack()->beginMacro(tr("Clip layer to stat card"));
+    for (const auto &pair : xmls)
+        MAIN.undoStack()->push(new Timeline::ReplaceCommand(m_model, lower, pair.first, pair.second));
+    MAIN.undoStack()->push(new StatCardMaskCommand(m_model, upper, mask, true));
+    MAIN.undoStack()->push(new Timeline::MoveTrackCommand(m_model, upper, lower));
+    MAIN.undoStack()->endMacro();
+    emit showStatusMessage(tr("The layer is now the stat card's background. Alt+click the card "
+                              "track to release it."));
 }

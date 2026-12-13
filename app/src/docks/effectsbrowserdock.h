@@ -86,9 +86,11 @@ private:
         QString transition;
         QString sound;
         QString name;
+        QString templ; ///< Patti'studio: a template with its own editor, e.g. "statcard"
         bool isEmpty() const
         {
-            return effect.isEmpty() && overlay.isEmpty() && transition.isEmpty() && sound.isEmpty();
+            return effect.isEmpty() && overlay.isEmpty() && transition.isEmpty() && sound.isEmpty()
+                   && templ.isEmpty();
         }
     };
 
