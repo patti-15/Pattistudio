@@ -21,6 +21,7 @@
 #include <QFileInfo>
 #include <QPair>
 #include <QStandardItemModel>
+#include <QSize>
 #include <QString>
 #include <QTemporaryFile>
 #include <QVector>
@@ -89,6 +90,8 @@ private:
     QFileInfo m_fileInfo;
     QStandardItemModel m_unlinkedFilesModel;
     QString mlt_class;
+    QSize m_profileSize; // Patti'studio: for stat card frames
+    double m_profileFps{0.0};
     QVector<MltProperty> m_properties;
     struct MltXmlResource
     {

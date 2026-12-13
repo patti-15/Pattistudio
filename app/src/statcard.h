@@ -41,6 +41,8 @@ struct Row
     QString label;
     int value{50}; ///< 0 to 100, how far the bar fills
     int verdict{0}; ///< -3..3 arrows down/up, 0 a neutral dot, 99 none
+    int from{0};   ///< where the bar starts, e.g. the "before" value
+    QColor color;  ///< the bar color of this row; invalid uses the card's
 };
 
 enum Verdict { NoVerdict = 99 };
@@ -60,7 +62,8 @@ struct Card
     QColor barFillColor;
     QColor upColor;
     QColor downColor;
-    QString barEffect; ///< solid, gradient, glow, stripes, shine
+    QString barEffect; ///< solid, gradient, glow, stripes, shine, liquid
+    bool bounce{true}; ///< bars spring past their value and settle
     bool ticks{true};
     bool showValue{false};
     bool panelFill{true}; ///< false while a layer is clipped to the card
@@ -83,6 +86,9 @@ QString barEffectName(const QString &effect);
 double animationSeconds(const Card &settings);
 /// Whether the card still moves after its fill animation.
 bool isAnimatedAfterFill(const Card &settings);
+/// How far a bar has moved from its start to its value (0..1, more while
+/// it springs past it) this many seconds after it started.
+double fillProgress(const Card &settings, double seconds);
 /// Where the panel sits in a frame of this size.
 QRectF panelRect(const Card &settings, const QSize &frame);
 void paint(QPainter &painter, const Card &settings, const QSize &frame, double seconds);

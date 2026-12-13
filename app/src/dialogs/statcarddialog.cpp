@@ -27,6 +27,7 @@
 #include <QComboBox>
 #include <QCryptographicHash>
 #include <QDialogButtonBox>
+#include <QDateTime>
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QFile>
@@ -54,20 +55,23 @@
 #include <QtMath>
 
 static const int kMaxRows = 8;
-static const QSize kPreviewFrame(960, 540);
-
-StatCardDialog::StatCardDialog(const StatCard::Card &settings, QWidget *parent)
+StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWidget *parent)
     : QDialog(parent)
     , m_settings(settings)
 {
-    setWindowTitle(tr("Stat Card"));
-    setMinimumSize(1100, 680);
+    setWindowTitle(editing ? tr("Edit Stat Card") : tr("Stat Card"));
+    setMinimumSize(1260, 700);
+    // The preview has the project's shape (16:9, 9:16, 1:1...).
+    m_previewFrame = QSize(MLT.profile().width(), MLT.profile().height());
+    if (m_previewFrame.isEmpty())
+        m_previewFrame = QSize(1920, 1080);
+    m_previewFrame.scale(960, 960, Qt::KeepAspectRatio);
     auto mainLayout = new QHBoxLayout(this);
 
     // Settings on the left, in a scroll area.
     auto scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
-    scroll->setMinimumWidth(500);
+    scroll->setMinimumWidth(680);
     auto form = new QWidget(scroll);
     auto formLayout = new QVBoxLayout(form);
     scroll->setWidget(form);
@@ -102,12 +106,18 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, QWidget *parent)
     m_duration->setSingleStep(0.5);
     m_duration->setSuffix(tr(" s"));
     m_duration->setValue(settings.durationSeconds);
+    if (editing) {
+        m_duration->setEnabled(false);
+        m_duration->setToolTip(tr("Trim the clip on the timeline to change its length."));
+    }
     cardForm->addRow(tr("Length"), m_duration);
     formLayout->addWidget(cardBox);
 
     auto rowsBox = new QGroupBox(tr("Stats"), form);
     auto rowsBoxLayout = new QVBoxLayout(rowsBox);
-    auto header = new QLabel(tr("Icon (emoji or image)  ·  Name  ·  Value 0-100  ·  Badge"), rowsBox);
+    auto header = new QLabel(tr("Icon (emoji or image)  ·  Name  ·  From → Value (0-100)  ·  "
+                                "Bar color  ·  Badge"),
+                             rowsBox);
     header->setStyleSheet("color: #9a9aa4;");
     rowsBoxLayout->addWidget(header);
     m_rowsLayout = new QVBoxLayout;
@@ -115,7 +125,7 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, QWidget *parent)
     rowsBoxLayout->addLayout(m_rowsLayout);
     m_addRow = new QPushButton(tr("Add stat"), rowsBox);
     connect(m_addRow, &QPushButton::clicked, this, [this]() {
-        addRow({QStringLiteral("⭐"), tr("New stat"), 50, 1});
+        addRow({QStringLiteral("⭐"), tr("New stat"), 50, 1, 0, QColor()});
         changed();
     });
     rowsBoxLayout->addWidget(m_addRow, 0, Qt::AlignLeft);
@@ -140,6 +150,9 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, QWidget *parent)
     m_stagger->setSuffix(tr(" s"));
     m_stagger->setValue(settings.staggerSeconds);
     barsForm->addRow(tr("Delay between bars"), m_stagger);
+    m_bounce = new QCheckBox(tr("Spring past the value and settle"), barsBox);
+    m_bounce->setChecked(settings.bounce);
+    barsForm->addRow(QString(), m_bounce);
     m_ticks = new QCheckBox(tr("Show tick marks"), barsBox);
     m_ticks->setChecked(settings.ticks);
     barsForm->addRow(QString(), m_ticks);
@@ -186,7 +199,7 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, QWidget *parent)
     // Preview and buttons on the right.
     auto right = new QVBoxLayout;
     m_preview = new QLabel(this);
-    m_preview->setMinimumSize(kPreviewFrame / 1.6);
+    m_preview->setMinimumSize(m_previewFrame / 1.8);
     m_preview->setAlignment(Qt::AlignCenter);
     m_preview->setStyleSheet("background: #101014; border: 1px solid #303036;");
     right->addWidget(m_preview, 1);
@@ -221,6 +234,8 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, QWidget *parent)
         connect(spin, &QDoubleSpinBox::valueChanged, this, &StatCardDialog::replay);
     for (auto check : {m_ticks, m_showValue})
         connect(check, &QCheckBox::toggled, this, &StatCardDialog::changed);
+    connect(m_bounce, &QCheckBox::toggled, this, &StatCardDialog::replay);
+    connect(m_effect, &QComboBox::currentIndexChanged, this, &StatCardDialog::replay);
 
     m_timer = new QTimer(this);
     m_timer->setInterval(33);
@@ -295,12 +310,50 @@ void StatCardDialog::addRow(const StatCard::Row &row)
     slider->setFixedWidth(80);
     slider->setValue(row.value);
     layout->addWidget(slider);
+    r.from = new QSpinBox(r.widget);
+    r.from->setRange(0, 100);
+    r.from->setValue(row.from);
+    r.from->setToolTip(tr("Where the bar starts, e.g. the value before the change"));
+    layout->addWidget(r.from);
+    layout->addWidget(new QLabel(QStringLiteral("→"), r.widget));
     r.value = new QSpinBox(r.widget);
     r.value->setRange(0, 100);
     r.value->setValue(row.value);
+    r.value->setToolTip(tr("Where the bar ends"));
     layout->addWidget(r.value);
     connect(slider, &QSlider::valueChanged, r.value, &QSpinBox::setValue);
     connect(r.value, &QSpinBox::valueChanged, slider, &QSlider::setValue);
+    // The bar color of this stat: empty uses the card's bar color.
+    r.color = new QPushButton(r.widget);
+    r.color->setFixedSize(30, 22);
+    r.color->setToolTip(tr("Bar color of this stat. Right-click to use the card's bar color."));
+    r.color->setContextMenuPolicy(Qt::CustomContextMenu);
+    auto showColor = [](QPushButton *button, const QColor &color) {
+        button->setProperty("color", color);
+        button->setText(color.isValid() ? QString() : tr("Auto"));
+        button->setStyleSheet(color.isValid()
+                                  ? QStringLiteral("background: %1; border: 1px solid #555;")
+                                        .arg(color.name(QColor::HexArgb))
+                                  : QStringLiteral("font-size: 9px;"));
+    };
+    showColor(r.color, row.color);
+    QPushButton *colorButton = r.color;
+    connect(r.color, &QPushButton::clicked, this, [this, colorButton, showColor]() {
+        QColor start = colorButton->property("color").value<QColor>();
+        if (!start.isValid())
+            start = settings().barFillColor;
+        const QColor chosen = QColorDialog::getColor(start, this, tr("Choose Bar Color"),
+                                                     QColorDialog::ShowAlphaChannel);
+        if (chosen.isValid()) {
+            showColor(colorButton, chosen);
+            changed();
+        }
+    });
+    connect(r.color, &QWidget::customContextMenuRequested, this, [this, colorButton, showColor]() {
+        showColor(colorButton, QColor());
+        changed();
+    });
+    layout->addWidget(r.color);
     r.verdict = new QComboBox(r.widget);
     const QList<QPair<QString, int>> verdicts{{tr("▲▲▲ 3 up"), 3},
                                               {tr("▲▲ 2 up"), 2},
@@ -323,6 +376,7 @@ void StatCardDialog::addRow(const StatCard::Row &row)
     connect(r.icon, &QLineEdit::textChanged, this, &StatCardDialog::changed);
     connect(r.label, &QLineEdit::textChanged, this, &StatCardDialog::changed);
     connect(r.value, &QSpinBox::valueChanged, this, &StatCardDialog::replay);
+    connect(r.from, &QSpinBox::valueChanged, this, &StatCardDialog::replay);
     connect(r.verdict, &QComboBox::currentIndexChanged, this, &StatCardDialog::changed);
     m_rowsLayout->addWidget(r.widget);
     m_rows << r;
@@ -362,6 +416,7 @@ StatCard::Card StatCardDialog::settings() const
     s.durationSeconds = m_duration->value();
     s.barEffect = m_effect->currentData().toString();
     s.ticks = m_ticks->isChecked();
+    s.bounce = m_bounce->isChecked();
     s.showValue = m_showValue->isChecked();
     s.fillSeconds = m_fillSeconds->value();
     s.staggerSeconds = m_stagger->value();
@@ -372,7 +427,9 @@ StatCard::Card StatCardDialog::settings() const
         s.rows << StatCard::Row{r.icon->text().trimmed(),
                                 r.label->text(),
                                 r.value->value(),
-                                r.verdict->currentData().toInt()};
+                                r.verdict->currentData().toInt(),
+                                r.from->value(),
+                                r.color->property("color").value<QColor>()};
     return s;
 }
 
@@ -397,7 +454,7 @@ void StatCardDialog::showFrame()
     if (seconds > end + 0.5 && !StatCard::isAnimatedAfterFill(s))
         m_timer->stop();
     const qreal dpr = devicePixelRatioF();
-    QImage frame(kPreviewFrame, QImage::Format_ARGB32_Premultiplied);
+    QImage frame(m_previewFrame, QImage::Format_ARGB32_Premultiplied);
     frame.fill(QColor("#1d1f24"));
     {
         QPainter p(&frame);
@@ -405,7 +462,7 @@ void StatCardDialog::showFrame()
         for (int y = 0; y < frame.height(); y += 24)
             for (int x = (y / 24) % 2 * 24; x < frame.width(); x += 48)
                 p.fillRect(x, y, 24, 24, QColor("#24272d"));
-        StatCard::paint(p, s, kPreviewFrame, seconds);
+        StatCard::paint(p, s, m_previewFrame, seconds);
     }
     const QSize box = m_preview->size() - QSize(4, 4);
     QPixmap pixmap = QPixmap::fromImage(
@@ -439,37 +496,85 @@ static QSize frameSize()
     return QSize(MLT.profile().width(), MLT.profile().height());
 }
 
-static int frameCount(const StatCard::Card &settings)
+int frameRepeat(double fps)
 {
-    const double fps = MLT.profile().fps();
+    // Bars and waves look smooth at 25-30 drawn frames a second; at 50 or 60
+    // the clip shows each drawn frame twice: half the files to render, store
+    // and decode while it plays.
+    return fps > 31.0 ? qMax(1, qRound(fps / 30.0)) : 1;
+}
+
+static int frameCount(const StatCard::Card &settings, double fps)
+{
+    const double drawnFps = fps / frameRepeat(fps);
     const double seconds = StatCard::isAnimatedAfterFill(settings)
                                ? settings.durationSeconds
                                : qMin(settings.durationSeconds, StatCard::animationSeconds(settings));
-    return qMax(1, qCeil(seconds * fps) + 1);
+    return qMax(1, qCeil(seconds * drawnFps) + 1);
 }
 
-static QString folderFor(const StatCard::Card &settings)
+static QString cacheRoot()
+{
+    return QDir(Settings.appDataLocation()).filePath(QStringLiteral("statcards"));
+}
+
+static QString folderFor(const StatCard::Card &settings, const QSize &frame, double fps)
 {
     QByteArray key = QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact);
-    key += QByteArray::number(frameSize().width()) + 'x' + QByteArray::number(frameSize().height());
-    key += '@' + QByteArray::number(MLT.profile().fps(), 'f', 3);
+    key += QByteArray::number(frame.width()) + 'x' + QByteArray::number(frame.height());
+    key += '@' + QByteArray::number(fps, 'f', 3);
     const QString hash = QCryptographicHash::hash(key, QCryptographicHash::Sha1).toHex().left(16);
-    return QDir(Settings.appDataLocation()).filePath(QStringLiteral("statcards/") + hash);
+    return QDir(cacheRoot()).filePath(hash);
+}
+
+// Renders made more than 60 days ago and not used since go away; a project
+// that still uses one renders it again when it opens (see fixResource()).
+static void removeOldRenders()
+{
+    static bool done = false;
+    if (done)
+        return;
+    done = true;
+    const QDateTime limit = QDateTime::currentDateTime().addDays(-60);
+    QDir root(cacheRoot());
+    for (const auto &info : root.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        const QFileInfo marker(QDir(info.filePath()).filePath("done"));
+        if (!marker.exists() || marker.lastModified() < limit) {
+            LOG_INFO() << "stat card: removing old render" << info.fileName();
+            QDir(info.filePath()).removeRecursively();
+        }
+    }
+}
+
+static void touch(const QString &path)
+{
+    QFile file(path);
+    if (file.open(QIODevice::ReadWrite))
+        file.setFileTime(QDateTime::currentDateTime(), QFileDevice::FileModificationTime);
 }
 
 QString render(const StatCard::Card &settings, QWidget *parent)
 {
-    const QString folder = folderFor(settings);
+    return render(settings, frameSize(), MLT.profile().fps(), parent);
+}
+
+QString render(const StatCard::Card &settings, const QSize &size, double fps, QWidget *parent)
+{
+    if (size.isEmpty() || fps <= 0.0)
+        return {};
+    removeOldRenders();
+    const QString folder = folderFor(settings, size, fps);
     QDir dir(folder);
-    if (QFile::exists(dir.filePath("done")))
+    if (QFile::exists(dir.filePath("done"))) {
+        touch(dir.filePath("done"));
         return folder; // rendered before
+    }
     if (!dir.mkpath(".")) {
         LOG_ERROR() << "stat card: cannot create" << folder;
         return {};
     }
-    const QSize size = frameSize();
-    const int frames = frameCount(settings);
-    const double fps = MLT.profile().fps();
+    const int frames = frameCount(settings, fps);
+    const double drawnFps = fps / frameRepeat(fps);
     QProgressDialog progress(QObject::tr("Rendering the stat card..."),
                              QObject::tr("Cancel"),
                              0,
@@ -487,7 +592,7 @@ QString render(const StatCard::Card &settings, QWidget *parent)
         pool.start([&, i]() {
             if (cancelled || failed)
                 return;
-            const QImage image = StatCard::renderFrame(settings, size, i / fps);
+            const QImage image = StatCard::renderFrame(settings, size, i / drawnFps);
             QImageWriter writer(
                 dir.filePath(QStringLiteral("frame_%1.png").arg(i, 4, 10, QChar('0'))));
             writer.setQuality(85); // light compression: fast to write and to read
@@ -513,12 +618,17 @@ QString render(const StatCard::Card &settings, QWidget *parent)
     return folder;
 }
 
+static QString sequencePath(const QString &folder)
+{
+    return QDir::fromNativeSeparators(folder) + "/frame_%04d.png";
+}
+
 QString producerXml(const StatCard::Card &settings, int frames, QWidget *parent)
 {
     const QString folder = render(settings, parent);
     if (folder.isEmpty())
         return {};
-    const QString resource = QDir::fromNativeSeparators(folder) + "/frame_%04d.png";
+    const QString resource = sequencePath(folder);
     Mlt::Producer producer(MLT.profile(), "qimage", resource.toUtf8().constData());
     if (!producer.is_valid()) {
         LOG_ERROR() << "stat card: qimage cannot open" << resource;
@@ -526,7 +636,7 @@ QString producerXml(const StatCard::Card &settings, int frames, QWidget *parent)
     }
     // The last frame holds for as long as the clip is made.
     const int length = qMax(frames, qRound(MLT.profile().fps() * 4 * 3600));
-    producer.set("ttl", 1);
+    producer.set("ttl", frameRepeat(MLT.profile().fps()));
     producer.set(kShotcutSequenceProperty, 1);
     producer.set("length", producer.frames_to_time(length, mlt_time_clock));
     producer.set_in_and_out(0, qMax(0, frames - 1));
@@ -545,6 +655,29 @@ QString maskPath(const StatCard::Card &settings, QWidget *parent)
 {
     const QString folder = render(settings, parent);
     return folder.isEmpty() ? QString() : QDir(folder).filePath("mask.png");
+}
+
+bool fixResource(const QString &settingsJson, const QSize &frame, double fps, bool mask,
+                 QString &resource)
+{
+    const auto doc = QJsonDocument::fromJson(settingsJson.toUtf8());
+    if (!doc.isObject() || frame.isEmpty() || fps <= 0.0)
+        return false;
+    const StatCard::Card settings = StatCard::Card::fromJson(doc.object());
+    const QString folder = folderFor(settings, frame, fps);
+    const QString expected = mask ? QDir::fromNativeSeparators(QDir(folder).filePath("mask.png"))
+                                  : sequencePath(folder);
+    const bool rendered = QFile::exists(QDir(folder).filePath("done"));
+    if (rendered && QDir::fromNativeSeparators(resource) == expected) {
+        touch(QDir(folder).filePath("done"));
+        return false;
+    }
+    // Frames from another computer or a removed render: draw them here.
+    if (!rendered && render(settings, frame, fps, nullptr).isEmpty())
+        return false;
+    LOG_INFO() << "stat card: resource" << resource << "->" << expected;
+    resource = expected;
+    return true;
 }
 
 } // namespace StatCardClip

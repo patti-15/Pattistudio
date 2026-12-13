@@ -16,6 +16,7 @@
  */
 
 #include "mltxmlchecker.h"
+#include "dialogs/statcarddialog.h"
 
 #include "Logger.h"
 #include "mltcontroller.h"
@@ -227,6 +228,15 @@ void MltXmlChecker::readMlt()
             } else {
                 if (element == "tractor")
                     m_isTractorTransition = false;
+                if (element == "profile") {
+                    // Patti'studio: stat card frames are drawn for this size.
+                    const auto attributes = m_xml.attributes();
+                    m_profileSize = QSize(attributes.value("width").toInt(),
+                                          attributes.value("height").toInt());
+                    const double den = attributes.value("frame_rate_den").toDouble();
+                    m_profileFps = den > 0 ? attributes.value("frame_rate_num").toDouble() / den
+                                           : 0.0;
+                }
                 processProperties();
                 m_newXml.writeStartElement(m_xml.namespaceUri().toString(), element);
                 if (isMltClass(element))
@@ -269,6 +279,28 @@ void MltXmlChecker::processProperties()
     QString mlt_service;
     QVector<MltProperty> newProperties;
     m_resource.clear();
+
+    // Patti'studio: a stat card clip (or the mask of a layer clipped to one)
+    // whose frames are missing, e.g. a project from another computer, gets
+    // them drawn again here instead of showing up as a missing file.
+    if (mlt_class == "producer" || mlt_class == "filter") {
+        QString cardJson;
+        bool isMask = false;
+        for (const auto &p : std::as_const(m_properties)) {
+            if (p.first == StatCardClip::kProperty)
+                cardJson = p.second;
+            else if (p.first == "pattistudio:statcardmask")
+                isMask = true;
+        }
+        if (!cardJson.isEmpty() && (mlt_class == "producer" || isMask)) {
+            for (auto &p : m_properties) {
+                if (p.first == "resource"
+                    && StatCardClip::fixResource(cardJson, m_profileSize, m_profileFps, isMask,
+                                                 p.second))
+                    m_isUpdated = true;
+            }
+        }
+    }
 
     // First pass: collect information about mlt_service and resource.
     foreach (MltProperty p, m_properties) {

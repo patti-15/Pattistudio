@@ -44,7 +44,10 @@ class StatCardDialog : public QDialog
 {
     Q_OBJECT
 public:
-    explicit StatCardDialog(const StatCard::Card &settings, QWidget *parent = nullptr);
+    /// With editing, the card is already on the timeline: its length is the clip's.
+    explicit StatCardDialog(const StatCard::Card &settings,
+                            bool editing = false,
+                            QWidget *parent = nullptr);
     StatCard::Card settings() const;
 
 private:
@@ -54,7 +57,9 @@ private:
         QLineEdit *icon{nullptr};
         QLineEdit *label{nullptr};
         QSpinBox *value{nullptr};
+        QSpinBox *from{nullptr};
         QComboBox *verdict{nullptr};
+        QPushButton *color{nullptr};
     };
 
     QWidget *iconField(QLineEdit *edit);
@@ -75,6 +80,7 @@ private:
     QDoubleSpinBox *m_duration{nullptr};
     QComboBox *m_effect{nullptr};
     QCheckBox *m_ticks{nullptr};
+    QCheckBox *m_bounce{nullptr};
     QCheckBox *m_showValue{nullptr};
     QDoubleSpinBox *m_fillSeconds{nullptr};
     QDoubleSpinBox *m_stagger{nullptr};
@@ -86,6 +92,7 @@ private:
     QLabel *m_preview{nullptr};
     QTimer *m_timer{nullptr};
     QElapsedTimer m_clock;
+    QSize m_previewFrame;
 };
 
 // Rendering a card into frames the timeline plays, and reading it back.
@@ -97,6 +104,15 @@ bool readSettings(Mlt::Producer &producer, StatCard::Card *settings);
 /// Renders the frames (or finds them from an earlier render) and returns
 /// the folder, or an empty string if the user cancelled.
 QString render(const StatCard::Card &settings, QWidget *parent);
+QString render(const StatCard::Card &settings, const QSize &frame, double fps, QWidget *parent);
+/// Frames are drawn at no more than 30 per second; each one shows this many
+/// profile frames.
+int frameRepeat(double fps);
+/// Fixes the resource of a saved card clip (or its mask filter) whose frames
+/// are gone, e.g. a project from another computer: renders them again.
+/// Returns true if the resource changed.
+bool fixResource(const QString &settingsJson, const QSize &frame, double fps, bool mask,
+                 QString &resource);
 /// MLT XML for a clip of the card, frames long.
 QString producerXml(const StatCard::Card &settings, int frames, QWidget *parent);
 /// The panel shape image for clipping a layer to the card.

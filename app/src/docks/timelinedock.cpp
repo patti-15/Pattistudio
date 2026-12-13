@@ -7039,10 +7039,15 @@ namespace {
 class StatCardMaskCommand : public QUndoCommand
 {
 public:
-    StatCardMaskCommand(MultitrackModel &model, int trackIndex, const QString &mask, bool add)
+    StatCardMaskCommand(MultitrackModel &model,
+                        int trackIndex,
+                        const QString &mask,
+                        const QString &cardJson,
+                        bool add)
         : m_model(model)
         , m_trackIndex(trackIndex)
         , m_mask(mask)
+        , m_cardJson(cardJson)
         , m_add(add)
     {
         setText(QObject::tr("Clip layer to stat card"));
@@ -7072,6 +7077,10 @@ private:
         filter.set("audio_match", 0);
         filter.set("alpha_operation", "overwrite");
         filter.set(kStatCardMaskProperty, 1);
+        // Hidden in Filters; the card settings let a project opened on
+        // another computer draw the mask again.
+        filter.set(kShotcutHiddenProperty, 1);
+        filter.set(StatCardClip::kProperty, m_cardJson.toUtf8().constData());
         producer->attach(filter);
         m_model.filterAddedOrRemoved(producer.get());
         MLT.refreshConsumer();
@@ -7086,6 +7095,8 @@ private:
             if (filter && filter->is_valid() && filter->get_int(kStatCardMaskProperty)) {
                 if (m_mask.isEmpty())
                     m_mask = QString::fromUtf8(filter->get("resource"));
+                if (m_cardJson.isEmpty())
+                    m_cardJson = QString::fromUtf8(filter->get(StatCardClip::kProperty));
                 producer->detach(*filter);
             }
         }
@@ -7100,6 +7111,7 @@ private:
     MultitrackModel &m_model;
     int m_trackIndex;
     QString m_mask;
+    QString m_cardJson;
     bool m_add;
 };
 
@@ -7130,7 +7142,7 @@ void TimelineDock::addStatCard()
             settings = StatCard::Card::fromJson(doc.object());
     }
     settings.panelFill = true;
-    StatCardDialog dialog(settings, &MAIN);
+    StatCardDialog dialog(settings, false, &MAIN);
     if (dialog.exec() != QDialog::Accepted)
         return;
     settings = dialog.settings();
@@ -7163,7 +7175,7 @@ void TimelineDock::editStatCard(int trackIndex, int clipIndex)
     if (!StatCardClip::readSettings(producer, &settings))
         return;
     const bool panelFill = settings.panelFill; // off while a layer is clipped to it
-    StatCardDialog dialog(settings, &MAIN);
+    StatCardDialog dialog(settings, true, &MAIN);
     if (dialog.exec() != QDialog::Accepted)
         return;
     settings = dialog.settings();
@@ -7175,7 +7187,30 @@ void TimelineDock::editStatCard(int trackIndex, int clipIndex)
     const QString xml = StatCardClip::producerXml(settings, frames, &MAIN);
     if (xml.isEmpty())
         return;
+    // A layer clipped to this card takes the card's new shape.
+    const int below = trackIndex + 1;
+    bool maskBelow = false;
+    if (!panelFill && below < m_model.trackList().size()) {
+        std::unique_ptr<Mlt::Producer> track(
+            m_model.tractor()->track(m_model.trackList().at(below).mlt_index));
+        for (int i = 0; track && i < track->filter_count(); ++i) {
+            std::unique_ptr<Mlt::Filter> filter(track->filter(i));
+            if (filter && filter->get_int(StatCardMaskCommand::kStatCardMaskProperty))
+                maskBelow = true;
+        }
+    }
+    if (!maskBelow) {
+        MAIN.undoStack()->push(new Timeline::ReplaceCommand(m_model, trackIndex, clipIndex, xml));
+        return;
+    }
+    const QString mask = StatCardClip::maskPath(settings, &MAIN);
+    const QString cardJson = QString::fromUtf8(
+        QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact));
+    MAIN.undoStack()->beginMacro(tr("Edit stat card"));
     MAIN.undoStack()->push(new Timeline::ReplaceCommand(m_model, trackIndex, clipIndex, xml));
+    MAIN.undoStack()->push(new StatCardMaskCommand(m_model, below, QString(), QString(), false));
+    MAIN.undoStack()->push(new StatCardMaskCommand(m_model, below, mask, cardJson, true));
+    MAIN.undoStack()->endMacro();
 }
 
 // Like Alt+click between two layers in Photoshop: the layer above a stat card
@@ -7248,7 +7283,7 @@ void TimelineDock::toggleClipToLayerBelow(int trackIndex)
         for (const auto &pair : xmls)
             MAIN.undoStack()->push(
                 new Timeline::ReplaceCommand(m_model, upper, pair.first, pair.second));
-        MAIN.undoStack()->push(new StatCardMaskCommand(m_model, lower, QString(), false));
+        MAIN.undoStack()->push(new StatCardMaskCommand(m_model, lower, QString(), QString(), false));
         MAIN.undoStack()->push(new Timeline::MoveTrackCommand(m_model, lower, upper));
         MAIN.undoStack()->endMacro();
         emit showStatusMessage(tr("The layer is no longer clipped to the stat card."));
@@ -7264,14 +7299,17 @@ void TimelineDock::toggleClipToLayerBelow(int trackIndex)
     StatCard::Card settings;
     if (!StatCardClip::readSettings(first, &settings))
         return;
+    settings.panelFill = false;
     const QString mask = StatCardClip::maskPath(settings, &MAIN);
+    const QString cardJson = QString::fromUtf8(
+        QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact));
     const auto xmls = cardXml(lower, lowerCards, false);
     if (mask.isEmpty() || xmls.isEmpty())
         return;
     MAIN.undoStack()->beginMacro(tr("Clip layer to stat card"));
     for (const auto &pair : xmls)
         MAIN.undoStack()->push(new Timeline::ReplaceCommand(m_model, lower, pair.first, pair.second));
-    MAIN.undoStack()->push(new StatCardMaskCommand(m_model, upper, mask, true));
+    MAIN.undoStack()->push(new StatCardMaskCommand(m_model, upper, mask, cardJson, true));
     MAIN.undoStack()->push(new Timeline::MoveTrackCommand(m_model, upper, lower));
     MAIN.undoStack()->endMacro();
     emit showStatusMessage(tr("The layer is now the stat card's background. Alt+click the card "

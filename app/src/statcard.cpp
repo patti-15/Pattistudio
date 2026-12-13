@@ -62,7 +62,7 @@ Card Card::defaults()
     s.barFillColor = QColor("#f2b632");
     s.upColor = QColor("#3ddc5a");
     s.downColor = QColor("#ff4b4b");
-    s.barEffect = QStringLiteral("glow");
+    s.barEffect = QStringLiteral("liquid");
     s.position = QStringLiteral("center");
     s.rows = {{QStringLiteral("⚔️"), QStringLiteral("Arena"), 90, 2},
               {QStringLiteral("🛡️"), QStringLiteral("Survivability"), 88, 2},
@@ -95,6 +95,7 @@ QJsonObject Card::toJson() const
     json["upColor"] = colorName(upColor);
     json["downColor"] = colorName(downColor);
     json["barEffect"] = barEffect;
+    json["bounce"] = bounce;
     json["ticks"] = ticks;
     json["showValue"] = showValue;
     json["panelFill"] = panelFill;
@@ -111,6 +112,9 @@ QJsonObject Card::toJson() const
         r["label"] = row.label;
         r["value"] = row.value;
         r["verdict"] = row.verdict;
+        r["from"] = row.from;
+        if (row.color.isValid())
+            r["color"] = colorName(row.color);
         rowsJson.append(r);
     }
     json["rows"] = rowsJson;
@@ -138,6 +142,7 @@ Card Card::fromJson(const QJsonObject &json)
     s.upColor = color("upColor", s.upColor);
     s.downColor = color("downColor", s.downColor);
     s.barEffect = json.value("barEffect").toString(s.barEffect);
+    s.bounce = json.value("bounce").toBool(s.bounce);
     s.ticks = json.value("ticks").toBool(s.ticks);
     s.showValue = json.value("showValue").toBool(s.showValue);
     s.panelFill = json.value("panelFill").toBool(s.panelFill);
@@ -156,6 +161,8 @@ Card Card::fromJson(const QJsonObject &json)
             row.label = r.value("label").toString();
             row.value = qBound(0, r.value("value").toInt(50), 100);
             row.verdict = r.value("verdict").toInt(0);
+            row.from = qBound(0, r.value("from").toInt(0), 100);
+            row.color = QColor(r.value("color").toString());
             s.rows << row;
         }
     }
@@ -164,7 +171,7 @@ Card Card::fromJson(const QJsonObject &json)
 
 QStringList barEffects()
 {
-    return {"solid", "gradient", "glow", "stripes", "shine"};
+    return {"liquid", "glow", "solid", "gradient", "stripes", "shine"};
 }
 
 QString barEffectName(const QString &effect)
@@ -177,19 +184,23 @@ QString barEffectName(const QString &effect)
         return tr("Moving stripes");
     if (effect == "shine")
         return tr("Shine sweep");
+    if (effect == "liquid")
+        return tr("Liquid (water)");
     return tr("Solid");
 }
 
 double animationSeconds(const Card &settings)
 {
     const int n = qMax(1, int(settings.rows.size()));
-    // The last bar fills, then its badge pops in.
-    return (n - 1) * settings.staggerSeconds + settings.fillSeconds + 0.35;
+    // The last bar fills (and settles if it springs), then its badge pops in.
+    const double settle = (settings.bounce || settings.barEffect == "liquid") ? 0.45 : 0.0;
+    return (n - 1) * settings.staggerSeconds + settings.fillSeconds * (1.0 + settle) + 0.35;
 }
 
 bool isAnimatedAfterFill(const Card &settings)
 {
-    return settings.barEffect == "stripes" || settings.barEffect == "shine";
+    return settings.barEffect == "stripes" || settings.barEffect == "shine"
+           || settings.barEffect == "liquid";
 }
 
 static double cardHeight(const Card &s)
@@ -232,6 +243,23 @@ static double easeOutBack(double t)
     const double c1 = 1.70158;
     const double c3 = c1 + 1.0;
     return 1.0 + c3 * qPow(t - 1.0, 3.0) + c1 * qPow(t - 1.0, 2.0);
+}
+
+double fillProgress(const Card &s, double seconds)
+{
+    if (s.fillSeconds <= 0.0)
+        return 1.0;
+    const double t = seconds / s.fillSeconds;
+    if (t <= 0.0)
+        return 0.0;
+    if (!s.bounce && s.barEffect != "liquid")
+        return easeOutCubic(t);
+    // An underdamped spring: past the value by about a tenth, then settles.
+    const double zeta = 0.5;
+    const double omega = 9.0;
+    const double wd = omega * qSqrt(1.0 - zeta * zeta);
+    const double decay = qExp(-zeta * omega * t);
+    return 1.0 - decay * (qCos(wd * t) + zeta * omega / wd * qSin(wd * t));
 }
 
 static bool isImagePath(const QString &icon)
@@ -356,25 +384,97 @@ static void drawBadge(QPainter &p, const Card &s, int verdict, const QRectF &box
     p.restore();
 }
 
-static void drawBar(QPainter &p, const Card &s, const QRectF &bar, double fill, bool moving,
-                    double seconds, double k)
+// Water in a sideways bar: the leading edge is a moving wave, a lighter wave
+// sloshes behind it, and a few bubbles drift up.
+static void drawLiquid(QPainter &p, const QRectF &inner, double fill, double velocity,
+                       double seconds, int seed, const QColor &c, double k)
+{
+    const double edge = inner.left() + inner.width() * fill;
+    const double h = inner.height();
+    // Waves grow while the bar moves and calm down to a gentle ripple.
+    const double amp = h * (0.07 + qMin(0.22, qAbs(velocity) * 0.12));
+    const double phase = seconds * 7.0 + seed * 1.3;
+    auto wave = [&](double offset, double phaseShift, double scale) {
+        QPainterPath path;
+        path.moveTo(inner.left() - 2 * k, inner.top() - 2 * k);
+        const int steps = 16;
+        for (int i = 0; i <= steps; ++i) {
+            const double yr = double(i) / steps;
+            const double x = edge + offset
+                             + scale * amp
+                                   * (qSin(2 * M_PI * yr * 1.1 + phase + phaseShift)
+                                      + 0.45 * qSin(2 * M_PI * yr * 2.3 - 1.3 * (phase + phaseShift)));
+            path.lineTo(qMax(inner.left(), x), inner.top() + yr * h);
+        }
+        path.lineTo(inner.left() - 2 * k, inner.bottom() + 2 * k);
+        path.closeSubpath();
+        return path;
+    };
+    // The lighter wave behind, a little ahead of the water.
+    QColor back = c.lighter(135);
+    back.setAlpha(110);
+    p.setBrush(back);
+    p.drawPath(wave(amp * 0.6, 1.9, 0.8));
+    // The water: lighter at the top, deeper below.
+    const QPainterPath front = wave(0.0, 0.0, 1.0);
+    QLinearGradient body(inner.topLeft(), inner.bottomLeft());
+    body.setColorAt(0, c.lighter(125));
+    body.setColorAt(0.55, c);
+    body.setColorAt(1, c.darker(150));
+    p.setBrush(body);
+    p.drawPath(front);
+    // Bubbles rise inside the water.
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(QColor(255, 255, 255, 110), 1.2 * k));
+    for (int b = 0; b < 7; ++b) {
+        const double r1 = std::fmod((seed * 7 + b) * 0.6180339, 1.0);
+        const double r2 = std::fmod((seed * 13 + b) * 0.7548776, 1.0);
+        const double x = inner.left() + (edge - inner.left() - amp * 2) * r1;
+        if (x < inner.left() + 3 * k)
+            continue;
+        const double rise = std::fmod(seconds * (0.5 + r2) + r2, 1.0);
+        const double y = inner.bottom() - rise * h;
+        const double radius = h * (0.04 + 0.05 * r2);
+        p.drawEllipse(QPointF(x + qSin(seconds * 5 + b) * 2 * k, y), radius, radius);
+    }
+    // A bright line on the surface.
+    p.setPen(QPen(QColor(255, 255, 255, 120), 1.5 * k));
+    QPainterPath surface;
+    const int steps = 16;
+    for (int i = 0; i <= steps; ++i) {
+        const double yr = double(i) / steps;
+        const double x = edge
+                         + amp
+                               * (qSin(2 * M_PI * yr * 1.1 + phase)
+                                  + 0.45 * qSin(2 * M_PI * yr * 2.3 - 1.3 * phase));
+        const QPointF point(qMax(inner.left(), x), inner.top() + yr * h);
+        if (i == 0)
+            surface.moveTo(point);
+        else
+            surface.lineTo(point);
+    }
+    p.drawPath(surface);
+    p.setPen(Qt::NoPen);
+}
+
+static void drawBar(QPainter &p, const Card &s, const QRectF &bar, const QColor &c, double fill,
+                    double velocity, bool moving, double seconds, int seed, double k)
 {
     const double radius = 3.0 * k;
     p.setPen(QPen(s.borderColor, 1.5 * k));
     p.setBrush(s.barTrackColor);
     p.drawRoundedRect(bar, radius, radius);
     const QRectF inner = bar.adjusted(2 * k, 2 * k, -2 * k, -2 * k);
-    if (fill > 0.001) {
+    if (fill > 0.002) {
         const QRectF filled(inner.left(), inner.top(), inner.width() * fill, inner.height());
-        const QColor c = s.barFillColor;
         p.save();
         QPainterPath clip;
         clip.addRoundedRect(inner, radius * 0.6, radius * 0.6);
-        if (s.barEffect == "glow") {
+        if (s.barEffect == "glow" || s.barEffect == "liquid") {
             // A soft halo around the filled part, outside the clip.
             for (int i = 4; i >= 1; --i) {
                 QColor halo = c;
-                halo.setAlpha(18 * (5 - i));
+                halo.setAlpha((s.barEffect == "liquid" ? 10 : 18) * (5 - i));
                 p.setPen(Qt::NoPen);
                 p.setBrush(halo);
                 p.drawRoundedRect(filled.adjusted(-i * 2 * k, -i * 2 * k, i * 2 * k, i * 2 * k),
@@ -384,59 +484,65 @@ static void drawBar(QPainter &p, const Card &s, const QRectF &bar, double fill, 
         }
         p.setClipPath(clip);
         p.setPen(Qt::NoPen);
-        if (s.barEffect == "solid" || s.barEffect == "stripes" || s.barEffect == "shine") {
-            p.setBrush(c);
+        if (s.barEffect == "liquid") {
+            drawLiquid(p, inner, fill, velocity, seconds, seed, c, k);
+            p.restore();
         } else {
-            QLinearGradient g(filled.topLeft(), filled.topRight());
-            g.setColorAt(0, c.darker(170));
-            g.setColorAt(1, s.barEffect == "glow" ? c.lighter(115) : c);
-            p.setBrush(g);
-        }
-        p.drawRect(filled);
-        // A glossy top half on every style.
-        QLinearGradient gloss(filled.topLeft(), filled.bottomLeft());
-        gloss.setColorAt(0, QColor(255, 255, 255, 60));
-        gloss.setColorAt(0.5, QColor(255, 255, 255, 10));
-        gloss.setColorAt(0.51, QColor(0, 0, 0, 0));
-        gloss.setColorAt(1, QColor(0, 0, 0, 40));
-        p.setBrush(gloss);
-        p.drawRect(filled);
-        if (s.barEffect == "stripes") {
-            p.setClipRect(filled, Qt::IntersectClip);
-            const double gap = 22.0 * k;
-            const double offset = std::fmod(seconds * 40.0 * k, gap);
-            QPainterPath stripes;
-            for (double x = filled.left() - filled.height() - gap + offset; x < filled.right();
-                 x += gap) {
-                QPolygonF band;
-                band << QPointF(x, filled.bottom()) << QPointF(x + gap / 2, filled.bottom())
-                     << QPointF(x + gap / 2 + filled.height(), filled.top())
-                     << QPointF(x + filled.height(), filled.top());
-                stripes.addPolygon(band);
+            if (s.barEffect == "solid" || s.barEffect == "stripes" || s.barEffect == "shine") {
+                p.setBrush(c);
+            } else {
+                QLinearGradient g(filled.topLeft(), filled.topRight());
+                g.setColorAt(0, c.darker(170));
+                g.setColorAt(1, s.barEffect == "glow" ? c.lighter(115) : c);
+                p.setBrush(g);
             }
-            p.setBrush(QColor(255, 255, 255, 45));
-            p.drawPath(stripes);
-        } else if (s.barEffect == "shine") {
-            // A light band that sweeps across the bar every 2.2 seconds.
-            p.setClipRect(filled, Qt::IntersectClip);
-            const double cycle = std::fmod(seconds, 2.2) / 2.2;
-            const double x = filled.left() - 60 * k + cycle * (filled.width() + 120 * k);
-            QLinearGradient shine(QPointF(x - 40 * k, 0), QPointF(x + 40 * k, 0));
-            shine.setColorAt(0, QColor(255, 255, 255, 0));
-            shine.setColorAt(0.5, QColor(255, 255, 255, 120));
-            shine.setColorAt(1, QColor(255, 255, 255, 0));
-            p.setBrush(shine);
             p.drawRect(filled);
-        }
-        if (s.barEffect == "glow" && moving) {
-            // The leading edge glows while the bar moves.
-            QLinearGradient edge(QPointF(filled.right() - 14 * k, 0), QPointF(filled.right(), 0));
-            edge.setColorAt(0, QColor(255, 255, 255, 0));
-            edge.setColorAt(1, QColor(255, 255, 255, 170));
-            p.setBrush(edge);
+            // A glossy top half on every style.
+            QLinearGradient gloss(filled.topLeft(), filled.bottomLeft());
+            gloss.setColorAt(0, QColor(255, 255, 255, 60));
+            gloss.setColorAt(0.5, QColor(255, 255, 255, 10));
+            gloss.setColorAt(0.51, QColor(0, 0, 0, 0));
+            gloss.setColorAt(1, QColor(0, 0, 0, 40));
+            p.setBrush(gloss);
             p.drawRect(filled);
+            if (s.barEffect == "stripes") {
+                p.setClipRect(filled, Qt::IntersectClip);
+                const double gap = 22.0 * k;
+                const double offset = std::fmod(seconds * 40.0 * k, gap);
+                QPainterPath stripes;
+                for (double x = filled.left() - filled.height() - gap + offset; x < filled.right();
+                     x += gap) {
+                    QPolygonF band;
+                    band << QPointF(x, filled.bottom()) << QPointF(x + gap / 2, filled.bottom())
+                         << QPointF(x + gap / 2 + filled.height(), filled.top())
+                         << QPointF(x + filled.height(), filled.top());
+                    stripes.addPolygon(band);
+                }
+                p.setBrush(QColor(255, 255, 255, 45));
+                p.drawPath(stripes);
+            } else if (s.barEffect == "shine") {
+                // A light band that sweeps across the bar every 2.2 seconds.
+                p.setClipRect(filled, Qt::IntersectClip);
+                const double cycle = std::fmod(seconds, 2.2) / 2.2;
+                const double x = filled.left() - 60 * k + cycle * (filled.width() + 120 * k);
+                QLinearGradient shine(QPointF(x - 40 * k, 0), QPointF(x + 40 * k, 0));
+                shine.setColorAt(0, QColor(255, 255, 255, 0));
+                shine.setColorAt(0.5, QColor(255, 255, 255, 120));
+                shine.setColorAt(1, QColor(255, 255, 255, 0));
+                p.setBrush(shine);
+                p.drawRect(filled);
+            }
+            if (s.barEffect == "glow" && moving) {
+                // The leading edge glows while the bar moves.
+                QLinearGradient edge(QPointF(filled.right() - 14 * k, 0),
+                                     QPointF(filled.right(), 0));
+                edge.setColorAt(0, QColor(255, 255, 255, 0));
+                edge.setColorAt(1, QColor(255, 255, 255, 170));
+                p.setBrush(edge);
+                p.drawRect(filled);
+            }
+            p.restore();
         }
-        p.restore();
     }
     if (s.ticks) {
         p.save();
@@ -506,7 +612,11 @@ void paint(QPainter &p, const Card &s, const QSize &frame, double seconds)
         const double y = rowsTop + i * (kRowH + kRowGap);
         const double start = i * s.staggerSeconds;
         const double t = s.fillSeconds > 0 ? (seconds - start) / s.fillSeconds : 1.0;
-        const double fill = easeOutCubic(t) * row.value / 100.0;
+        const double progress = fillProgress(s, seconds - start);
+        const double change = (row.value - row.from) / 100.0;
+        const double fill = qBound(0.0, row.from / 100.0 + change * progress, 1.0);
+        // Bar widths per second, for waves that grow while the bar moves.
+        const double velocity = (fillProgress(s, seconds - start + 0.02) - progress) / 0.02 * change;
 
         const QRectF iconBox = unit(kPad, y + (kRowH - kIconSize) / 2, kIconSize, kIconSize);
         p.setPen(QPen(s.borderColor, 2.0 * k));
@@ -515,16 +625,24 @@ void paint(QPainter &p, const Card &s, const QSize &frame, double seconds)
         drawIcon(p, row.icon, iconBox, s.textColor);
 
         const QRectF bar = unit(barX, y + 8, barW, kRowH - 16);
-        drawBar(p, s, bar, fill, t < 1.0, seconds, k);
+        const QColor color = row.color.isValid() ? row.color : s.barFillColor;
+        drawBar(p, s, bar, color, fill, velocity, t < 1.0, seconds, i, k);
         p.setFont(labelFont(s, 30 * k));
         QRectF labelRect = bar;
         if (s.showValue) {
             labelRect.setRight(bar.right() - 62 * k);
             const QRectF valueRect(bar.right() - 62 * k, bar.top(), 54 * k, bar.height());
-            const int shown = qRound(easeOutCubic(t) * row.value);
+            const int shown = qBound(0, qRound(row.from + (row.value - row.from) * progress), 100);
             drawShadowText(p, valueRect, Qt::AlignRight | Qt::AlignVCenter,
                            QString::number(shown), s.textColor, k);
         }
+        // Long names shrink to fit their bar.
+        QFont font = labelFont(s, 30 * k);
+        const double room = labelRect.width() - 16 * k;
+        const double wide = QFontMetricsF(font).horizontalAdvance(row.label);
+        if (wide > room && room > 0)
+            font.setPixelSize(qMax(4, int(font.pixelSize() * room / wide)));
+        p.setFont(font);
         drawShadowText(p, labelRect, Qt::AlignCenter, row.label, s.textColor, k);
 
         // The badge pops in when its bar is full.
