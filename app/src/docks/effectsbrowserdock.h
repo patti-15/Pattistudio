@@ -19,6 +19,7 @@
 #define EFFECTSBROWSERDOCK_H
 
 #include <QDockWidget>
+#include <QSet>
 #include <QElapsedTimer>
 #include <QTemporaryDir>
 #include <memory>
@@ -105,6 +106,7 @@ private:
     void refreshGrid();
     QListWidgetItem *addCard(const Pick &pick);
     QPixmap cardIcon(const Pick &pick);
+    QPixmap cardArt(const Pick &pick);
     void startHover(QListWidgetItem *item);
     void stopHover();
     void showHoverFrame();
@@ -135,6 +137,7 @@ private:
     QMovie *m_previewMovie{nullptr};
     QStringList m_overlays;
     QStringList m_sounds;
+    QSet<QString> m_favorites; ///< pick keys, see pickKey()
 
     // CapCut-style cards: sections on top, a grid of thumbnails below.
     // Hovering a card plays its preview, clicking tries it in the player.
