@@ -58,6 +58,7 @@ public:
     void showStickers();
     void showEffects();
     void focusSearch();
+    void repeatLastPick();
 
 signals:
     void statusMessage(const QString &message);
@@ -95,6 +96,9 @@ private:
     void applyItem(QTreeWidgetItem *item);
     void applyPick(const Pick &pick);
     void dragPick(const Pick &pick, QWidget *source);
+    static QString pickKey(const Pick &pick);
+    Pick pickFromKey(const QString &key) const;
+    void rememberPick(const Pick &pick);
     static Pick pickOf(const QTreeWidgetItem *item);
     static Pick pickOf(const QListWidgetItem *item);
     void selectSection(const QString &section);

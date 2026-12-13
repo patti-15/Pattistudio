@@ -1219,6 +1219,13 @@ void MainWindow::setupAndConnectDocks()
     connect(m_effectsBrowser, &EffectsBrowserDock::statusMessage, this, [this](const QString &message) {
         showStatusMessage(message);
     });
+    // Patti'studio: put the last used effect on the selected clip again.
+    auto repeatEffect = new QAction(tr("Repeat Last Effect"), this);
+    repeatEffect->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_E));
+    repeatEffect->setToolTip(tr("Add the last used effect, transition, overlay or sound again"));
+    connect(repeatEffect, &QAction::triggered, m_effectsBrowser, &EffectsBrowserDock::repeatLastPick);
+    addAction(repeatEffect);
+    Actions.add("pattistudioRepeatEffectAction", repeatEffect, tr("Effects"));
 
     m_notesDock = new NotesDock(this);
     m_notesDock->hide();
