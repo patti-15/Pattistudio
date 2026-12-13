@@ -170,6 +170,8 @@ QJsonObject Card::toJson() const
     json["panelColor"] = colorName(panelColor);
     json["borderColor"] = colorName(borderColor);
     json["panelEffect"] = panelEffect;
+    json["panelImage"] = panelImage;
+    json["panelImageOpacity"] = panelImageOpacity;
     json["panelWidth"] = panelWidth;
     json["padding"] = padding;
     json["borderWidth"] = borderWidth;
@@ -192,6 +194,9 @@ QJsonObject Card::toJson() const
     json["ticks"] = ticks;
     json["tickCount"] = tickCount;
     json["showValue"] = showValue;
+    json["valuePrefix"] = valuePrefix;
+    json["valueSuffix"] = valueSuffix;
+    json["valueMax"] = valueMax;
     json["fillSeconds"] = fillSeconds;
     json["staggerSeconds"] = staggerSeconds;
     json["upColor"] = colorName(upColor);
@@ -207,6 +212,7 @@ QJsonObject Card::toJson() const
     json["iconAnim"] = iconAnim.toJson();
     json["labelAnim"] = labelAnim.toJson();
     json["badgeAnim"] = badgeAnim.toJson();
+    json["exitAnim"] = exitAnim.toJson();
     QJsonArray rowsJson;
     for (const auto &row : rows) {
         QJsonObject r;
@@ -241,6 +247,8 @@ Card Card::fromJson(const QJsonObject &json)
     s.panelColor = readColor(json, "panelColor", s.panelColor);
     s.borderColor = readColor(json, "borderColor", s.borderColor);
     s.panelEffect = json.value("panelEffect").toString(s.panelEffect);
+    s.panelImage = json.value("panelImage").toString(s.panelImage);
+    s.panelImageOpacity = json.value("panelImageOpacity").toDouble(s.panelImageOpacity);
     s.panelWidth = json.value("panelWidth").toDouble(s.panelWidth);
     s.padding = json.value("padding").toDouble(s.padding);
     s.borderWidth = json.value("borderWidth").toDouble(s.borderWidth);
@@ -263,6 +271,9 @@ Card Card::fromJson(const QJsonObject &json)
     s.ticks = json.value("ticks").toBool(s.ticks);
     s.tickCount = json.value("tickCount").toInt(s.tickCount);
     s.showValue = json.value("showValue").toBool(s.showValue);
+    s.valuePrefix = json.value("valuePrefix").toString(s.valuePrefix);
+    s.valueSuffix = json.value("valueSuffix").toString(s.valueSuffix);
+    s.valueMax = qMax(1, json.value("valueMax").toInt(s.valueMax));
     s.fillSeconds = json.value("fillSeconds").toDouble(s.fillSeconds);
     s.staggerSeconds = json.value("staggerSeconds").toDouble(s.staggerSeconds);
     s.upColor = readColor(json, "upColor", s.upColor);
@@ -278,6 +289,7 @@ Card Card::fromJson(const QJsonObject &json)
     s.iconAnim.fromJson(json.value("iconAnim").toObject());
     s.labelAnim.fromJson(json.value("labelAnim").toObject());
     s.badgeAnim.fromJson(json.value("badgeAnim").toObject());
+    s.exitAnim.fromJson(json.value("exitAnim").toObject());
     if (json.contains("rows")) {
         s.rows.clear();
         for (const auto &value : json.value("rows").toArray()) {
@@ -293,6 +305,136 @@ Card Card::fromJson(const QJsonObject &json)
         }
     }
     return s;
+}
+
+QList<QPair<QString, QString>> themes()
+{
+    return {{"gray", tr("Flat gray")},
+            {"gold", tr("Gold")},
+            {"neon", tr("Neon")},
+            {"ice", tr("Ice")},
+            {"blood", tr("Blood red")},
+            {"dark", tr("Dark")},
+            {"toxic", tr("Toxic green")},
+            {"royal", tr("Royal purple")}};
+}
+
+void applyTheme(Card &c, const QString &theme)
+{
+    const Card d = Card::defaults();
+    // Start from the gray template, keep the layout and animations.
+    c.panelColor = d.panelColor;
+    c.borderColor = d.borderColor;
+    c.titleBoxColor = d.titleBoxColor;
+    c.iconBoxColor = d.iconBoxColor;
+    c.barTrackColor = d.barTrackColor;
+    c.barFillColor = d.barFillColor;
+    c.panelEffect = d.panelEffect;
+    c.titleStyle.color = c.labelStyle.color = c.valueStyle.color = Qt::white;
+    c.titleStyle.effect = c.labelStyle.effect = c.valueStyle.effect = QStringLiteral("none");
+    c.titleStyle.outlineWidth = c.labelStyle.outlineWidth = 0;
+    c.upColor = d.upColor;
+    c.downColor = d.downColor;
+    if (theme == "gold") {
+        c.panelColor = QColor("#2a2418");
+        c.borderColor = QColor("#e8b74a");
+        c.titleBoxColor = QColor("#c8902a");
+        c.iconBoxColor = QColor("#c8902a");
+        c.barFillColor = QColor("#f2c14e");
+        c.panelEffect = QStringLiteral("gradient");
+        c.titleStyle.effect = QStringLiteral("gradient");
+        c.titleStyle.color = QColor("#fff3c4");
+        c.titleStyle.effectColor = QColor("#e0952a");
+        c.titleStyle.outlineWidth = 2;
+        c.titleStyle.outline = QColor("#3a2600");
+    } else if (theme == "neon") {
+        c.panelColor = QColor("#120b2a");
+        c.borderColor = QColor("#ff3df2");
+        c.titleBoxColor = QColor("#1d1240");
+        c.iconBoxColor = QColor("#1d1240");
+        c.barTrackColor = QColor(10, 6, 24, 210);
+        c.barFillColor = QColor("#26f0ff");
+        c.panelEffect = QStringLiteral("shadow");
+        c.titleStyle.effect = QStringLiteral("glow");
+        c.titleStyle.effectColor = QColor("#ff3df2");
+        c.labelStyle.effect = QStringLiteral("glow");
+        c.labelStyle.effectColor = QColor("#26f0ff");
+    } else if (theme == "ice") {
+        c.panelColor = QColor("#cfe9f7");
+        c.borderColor = QColor("#ffffff");
+        c.titleBoxColor = QColor("#6fb6de");
+        c.iconBoxColor = QColor("#6fb6de");
+        c.barTrackColor = QColor(20, 50, 80, 170);
+        c.barFillColor = QColor("#7fd8ff");
+        c.panelEffect = QStringLiteral("glass");
+        c.titleStyle.outlineWidth = 2;
+        c.titleStyle.outline = QColor("#1d4f73");
+        c.labelStyle.outlineWidth = 1.5;
+        c.labelStyle.outline = QColor("#1d4f73");
+    } else if (theme == "blood") {
+        c.panelColor = QColor("#2a0b0e");
+        c.borderColor = QColor("#ff4d5a");
+        c.titleBoxColor = QColor("#8c1520");
+        c.iconBoxColor = QColor("#8c1520");
+        c.barFillColor = QColor("#e0283a");
+        c.panelEffect = QStringLiteral("gradient");
+        c.titleStyle.effect = QStringLiteral("shine");
+        c.titleStyle.effectColor = QColor("#ff9aa2");
+    } else if (theme == "dark") {
+        c.panelColor = QColor("#15161a");
+        c.borderColor = QColor("#3a3c44");
+        c.titleBoxColor = QColor("#22242a");
+        c.iconBoxColor = QColor("#22242a");
+        c.barTrackColor = QColor(255, 255, 255, 18);
+        c.barFillColor = QColor("#e8e8ee");
+        c.panelEffect = QStringLiteral("shadow");
+        c.labelStyle.color = QColor("#ffffff");
+        c.labelStyle.outlineWidth = 1.5;
+        c.labelStyle.outline = QColor("#000000");
+    } else if (theme == "toxic") {
+        c.panelColor = QColor("#101a0c");
+        c.borderColor = QColor("#9dff3a");
+        c.titleBoxColor = QColor("#24400f");
+        c.iconBoxColor = QColor("#24400f");
+        c.barFillColor = QColor("#7dff2e");
+        c.panelEffect = QStringLiteral("shadow");
+        c.titleStyle.effect = QStringLiteral("glow");
+        c.titleStyle.effectColor = QColor("#7dff2e");
+        c.labelStyle.outlineWidth = 1.5;
+        c.labelStyle.outline = QColor("#0b1a05");
+    } else if (theme == "royal") {
+        c.panelColor = QColor("#24133d");
+        c.borderColor = QColor("#e7c86e");
+        c.titleBoxColor = QColor("#4a2a7a");
+        c.iconBoxColor = QColor("#4a2a7a");
+        c.barFillColor = QColor("#b07cff");
+        c.panelEffect = QStringLiteral("gradient");
+        c.titleStyle.effect = QStringLiteral("gradient");
+        c.titleStyle.color = QColor("#fff1c2");
+        c.titleStyle.effectColor = QColor("#e7c86e");
+    }
+}
+
+QJsonObject styleJson(const Card &card)
+{
+    QJsonObject json = card.toJson();
+    for (const char *key : {"title", "headerIcon", "rows", "durationSeconds", "panelFill"})
+        json.remove(key);
+    return json;
+}
+
+void applyStyle(Card &card, const QJsonObject &style)
+{
+    QJsonObject json = card.toJson();
+    for (auto it = style.constBegin(); it != style.constEnd(); ++it)
+        json[it.key()] = it.value();
+    const Card styled = Card::fromJson(json);
+    card = styled;
+}
+
+bool needsFullLength(const Card &settings)
+{
+    return isAnimatedAfterFill(settings) || settings.exitAnim.type != "none";
 }
 
 QStringList barEffects()
@@ -954,10 +1096,20 @@ void paint(QPainter &p, const Card &s, const QSize &frame, double seconds)
         return QRectF(panel.left() + x * k, panel.top() + y * k, w * k, h * k);
     };
 
-    // The whole card comes in with the panel animation.
+    // The whole card comes in with the panel animation, and leaves with the
+    // exit animation played backwards at the end of the clip.
     if (!applyLook(p, lookAt(s.panelAnim, seconds, k), panel.center())) {
         p.restore();
         return;
+    }
+    if (s.exitAnim.type != "none") {
+        Animation exit = s.exitAnim;
+        exit.delay = 0.0;
+        if (!applyLook(p, lookAt(exit, s.durationSeconds - s.exitAnim.delay - seconds, k),
+                       panel.center())) {
+            p.restore();
+            return;
+        }
     }
 
     // Panel
@@ -986,6 +1138,25 @@ void paint(QPainter &p, const Card &s, const QSize &frame, double seconds)
             p.setBrush(s.panelColor);
         }
         p.drawRoundedRect(panel, radius, radius);
+        if (!s.panelImage.isEmpty() && isImagePath(s.panelImage)) {
+            // The picture covers the panel, cropped to fill it.
+            const QImage image = loadIcon(s.panelImage);
+            if (!image.isNull()) {
+                p.save();
+                QPainterPath clip;
+                clip.addRoundedRect(panel, radius, radius);
+                p.setClipPath(clip);
+                p.setOpacity(p.opacity() * qBound(0.0, s.panelImageOpacity / 100.0, 1.0));
+                QSizeF size = image.size();
+                size.scale(panel.size(), Qt::KeepAspectRatioByExpanding);
+                p.drawImage(QRectF(panel.center().x() - size.width() / 2,
+                                   panel.center().y() - size.height() / 2,
+                                   size.width(),
+                                   size.height()),
+                            image);
+                p.restore();
+            }
+        }
         if (s.panelEffect == "glass") {
             QLinearGradient gloss(panel.topLeft(), panel.bottomLeft());
             gloss.setColorAt(0, QColor(255, 255, 255, 70));
@@ -1090,11 +1261,19 @@ void paint(QPainter &p, const Card &s, const QSize &frame, double seconds)
             QRectF labelRect = bar;
             const double px = kLabelPx * l.barH / kBarH;
             if (s.showValue) {
-                const double valueW = px * 2.2 * k * s.valueStyle.size / 100.0;
+                const int characters = s.valuePrefix.size() + s.valueSuffix.size()
+                                       + QString::number(s.valueMax).size()
+                                       + (s.valueMax < 20 ? 2 : 0);
+                const double valueW = px * (0.6 * characters + 0.4) * k * s.valueStyle.size / 100.0;
                 labelRect.setRight(bar.right() - valueW);
                 const QRectF valueRect(bar.right() - valueW - 4 * k, bar.top(), valueW, bar.height());
-                const int shown = qBound(0, qRound(row.from + (row.value - row.from) * progress), 100);
-                drawText(p, valueRect, s.valueStyle, QString::number(shown), px, k, seconds);
+                const double value = qBound(0.0, row.from + (row.value - row.from) * progress, 100.0)
+                                     * s.valueMax / 100.0;
+                // Small scales (out of 10) show a decimal.
+                const QString number = s.valueMax < 20 ? QString::number(value, 'f', 1)
+                                                       : QString::number(qRound(value));
+                drawText(p, valueRect, s.valueStyle, s.valuePrefix + number + s.valueSuffix, px,
+                         k, seconds);
             }
             drawText(p, labelRect, s.labelStyle, row.label, px, k, seconds, labelLook.chars);
         }

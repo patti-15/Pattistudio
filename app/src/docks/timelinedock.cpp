@@ -7175,6 +7175,9 @@ void TimelineDock::editStatCard(int trackIndex, int clipIndex)
     if (!StatCardClip::readSettings(producer, &settings))
         return;
     const bool panelFill = settings.panelFill; // off while a layer is clipped to it
+    // The exit animation ends with the clip, however it was trimmed.
+    if (auto clip = m_model.getClipInfo(trackIndex, clipIndex))
+        settings.durationSeconds = clip->frame_count / MLT.profile().fps();
     StatCardDialog dialog(settings, true, &MAIN);
     if (dialog.exec() != QDialog::Accepted)
         return;

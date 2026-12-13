@@ -93,6 +93,8 @@ struct Card
     QColor panelColor;
     QColor borderColor;
     QString panelEffect; ///< none, shadow, gradient, glass
+    QString panelImage;  ///< an image that fills the panel, empty for none
+    double panelImageOpacity{100.0}; ///< percent
     double panelWidth{100.0}; ///< percent
     double padding{100.0};    ///< percent
     double borderWidth{3.0};
@@ -121,6 +123,9 @@ struct Card
     bool ticks{true};
     int tickCount{10};
     bool showValue{false};
+    QString valuePrefix;
+    QString valueSuffix; ///< e.g. "%"
+    int valueMax{100};   ///< the number shown for a full bar, e.g. 10
     double fillSeconds{0.9};
     double staggerSeconds{0.15};
 
@@ -142,6 +147,8 @@ struct Card
     Animation iconAnim;
     Animation labelAnim;
     Animation badgeAnim;
+    Animation exitAnim; ///< plays at the end of the clip, backwards
+
 
     QList<Row> rows;
 
@@ -149,6 +156,15 @@ struct Card
     QJsonObject toJson() const;
     static Card fromJson(const QJsonObject &json);
 };
+
+/// Built-in looks: (id, name). A theme changes colors and effects only.
+QList<QPair<QString, QString>> themes();
+void applyTheme(Card &card, const QString &theme);
+/// The style of a card without its content (title, icon, stats, length).
+QJsonObject styleJson(const Card &card);
+void applyStyle(Card &card, const QJsonObject &style);
+/// Whether frames are needed for the whole clip, not just the entrance.
+bool needsFullLength(const Card &settings);
 
 QStringList barEffects();
 QString barEffectName(const QString &effect);

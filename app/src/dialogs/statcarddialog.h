@@ -86,6 +86,8 @@ private:
                       bool withAlign);
     void addAnimation(QFormLayout *form, const QString &label,
                       std::function<StatCard::Animation &(StatCard::Card &)> animation);
+    void applyToControls(const StatCard::Card &card);
+    void refreshStyles();
     void addRow(const StatCard::Row &row);
     void removeRow(QWidget *widget);
     void updateRowButtons();
@@ -99,6 +101,7 @@ private:
     QVBoxLayout *m_rowsLayout{nullptr};
     QList<RowWidgets> m_rows;
     QPushButton *m_addRow{nullptr};
+    QComboBox *m_styles{nullptr};
     QLabel *m_preview{nullptr};
     QTimer *m_timer{nullptr};
     QElapsedTimer m_clock;

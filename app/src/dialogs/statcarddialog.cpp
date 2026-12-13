@@ -38,6 +38,7 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QImageWriter>
+#include <QInputDialog>
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
@@ -45,6 +46,7 @@
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSettings>
 #include <QSlider>
 #include <QSpinBox>
 #include <QTabWidget>
@@ -111,6 +113,78 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
     // Content
     {
         auto form = newPage(tabs, tr("Content"));
+        // Looks: built-in themes and the user's own saved styles.
+        auto looks = new QWidget(this);
+        auto looksLayout = new QHBoxLayout(looks);
+        looksLayout->setContentsMargins(0, 0, 0, 0);
+        auto themeBox = new QComboBox(this);
+        themeBox->addItem(tr("Theme..."));
+        for (const auto &theme : themes())
+            themeBox->addItem(theme.second, theme.first);
+        connect(themeBox, &QComboBox::activated, this, [this, themeBox](int index) {
+            if (index <= 0)
+                return;
+            Card card = this->settings();
+            applyTheme(card, themeBox->itemData(index).toString());
+            applyToControls(card);
+            themeBox->setCurrentIndex(0);
+        });
+        looksLayout->addWidget(themeBox, 1);
+        m_styles = new QComboBox(this);
+        connect(m_styles, &QComboBox::activated, this, [this](int index) {
+            if (index <= 0)
+                return;
+            const QJsonObject styles = QJsonDocument::fromJson(
+                                           QSettings().value("statCard/styles").toByteArray())
+                                           .object();
+            Card card = this->settings();
+            applyStyle(card, styles.value(m_styles->itemText(index)).toObject());
+            applyToControls(card);
+            m_styles->setCurrentIndex(0);
+        });
+        looksLayout->addWidget(m_styles, 1);
+        auto saveStyle = new QToolButton(this);
+        saveStyle->setText(tr("Save style..."));
+        saveStyle->setToolTip(tr("Keep this look to use on the next cards of a series"));
+        connect(saveStyle, &QToolButton::clicked, this, [this]() {
+            bool ok = false;
+            const QString name = QInputDialog::getText(this, tr("Save Style"),
+                                                       tr("Name of this style:"),
+                                                       QLineEdit::Normal, QString(), &ok)
+                                     .trimmed();
+            if (!ok || name.isEmpty())
+                return;
+            QJsonObject styles = QJsonDocument::fromJson(
+                                     QSettings().value("statCard/styles").toByteArray())
+                                     .object();
+            styles[name] = styleJson(this->settings());
+            QSettings().setValue("statCard/styles",
+                                 QJsonDocument(styles).toJson(QJsonDocument::Compact));
+            refreshStyles();
+        });
+        looksLayout->addWidget(saveStyle);
+        auto deleteStyle = new QToolButton(this);
+        deleteStyle->setText(tr("Delete style..."));
+        connect(deleteStyle, &QToolButton::clicked, this, [this]() {
+            QJsonObject styles = QJsonDocument::fromJson(
+                                     QSettings().value("statCard/styles").toByteArray())
+                                     .object();
+            if (styles.isEmpty())
+                return;
+            bool ok = false;
+            const QString name = QInputDialog::getItem(this, tr("Delete Style"),
+                                                       tr("Style to delete:"), styles.keys(), 0,
+                                                       false, &ok);
+            if (!ok || name.isEmpty())
+                return;
+            styles.remove(name);
+            QSettings().setValue("statCard/styles",
+                                 QJsonDocument(styles).toJson(QJsonDocument::Compact));
+            refreshStyles();
+        });
+        looksLayout->addWidget(deleteStyle);
+        refreshStyles();
+        form->addRow(tr("Look"), looks);
         addText(form, tr("Title"), [](Card &c) -> QString & { return c.title; });
         auto headerIcon = new QLineEdit(m_settings.headerIcon, this);
         connect(headerIcon, &QLineEdit::textChanged, this, &StatCardDialog::changed);
@@ -133,7 +207,22 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
             addRow({QStringLiteral("⭐"), tr("New stat"), 50, 1, 0, QColor()});
             changed();
         });
-        form->addRow(m_addRow);
+        auto after = new QPushButton(tr("Make the After card: current values become the start"),
+                                     this);
+        after->setToolTip(tr("For a Before/After pair: every bar will start from the value it has "
+                             "now. Then type the new values."));
+        connect(after, &QPushButton::clicked, this, [this]() {
+            for (auto &r : m_rows)
+                r.from->setValue(r.value->value());
+            replay();
+        });
+        auto rowButtons = new QWidget(this);
+        auto rowButtonsLayout = new QHBoxLayout(rowButtons);
+        rowButtonsLayout->setContentsMargins(0, 0, 0, 0);
+        rowButtonsLayout->addWidget(m_addRow);
+        rowButtonsLayout->addWidget(after);
+        rowButtonsLayout->addStretch(1);
+        form->addRow(rowButtons);
         addHeading(form, tr("Clip"));
         auto length = addNumber(form, tr("Length"),
                                 [](Card &c) -> double & { return c.durationSeconds; }, 1.0, 60.0,
@@ -163,6 +252,11 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         addTextStyle(form, [](Card &c) -> TextStyle & { return c.labelStyle; }, true);
         addHeading(form, tr("Numbers"));
         addCheck(form, tr("Show the number"), [](Card &c) -> bool & { return c.showValue; });
+        addInteger(form, tr("Full bar shows"), [](Card &c) -> int & { return c.valueMax; }, 1,
+                   10000);
+        addText(form, tr("Before the number"), [](Card &c) -> QString & { return c.valuePrefix; });
+        addText(form, tr("After the number"), [](Card &c) -> QString & { return c.valueSuffix; })
+            ->setPlaceholderText(tr("e.g. %  or  /10"));
         addTextStyle(form, [](Card &c) -> TextStyle & { return c.valueStyle; }, true);
     }
 
@@ -235,6 +329,17 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         addColor(form, tr("Panel color"), [](Card &c) -> QColor & { return c.panelColor; });
         addChoice(form, tr("Panel style"), [](Card &c) -> QString & { return c.panelEffect; },
                   panelEffects());
+        auto image = new QLineEdit(m_settings.panelImage, this);
+        image->setPlaceholderText(tr("None: the panel color"));
+        connect(image, &QLineEdit::textChanged, this, &StatCardDialog::changed);
+        m_readers << [image](Card &c) { c.panelImage = image->text().trimmed(); };
+        m_writers << [image](const Card &c) { image->setText(c.panelImage); };
+        form->addRow(tr("Panel picture"), iconField(image));
+        image->setPlaceholderText(tr("None: the panel color"));
+        image->setToolTip(tr("An image file drawn inside the panel, behind the stats"));
+        addNumber(form, tr("Picture opacity"),
+                  [](Card &c) -> double & { return c.panelImageOpacity; }, 0, 100, 5,
+                  QStringLiteral(" %"));
         addColor(form, tr("Borders"), [](Card &c) -> QColor & { return c.borderColor; });
         addCheck(form, tr("Box behind the title"), [](Card &c) -> bool & { return c.titleBox; });
         addColor(form, tr("Title box color"), [](Card &c) -> QColor & { return c.titleBoxColor; });
@@ -254,6 +359,8 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         addAnimation(form, tr("Icons"), [](Card &c) -> Animation & { return c.iconAnim; });
         addAnimation(form, tr("Stat names"), [](Card &c) -> Animation & { return c.labelAnim; });
         addAnimation(form, tr("Badges"), [](Card &c) -> Animation & { return c.badgeAnim; });
+        addAnimation(form, tr("Card leaves at the end (delay = empty time after it is gone)"),
+                     [](Card &c) -> Animation & { return c.exitAnim; });
     }
 
     // Preview and buttons on the right.
@@ -283,10 +390,7 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         reset.rows = current.rows;
         reset.durationSeconds = current.durationSeconds;
         reset.panelFill = current.panelFill;
-        m_timer->stop();
-        for (const auto &writer : std::as_const(m_writers))
-            writer(reset);
-        replay();
+        applyToControls(reset);
     });
     buttonsRow->addWidget(resetButton);
     buttonsRow->addStretch(1);
@@ -302,6 +406,26 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         addRow(row);
     updateRowButtons();
     replay();
+}
+
+void StatCardDialog::applyToControls(const StatCard::Card &card)
+{
+    m_timer->stop();
+    for (const auto &writer : std::as_const(m_writers))
+        writer(card);
+    replay();
+}
+
+void StatCardDialog::refreshStyles()
+{
+    const QJsonObject styles = QJsonDocument::fromJson(
+                                   QSettings().value("statCard/styles").toByteArray())
+                                   .object();
+    m_styles->clear();
+    m_styles->addItem(styles.isEmpty() ? tr("No saved styles") : tr("My styles..."));
+    for (const auto &name : styles.keys())
+        m_styles->addItem(name);
+    m_styles->setEnabled(!styles.isEmpty());
 }
 
 QLineEdit *StatCardDialog::addText(QFormLayout *form, const QString &label, Field<QString> field)
@@ -640,9 +764,12 @@ void StatCardDialog::showFrame()
     const StatCard::Card s = settings();
     double seconds = m_clock.isValid() ? m_clock.elapsed() / 1000.0 : 100.0;
     const double end = StatCard::animationSeconds(s);
-    // Effects that keep moving keep the preview running.
-    if (seconds > end + 0.5 && !StatCard::isAnimatedAfterFill(s))
+    if (StatCard::needsFullLength(s)) {
+        // Plays the whole clip, exit included, then starts over.
+        seconds = std::fmod(seconds, qMax(0.5, s.durationSeconds + 0.6));
+    } else if (seconds > end + 0.5) {
         m_timer->stop();
+    }
     const qreal dpr = devicePixelRatioF();
     QImage frame(m_previewFrame, QImage::Format_ARGB32_Premultiplied);
     frame.fill(QColor("#1d1f24"));
@@ -697,7 +824,7 @@ int frameRepeat(double fps)
 static int frameCount(const StatCard::Card &settings, double fps)
 {
     const double drawnFps = fps / frameRepeat(fps);
-    const double seconds = StatCard::isAnimatedAfterFill(settings)
+    const double seconds = StatCard::needsFullLength(settings)
                                ? settings.durationSeconds
                                : qMin(settings.durationSeconds, StatCard::animationSeconds(settings));
     return qMax(1, qCeil(seconds * drawnFps) + 1);
