@@ -1,7 +1,7 @@
 # HANDOFF — Patti'studio (read this first)
 
 Written 2026-12-11 by the Claude session that held all roles (Lead, UI, Effects)
-from 2026-12-08 to 2026-12-11. It is for the next AI agent or developer.
+from 2026-12-08 to 2026-12-11; sections 8b-8e were added through 2026-12-13. It is for the next AI agent or developer.
 Read this file, then `AGENTS.md`, then `docs/development/PROJECT_STATUS.md`.
 Where this file and older docs disagree, this file is newer.
 
@@ -83,14 +83,14 @@ Where this file and older docs disagree, this file is newer.
    (`app/src/updatechecker.cpp`) finds it.
 4. After success: add the entry to `CHANGELOG`, reset `docs/release-notes/next.md` to
    `## What's new` / `## Fixes`, push.
-- Published so far: v0.1.170, 176, 190, 220, 229, 237, 242, **248 (latest, 2026-12-11)**.
+- Published so far: v0.1.170, 176, 190, 220, 229, 237, 242, 248, 264, 267, 273, 280, 285, 297, 302, **307 (2026-12-13)**.
 - See `docs/development/RELEASE_GUIDE.md` for installer/update details.
 
 ## 5. What has been built (high level)
 
 - **Premiere-like UI**: Home, Editing/Color/Effects/Audio/Graphics workspaces,
   collapsible side panels, Effect Controls, Source/Program tabs, tools
-  (Selection, Razor, Track Select, Hand, Zoom), Alt+wheel = track height.
+  (Selection, Razor, Track Select, Hand, Zoom), Alt+wheel = height of the track under the mouse.
 - **Effects browser** (`app/src/docks/effectsbrowserdock.cpp`): sections Essentials,
   Trending, Transitions, Looks, Sound FX, Particles, Game, All effects. Hover preview,
   **click = trial** on the selected clip (removed unless "Keep"), double-click or drag = add.
@@ -239,6 +239,60 @@ Premiere Pro montage toolkits, without hurting speed.
   drawbox fills. The look keeps no Cinematic Bars panel; the animated effect
   still uses qtcrop.
 - Numbers and what was tried: `docs/development/PERFORMANCE.md`.
+
+## 8e. Editing shortcuts and the Stat Card templates, 2026-12-13
+
+Releases this day (owner's standing permission from 2026-12-12: publish when
+the tests pass): **v0.1.285** (PR #7), **v0.1.297** (PRs #8, #9), **v0.1.302**
+(PR #10) and **v0.1.307** (PR #11, built after this note was written; check
+GitHub Releases). Each PR went into `claude/project-thread-b1qin0`.
+
+- Effects browser: Recent and Favorites sections (right-click = favorite, gold
+  star), Repeat Last Effect (Ctrl+Alt+E), and a **Templates** section (last
+  chip, so the CI clicks on the first chips stay valid).
+- **Stat Card** ("How good is it?" series of the owner's Warspear channel):
+  - Renderer `app/src/statcard.cpp` (QPainter, `namespace StatCard`). The card
+    settings are JSON in the producer property `pattistudio:statcard`.
+    `Card::kind` picks the layout: `stats` (bars per stat), `versus` (2 sides
+    mirrored or 3 stacked, winner line), `verdict` (tier letter S-F, stamp,
+    line), `match` (two players, counting score, winner) and `guest` (a lower
+    third name strip). `Card::defaultsFor(kind)` gives each kind's start.
+  - Editor `app/src/dialogs/statcarddialog.cpp` (tabs Content, Text, Sizes,
+    Bars, Icons & Badges, Panel, Animation; live preview). Themes
+    (`StatCard::themes()`), saved styles in QSettings `statCard/styles`,
+    style files `.statcard.json`. Each kind keeps its last card in
+    `statCard/last` or `statCard/last-<kind>`.
+  - Clips are image sequences under AppData/statcards/<hash> drawn on a
+    thread pool at up to 30 fps (`StatCardClip::render`). The entrance is
+    drawn once; idle motion repeats every `kLoopSeconds` (5 s: keep every idle
+    frequency a step of 0.2 Hz) and later frames are hard links (copies where
+    links fail), so clips can be 180 s long. A qimage sequence wraps to frame 0
+    past its last file: that was the "restarts after 5 s" bug.
+  - Opening a project re-renders missing card frames (`MltXmlChecker` ->
+    `StatCardClip::fixResource`).
+  - **Alt+click on a track header** (either the card track or the track right
+    above, also on the name) clips that layer to the card: a hidden `shape`
+    filter with the panel mask goes on the layer, the layer moves under the card
+    and the card stops painting its panel (`TimelineDock::toggleClipToLayerBelow`).
+    Local melt 7.22 ignores alpha in qtblend, so `tests/engine/test_stat_card_clip.py`
+    only passes on CI (MLT 7.42). ffmpeg's drawbox leaves alpha at 0: the test
+    writes its PNGs by hand.
+- **Alt + mouse wheel** sizes only the track under the mouse
+  (`trackHeightFactors` in `timeline.qml`); Shift + wheel sizes all tracks.
+- The font pickers are non-editable `QFontComboBox`es (an editable one looked
+  like a plain text field).
+- The Glow looks were not sped up: nothing faster looked the same.
+
+### Open with the owner
+- Nobody has clicked through the Stat Card dialog, Alt+click clipping or
+  per-track Alt+wheel in the real app yet (only CI tests, renders and dialog
+  screenshots from a harness). He reported Alt+click not working with a PNG in
+  v0.1.297; v0.1.302 widened where Alt+click works, but whether that was his
+  case is not confirmed.
+- Per-track heights are kept by track index for the session only; adding or
+  removing tracks does not shift them.
+- The cloud environment now allows `www.youtube.com` (used to read the
+  channel's video titles).
 
 ## 9. Where approvals and notes are kept
 
