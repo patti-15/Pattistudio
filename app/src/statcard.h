@@ -180,6 +180,12 @@ QList<QPair<QString, QString>> panelEffects();
 double animationSeconds(const Card &settings);
 /// Whether the card still moves after its entrance (waves, pulses, shine).
 bool isAnimatedAfterFill(const Card &settings);
+/// Every idle motion repeats within this many seconds.
+constexpr double kLoopSeconds = 5.0;
+/// When the entrance is over and the idle loop can start.
+double loopStartSeconds(const Card &settings);
+/// The length of the idle loop: kLoopSeconds, or 0 when nothing moves.
+double loopSeconds(const Card &settings);
 /// How far a bar has moved from its start to its value (0..1, more while
 /// it springs past it) this many seconds after it started.
 double fillProgress(const Card &settings, double seconds);

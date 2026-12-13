@@ -126,7 +126,20 @@ function scrollMax() {
     return Qt.point(maxWidth, maxHeight)
 }
 
-function onMouseWheel(wheel) {
+// The track at a y position in the visible tracks area (-1 if none).
+function trackAtViewY(viewY) {
+    if (viewY === undefined)
+        return -1
+    const y = viewY + tracksFlickable.contentY
+    for (let i = 0; i < tracksRepeater.count; i++) {
+        const item = tracksRepeater.itemAt(i)
+        if (item && y >= item.y && y < item.y + item.height)
+            return i
+    }
+    return -1
+}
+
+function onMouseWheel(wheel, viewY) {
     var n
     if ((wheel.modifiers === Qt.ControlModifier) || (wheel.modifiers === Qt.ShiftModifier)) {
         // Zoom
@@ -153,11 +166,14 @@ function onMouseWheel(wheel) {
         } else {
             // Vertical only mouse wheel requires modifier for vertical scroll.
             if (wheel.modifiers === Qt.AltModifier) {
-                // Patti'studio (Premiere): Alt + wheel changes the track
-                // height, down = smaller, so more tracks fit. Windows turns
+                // Patti'studio (Premiere): Alt + wheel changes the height of
+                // the track under the mouse, down = smaller. Windows turns
                 // Alt + wheel into a horizontal delta, so take either axis.
+                // Shift + wheel still sizes all tracks.
                 n = wheel.angleDelta.y || wheel.angleDelta.x
-                multitrack.trackHeight = Math.max(20, Math.min(400, multitrack.trackHeight + Math.round(n / 12)))
+                const track = trackAtViewY(viewY)
+                if (track >= 0)
+                    root.adjustTrackHeight(track, n / 6)
             } else {
                 n = Math.round(wheel.angleDelta.y / 2)
                 tracksFlickable.contentX = clamp(tracksFlickable.contentX - n, 0, scrollMax().x)

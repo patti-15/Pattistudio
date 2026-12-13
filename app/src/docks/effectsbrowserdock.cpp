@@ -88,7 +88,7 @@ static QStringList sections()
             QObject::tr("Looks"),      QObject::tr("Sound FX"),  QObject::tr("Particles"),
             QObject::tr("Game"),       QObject::tr("Epic Trailer"), QObject::tr("All effects"),
             // Patti'studio: added last so the chips above keep their places.
-            QObject::tr("Recent"),     QObject::tr("Favorites")};
+            QObject::tr("Recent"),     QObject::tr("Favorites"),   QObject::tr("How Good Is It")};
 }
 
 // Patti'studio: Recent and Favorites remember picks by a short key, so a
@@ -961,11 +961,14 @@ QPixmap EffectsBrowserDock::cardIcon(const Pick &pick)
 
 QPixmap EffectsBrowserDock::cardArt(const Pick &pick)
 {
-    if (pick.templ == QLatin1String("statcard")) {
+    if (pick.templ.startsWith(QLatin1String("statcard"))) {
         QPixmap pixmap(kCardIcon * devicePixelRatioF());
         pixmap.fill(QColor("#141418"));
         QPainter p(&pixmap);
-        StatCard::paint(p, StatCard::Card::defaults(), pixmap.size(), 100.0);
+        StatCard::Card card = StatCard::Card::defaults();
+        if (pick.templ.contains(':'))
+            StatCard::applyTheme(card, pick.templ.section(':', 1));
+        StatCard::paint(p, card, pixmap.size(), 100.0);
         p.end();
         pixmap.setDevicePixelRatio(devicePixelRatioF());
         return pixmap;
@@ -1286,8 +1289,16 @@ void EffectsBrowserDock::refreshGrid()
     } else if (m_section == tr("Particles")) {
         for (const auto &path : std::as_const(m_overlays))
             picks << overlayPick(path);
-    } else if (m_section == tr("Epic Trailer")) {
+    } else if (m_section == tr("How Good Is It")) {
+        // Patti'studio: the stat card template, as last made and in each theme.
         picks << statCard;
+        for (const auto &theme : StatCard::themes()) {
+            Pick themed;
+            themed.templ = QStringLiteral("statcard:") + theme.first;
+            themed.name = tr("Stat Card: %1").arg(theme.second);
+            picks << themed;
+        }
+    } else if (m_section == tr("Epic Trailer")) {
         for (const auto &id : kTrailerEffects)
             picks << effectPick(id);
         for (const auto &style : styles)
@@ -1308,7 +1319,6 @@ void EffectsBrowserDock::refreshGrid()
                                    ? tr("Effects you add show up here.")
                                    : tr("Right-click any card to add it to Favorites."));
     } else if (m_section == tr("Game")) {
-        picks << statCard;
         for (const auto &entry : std::as_const(m_entries))
             if (entry.category == tr("Game Combos & Highlights")
                 || entry.category == tr("Game Text & Cards") || entry.category == tr("My Presets"))
@@ -1588,9 +1598,9 @@ void EffectsBrowserDock::applyPick(const Pick &pick)
     }
     endTrial(false);
     rememberPick(pick);
-    if (pick.templ == QLatin1String("statcard")) {
+    if (pick.templ.startsWith(QLatin1String("statcard"))) {
         if (MLT.isMultitrack())
-            MAIN.timelineDock()->addStatCard();
+            MAIN.timelineDock()->addStatCard(pick.templ.section(':', 1));
         else
             emit statusMessage(tr("Open the timeline to add a stat card."));
         return;
@@ -1680,9 +1690,12 @@ EffectsBrowserDock::Pick EffectsBrowserDock::pickFromKey(const QString &key) con
 {
     Pick pick;
     const QString value = key.mid(2);
-    if (key == QLatin1String("x:statcard")) {
+    if (key.startsWith(QLatin1String("x:statcard"))) {
         pick.templ = value;
         pick.name = tr("Stat Card (How Good Is It)");
+        for (const auto &theme : StatCard::themes())
+            if (value == QStringLiteral("statcard:") + theme.first)
+                pick.name = tr("Stat Card: %1").arg(theme.second);
     } else if (key.startsWith("e:")) {
         for (const auto &entry : std::as_const(m_entries)) {
             if (entry.id == value) {

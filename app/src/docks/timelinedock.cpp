@@ -7127,7 +7127,7 @@ bool TimelineDock::isStatCard(int trackIndex, int clipIndex)
     return StatCardClip::isCard(producer);
 }
 
-void TimelineDock::addStatCard()
+void TimelineDock::addStatCard(const QString &theme)
 {
     if (!isMultitrackValid()) {
         emit showStatusMessage(tr("Open the timeline to add a stat card."));
@@ -7142,6 +7142,8 @@ void TimelineDock::addStatCard()
             settings = StatCard::Card::fromJson(doc.object());
     }
     settings.panelFill = true;
+    if (!theme.isEmpty())
+        StatCard::applyTheme(settings, theme); // keeps the title and stats
     StatCardDialog dialog(settings, false, &MAIN);
     if (dialog.exec() != QDialog::Accepted)
         return;
@@ -7224,11 +7226,45 @@ void TimelineDock::editStatCard(int trackIndex, int clipIndex)
 void TimelineDock::toggleClipToLayerBelow(int trackIndex)
 {
     const TrackList &tracks = m_model.trackList();
+    // Alt+click works on either of the two layers: on the card's own track it
+    // takes the layer right above it (or releases the one clipped below it).
+    if (trackIndex >= 0 && trackIndex < tracks.size()
+        && tracks.at(trackIndex).type == VideoTrackType) {
+        auto hasCard = [this](int track) {
+            for (int i = 0; i < clipCount(track); ++i)
+                if (isStatCard(track, i))
+                    return true;
+            return false;
+        };
+        auto masked = [this, &tracks](int track) {
+            if (track < 0 || track >= tracks.size())
+                return false;
+            std::unique_ptr<Mlt::Producer> producer(
+                m_model.tractor()->track(tracks.at(track).mlt_index));
+            for (int i = 0; producer && i < producer->filter_count(); ++i) {
+                std::unique_ptr<Mlt::Filter> filter(producer->filter(i));
+                if (filter && filter->get_int(StatCardMaskCommand::kStatCardMaskProperty))
+                    return true;
+            }
+            return false;
+        };
+        const bool below = trackIndex + 1 < tracks.size()
+                           && tracks.at(trackIndex + 1).type == VideoTrackType;
+        const bool above = trackIndex > 0 && tracks.at(trackIndex - 1).type == VideoTrackType;
+        if (hasCard(trackIndex)) {
+            // The card track: release the layer under it, or take the one above.
+            if (!(below && masked(trackIndex + 1)) && above)
+                trackIndex -= 1;
+        } else if (masked(trackIndex) && above && hasCard(trackIndex - 1)) {
+            // The clipped layer itself: release it.
+            trackIndex -= 1;
+        }
+    }
     if (trackIndex < 0 || trackIndex + 1 >= tracks.size()
         || tracks.at(trackIndex).type != VideoTrackType
         || tracks.at(trackIndex + 1).type != VideoTrackType) {
-        emit showStatusMessage(tr("Alt+click the video track above a stat card to use it as "
-                                  "the card's background."));
+        emit showStatusMessage(tr("Put a picture or video on the track right above a stat card, "
+                                  "then Alt+click either track's header."));
         return;
     }
     const int upper = trackIndex;
@@ -7294,8 +7330,8 @@ void TimelineDock::toggleClipToLayerBelow(int trackIndex)
     }
     const QList<int> lowerCards = cardsOn(lower);
     if (lowerCards.isEmpty()) {
-        emit showStatusMessage(tr("Alt+click the video track right above a stat card to use it "
-                                  "as the card's background."));
+        emit showStatusMessage(tr("Put a picture or video on the track right above a stat card, "
+                                  "then Alt+click either track's header."));
         return;
     }
     Mlt::Producer first = producerForClip(lower, lowerCards.first());
