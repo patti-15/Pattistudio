@@ -31,6 +31,7 @@
 #include "docks/timelinedock.h"
 #include "models/multitrackmodel.h"
 #include "commands/filtercommands.h"
+#include "statcard.h"
 
 #include <QElapsedTimer>
 #include <QFile>
@@ -78,6 +79,7 @@ static const int kOverlayRole = Qt::UserRole + 2;
 // Transitions: the style id. Sound effects: the file path.
 static const int kTransitionRole = Qt::UserRole + 3;
 static const int kSoundRole = Qt::UserRole + 4;
+static const int kTemplateRole = Qt::UserRole + 5; // Patti'studio
 static const QSize kCardIcon(100, 56);
 
 static QStringList sections()
@@ -914,6 +916,7 @@ EffectsBrowserDock::Pick EffectsBrowserDock::pickOf(const QListWidgetItem *item)
     pick.overlay = item->data(kOverlayRole).toString();
     pick.transition = item->data(kTransitionRole).toString();
     pick.sound = item->data(kSoundRole).toString();
+    pick.templ = item->data(kTemplateRole).toString();
     pick.name = item->text();
     return pick;
 }
@@ -958,6 +961,15 @@ QPixmap EffectsBrowserDock::cardIcon(const Pick &pick)
 
 QPixmap EffectsBrowserDock::cardArt(const Pick &pick)
 {
+    if (pick.templ == QLatin1String("statcard")) {
+        QPixmap pixmap(kCardIcon * devicePixelRatioF());
+        pixmap.fill(QColor("#141418"));
+        QPainter p(&pixmap);
+        StatCard::paint(p, StatCard::Card::defaults(), pixmap.size(), 100.0);
+        p.end();
+        pixmap.setDevicePixelRatio(devicePixelRatioF());
+        return pixmap;
+    }
     QPixmap pixmap(kCardIcon * devicePixelRatioF());
     pixmap.setDevicePixelRatio(devicePixelRatioF());
     pixmap.fill(QColor("#141418"));
@@ -1192,6 +1204,7 @@ QListWidgetItem *EffectsBrowserDock::addCard(const Pick &pick)
     item->setData(kOverlayRole, pick.overlay);
     item->setData(kTransitionRole, pick.transition);
     item->setData(kSoundRole, pick.sound);
+    item->setData(kTemplateRole, pick.templ);
     item->setIcon(QIcon(cardIcon(pick)));
     item->setSizeHint(QSize(kCardIcon.width() + 8, kCardIcon.height() + 30));
     return item;
@@ -1227,6 +1240,9 @@ void EffectsBrowserDock::refreshGrid()
     };
     QList<Pick> picks;
     const auto styles = TimelineDock::transitionStyles();
+    Pick statCard;
+    statCard.templ = QStringLiteral("statcard");
+    statCard.name = tr("Stat Card (How Good Is It)");
     if (!search.isEmpty()) {
         // Search results as cards: effects (best first), overlays,
         // transitions and sounds whose names match.
@@ -1239,6 +1255,9 @@ void EffectsBrowserDock::refreshGrid()
         for (const auto &path : std::as_const(m_sounds))
             if (QFileInfo(path).completeBaseName().toLower().contains(search))
                 picks << soundPick(path);
+        if (statCard.name.toLower().contains(search) || QStringLiteral("template").contains(search)
+            || QStringLiteral("stats bars rating").contains(search))
+            picks.prepend(statCard);
     } else if (m_section == tr("Essentials")) {
         for (const auto &path : std::as_const(m_overlays))
             if (kEssentialOverlays.contains(QFileInfo(path).completeBaseName()))
@@ -1268,6 +1287,7 @@ void EffectsBrowserDock::refreshGrid()
         for (const auto &path : std::as_const(m_overlays))
             picks << overlayPick(path);
     } else if (m_section == tr("Epic Trailer")) {
+        picks << statCard;
         for (const auto &id : kTrailerEffects)
             picks << effectPick(id);
         for (const auto &style : styles)
@@ -1288,6 +1308,7 @@ void EffectsBrowserDock::refreshGrid()
                                    ? tr("Effects you add show up here.")
                                    : tr("Right-click any card to add it to Favorites."));
     } else if (m_section == tr("Game")) {
+        picks << statCard;
         for (const auto &entry : std::as_const(m_entries))
             if (entry.category == tr("Game Combos & Highlights")
                 || entry.category == tr("Game Text & Cards") || entry.category == tr("My Presets"))
@@ -1397,6 +1418,10 @@ void EffectsBrowserDock::showLargePreview(const Pick &pick)
 // undoable edit; trying another one first takes the last one back.
 void EffectsBrowserDock::startTrial(const Pick &pick)
 {
+    if (!pick.templ.isEmpty()) {
+        emit statusMessage(tr("Double-click or drag %1 to add it at the playhead").arg(pick.name));
+        return;
+    }
     if (!pick.sound.isEmpty()) {
         if (auto elements = qobject_cast<ElementsDock *>(m_stickers))
             elements->previewSound(pick.sound);
@@ -1563,6 +1588,13 @@ void EffectsBrowserDock::applyPick(const Pick &pick)
     }
     endTrial(false);
     rememberPick(pick);
+    if (pick.templ == QLatin1String("statcard")) {
+        if (MLT.isMultitrack())
+            MAIN.timelineDock()->addStatCard();
+        else
+            emit statusMessage(tr("Open the timeline to add a stat card."));
+        return;
+    }
     if (!pick.sound.isEmpty()) {
         if (MLT.isMultitrack())
             MAIN.timelineDock()->addComboSound(pick.sound, MAIN.timelineDock()->position());
@@ -1603,6 +1635,10 @@ void EffectsBrowserDock::applyPick(const Pick &pick)
 
 void EffectsBrowserDock::dragPick(const Pick &pick, QWidget *source)
 {
+    if (!pick.templ.isEmpty()) {
+        applyPick(pick); // a template opens its editor
+        return;
+    }
     QMimeData *mime = nullptr;
     auto elements = qobject_cast<ElementsDock *>(m_stickers);
     if (!pick.overlay.isEmpty() && elements) {
@@ -1627,6 +1663,8 @@ void EffectsBrowserDock::dragPick(const Pick &pick, QWidget *source)
 
 QString EffectsBrowserDock::pickKey(const Pick &pick)
 {
+    if (!pick.templ.isEmpty())
+        return "x:" + pick.templ;
     if (!pick.effect.isEmpty())
         return "e:" + pick.effect;
     if (!pick.transition.isEmpty())
@@ -1642,7 +1680,10 @@ EffectsBrowserDock::Pick EffectsBrowserDock::pickFromKey(const QString &key) con
 {
     Pick pick;
     const QString value = key.mid(2);
-    if (key.startsWith("e:")) {
+    if (key == QLatin1String("x:statcard")) {
+        pick.templ = value;
+        pick.name = tr("Stat Card (How Good Is It)");
+    } else if (key.startsWith("e:")) {
         for (const auto &entry : std::as_const(m_entries)) {
             if (entry.id == value) {
                 pick.effect = value;

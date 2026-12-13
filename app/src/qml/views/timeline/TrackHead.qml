@@ -280,6 +280,12 @@ Rectangle {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: mouse => {
+            // Patti'studio: Alt+click a layer to clip it to the stat card
+            // below it (like Alt+click between layers in Photoshop).
+            if (mouse.button === Qt.LeftButton && (mouse.modifiers & Qt.AltModifier) && trackHeadRoot.isVideo) {
+                timeline.toggleClipToLayerBelow(index);
+                return;
+            }
             parent.clicked();
             nameEdit.focus = false;
             if (mouse.button === Qt.RightButton)

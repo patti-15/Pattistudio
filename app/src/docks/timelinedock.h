@@ -246,6 +246,11 @@ public slots:
     // free video track above the current one, adding a track when needed.
     // maxFrames > 0 shortens it. Returns false when it could not be placed.
     bool addOverlayAt(const QString &xml, int position, int maxFrames = 0);
+    // Patti'studio: the "How good is it" stat card template.
+    void addStatCard();
+    void editStatCard(int trackIndex = -1, int clipIndex = -1);
+    bool isStatCard(int trackIndex, int clipIndex);
+    Q_INVOKABLE void toggleClipToLayerBelow(int trackIndex);
     // Patti'studio: the music clip on an audio track under [start, start +
     // length), alone, so game sound does not hide the beat. Returns a copy
     // positioned in source frames (from) or nullptr when there is none.
