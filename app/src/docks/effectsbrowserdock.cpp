@@ -43,6 +43,8 @@
 #include <QMovie>
 #include <QImageReader>
 #include <QListWidget>
+#include <QMenu>
+#include <QSettings>
 #include <QPainter>
 #include <QPainterPath>
 #include <QRegularExpression>
@@ -82,8 +84,16 @@ static QStringList sections()
 {
     return {QObject::tr("Essentials"), QObject::tr("Trending"), QObject::tr("Transitions"),
             QObject::tr("Looks"),      QObject::tr("Sound FX"),  QObject::tr("Particles"),
-            QObject::tr("Game"),       QObject::tr("Epic Trailer"), QObject::tr("All effects")};
+            QObject::tr("Game"),       QObject::tr("Epic Trailer"), QObject::tr("All effects"),
+            // Patti'studio: added last so the chips above keep their places.
+            QObject::tr("Recent"),     QObject::tr("Favorites")};
 }
+
+// Patti'studio: Recent and Favorites remember picks by a short key, so a
+// moved install still finds its overlays and sounds by name.
+static const char *kRecentKey = "effectsBrowser/recent";
+static const char *kFavoritesKey = "effectsBrowser/favorites";
+static const int kRecentMax = 24;
 
 // Kind of effect by words in its name or keywords (English metadata).
 // The first matching rule wins, so the specific kinds come first.
@@ -316,6 +326,32 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
     });
     connect(m_grid, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *item) {
         applyPick(pickOf(item));
+    });
+    // Patti'studio: right-click a card to keep it in Favorites.
+    m_grid->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_grid, &QWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
+        QListWidgetItem *item = m_grid->itemAt(pos);
+        if (!item)
+            return;
+        const QString key = pickKey(pickOf(item));
+        if (key.isEmpty())
+            return;
+        QStringList favorites = QSettings().value(kFavoritesKey).toStringList();
+        const bool isFavorite = favorites.contains(key);
+        QMenu menu(this);
+        QAction *toggle = menu.addAction(isFavorite ? tr("Remove from Favorites")
+                                                    : tr("Add to Favorites"));
+        if (menu.exec(m_grid->viewport()->mapToGlobal(pos)) != toggle)
+            return;
+        if (isFavorite)
+            favorites.removeAll(key);
+        else
+            favorites.prepend(key);
+        QSettings().setValue(kFavoritesKey, favorites);
+        emit statusMessage(isFavorite ? tr("%1 removed from Favorites").arg(item->text())
+                                      : tr("%1 added to Favorites").arg(item->text()));
+        if (m_section == tr("Favorites") && m_search->text().trimmed().isEmpty())
+            refreshGrid();
     });
     m_hoverTimer = new QTimer(this);
     m_hoverTimer->setInterval(42);
@@ -1212,6 +1248,30 @@ void EffectsBrowserDock::refreshGrid()
         for (const auto &path : std::as_const(m_sounds))
             if (kTrailerSounds.contains(QFileInfo(path).completeBaseName()))
                 picks << soundPick(path);
+    } else if (m_section == tr("Recent") || m_section == tr("Favorites")) {
+        const char *settingsKey = m_section == tr("Recent") ? kRecentKey : kFavoritesKey;
+        for (const auto &key : QSettings().value(settingsKey).toStringList()) {
+            const QString value = key.mid(2);
+            if (key.startsWith("e:")) {
+                picks << effectPick(value);
+            } else if (key.startsWith("t:")) {
+                for (const auto &style : styles)
+                    if (style.first == value)
+                        picks << Pick{{}, {}, style.first, {}, style.second};
+            } else if (key.startsWith("o:") || key.startsWith("s:")) {
+                const bool overlay = key.startsWith("o:");
+                for (const auto &path : std::as_const(overlay ? m_overlays : m_sounds)) {
+                    if (QFileInfo(path).completeBaseName() == value) {
+                        picks << (overlay ? overlayPick(path) : soundPick(path));
+                        break;
+                    }
+                }
+            }
+        }
+        if (picks.isEmpty())
+            emit statusMessage(m_section == tr("Recent")
+                                   ? tr("Effects you add show up here.")
+                                   : tr("Right-click any card to add it to Favorites."));
     } else if (m_section == tr("Game")) {
         for (const auto &entry : std::as_const(m_entries))
             if (entry.category == tr("Game Combos & Highlights")
@@ -1473,6 +1533,7 @@ void EffectsBrowserDock::endTrial(bool keep)
         m_trialBusy = false;
         LOG_INFO() << "effect trial removed";
     } else if (keep) {
+        rememberPick(m_trial);
         emit statusMessage(tr("%1 added").arg(m_trial.name));
     }
     m_trial = Pick();
@@ -1486,6 +1547,7 @@ void EffectsBrowserDock::applyPick(const Pick &pick)
         return;
     }
     endTrial(false);
+    rememberPick(pick);
     if (!pick.sound.isEmpty()) {
         if (MLT.isMultitrack())
             MAIN.timelineDock()->addComboSound(pick.sound, MAIN.timelineDock()->position());
@@ -1544,7 +1606,35 @@ void EffectsBrowserDock::dragPick(const Pick &pick, QWidget *source)
         return;
     auto drag = new QDrag(source);
     drag->setMimeData(mime);
-    drag->exec(Qt::CopyAction);
+    if (drag->exec(Qt::CopyAction) != Qt::IgnoreAction)
+        rememberPick(pick);
+}
+
+QString EffectsBrowserDock::pickKey(const Pick &pick)
+{
+    if (!pick.effect.isEmpty())
+        return "e:" + pick.effect;
+    if (!pick.transition.isEmpty())
+        return "t:" + pick.transition;
+    if (!pick.overlay.isEmpty())
+        return "o:" + QFileInfo(pick.overlay).completeBaseName();
+    if (!pick.sound.isEmpty())
+        return "s:" + QFileInfo(pick.sound).completeBaseName();
+    return {};
+}
+
+void EffectsBrowserDock::rememberPick(const Pick &pick)
+{
+    const QString key = pickKey(pick);
+    if (key.isEmpty())
+        return;
+    QSettings settings;
+    QStringList recent = settings.value(kRecentKey).toStringList();
+    recent.removeAll(key);
+    recent.prepend(key);
+    while (recent.size() > kRecentMax)
+        recent.removeLast();
+    settings.setValue(kRecentKey, recent);
 }
 
 void EffectsBrowserDock::requestPreview()

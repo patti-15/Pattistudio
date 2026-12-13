@@ -95,6 +95,8 @@ private:
     void applyItem(QTreeWidgetItem *item);
     void applyPick(const Pick &pick);
     void dragPick(const Pick &pick, QWidget *source);
+    static QString pickKey(const Pick &pick);
+    void rememberPick(const Pick &pick);
     static Pick pickOf(const QTreeWidgetItem *item);
     static Pick pickOf(const QListWidgetItem *item);
     void selectSection(const QString &section);
