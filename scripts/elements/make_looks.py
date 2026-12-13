@@ -104,6 +104,16 @@ def iir_sigma(amount):
     return IIR_TO_SIGMA[-1][1]
 
 
+def motion_blur_keys(amount, start, frames, outgoing):
+    """Frame-based Gaussian ramp for Blur In/Out. See PresetUi.blurKeys."""
+    values = []
+    for i in range(frames + 1):
+        t = (i if outgoing else frames - i) / frames
+        values.append(f"{start+i}={iir_sigma(amount * t * t):.2f}")
+    keys = ";".join(values)
+    return {"av.sigma": keys, "av.sigmaV": keys}
+
+
 def blur_out(amount, frames):
     """A Gaussian blur from IIR-blur strength `amount` easing out (quadratic,
     as an "e" key) to sharp over `frames`, one key per frame."""

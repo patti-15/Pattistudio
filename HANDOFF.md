@@ -294,6 +294,18 @@ GitHub Releases). Each PR went into `claude/project-thread-b1qin0`.
 - The cloud environment now allows `www.youtube.com` (used to read the
   channel's video titles).
 
+## 8f. Local FX-006 review
+
+- New Blur In/Out use Gaussian ramps. Legacy IIR effects retain their service.
+  Impact settles on short clips and Beat Loop finishes on the last full beat.
+- Effect thumbnails and transition samples use QPixmapCache. Hidden previews
+  stop decoding. Timeline pointer moves coalesce over 16 ms, with an immediate
+  flush on release.
+- Windows motion tests 15/15, Qt offscreen checks and NVIDIA export on an
+  RTX 5060 passed. See `docs/development/PERFORMANCE.md` for timings.
+- Full C++ build and editor interaction checks still pending. Local changes
+  only. No release or remote branch update.
+
 ## 9. Where approvals and notes are kept
 
 - `CHANGELOG.md` and `docs/release-notes/` — what shipped.

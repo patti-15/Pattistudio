@@ -6,6 +6,6 @@ Metadata {
     objectName: 'pattistudioBlurOut'
     name: qsTr('Blur: Out')
     keywords: qsTr('blur out focus transition motion', 'search keywords for a motion effect') + ' pattistudio'
-    mlt_service: 'frei0r.IIRblur'
+    mlt_service: 'avfilter.gblur'
     qml: 'ui_blurout.qml'
 }

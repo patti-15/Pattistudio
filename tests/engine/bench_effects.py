@@ -127,6 +127,8 @@ def main():
     ap.add_argument("--source-height", type=int, default=1080,
                     help="test clip height (480 = like playing from a proxy)")
     ap.add_argument("--only", help="substring of the filter set names to run")
+    ap.add_argument("--motion-blur-pair", action="store_true",
+                    help="Compare the old and new Blur In at 50 percent strength, 30 frames")
     ap.add_argument("--whole", action="store_true",
                     help="ignore pattistudio:active (filters over the whole clip)")
     ap.add_argument("--out")
@@ -146,6 +148,19 @@ def main():
         sets = [s for s in sets if args.only.lower() in os.path.basename(s).lower()]
     runs = [("(none)", [])] + [(os.path.basename(s)[len("Patti'studio "):], filters_of(s))
                                for s in sets]
+    if args.motion_blur_pair:
+        sys.path.insert(0, os.path.join(ROOT, "scripts", "elements"))
+        from make_looks import motion_blur_keys
+        runs = runs[:1]
+        for name, service, props in [
+            ("Blur In (legacy)", "frei0r.IIRblur", {"1": "0.99", "0": "0e=0.450;30=0"}),
+            ("Blur In (Gaussian)", "avfilter.gblur", motion_blur_keys(0.45, 0, 30, False)),
+        ]:
+            effect = ET.Element("filter")
+            ET.SubElement(effect, "property", name="mlt_service").text = service
+            for key, value in props.items():
+                ET.SubElement(effect, "property", name=key).text = value
+            runs.append((name, [effect]))
     if not args.whole:
         for _, filters in runs:
             for f in filters:
@@ -172,7 +187,7 @@ def main():
         with open(args.out, "w") as f:
             json.dump({"frames": args.frames, "height": h, "threads": args.threads,
                        "results": results}, f, indent=1)
-    return 0
+    return 0 if all(row["ok"] for row in results) else 1
 
 
 if __name__ == "__main__":

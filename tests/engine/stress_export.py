@@ -7,7 +7,7 @@ rendered with melt as the app exports it, with timings.
 Prints the export time and speed with a CPU encoder (libx264, render threads
 = cores - 2, as EncodeDock does) and the render alone with the thread count
 the app uses for a hardware encoder (cores - 1), then the render speed of each
-clip's effect. Fails only if the export fails or its length is wrong.
+clip's effect. Pass --nvenc to test a real NVIDIA export as well.
 
     python3 tests/engine/stress_export.py --melt melt --ffmpeg ffmpeg --ffprobe ffprobe
 """
@@ -38,6 +38,8 @@ def main():
     ap.add_argument("--ffmpeg", default="ffmpeg")
     ap.add_argument("--ffprobe", default="ffprobe")
     ap.add_argument("--workdir")
+    ap.add_argument("--nvenc", action="store_true",
+                    help="Also export with the NVIDIA H.264 preset and check the video stream")
     args = ap.parse_args()
     d = args.workdir or tempfile.mkdtemp(prefix="pattistudio-stress-")
     os.makedirs(d, exist_ok=True)
@@ -67,8 +69,30 @@ def main():
         print("export length %.2f s (%s)" % (dur, "ok" if ok else "WRONG"))
         failures |= not ok
 
-    for label, threads in (("render only, %d threads (hardware encoder)" % hw_threads, hw_threads),
-                           ("render only, %d threads (CPU encoder)" % cpu_threads, cpu_threads)):
+    if args.nvenc:
+        gpu_out = os.path.join(d, "stress-nvenc.mp4")
+        el, code, err = timed([args.melt, "-silent", project, "-consumer", "avformat:" + gpu_out,
+                               "vcodec=h264_nvenc", "cq=19", "bf=2", "pix_fmt=yuv420p",
+                               "acodec=aac", "ar=48000", "ab=320k", "real_time=%d" % -hw_threads])
+        print("export h264_nvenc: %.1f s for %.0f s of video (%.2fx realtime, %.1f fps)"
+              % (el, seconds, seconds / el, stress.TOTAL / el))
+        if code:
+            print("NVENC failed", err)
+            failures = True
+        else:
+            streams = json.loads(subprocess.check_output(
+                [args.ffprobe, "-v", "error", "-show_streams", "-of", "json", gpu_out]))["streams"]
+            video = next((s for s in streams if s["codec_type"] == "video"), {})
+            ok = (video.get("codec_name") == "h264" and video.get("width") == 1920
+                  and video.get("height") == 1080 and video.get("avg_frame_rate") == "60/1"
+                  and video.get("nb_frames") == str(stress.TOTAL)
+                  and any(s.get("codec_name") == "aac" for s in streams))
+            print("NVENC 1080p60 H.264 + AAC, %s frames: %s"
+                  % (video.get("nb_frames"), "ok" if ok else "FAILED"))
+            failures |= not ok
+
+    for label, threads in (("render only, %d threads (hardware budget)" % hw_threads, hw_threads),
+                           ("render only, %d threads (CPU budget)" % cpu_threads, cpu_threads)):
         el, code, err = timed([args.melt, "-silent", project, "-consumer", "avformat:" + os.devnull,
                                "f=null", "vcodec=rawvideo", "an=1", "real_time=%d" % -threads])
         print("%s: %.1f s (%.1f fps)%s" % (label, el, stress.TOTAL / el,

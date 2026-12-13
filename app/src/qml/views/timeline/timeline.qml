@@ -583,6 +583,24 @@ Rectangle {
                 id: scrubMouseArea
                 property bool skim: false
                 property bool scrub: false
+                // Patti'studio: collapse high-rate pointer moves into one seek per
+                // display tick. A click and the final position remain immediate.
+                property int pendingFrame: -1
+
+                function flushScrub() {
+                    seekTimer.stop();
+                    if (pendingFrame >= 0) {
+                        const frame = pendingFrame;
+                        pendingFrame = -1;
+                        timeline.position = frame;
+                    }
+                }
+
+                Timer {
+                    id: seekTimer
+                    interval: 16
+                    onTriggered: scrubMouseArea.flushScrub()
+                }
                 property real startX
                 property real startY
 
@@ -591,6 +609,8 @@ Rectangle {
                 hoverEnabled: true
                 onWheel: wheel => Logic.onMouseWheel(wheel, wheel.y - tracksFlickable.y)
                 onPressed: mouse => {
+                    seekTimer.stop();
+                    pendingFrame = -1;
                     if (mouse.y <= rulerFlickable.height || cursorBox.contains(mapToItem(cursorBox, mouse.x, mouse.y)) || (!settings.timelineRectangleSelect === !(mouse.modifiers & Qt.ShiftModifier))) {
                         timeline.position = (tracksFlickable.contentX + mouse.x) / multitrack.scaleFactor;
                         scrub = true;
@@ -605,19 +625,32 @@ Rectangle {
                     }
                 }
                 onReleased: {
+                    flushScrub();
                     if (!skim && !scrub)
                         Logic.selectClips();
                     skim = false;
                     scrub = false;
                     selectionBox.visible = false;
                 }
-                onExited: skim = false
+                onCanceled: {
+                    seekTimer.stop();
+                    pendingFrame = -1;
+                    skim = scrub = false;
+                    selectionBox.visible = false;
+                }
+                onExited: {
+                    flushScrub();
+                    skim = false;
+                }
                 onPositionChanged: mouse => {
                     if (!selectionBox.visible && (mouse.modifiers === (Qt.ShiftModifier | Qt.AltModifier) || (containsPress && scrub))) {
-                        timeline.position = (tracksFlickable.contentX + mouse.x) / multitrack.scaleFactor;
+                        pendingFrame = Math.max(0, Math.round((tracksFlickable.contentX + mouse.x) / multitrack.scaleFactor));
+                        if (!seekTimer.running)
+                            seekTimer.start();
                         bubbleHelp.hide();
                         skim = true;
                     } else {
+                        flushScrub();
                         skim = false;
                         if (mouse.x - startX < 0) {
                             selectionBox.x = mouse.x + tracksFlickable.contentX;

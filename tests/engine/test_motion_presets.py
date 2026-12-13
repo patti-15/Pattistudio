@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Render Patti'studio's one-click motion effects with the bundled melt.
 
-The keyframe strings below are what app/src/qml/filters/pattistudio_motion/
-PresetUi.qml writes at Strength 50 %, Duration 0.5 s, 25 fps (n = 12 frames).
+The keyframe strings below exercise the curves from pattistudio_motion/
+PresetUi.qml with fixed frame counts (12 frames for the blur tests).
 Each check renders one frame with and without the effect and compares them.
 
     python3 tests/engine/test_motion_presets.py --melt melt --ffmpeg ffmpeg
@@ -16,6 +16,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "elements"))
+from make_looks import motion_blur_keys
 
 W, H = 480, 270
 
@@ -29,6 +32,11 @@ def rect(zoom, dx=0.0, dy=0.0):
 
 AFFINE = {"transition.fill": "1", "transition.distort": "0", "transition.valign": "middle",
           "transition.halign": "center", "background": "color:#00000000"}
+
+
+def blur(outgoing):
+    return motion_blur_keys(0.45, 12 if outgoing else 0, 12, outgoing)
+
 
 CASES = [
     # name, service, props, frame, expectation
@@ -51,6 +59,10 @@ CASES = [
     ("White flash in, normal after", "brightness", {"level": "0e=3.00;12=1"}, 20, "same"),
     ("Blur in, blurred first frame", "frei0r.IIRblur", {"1": "0.99", "0": "0e=0.450;12=0"}, 0, "changed"),
     ("Blur in, sharp after", "frei0r.IIRblur", {"1": "0.99", "0": "0e=0.450;12=0"}, 20, "same"),
+    ("Gaussian in, blurred start", "avfilter.gblur", blur(False), 0, "changed"),
+    ("Gaussian in, sharp after", "avfilter.gblur", blur(False), 20, "same"),
+    ("Gaussian out, sharp before", "avfilter.gblur", blur(True), 6, "same"),
+    ("Gaussian out, blurred end", "avfilter.gblur", blur(True), 24, "changed"),
 ]
 
 
