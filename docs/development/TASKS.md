@@ -8,6 +8,7 @@ All roles are currently held by one Claude session.
 
 | ID | Title | Agent | Pri | Depends | Status | Acceptance criteria / tests |
 |---|---|---|---|---|---|---|
+| TIMELINE-003 | Keep per-track heights on insert, move and project reopen | U | P1 | FX-006 | REVIEW | Qt model changes and project round trip |
 | FX-007 | Avoid redundant static highlight mask redraws | E | P1 | FX-006 | REVIEW | Pixel parity and repeated performance tests |
 | FX-006 | Speed up Blur In/Out, browsing and scrubbing | E | P1 | FX-004 | REVIEW | Compare renders, check legacy blur and hidden previews |
 | CORE-001 | Foundation research + ADR-0001 | L | P0 | — | DONE | ADR accepted by owner 2026-12-08 |

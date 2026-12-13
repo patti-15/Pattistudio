@@ -43,6 +43,11 @@
 
 static const quintptr NO_PARENT_ID = quintptr(-1);
 static const char *kShotcutDefaultTransition = "lumaMix";
+// Patti'studio: store the scale on the playlist so it follows a track across
+// row changes and project saves. Integer units avoid locale-dependent decimals.
+// Controller::XML stores playlist properties under the shotcut prefix.
+static constexpr char kHeightScale[] = "shotcut:pattistudioHeightScale";
+static constexpr int kNormalHeight = 10000;
 
 static QByteArray trackAudioLevelPrefix(int mltTrackIndex)
 {
@@ -469,6 +474,12 @@ QVariant MultitrackModel::data(const QModelIndex &index, int role) const
                 return QString::fromUtf8(track->get(kTrackNameProperty));
             case TrackKindRole:
                 return getTrackKind(index.row());
+            case TrackHeightFactorRole: {
+                const int units = track->get_int(kHeightScale);
+                return units > 0 && units <= 40 * kNormalHeight
+                           ? double(units) / kNormalHeight
+                           : 1.0;
+            }
             case AudioRoleRole:
                 return track->property_exists(kTrackAudioRoleProperty)
                            ? static_cast<int>(stringToAudioRole(
@@ -616,6 +627,7 @@ QHash<int, QByteArray> MultitrackModel::roleNames() const
     roles[GainEnabledRole] = "gainEnabled";
     roles[AudioRoleRole] = "audioRole";
     roles[TrackKindRole] = "trackKind";
+    roles[TrackHeightFactorRole] = "trackHeightFactor";
     return roles;
 }
 
@@ -1215,6 +1227,24 @@ int MultitrackModel::trackHeight() const
                      ? m_tractor->get_int(kTrackHeightProperty)
                      : Settings.timelineTrackHeight();
     return qBound(10, result ? result : Settings.timelineTrackHeight(), 150);
+}
+
+void MultitrackModel::setTrackHeightFactor(int row, double factor)
+{
+    if (!m_tractor || row < 0 || row >= m_trackList.size() || !std::isfinite(factor)
+        || factor <= 0 || factor > 40)
+        return;
+    QScopedPointer<Mlt::Producer> track(m_tractor->track(m_trackList.at(row).mlt_index));
+    if (!track || !track->is_valid())
+        return;
+    const int units = qMax(1, qRound(factor * kNormalHeight));
+    const int current = track->get_int(kHeightScale);
+    if (units == current || (!current && units == kNormalHeight))
+        return;
+    track->set(kHeightScale, units);
+    const QModelIndex changed = index(row, 0);
+    emit dataChanged(changed, changed, {TrackHeightFactorRole});
+    emit modified();
 }
 
 void MultitrackModel::setTrackHeight(int height)

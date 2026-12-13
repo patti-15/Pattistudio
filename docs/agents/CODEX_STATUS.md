@@ -1,6 +1,9 @@
 # Status: CODEX
 
 - Role: see `CODEX_EFFECTS.md`
+- TIMELINE-003 stores individual track sizes on the playlist. The isolated
+  Qt and MLT checks in `tests/engine/check_track_height.py` passed. The C++
+  model still needs a Windows build and live editor interaction check.
 - FX-006 submitted in PR #12. FX-007 is a separate local change on
   `codex/highlight-mask-performance`. Both highlight presets passed
   byte-for-byte RGB comparisons at 480p and 1080p before and after saving.

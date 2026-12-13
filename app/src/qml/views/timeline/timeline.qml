@@ -39,23 +39,23 @@ Rectangle {
     property int inlineAudioControlsThreshold: 160 // Patti'studio: compact heads at the default (Logic.trackHeight() = 2 x 38 = 76); volume via the speaker popup
     property int separateTrackHeaderRowsThreshold: 80
     property int shortestTrackHeight: Logic.trackHeight()
-    // Patti'studio: Alt + wheel sizes only the track under the mouse. Each
-    // entry is a factor of the common track height, by track index.
-    property var trackHeightFactors: ({})
-
-    function trackHeightAt(trackIndex) {
-        const factor = trackHeightFactors[trackIndex];
-        return Math.round(Logic.trackHeight() * (factor === undefined ? 1 : factor));
+    // Patti'studio: the model owns each scale, including after track moves.
+    function scaledTrackHeight(factor) {
+        const base = Logic.trackHeight();
+        if (!factor || factor === 1)
+            return base;
+        return Math.max(40, Math.min(800, Math.round(base * factor)));
     }
 
     function adjustTrackHeight(trackIndex, delta) {
         if (trackIndex < 0 || trackIndex >= tracksRepeater.count)
             return;
-        const base = Logic.trackHeight();
-        const height = Math.max(40, Math.min(800, trackHeightAt(trackIndex) + Math.round(delta)));
-        const factors = Object.assign({}, trackHeightFactors);
-        factors[trackIndex] = height / base;
-        trackHeightFactors = factors;
+        const track = tracksRepeater.itemAt(trackIndex);
+        if (!track || !Math.round(delta))
+            return;
+        const height = Math.max(40, Math.min(800, track.height + Math.round(delta)));
+        if (height !== track.height)
+            multitrack.setTrackHeightFactor(trackIndex, height / Logic.trackHeight());
     }
     property bool inlineAudioControlsEnabled: shortestTrackHeight >= inlineAudioControlsThreshold
     property bool separateTrackHeaderRows: shortestTrackHeight >= separateTrackHeaderRowsThreshold
@@ -418,7 +418,7 @@ Rectangle {
                             isTopAudio: model.isTopAudio
                             isBottomAudio: model.isBottomAudio
                             width: headerWidth
-                            height: root.trackHeightAt(index)
+                            height: root.scaledTrackHeight(model.trackHeightFactor)
                             current: index === timeline.currentTrack
                             onIsLockedChanged: tracksRepeater.itemAt(index).isLocked = isLocked
                             onClicked: {
@@ -774,7 +774,7 @@ Rectangle {
                                 delegate: Rectangle {
                                     width: tracksContainer.width
                                     color: (index === timeline.currentTrack) ? selectedTrackColor : (index % 2) ? activePalette.alternateBase : activePalette.base
-                                    height: root.trackHeightAt(index)
+                                    height: root.scaledTrackHeight(model.trackHeightFactor)
                                 }
                             }
                         }
@@ -1076,7 +1076,7 @@ Rectangle {
             //  Clear previous blank selection
             model: multitrack
             rootIndex: trackDelegateModel.modelIndex(index)
-            height: root.trackHeightAt(index)
+            height: root.scaledTrackHeight(trackHeightFactor)
             isAudio: audio
             isMute: mute
             isCurrentTrack: timeline.currentTrack === index
