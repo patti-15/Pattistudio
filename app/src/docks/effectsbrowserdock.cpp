@@ -348,6 +348,9 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
         else
             favorites.prepend(key);
         QSettings().setValue(kFavoritesKey, favorites);
+        m_favorites = QSet<QString>(favorites.cbegin(), favorites.cend());
+        if (item != m_hoverItem)
+            item->setIcon(QIcon(cardIcon(pickOf(item))));
         emit statusMessage(isFavorite ? tr("%1 removed from Favorites").arg(item->text())
                                       : tr("%1 added to Favorites").arg(item->text()));
         if (m_section == tr("Favorites") && m_search->text().trimmed().isEmpty())
@@ -484,6 +487,8 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
     connect(model, &QAbstractItemModel::rowsInserted, m_rebuildTimer, qOverload<>(&QTimer::start));
     connect(model, &QAbstractItemModel::modelReset, m_rebuildTimer, qOverload<>(&QTimer::start));
 
+    const QStringList favorites = QSettings().value(kFavoritesKey).toStringList();
+    m_favorites = QSet<QString>(favorites.cbegin(), favorites.cend());
     m_section = sections().first();
     if (!m_chips.isEmpty())
         m_chips.first()->setChecked(true);
@@ -925,7 +930,33 @@ void EffectsBrowserDock::selectSection(const QString &section)
     refreshList();
 }
 
+// Patti'studio: a favorite card wears a small star in its corner.
 QPixmap EffectsBrowserDock::cardIcon(const Pick &pick)
+{
+    QPixmap pixmap = cardArt(pick);
+    if (!m_favorites.contains(pickKey(pick)))
+        return pixmap;
+    QPainter p(&pixmap);
+    p.setRenderHint(QPainter::Antialiasing);
+    QPainterPath star;
+    const QPointF center(kCardIcon.width() - 10, 10);
+    for (int i = 0; i < 10; ++i) {
+        const double radius = (i % 2) ? 2.6 : 6.5;
+        const double angle = qDegreesToRadians(-90.0 + i * 36.0);
+        const QPointF point(center.x() + radius * qCos(angle), center.y() + radius * qSin(angle));
+        if (i == 0)
+            star.moveTo(point);
+        else
+            star.lineTo(point);
+    }
+    star.closeSubpath();
+    p.setPen(QPen(QColor(0, 0, 0, 160), 1.2));
+    p.setBrush(QColor("#ffc83d"));
+    p.drawPath(star);
+    return pixmap;
+}
+
+QPixmap EffectsBrowserDock::cardArt(const Pick &pick)
 {
     QPixmap pixmap(kCardIcon * devicePixelRatioF());
     pixmap.setDevicePixelRatio(devicePixelRatioF());
