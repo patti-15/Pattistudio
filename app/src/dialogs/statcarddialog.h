@@ -24,10 +24,13 @@
 #include <QElapsedTimer>
 #include <QList>
 
+#include <functional>
+
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
 class QFontComboBox;
+class QFormLayout;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -39,7 +42,8 @@ class Producer;
 }
 
 // Patti'studio: the editor for a "How good is it" stat card. Every text,
-// icon, color, bar value and animation setting is here, with a live preview.
+// icon, size, color, effect, bar value and animation is here, in tabs, with
+// a live preview.
 class StatCardDialog : public QDialog
 {
     Q_OBJECT
@@ -51,6 +55,9 @@ public:
     StatCard::Card settings() const;
 
 private:
+    template<typename T>
+    using Field = std::function<T &(StatCard::Card &)>;
+
     struct RowWidgets
     {
         QWidget *widget{nullptr};
@@ -63,7 +70,22 @@ private:
     };
 
     QWidget *iconField(QLineEdit *edit);
-    QPushButton *colorButton(const QColor &color);
+    // Each adds a labeled control for one setting to the form.
+    QLineEdit *addText(QFormLayout *form, const QString &label, Field<QString> field);
+    QDoubleSpinBox *addNumber(QFormLayout *form, const QString &label, Field<double> field,
+                              double minimum, double maximum, double step,
+                              const QString &suffix, bool restart = false);
+    QSpinBox *addInteger(QFormLayout *form, const QString &label, Field<int> field, int minimum,
+                         int maximum, const QString &suffix = QString());
+    QCheckBox *addCheck(QFormLayout *form, const QString &label, Field<bool> field,
+                        bool restart = false);
+    QComboBox *addChoice(QFormLayout *form, const QString &label, Field<QString> field,
+                         const QList<QPair<QString, QString>> &choices, bool restart = false);
+    QPushButton *addColor(QFormLayout *form, const QString &label, Field<QColor> field);
+    void addTextStyle(QFormLayout *form, std::function<StatCard::TextStyle &(StatCard::Card &)> style,
+                      bool withAlign);
+    void addAnimation(QFormLayout *form, const QString &label,
+                      std::function<StatCard::Animation &(StatCard::Card &)> animation);
     void addRow(const StatCard::Row &row);
     void removeRow(QWidget *widget);
     void updateRowButtons();
@@ -72,20 +94,8 @@ private:
     void showFrame();
 
     StatCard::Card m_settings;
-    QLineEdit *m_title{nullptr};
-    QLineEdit *m_headerIcon{nullptr};
-    QFontComboBox *m_font{nullptr};
-    QComboBox *m_position{nullptr};
-    QSpinBox *m_scale{nullptr};
-    QDoubleSpinBox *m_duration{nullptr};
-    QComboBox *m_effect{nullptr};
-    QCheckBox *m_ticks{nullptr};
-    QCheckBox *m_bounce{nullptr};
-    QCheckBox *m_showValue{nullptr};
-    QDoubleSpinBox *m_fillSeconds{nullptr};
-    QDoubleSpinBox *m_stagger{nullptr};
-    QSpinBox *m_radius{nullptr};
-    QList<QPair<QPushButton *, QColor StatCard::Card::*>> m_colors;
+    QList<std::function<void(StatCard::Card &)>> m_readers;
+    QList<std::function<void(const StatCard::Card &)>> m_writers;
     QVBoxLayout *m_rowsLayout{nullptr};
     QList<RowWidgets> m_rows;
     QPushButton *m_addRow{nullptr};

@@ -34,6 +34,7 @@
 #include <QFileDialog>
 #include <QFontComboBox>
 #include <QFormLayout>
+#include <QFrame>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QImageWriter>
@@ -46,6 +47,7 @@
 #include <QScrollArea>
 #include <QSlider>
 #include <QSpinBox>
+#include <QTabWidget>
 #include <QThread>
 #include <QThreadPool>
 #include <QTimer>
@@ -55,146 +57,204 @@
 #include <QtMath>
 
 static const int kMaxRows = 8;
+
+static void setButtonColor(QPushButton *button, const QColor &color)
+{
+    button->setProperty("color", color);
+    button->setText(color.isValid() ? QString() : QObject::tr("Auto"));
+    button->setStyleSheet(color.isValid() ? QStringLiteral("background: %1; border: 1px solid #555;")
+                                                .arg(color.name(QColor::HexArgb))
+                                          : QStringLiteral("font-size: 9px;"));
+}
+
+static QFormLayout *newPage(QTabWidget *tabs, const QString &title)
+{
+    auto scroll = new QScrollArea(tabs);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    auto page = new QWidget(scroll);
+    auto form = new QFormLayout(page);
+    form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    scroll->setWidget(page);
+    tabs->addTab(scroll, title);
+    return form;
+}
+
+static void addHeading(QFormLayout *form, const QString &text)
+{
+    auto label = new QLabel(QStringLiteral("<b>%1</b>").arg(text));
+    label->setContentsMargins(0, form->rowCount() ? 10 : 0, 0, 2);
+    form->addRow(label);
+}
+
 StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWidget *parent)
     : QDialog(parent)
     , m_settings(settings)
 {
+    using namespace StatCard;
     setWindowTitle(editing ? tr("Edit Stat Card") : tr("Stat Card"));
-    setMinimumSize(1260, 700);
+    setMinimumSize(1280, 720);
     // The preview has the project's shape (16:9, 9:16, 1:1...).
     m_previewFrame = QSize(MLT.profile().width(), MLT.profile().height());
     if (m_previewFrame.isEmpty())
         m_previewFrame = QSize(1920, 1080);
     m_previewFrame.scale(960, 960, Qt::KeepAspectRatio);
+    m_timer = new QTimer(this);
+    m_timer->setInterval(33);
+    connect(m_timer, &QTimer::timeout, this, &StatCardDialog::showFrame);
+
     auto mainLayout = new QHBoxLayout(this);
+    auto tabs = new QTabWidget(this);
+    tabs->setMinimumWidth(700);
+    mainLayout->addWidget(tabs, 0);
 
-    // Settings on the left, in a scroll area.
-    auto scroll = new QScrollArea(this);
-    scroll->setWidgetResizable(true);
-    scroll->setMinimumWidth(680);
-    auto form = new QWidget(scroll);
-    auto formLayout = new QVBoxLayout(form);
-    scroll->setWidget(form);
-    mainLayout->addWidget(scroll, 0);
-
-    auto cardBox = new QGroupBox(tr("Card"), form);
-    auto cardForm = new QFormLayout(cardBox);
-    m_title = new QLineEdit(settings.title, cardBox);
-    cardForm->addRow(tr("Title"), m_title);
-    m_headerIcon = new QLineEdit(settings.headerIcon, cardBox);
-    cardForm->addRow(tr("Title icon"), iconField(m_headerIcon));
-    m_font = new QFontComboBox(cardBox);
-    m_font->setCurrentFont(QFont(settings.fontFamily));
-    cardForm->addRow(tr("Font"), m_font);
-    m_position = new QComboBox(cardBox);
-    m_position->addItem(tr("Center"), "center");
-    m_position->addItem(tr("Left"), "left");
-    m_position->addItem(tr("Right"), "right");
-    m_position->setCurrentIndex(qMax(0, m_position->findData(settings.position)));
-    cardForm->addRow(tr("Position"), m_position);
-    m_scale = new QSpinBox(cardBox);
-    m_scale->setRange(30, 200);
-    m_scale->setSuffix(" %");
-    m_scale->setValue(qRound(settings.scale * 100));
-    cardForm->addRow(tr("Size"), m_scale);
-    m_radius = new QSpinBox(cardBox);
-    m_radius->setRange(0, 60);
-    m_radius->setValue(settings.radius);
-    cardForm->addRow(tr("Corner radius"), m_radius);
-    m_duration = new QDoubleSpinBox(cardBox);
-    m_duration->setRange(1.0, 60.0);
-    m_duration->setSingleStep(0.5);
-    m_duration->setSuffix(tr(" s"));
-    m_duration->setValue(settings.durationSeconds);
-    if (editing) {
-        m_duration->setEnabled(false);
-        m_duration->setToolTip(tr("Trim the clip on the timeline to change its length."));
-    }
-    cardForm->addRow(tr("Length"), m_duration);
-    formLayout->addWidget(cardBox);
-
-    auto rowsBox = new QGroupBox(tr("Stats"), form);
-    auto rowsBoxLayout = new QVBoxLayout(rowsBox);
-    auto header = new QLabel(tr("Icon (emoji or image)  ·  Name  ·  From → Value (0-100)  ·  "
-                                "Bar color  ·  Badge"),
-                             rowsBox);
-    header->setStyleSheet("color: #9a9aa4;");
-    rowsBoxLayout->addWidget(header);
-    m_rowsLayout = new QVBoxLayout;
-    m_rowsLayout->setSpacing(4);
-    rowsBoxLayout->addLayout(m_rowsLayout);
-    m_addRow = new QPushButton(tr("Add stat"), rowsBox);
-    connect(m_addRow, &QPushButton::clicked, this, [this]() {
-        addRow({QStringLiteral("⭐"), tr("New stat"), 50, 1, 0, QColor()});
-        changed();
-    });
-    rowsBoxLayout->addWidget(m_addRow, 0, Qt::AlignLeft);
-    formLayout->addWidget(rowsBox);
-
-    auto barsBox = new QGroupBox(tr("Bars"), form);
-    auto barsForm = new QFormLayout(barsBox);
-    m_effect = new QComboBox(barsBox);
-    for (const auto &effect : StatCard::barEffects())
-        m_effect->addItem(StatCard::barEffectName(effect), effect);
-    m_effect->setCurrentIndex(qMax(0, m_effect->findData(settings.barEffect)));
-    barsForm->addRow(tr("Effect"), m_effect);
-    m_fillSeconds = new QDoubleSpinBox(barsBox);
-    m_fillSeconds->setRange(0.0, 10.0);
-    m_fillSeconds->setSingleStep(0.1);
-    m_fillSeconds->setSuffix(tr(" s"));
-    m_fillSeconds->setValue(settings.fillSeconds);
-    barsForm->addRow(tr("Fill time"), m_fillSeconds);
-    m_stagger = new QDoubleSpinBox(barsBox);
-    m_stagger->setRange(0.0, 3.0);
-    m_stagger->setSingleStep(0.05);
-    m_stagger->setSuffix(tr(" s"));
-    m_stagger->setValue(settings.staggerSeconds);
-    barsForm->addRow(tr("Delay between bars"), m_stagger);
-    m_bounce = new QCheckBox(tr("Spring past the value and settle"), barsBox);
-    m_bounce->setChecked(settings.bounce);
-    barsForm->addRow(QString(), m_bounce);
-    m_ticks = new QCheckBox(tr("Show tick marks"), barsBox);
-    m_ticks->setChecked(settings.ticks);
-    barsForm->addRow(QString(), m_ticks);
-    m_showValue = new QCheckBox(tr("Show the number"), barsBox);
-    m_showValue->setChecked(settings.showValue);
-    barsForm->addRow(QString(), m_showValue);
-    formLayout->addWidget(barsBox);
-
-    auto colorsBox = new QGroupBox(tr("Colors"), form);
-    auto colorsForm = new QFormLayout(colorsBox);
-    const QList<QPair<QString, QColor StatCard::Card::*>> colors{
-        {tr("Panel"), &StatCard::Card::panelColor},
-        {tr("Borders"), &StatCard::Card::borderColor},
-        {tr("Title box"), &StatCard::Card::titleBoxColor},
-        {tr("Title text"), &StatCard::Card::titleColor},
-        {tr("Icon boxes"), &StatCard::Card::iconBoxColor},
-        {tr("Text"), &StatCard::Card::textColor},
-        {tr("Bar background"), &StatCard::Card::barTrackColor},
-        {tr("Bar fill"), &StatCard::Card::barFillColor},
-        {tr("Up arrows"), &StatCard::Card::upColor},
-        {tr("Down arrows"), &StatCard::Card::downColor}};
-    for (const auto &entry : colors) {
-        auto button = colorButton(settings.*(entry.second));
-        colorsForm->addRow(entry.first, button);
-        m_colors << qMakePair(button, entry.second);
-    }
-    formLayout->addWidget(colorsBox);
-
-    auto resetButton = new QPushButton(tr("Reset to the gray template"), form);
-    connect(resetButton, &QPushButton::clicked, this, [this]() {
-        const auto defaults = StatCard::Card::defaults();
-        for (auto &pair : m_colors) {
-            const QColor color = defaults.*(pair.second);
-            pair.first->setProperty("color", color);
-            pair.first->setStyleSheet(QStringLiteral("background: %1; border: 1px solid #555;")
-                                          .arg(color.name(QColor::HexArgb)));
+    // Content
+    {
+        auto form = newPage(tabs, tr("Content"));
+        addText(form, tr("Title"), [](Card &c) -> QString & { return c.title; });
+        auto headerIcon = new QLineEdit(m_settings.headerIcon, this);
+        connect(headerIcon, &QLineEdit::textChanged, this, &StatCardDialog::changed);
+        m_readers << [headerIcon](Card &c) { c.headerIcon = headerIcon->text().trimmed(); };
+        m_writers << [headerIcon](const Card &c) { headerIcon->setText(c.headerIcon); };
+        form->addRow(tr("Title icon"), iconField(headerIcon));
+        addHeading(form, tr("Stats"));
+        auto header = new QLabel(tr("Icon (emoji or image)  ·  Name  ·  From → Value (0-100)  ·  "
+                                    "Bar color  ·  Badge"),
+                                 this);
+        header->setStyleSheet("color: #9a9aa4;");
+        form->addRow(header);
+        auto rowsWidget = new QWidget(this);
+        m_rowsLayout = new QVBoxLayout(rowsWidget);
+        m_rowsLayout->setContentsMargins(0, 0, 0, 0);
+        m_rowsLayout->setSpacing(4);
+        form->addRow(rowsWidget);
+        m_addRow = new QPushButton(tr("Add stat"), this);
+        connect(m_addRow, &QPushButton::clicked, this, [this]() {
+            addRow({QStringLiteral("⭐"), tr("New stat"), 50, 1, 0, QColor()});
+            changed();
+        });
+        form->addRow(m_addRow);
+        addHeading(form, tr("Clip"));
+        auto length = addNumber(form, tr("Length"),
+                                [](Card &c) -> double & { return c.durationSeconds; }, 1.0, 60.0,
+                                0.5, tr(" s"));
+        if (editing) {
+            length->setEnabled(false);
+            length->setToolTip(tr("Trim the clip on the timeline to change its length."));
         }
-        m_effect->setCurrentIndex(m_effect->findData(defaults.barEffect));
-        changed();
-    });
-    formLayout->addWidget(resetButton, 0, Qt::AlignLeft);
-    formLayout->addStretch(1);
+        addChoice(form, tr("Position"), [](Card &c) -> QString & { return c.position; },
+                  {{"center", tr("Center")}, {"left", tr("Left")}, {"right", tr("Right")}});
+        auto scale = new QSpinBox(this);
+        scale->setRange(20, 300);
+        scale->setSuffix(QStringLiteral(" %"));
+        scale->setValue(qRound(m_settings.scale * 100));
+        connect(scale, &QSpinBox::valueChanged, this, &StatCardDialog::changed);
+        m_readers << [scale](Card &c) { c.scale = scale->value() / 100.0; };
+        m_writers << [scale](const Card &c) { scale->setValue(qRound(c.scale * 100)); };
+        form->addRow(tr("Card size"), scale);
+    }
+
+    // Text
+    {
+        auto form = newPage(tabs, tr("Text"));
+        addHeading(form, tr("Title"));
+        addTextStyle(form, [](Card &c) -> TextStyle & { return c.titleStyle; }, true);
+        addHeading(form, tr("Stat names"));
+        addTextStyle(form, [](Card &c) -> TextStyle & { return c.labelStyle; }, true);
+        addHeading(form, tr("Numbers"));
+        addCheck(form, tr("Show the number"), [](Card &c) -> bool & { return c.showValue; });
+        addTextStyle(form, [](Card &c) -> TextStyle & { return c.valueStyle; }, true);
+    }
+
+    // Sizes
+    {
+        auto form = newPage(tabs, tr("Sizes"));
+        const QString pc = QStringLiteral(" %");
+        addNumber(form, tr("Card width"), [](Card &c) -> double & { return c.panelWidth; }, 40,
+                  250, 5, pc);
+        addNumber(form, tr("Inner margin"), [](Card &c) -> double & { return c.padding; }, 0, 400,
+                  10, pc);
+        addNumber(form, tr("Space between stats"),
+                  [](Card &c) -> double & { return c.rowSpacing; }, 0, 500, 10, pc);
+        addNumber(form, tr("Title height"), [](Card &c) -> double & { return c.titleHeight; }, 30,
+                  300, 5, pc);
+        addNumber(form, tr("Icon size"), [](Card &c) -> double & { return c.iconSize; }, 0, 300, 5,
+                  pc);
+        addNumber(form, tr("Bar height"), [](Card &c) -> double & { return c.barHeight; }, 20, 300,
+                  5, pc);
+        addNumber(form, tr("Badge size"), [](Card &c) -> double & { return c.badgeSize; }, 20, 300,
+                  5, pc);
+        addInteger(form, tr("Card corner radius"), [](Card &c) -> int & { return c.radius; }, 0,
+                   80);
+        addNumber(form, tr("Card border"), [](Card &c) -> double & { return c.borderWidth; }, 0,
+                  20, 0.5, tr(" px"));
+        addInteger(form, tr("Bar corner radius"), [](Card &c) -> int & { return c.barRadius; }, 0,
+                   40);
+        addNumber(form, tr("Bar border"), [](Card &c) -> double & { return c.barBorder; }, 0, 10,
+                  0.5, tr(" px"));
+    }
+
+    // Bars
+    {
+        auto form = newPage(tabs, tr("Bars"));
+        QList<QPair<QString, QString>> effects;
+        for (const auto &effect : barEffects())
+            effects << qMakePair(effect, barEffectName(effect));
+        addChoice(form, tr("Effect"), [](Card &c) -> QString & { return c.barEffect; }, effects,
+                  true);
+        addColor(form, tr("Fill color"), [](Card &c) -> QColor & { return c.barFillColor; });
+        addColor(form, tr("Background"), [](Card &c) -> QColor & { return c.barTrackColor; });
+        addNumber(form, tr("Fill time"), [](Card &c) -> double & { return c.fillSeconds; }, 0, 10,
+                  0.1, tr(" s"), true);
+        addNumber(form, tr("Delay between bars"),
+                  [](Card &c) -> double & { return c.staggerSeconds; }, 0, 3, 0.05, tr(" s"), true);
+        addCheck(form, tr("Spring past the value and settle"),
+                 [](Card &c) -> bool & { return c.bounce; }, true);
+        addCheck(form, tr("Tick marks"), [](Card &c) -> bool & { return c.ticks; });
+        addInteger(form, tr("Tick sections"), [](Card &c) -> int & { return c.tickCount; }, 2, 40);
+    }
+
+    // Icons & badges
+    {
+        auto form = newPage(tabs, tr("Icons && Badges"));
+        addHeading(form, tr("Icons"));
+        addChoice(form, tr("Box"), [](Card &c) -> QString & { return c.iconShape; }, iconShapes());
+        addColor(form, tr("Box color"), [](Card &c) -> QColor & { return c.iconBoxColor; });
+        addChoice(form, tr("Effect"), [](Card &c) -> QString & { return c.iconEffect; },
+                  iconEffects(), true);
+        addHeading(form, tr("Badges"));
+        addChoice(form, tr("Effect"), [](Card &c) -> QString & { return c.badgeEffect; },
+                  badgeEffects(), true);
+        addColor(form, tr("Up arrows"), [](Card &c) -> QColor & { return c.upColor; });
+        addColor(form, tr("Down arrows"), [](Card &c) -> QColor & { return c.downColor; });
+    }
+
+    // Panel
+    {
+        auto form = newPage(tabs, tr("Panel"));
+        addColor(form, tr("Panel color"), [](Card &c) -> QColor & { return c.panelColor; });
+        addChoice(form, tr("Panel style"), [](Card &c) -> QString & { return c.panelEffect; },
+                  panelEffects());
+        addColor(form, tr("Borders"), [](Card &c) -> QColor & { return c.borderColor; });
+        addCheck(form, tr("Box behind the title"), [](Card &c) -> bool & { return c.titleBox; });
+        addColor(form, tr("Title box color"), [](Card &c) -> QColor & { return c.titleBoxColor; });
+    }
+
+    // Animation
+    {
+        auto form = newPage(tabs, tr("Animation"));
+        auto note = new QLabel(tr("How each part comes in. Delays count from when the card (or, "
+                                  "for stats, their own row) starts."),
+                               this);
+        note->setWordWrap(true);
+        note->setStyleSheet("color: #9a9aa4;");
+        form->addRow(note);
+        addAnimation(form, tr("Card"), [](Card &c) -> Animation & { return c.panelAnim; });
+        addAnimation(form, tr("Title"), [](Card &c) -> Animation & { return c.titleAnim; });
+        addAnimation(form, tr("Icons"), [](Card &c) -> Animation & { return c.iconAnim; });
+        addAnimation(form, tr("Stat names"), [](Card &c) -> Animation & { return c.labelAnim; });
+        addAnimation(form, tr("Badges"), [](Card &c) -> Animation & { return c.badgeAnim; });
+    }
 
     // Preview and buttons on the right.
     auto right = new QVBoxLayout;
@@ -209,9 +269,28 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
     hint->setWordWrap(true);
     hint->setStyleSheet("color: #9a9aa4;");
     right->addWidget(hint);
+    auto buttonsRow = new QHBoxLayout;
     auto replayButton = new QPushButton(tr("Replay animation"), this);
     connect(replayButton, &QPushButton::clicked, this, &StatCardDialog::replay);
-    right->addWidget(replayButton, 0, Qt::AlignLeft);
+    buttonsRow->addWidget(replayButton);
+    auto resetButton = new QPushButton(tr("Reset style to the gray template"), this);
+    resetButton->setToolTip(tr("Keeps the title and stats, resets everything else"));
+    connect(resetButton, &QPushButton::clicked, this, [this]() {
+        const Card current = this->settings();
+        Card reset = Card::defaults();
+        reset.title = current.title;
+        reset.headerIcon = current.headerIcon;
+        reset.rows = current.rows;
+        reset.durationSeconds = current.durationSeconds;
+        reset.panelFill = current.panelFill;
+        m_timer->stop();
+        for (const auto &writer : std::as_const(m_writers))
+            writer(reset);
+        replay();
+    });
+    buttonsRow->addWidget(resetButton);
+    buttonsRow->addStretch(1);
+    right->addLayout(buttonsRow);
     auto buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     buttons->button(QDialogButtonBox::Ok)->setText(tr("Apply"));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
@@ -219,28 +298,178 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
     right->addWidget(buttons);
     mainLayout->addLayout(right, 1);
 
-    for (const auto &row : settings.rows)
+    for (const auto &row : m_settings.rows)
         addRow(row);
     updateRowButtons();
-
-    for (auto edit : {m_title, m_headerIcon})
-        connect(edit, &QLineEdit::textChanged, this, &StatCardDialog::changed);
-    connect(m_font, &QFontComboBox::currentFontChanged, this, &StatCardDialog::changed);
-    for (auto combo : {m_position, m_effect})
-        connect(combo, &QComboBox::currentIndexChanged, this, &StatCardDialog::changed);
-    for (auto spin : {m_scale, m_radius})
-        connect(spin, &QSpinBox::valueChanged, this, &StatCardDialog::changed);
-    for (auto spin : {m_duration, m_fillSeconds, m_stagger})
-        connect(spin, &QDoubleSpinBox::valueChanged, this, &StatCardDialog::replay);
-    for (auto check : {m_ticks, m_showValue})
-        connect(check, &QCheckBox::toggled, this, &StatCardDialog::changed);
-    connect(m_bounce, &QCheckBox::toggled, this, &StatCardDialog::replay);
-    connect(m_effect, &QComboBox::currentIndexChanged, this, &StatCardDialog::replay);
-
-    m_timer = new QTimer(this);
-    m_timer->setInterval(33);
-    connect(m_timer, &QTimer::timeout, this, &StatCardDialog::showFrame);
     replay();
+}
+
+QLineEdit *StatCardDialog::addText(QFormLayout *form, const QString &label, Field<QString> field)
+{
+    auto edit = new QLineEdit(field(m_settings), this);
+    connect(edit, &QLineEdit::textChanged, this, &StatCardDialog::changed);
+    m_readers << [edit, field](StatCard::Card &c) { field(c) = edit->text(); };
+    m_writers << [edit, field](const StatCard::Card &c) {
+        edit->setText(field(const_cast<StatCard::Card &>(c)));
+    };
+    form->addRow(label, edit);
+    return edit;
+}
+
+QDoubleSpinBox *StatCardDialog::addNumber(QFormLayout *form, const QString &label,
+                                          Field<double> field, double minimum, double maximum,
+                                          double step, const QString &suffix, bool restart)
+{
+    auto spin = new QDoubleSpinBox(this);
+    spin->setRange(minimum, maximum);
+    spin->setSingleStep(step);
+    spin->setDecimals(step < 1.0 ? 2 : 0);
+    spin->setSuffix(suffix);
+    spin->setValue(field(m_settings));
+    connect(spin, &QDoubleSpinBox::valueChanged, this,
+            restart ? &StatCardDialog::replay : &StatCardDialog::changed);
+    m_readers << [spin, field](StatCard::Card &c) { field(c) = spin->value(); };
+    m_writers << [spin, field](const StatCard::Card &c) {
+        spin->setValue(field(const_cast<StatCard::Card &>(c)));
+    };
+    form->addRow(label, spin);
+    return spin;
+}
+
+QSpinBox *StatCardDialog::addInteger(QFormLayout *form, const QString &label, Field<int> field,
+                                     int minimum, int maximum, const QString &suffix)
+{
+    auto spin = new QSpinBox(this);
+    spin->setRange(minimum, maximum);
+    spin->setSuffix(suffix);
+    spin->setValue(field(m_settings));
+    connect(spin, &QSpinBox::valueChanged, this, &StatCardDialog::changed);
+    m_readers << [spin, field](StatCard::Card &c) { field(c) = spin->value(); };
+    m_writers << [spin, field](const StatCard::Card &c) {
+        spin->setValue(field(const_cast<StatCard::Card &>(c)));
+    };
+    form->addRow(label, spin);
+    return spin;
+}
+
+QCheckBox *StatCardDialog::addCheck(QFormLayout *form, const QString &label, Field<bool> field,
+                                    bool restart)
+{
+    auto check = new QCheckBox(label, this);
+    check->setChecked(field(m_settings));
+    connect(check, &QCheckBox::toggled, this,
+            restart ? &StatCardDialog::replay : &StatCardDialog::changed);
+    m_readers << [check, field](StatCard::Card &c) { field(c) = check->isChecked(); };
+    m_writers << [check, field](const StatCard::Card &c) {
+        check->setChecked(field(const_cast<StatCard::Card &>(c)));
+    };
+    form->addRow(QString(), check);
+    return check;
+}
+
+QComboBox *StatCardDialog::addChoice(QFormLayout *form, const QString &label,
+                                     Field<QString> field,
+                                     const QList<QPair<QString, QString>> &choices, bool restart)
+{
+    auto combo = new QComboBox(this);
+    for (const auto &choice : choices)
+        combo->addItem(choice.second, choice.first);
+    combo->setCurrentIndex(qMax(0, combo->findData(field(m_settings))));
+    connect(combo, &QComboBox::currentIndexChanged, this,
+            restart ? &StatCardDialog::replay : &StatCardDialog::changed);
+    m_readers << [combo, field](StatCard::Card &c) { field(c) = combo->currentData().toString(); };
+    m_writers << [combo, field](const StatCard::Card &c) {
+        combo->setCurrentIndex(qMax(0, combo->findData(field(const_cast<StatCard::Card &>(c)))));
+    };
+    form->addRow(label, combo);
+    return combo;
+}
+
+QPushButton *StatCardDialog::addColor(QFormLayout *form, const QString &label, Field<QColor> field)
+{
+    auto button = new QPushButton(this);
+    button->setFixedSize(64, 22);
+    setButtonColor(button, field(m_settings));
+    connect(button, &QPushButton::clicked, this, [this, button]() {
+        const QColor chosen = QColorDialog::getColor(button->property("color").value<QColor>(),
+                                                     this,
+                                                     tr("Choose Color"),
+                                                     QColorDialog::ShowAlphaChannel);
+        if (!chosen.isValid())
+            return;
+        setButtonColor(button, chosen);
+        changed();
+    });
+    m_readers << [button, field](StatCard::Card &c) {
+        field(c) = button->property("color").value<QColor>();
+    };
+    m_writers << [button, field](const StatCard::Card &c) {
+        setButtonColor(button, field(const_cast<StatCard::Card &>(c)));
+    };
+    form->addRow(label, button);
+    return button;
+}
+
+void StatCardDialog::addTextStyle(QFormLayout *form,
+                                  std::function<StatCard::TextStyle &(StatCard::Card &)> style,
+                                  bool withAlign)
+{
+    using namespace StatCard;
+    auto fontBox = new QFontComboBox(this);
+    fontBox->setCurrentFont(QFont(style(m_settings).font));
+    connect(fontBox, &QFontComboBox::currentFontChanged, this, &StatCardDialog::changed);
+    m_readers << [fontBox, style](Card &c) { style(c).font = fontBox->currentFont().family(); };
+    m_writers << [fontBox, style](const Card &c) {
+        fontBox->setCurrentFont(QFont(style(const_cast<Card &>(c)).font));
+    };
+    form->addRow(tr("Font"), fontBox);
+    addNumber(form, tr("Size"), [style](Card &c) -> double & { return style(c).size; }, 20, 400,
+              5, QStringLiteral(" %"));
+    auto weight = new QComboBox(this);
+    const QList<QPair<QString, int>> weights{{tr("Light"), 300},
+                                             {tr("Regular"), 400},
+                                             {tr("Medium"), 500},
+                                             {tr("Semibold"), 600},
+                                             {tr("Bold"), 700},
+                                             {tr("Black"), 900}};
+    for (const auto &w : weights)
+        weight->addItem(w.first, w.second);
+    weight->setCurrentIndex(qMax(0, weight->findData(style(m_settings).weight)));
+    connect(weight, &QComboBox::currentIndexChanged, this, &StatCardDialog::changed);
+    m_readers << [weight, style](Card &c) { style(c).weight = weight->currentData().toInt(); };
+    m_writers << [weight, style](const Card &c) {
+        weight->setCurrentIndex(qMax(0, weight->findData(style(const_cast<Card &>(c)).weight)));
+    };
+    form->addRow(tr("Weight"), weight);
+    addCheck(form, tr("Italic"), [style](Card &c) -> bool & { return style(c).italic; });
+    addCheck(form, tr("ALL CAPS"), [style](Card &c) -> bool & { return style(c).upper; });
+    addNumber(form, tr("Letter spacing"), [style](Card &c) -> double & { return style(c).spacing; },
+              -20, 100, 1, QStringLiteral(" %"));
+    if (withAlign)
+        addChoice(form, tr("Align"), [style](Card &c) -> QString & { return style(c).align; },
+                  {{"left", tr("Left")}, {"center", tr("Center")}, {"right", tr("Right")}});
+    addColor(form, tr("Color"), [style](Card &c) -> QColor & { return style(c).color; });
+    addNumber(form, tr("Outline"), [style](Card &c) -> double & { return style(c).outlineWidth; },
+              0, 12, 0.5, tr(" px"));
+    addColor(form, tr("Outline color"), [style](Card &c) -> QColor & { return style(c).outline; });
+    addCheck(form, tr("Drop shadow"), [style](Card &c) -> bool & { return style(c).shadow; });
+    addChoice(form, tr("Effect"), [style](Card &c) -> QString & { return style(c).effect; },
+              textEffects(), true);
+    addColor(form, tr("Effect color"), [style](Card &c) -> QColor & { return style(c).effectColor; });
+}
+
+void StatCardDialog::addAnimation(QFormLayout *form, const QString &label,
+                                  std::function<StatCard::Animation &(StatCard::Card &)> animation)
+{
+    using namespace StatCard;
+    addHeading(form, label);
+    addChoice(form, tr("Comes in"), [animation](Card &c) -> QString & { return animation(c).type; },
+              animationTypes(), true);
+    addNumber(form, tr("Delay"), [animation](Card &c) -> double & { return animation(c).delay; },
+              0, 10, 0.05, tr(" s"), true);
+    addNumber(form, tr("Duration"),
+              [animation](Card &c) -> double & { return animation(c).duration; }, 0.05, 5, 0.05,
+              tr(" s"), true);
 }
 
 QWidget *StatCardDialog::iconField(QLineEdit *edit)
@@ -268,28 +497,6 @@ QWidget *StatCardDialog::iconField(QLineEdit *edit)
     return field;
 }
 
-QPushButton *StatCardDialog::colorButton(const QColor &color)
-{
-    auto button = new QPushButton(this);
-    button->setFixedSize(64, 22);
-    button->setProperty("color", color);
-    button->setStyleSheet(
-        QStringLiteral("background: %1; border: 1px solid #555;").arg(color.name(QColor::HexArgb)));
-    connect(button, &QPushButton::clicked, this, [this, button]() {
-        const QColor chosen = QColorDialog::getColor(button->property("color").value<QColor>(),
-                                                     this,
-                                                     tr("Choose Color"),
-                                                     QColorDialog::ShowAlphaChannel);
-        if (!chosen.isValid())
-            return;
-        button->setProperty("color", chosen);
-        button->setStyleSheet(QStringLiteral("background: %1; border: 1px solid #555;")
-                                  .arg(chosen.name(QColor::HexArgb)));
-        changed();
-    });
-    return button;
-}
-
 void StatCardDialog::addRow(const StatCard::Row &row)
 {
     if (m_rows.size() >= kMaxRows)
@@ -301,21 +508,21 @@ void StatCardDialog::addRow(const StatCard::Row &row)
     layout->setSpacing(4);
     r.icon = new QLineEdit(row.icon, r.widget);
     auto icon = iconField(r.icon);
-    icon->setFixedWidth(110);
+    icon->setFixedWidth(100);
     layout->addWidget(icon);
     r.label = new QLineEdit(row.label, r.widget);
     layout->addWidget(r.label, 1);
-    auto slider = new QSlider(Qt::Horizontal, r.widget);
-    slider->setRange(0, 100);
-    slider->setFixedWidth(80);
-    slider->setValue(row.value);
-    layout->addWidget(slider);
     r.from = new QSpinBox(r.widget);
     r.from->setRange(0, 100);
     r.from->setValue(row.from);
     r.from->setToolTip(tr("Where the bar starts, e.g. the value before the change"));
     layout->addWidget(r.from);
     layout->addWidget(new QLabel(QStringLiteral("→"), r.widget));
+    auto slider = new QSlider(Qt::Horizontal, r.widget);
+    slider->setRange(0, 100);
+    slider->setFixedWidth(70);
+    slider->setValue(row.value);
+    layout->addWidget(slider);
     r.value = new QSpinBox(r.widget);
     r.value->setRange(0, 100);
     r.value->setValue(row.value);
@@ -323,34 +530,26 @@ void StatCardDialog::addRow(const StatCard::Row &row)
     layout->addWidget(r.value);
     connect(slider, &QSlider::valueChanged, r.value, &QSpinBox::setValue);
     connect(r.value, &QSpinBox::valueChanged, slider, &QSlider::setValue);
-    // The bar color of this stat: empty uses the card's bar color.
+    // The bar color of this stat: Auto uses the card's bar color.
     r.color = new QPushButton(r.widget);
-    r.color->setFixedSize(30, 22);
+    r.color->setFixedSize(34, 22);
     r.color->setToolTip(tr("Bar color of this stat. Right-click to use the card's bar color."));
     r.color->setContextMenuPolicy(Qt::CustomContextMenu);
-    auto showColor = [](QPushButton *button, const QColor &color) {
-        button->setProperty("color", color);
-        button->setText(color.isValid() ? QString() : tr("Auto"));
-        button->setStyleSheet(color.isValid()
-                                  ? QStringLiteral("background: %1; border: 1px solid #555;")
-                                        .arg(color.name(QColor::HexArgb))
-                                  : QStringLiteral("font-size: 9px;"));
-    };
-    showColor(r.color, row.color);
+    setButtonColor(r.color, row.color);
     QPushButton *colorButton = r.color;
-    connect(r.color, &QPushButton::clicked, this, [this, colorButton, showColor]() {
+    connect(r.color, &QPushButton::clicked, this, [this, colorButton]() {
         QColor start = colorButton->property("color").value<QColor>();
         if (!start.isValid())
             start = settings().barFillColor;
         const QColor chosen = QColorDialog::getColor(start, this, tr("Choose Bar Color"),
                                                      QColorDialog::ShowAlphaChannel);
         if (chosen.isValid()) {
-            showColor(colorButton, chosen);
+            setButtonColor(colorButton, chosen);
             changed();
         }
     });
-    connect(r.color, &QWidget::customContextMenuRequested, this, [this, colorButton, showColor]() {
-        showColor(colorButton, QColor());
+    connect(r.color, &QWidget::customContextMenuRequested, this, [this, colorButton]() {
+        setButtonColor(colorButton, QColor());
         changed();
     });
     layout->addWidget(r.color);
@@ -407,21 +606,8 @@ void StatCardDialog::updateRowButtons()
 StatCard::Card StatCardDialog::settings() const
 {
     StatCard::Card s = m_settings;
-    s.title = m_title->text();
-    s.headerIcon = m_headerIcon->text().trimmed();
-    s.fontFamily = m_font->currentFont().family();
-    s.position = m_position->currentData().toString();
-    s.scale = m_scale->value() / 100.0;
-    s.radius = m_radius->value();
-    s.durationSeconds = m_duration->value();
-    s.barEffect = m_effect->currentData().toString();
-    s.ticks = m_ticks->isChecked();
-    s.bounce = m_bounce->isChecked();
-    s.showValue = m_showValue->isChecked();
-    s.fillSeconds = m_fillSeconds->value();
-    s.staggerSeconds = m_stagger->value();
-    for (const auto &pair : m_colors)
-        s.*(pair.second) = pair.first->property("color").value<QColor>();
+    for (const auto &reader : m_readers)
+        reader(s);
     s.rows.clear();
     for (const auto &r : m_rows)
         s.rows << StatCard::Row{r.icon->text().trimmed(),
@@ -435,18 +621,22 @@ StatCard::Card StatCardDialog::settings() const
 
 void StatCardDialog::changed()
 {
-    if (!m_timer->isActive())
+    if (m_timer && !m_timer->isActive())
         showFrame();
 }
 
 void StatCardDialog::replay()
 {
+    if (!m_timer)
+        return;
     m_clock.restart();
     m_timer->start();
 }
 
 void StatCardDialog::showFrame()
 {
+    if (!m_preview)
+        return;
     const StatCard::Card s = settings();
     double seconds = m_clock.isValid() ? m_clock.elapsed() / 1000.0 : 100.0;
     const double end = StatCard::animationSeconds(s);

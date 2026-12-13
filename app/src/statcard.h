@@ -21,12 +21,14 @@
 // Patti'studio: the "How good is it" stat card. A panel with a title, one row
 // per stat (icon, label, a bar that fills to its value, a verdict badge) that
 // is drawn with QPainter and saved as a PNG sequence the timeline plays.
-// Everything on it is a setting, so the card can be edited and rendered again.
+// Every part has its own size, style, effect and entrance animation, so the
+// card can be edited and rendered again.
 
 #include <QColor>
 #include <QImage>
 #include <QJsonObject>
 #include <QList>
+#include <QPair>
 #include <QRectF>
 #include <QSize>
 #include <QString>
@@ -47,32 +49,100 @@ struct Row
 
 enum Verdict { NoVerdict = 99 };
 
+struct TextStyle
+{
+    QString font;
+    double size{100.0}; ///< percent of the default size
+    int weight{600};
+    bool italic{false};
+    bool upper{false};
+    double spacing{0.0}; ///< extra letter spacing, percent
+    QColor color{Qt::white};
+    QColor outline{QColor(0, 0, 0, 220)};
+    double outlineWidth{0.0};
+    bool shadow{true};
+    QString effect{"none"}; ///< none, glow, gradient, shine
+    QColor effectColor{QColor("#ffd34d")};
+    QString align{"center"}; ///< left, center, right
+
+    QJsonObject toJson() const;
+    void fromJson(const QJsonObject &json);
+};
+
+/// How a part comes in: none, fade, slideLeft, slideRight, slideUp,
+/// slideDown, pop, zoom, flip, typewriter (text only; others fade).
+struct Animation
+{
+    QString type{"none"};
+    double delay{0.0};
+    double duration{0.4};
+
+    QJsonObject toJson() const;
+    void fromJson(const QJsonObject &json);
+};
+
 struct Card
 {
     QString title;
     QString headerIcon; ///< emoji, text or image path; empty for none
-    QString fontFamily;
-    QColor textColor;
-    QColor titleColor;
-    QColor titleBoxColor;
+    TextStyle titleStyle;
+    TextStyle labelStyle;
+    TextStyle valueStyle;
+
+    // Panel
     QColor panelColor;
     QColor borderColor;
+    QString panelEffect; ///< none, shadow, gradient, glass
+    double panelWidth{100.0}; ///< percent
+    double padding{100.0};    ///< percent
+    double borderWidth{3.0};
+    int radius{14};
+    bool panelFill{true}; ///< false while a layer is clipped to the card
+
+    // Title box
+    bool titleBox{true};
+    QColor titleBoxColor;
+    double titleHeight{100.0}; ///< percent
+
+    // Icons
     QColor iconBoxColor;
+    QString iconShape;  ///< rounded, square, circle, none (no box)
+    QString iconEffect; ///< none, glow, shadow, pulse, float
+    double iconSize{100.0}; ///< percent
+
+    // Bars
     QColor barTrackColor;
     QColor barFillColor;
-    QColor upColor;
-    QColor downColor;
-    QString barEffect; ///< solid, gradient, glow, stripes, shine, liquid
+    QString barEffect; ///< liquid, glow, solid, gradient, stripes, shine
+    double barHeight{100.0}; ///< percent
+    int barRadius{3};
+    double barBorder{1.5};
     bool bounce{true}; ///< bars spring past their value and settle
     bool ticks{true};
+    int tickCount{10};
     bool showValue{false};
-    bool panelFill{true}; ///< false while a layer is clipped to the card
-    int radius{14};
     double fillSeconds{0.9};
     double staggerSeconds{0.15};
+
+    // Badges
+    QColor upColor;
+    QColor downColor;
+    QString badgeEffect; ///< none, glow, pulse, bounce
+    double badgeSize{100.0}; ///< percent
+
+    // Layout
+    double rowSpacing{100.0}; ///< percent
     double durationSeconds{5.0};
     double scale{1.0};
     QString position; ///< center, left, right
+
+    // Entrance animations
+    Animation panelAnim;
+    Animation titleAnim;
+    Animation iconAnim;
+    Animation labelAnim;
+    Animation badgeAnim;
+
     QList<Row> rows;
 
     static Card defaults();
@@ -82,9 +152,16 @@ struct Card
 
 QStringList barEffects();
 QString barEffectName(const QString &effect);
-/// Seconds until every bar is full and every badge is in place.
+/// (value, name) pairs for the choices of each kind of setting.
+QList<QPair<QString, QString>> animationTypes();
+QList<QPair<QString, QString>> textEffects();
+QList<QPair<QString, QString>> iconEffects();
+QList<QPair<QString, QString>> iconShapes();
+QList<QPair<QString, QString>> badgeEffects();
+QList<QPair<QString, QString>> panelEffects();
+/// Seconds until every part is in place and every bar has settled.
 double animationSeconds(const Card &settings);
-/// Whether the card still moves after its fill animation.
+/// Whether the card still moves after its entrance (waves, pulses, shine).
 bool isAnimatedAfterFill(const Card &settings);
 /// How far a bar has moved from its start to its value (0..1, more while
 /// it springs past it) this many seconds after it started.

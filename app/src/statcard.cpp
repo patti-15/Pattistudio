@@ -18,6 +18,7 @@
 #include "statcard.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QFileInfo>
 #include <QFont>
 #include <QFontMetricsF>
@@ -28,48 +29,28 @@
 #include <QMutexLocker>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPainterPathStroker>
 #include <QtMath>
+
+#include <cmath>
 
 namespace StatCard {
 
-// The card is laid out in design units: a 1080-line frame at scale 1.
+// The card is laid out in design units: a 1080-line frame at scale 1 and
+// every size at 100 %.
 static const double kWidth = 520;
 static const double kPad = 22;
 static const double kHeaderH = 84;
-static const double kRowH = 76;
-static const double kRowGap = 14;
 static const double kIconSize = 60;
+static const double kBarH = 60;
 static const double kBadgeSize = 56;
+static const double kRowGap = 14;
+static const double kTitlePx = 52;
+static const double kLabelPx = 30;
 
 static QString tr(const char *text)
 {
     return QCoreApplication::translate("StatCard", text);
-}
-
-Card Card::defaults()
-{
-    Card s;
-    s.title = QStringLiteral("AFTER");
-    s.headerIcon = QStringLiteral("🏹");
-    s.fontFamily = QStringLiteral("Bahnschrift");
-    s.textColor = QColor("#ffffff");
-    s.titleColor = QColor("#ffffff");
-    s.titleBoxColor = QColor("#55585f");
-    s.panelColor = QColor("#76797f");
-    s.borderColor = QColor("#c9cbd0");
-    s.iconBoxColor = QColor("#55585f");
-    s.barTrackColor = QColor(30, 31, 35, 190);
-    s.barFillColor = QColor("#f2b632");
-    s.upColor = QColor("#3ddc5a");
-    s.downColor = QColor("#ff4b4b");
-    s.barEffect = QStringLiteral("liquid");
-    s.position = QStringLiteral("center");
-    s.rows = {{QStringLiteral("⚔️"), QStringLiteral("Arena"), 90, 2},
-              {QStringLiteral("🛡️"), QStringLiteral("Survivability"), 88, 2},
-              {QStringLiteral("👥"), QStringLiteral("Group Fights"), 88, 2},
-              {QStringLiteral("🆚"), QStringLiteral("1v1s"), 88, 2},
-              {QStringLiteral("💀"), QStringLiteral("PvE"), 92, 0}};
-    return s;
 }
 
 static QString colorName(const QColor &color)
@@ -77,34 +58,155 @@ static QString colorName(const QColor &color)
     return color.name(color.alpha() < 255 ? QColor::HexArgb : QColor::HexRgb);
 }
 
+static QColor readColor(const QJsonObject &json, const char *key, const QColor &fallback)
+{
+    const QColor c(json.value(key).toString());
+    return c.isValid() ? c : fallback;
+}
+
+QJsonObject TextStyle::toJson() const
+{
+    QJsonObject json;
+    json["font"] = font;
+    json["size"] = size;
+    json["weight"] = weight;
+    json["italic"] = italic;
+    json["upper"] = upper;
+    json["spacing"] = spacing;
+    json["color"] = colorName(color);
+    json["outline"] = colorName(outline);
+    json["outlineWidth"] = outlineWidth;
+    json["shadow"] = shadow;
+    json["effect"] = effect;
+    json["effectColor"] = colorName(effectColor);
+    json["align"] = align;
+    return json;
+}
+
+void TextStyle::fromJson(const QJsonObject &json)
+{
+    font = json.value("font").toString(font);
+    size = json.value("size").toDouble(size);
+    weight = json.value("weight").toInt(weight);
+    italic = json.value("italic").toBool(italic);
+    upper = json.value("upper").toBool(upper);
+    spacing = json.value("spacing").toDouble(spacing);
+    color = readColor(json, "color", color);
+    outline = readColor(json, "outline", outline);
+    outlineWidth = json.value("outlineWidth").toDouble(outlineWidth);
+    shadow = json.value("shadow").toBool(shadow);
+    effect = json.value("effect").toString(effect);
+    effectColor = readColor(json, "effectColor", effectColor);
+    align = json.value("align").toString(align);
+}
+
+QJsonObject Animation::toJson() const
+{
+    QJsonObject json;
+    json["type"] = type;
+    json["delay"] = delay;
+    json["duration"] = duration;
+    return json;
+}
+
+void Animation::fromJson(const QJsonObject &json)
+{
+    type = json.value("type").toString(type);
+    delay = json.value("delay").toDouble(delay);
+    duration = json.value("duration").toDouble(duration);
+}
+
+Card Card::defaults()
+{
+    Card s;
+    s.title = QStringLiteral("AFTER");
+    s.headerIcon = QStringLiteral("🏹");
+    const QString font = QStringLiteral("Bahnschrift");
+    s.titleStyle.font = font;
+    s.titleStyle.weight = 700;
+    s.titleStyle.upper = true;
+    s.titleStyle.spacing = 4;
+    s.labelStyle.font = font;
+    s.labelStyle.weight = 600;
+    s.valueStyle.font = font;
+    s.valueStyle.weight = 700;
+    s.valueStyle.align = QStringLiteral("right");
+    s.panelColor = QColor("#76797f");
+    s.borderColor = QColor("#c9cbd0");
+    s.panelEffect = QStringLiteral("shadow");
+    s.titleBoxColor = QColor("#55585f");
+    s.iconBoxColor = QColor("#55585f");
+    s.iconShape = QStringLiteral("rounded");
+    s.iconEffect = QStringLiteral("none");
+    s.barTrackColor = QColor(30, 31, 35, 190);
+    s.barFillColor = QColor("#f2b632");
+    s.barEffect = QStringLiteral("liquid");
+    s.upColor = QColor("#3ddc5a");
+    s.downColor = QColor("#ff4b4b");
+    s.badgeEffect = QStringLiteral("glow");
+    s.position = QStringLiteral("center");
+    s.panelAnim = {QStringLiteral("pop"), 0.0, 0.35};
+    s.titleAnim = {QStringLiteral("slideDown"), 0.0, 0.4};
+    s.iconAnim = {QStringLiteral("pop"), 0.0, 0.35};
+    s.labelAnim = {QStringLiteral("fade"), 0.1, 0.35};
+    s.badgeAnim = {QStringLiteral("pop"), 0.0, 0.3};
+    s.rows = {{QStringLiteral("⚔️"), QStringLiteral("Arena"), 90, 2, 0, QColor()},
+              {QStringLiteral("🛡️"), QStringLiteral("Survivability"), 88, 2, 0, QColor()},
+              {QStringLiteral("👥"), QStringLiteral("Group Fights"), 88, 2, 0, QColor()},
+              {QStringLiteral("🆚"), QStringLiteral("1v1s"), 88, 2, 0, QColor()},
+              {QStringLiteral("💀"), QStringLiteral("PvE"), 92, 0, 0, QColor()}};
+    return s;
+}
+
 QJsonObject Card::toJson() const
 {
     QJsonObject json;
-    json["version"] = 1;
+    json["version"] = 2;
     json["title"] = title;
     json["headerIcon"] = headerIcon;
-    json["fontFamily"] = fontFamily;
-    json["textColor"] = colorName(textColor);
-    json["titleColor"] = colorName(titleColor);
-    json["titleBoxColor"] = colorName(titleBoxColor);
+    json["titleStyle"] = titleStyle.toJson();
+    json["labelStyle"] = labelStyle.toJson();
+    json["valueStyle"] = valueStyle.toJson();
     json["panelColor"] = colorName(panelColor);
     json["borderColor"] = colorName(borderColor);
+    json["panelEffect"] = panelEffect;
+    json["panelWidth"] = panelWidth;
+    json["padding"] = padding;
+    json["borderWidth"] = borderWidth;
+    json["radius"] = radius;
+    json["panelFill"] = panelFill;
+    json["titleBox"] = titleBox;
+    json["titleBoxColor"] = colorName(titleBoxColor);
+    json["titleHeight"] = titleHeight;
     json["iconBoxColor"] = colorName(iconBoxColor);
+    json["iconShape"] = iconShape;
+    json["iconEffect"] = iconEffect;
+    json["iconSize"] = iconSize;
     json["barTrackColor"] = colorName(barTrackColor);
     json["barFillColor"] = colorName(barFillColor);
-    json["upColor"] = colorName(upColor);
-    json["downColor"] = colorName(downColor);
     json["barEffect"] = barEffect;
+    json["barHeight"] = barHeight;
+    json["barRadius"] = barRadius;
+    json["barBorder"] = barBorder;
     json["bounce"] = bounce;
     json["ticks"] = ticks;
+    json["tickCount"] = tickCount;
     json["showValue"] = showValue;
-    json["panelFill"] = panelFill;
-    json["radius"] = radius;
     json["fillSeconds"] = fillSeconds;
     json["staggerSeconds"] = staggerSeconds;
+    json["upColor"] = colorName(upColor);
+    json["downColor"] = colorName(downColor);
+    json["badgeEffect"] = badgeEffect;
+    json["badgeSize"] = badgeSize;
+    json["rowSpacing"] = rowSpacing;
     json["durationSeconds"] = durationSeconds;
     json["scale"] = scale;
     json["position"] = position;
+    json["panelAnim"] = panelAnim.toJson();
+    json["titleAnim"] = titleAnim.toJson();
+    json["iconAnim"] = iconAnim.toJson();
+    json["labelAnim"] = labelAnim.toJson();
+    json["badgeAnim"] = badgeAnim.toJson();
     QJsonArray rowsJson;
     for (const auto &row : rows) {
         QJsonObject r;
@@ -124,34 +226,58 @@ QJsonObject Card::toJson() const
 Card Card::fromJson(const QJsonObject &json)
 {
     Card s = defaults();
-    auto color = [&json](const char *key, const QColor &fallback) {
-        const QColor c(json.value(key).toString());
-        return c.isValid() ? c : fallback;
-    };
     s.title = json.value("title").toString(s.title);
     s.headerIcon = json.value("headerIcon").toString(s.headerIcon);
-    s.fontFamily = json.value("fontFamily").toString(s.fontFamily);
-    s.textColor = color("textColor", s.textColor);
-    s.titleColor = color("titleColor", s.titleColor);
-    s.titleBoxColor = color("titleBoxColor", s.titleBoxColor);
-    s.panelColor = color("panelColor", s.panelColor);
-    s.borderColor = color("borderColor", s.borderColor);
-    s.iconBoxColor = color("iconBoxColor", s.iconBoxColor);
-    s.barTrackColor = color("barTrackColor", s.barTrackColor);
-    s.barFillColor = color("barFillColor", s.barFillColor);
-    s.upColor = color("upColor", s.upColor);
-    s.downColor = color("downColor", s.downColor);
+    // Version 1 had one font and two text colors.
+    if (json.contains("fontFamily")) {
+        const QString font = json.value("fontFamily").toString();
+        s.titleStyle.font = s.labelStyle.font = s.valueStyle.font = font;
+    }
+    s.titleStyle.color = readColor(json, "titleColor", s.titleStyle.color);
+    s.labelStyle.color = s.valueStyle.color = readColor(json, "textColor", s.labelStyle.color);
+    s.titleStyle.fromJson(json.value("titleStyle").toObject());
+    s.labelStyle.fromJson(json.value("labelStyle").toObject());
+    s.valueStyle.fromJson(json.value("valueStyle").toObject());
+    s.panelColor = readColor(json, "panelColor", s.panelColor);
+    s.borderColor = readColor(json, "borderColor", s.borderColor);
+    s.panelEffect = json.value("panelEffect").toString(s.panelEffect);
+    s.panelWidth = json.value("panelWidth").toDouble(s.panelWidth);
+    s.padding = json.value("padding").toDouble(s.padding);
+    s.borderWidth = json.value("borderWidth").toDouble(s.borderWidth);
+    s.radius = json.value("radius").toInt(s.radius);
+    s.panelFill = json.value("panelFill").toBool(s.panelFill);
+    s.titleBox = json.value("titleBox").toBool(s.titleBox);
+    s.titleBoxColor = readColor(json, "titleBoxColor", s.titleBoxColor);
+    s.titleHeight = json.value("titleHeight").toDouble(s.titleHeight);
+    s.iconBoxColor = readColor(json, "iconBoxColor", s.iconBoxColor);
+    s.iconShape = json.value("iconShape").toString(s.iconShape);
+    s.iconEffect = json.value("iconEffect").toString(s.iconEffect);
+    s.iconSize = json.value("iconSize").toDouble(s.iconSize);
+    s.barTrackColor = readColor(json, "barTrackColor", s.barTrackColor);
+    s.barFillColor = readColor(json, "barFillColor", s.barFillColor);
     s.barEffect = json.value("barEffect").toString(s.barEffect);
+    s.barHeight = json.value("barHeight").toDouble(s.barHeight);
+    s.barRadius = json.value("barRadius").toInt(s.barRadius);
+    s.barBorder = json.value("barBorder").toDouble(s.barBorder);
     s.bounce = json.value("bounce").toBool(s.bounce);
     s.ticks = json.value("ticks").toBool(s.ticks);
+    s.tickCount = json.value("tickCount").toInt(s.tickCount);
     s.showValue = json.value("showValue").toBool(s.showValue);
-    s.panelFill = json.value("panelFill").toBool(s.panelFill);
-    s.radius = json.value("radius").toInt(s.radius);
     s.fillSeconds = json.value("fillSeconds").toDouble(s.fillSeconds);
     s.staggerSeconds = json.value("staggerSeconds").toDouble(s.staggerSeconds);
+    s.upColor = readColor(json, "upColor", s.upColor);
+    s.downColor = readColor(json, "downColor", s.downColor);
+    s.badgeEffect = json.value("badgeEffect").toString(s.badgeEffect);
+    s.badgeSize = json.value("badgeSize").toDouble(s.badgeSize);
+    s.rowSpacing = json.value("rowSpacing").toDouble(s.rowSpacing);
     s.durationSeconds = json.value("durationSeconds").toDouble(s.durationSeconds);
     s.scale = json.value("scale").toDouble(s.scale);
     s.position = json.value("position").toString(s.position);
+    s.panelAnim.fromJson(json.value("panelAnim").toObject());
+    s.titleAnim.fromJson(json.value("titleAnim").toObject());
+    s.iconAnim.fromJson(json.value("iconAnim").toObject());
+    s.labelAnim.fromJson(json.value("labelAnim").toObject());
+    s.badgeAnim.fromJson(json.value("badgeAnim").toObject());
     if (json.contains("rows")) {
         s.rows.clear();
         for (const auto &value : json.value("rows").toArray()) {
@@ -189,46 +315,59 @@ QString barEffectName(const QString &effect)
     return tr("Solid");
 }
 
-double animationSeconds(const Card &settings)
+QList<QPair<QString, QString>> animationTypes()
 {
-    const int n = qMax(1, int(settings.rows.size()));
-    // The last bar fills (and settles if it springs), then its badge pops in.
-    const double settle = (settings.bounce || settings.barEffect == "liquid") ? 0.45 : 0.0;
-    return (n - 1) * settings.staggerSeconds + settings.fillSeconds * (1.0 + settle) + 0.35;
+    return {{"none", tr("None")},
+            {"fade", tr("Fade in")},
+            {"slideLeft", tr("Slide in from left")},
+            {"slideRight", tr("Slide in from right")},
+            {"slideUp", tr("Slide up")},
+            {"slideDown", tr("Slide down")},
+            {"pop", tr("Pop")},
+            {"zoom", tr("Zoom in")},
+            {"flip", tr("Flip")},
+            {"typewriter", tr("Typewriter (text)")}};
 }
 
-bool isAnimatedAfterFill(const Card &settings)
+QList<QPair<QString, QString>> textEffects()
 {
-    return settings.barEffect == "stripes" || settings.barEffect == "shine"
-           || settings.barEffect == "liquid";
+    return {{"none", tr("None")},
+            {"glow", tr("Glow")},
+            {"gradient", tr("Gradient")},
+            {"shine", tr("Shine sweep")}};
 }
 
-static double cardHeight(const Card &s)
+QList<QPair<QString, QString>> iconEffects()
 {
-    const int n = s.rows.size();
-    return kPad + kHeaderH + kRowGap * 1.5 + n * kRowH + qMax(0, n - 1) * kRowGap + kPad;
+    return {{"none", tr("None")},
+            {"glow", tr("Glow")},
+            {"shadow", tr("Shadow")},
+            {"pulse", tr("Pulse")},
+            {"float", tr("Float")}};
 }
 
-static double unitScale(const Card &s, const QSize &frame)
+QList<QPair<QString, QString>> iconShapes()
 {
-    // Keep the card inside the frame however large it is set.
-    const double k = frame.height() / 1080.0 * qBound(0.2, s.scale, 3.0);
-    const double fit = qMin(frame.width() * 0.96 / kWidth, frame.height() * 0.96 / cardHeight(s));
-    return qMin(k, fit);
+    return {{"rounded", tr("Rounded square")},
+            {"square", tr("Square")},
+            {"circle", tr("Circle")},
+            {"none", tr("No box")}};
 }
 
-QRectF panelRect(const Card &s, const QSize &frame)
+QList<QPair<QString, QString>> badgeEffects()
 {
-    const double k = unitScale(s, frame);
-    const double w = kWidth * k;
-    const double h = cardHeight(s) * k;
-    const double margin = frame.height() * 0.06;
-    double x = (frame.width() - w) / 2.0;
-    if (s.position == "left")
-        x = margin;
-    else if (s.position == "right")
-        x = frame.width() - w - margin;
-    return QRectF(x, (frame.height() - h) / 2.0, w, h);
+    return {{"none", tr("None")},
+            {"glow", tr("Glow")},
+            {"pulse", tr("Pulse")},
+            {"bounce", tr("Bounce")}};
+}
+
+QList<QPair<QString, QString>> panelEffects()
+{
+    return {{"none", tr("Flat")},
+            {"shadow", tr("Drop shadow")},
+            {"gradient", tr("Gradient")},
+            {"glass", tr("Glass")}};
 }
 
 static double easeOutCubic(double t)
@@ -261,6 +400,235 @@ double fillProgress(const Card &s, double seconds)
     const double decay = qExp(-zeta * omega * t);
     return 1.0 - decay * (qCos(wd * t) + zeta * omega / wd * qSin(wd * t));
 }
+
+// When each part starts, in seconds from the start of the clip.
+static double contentStart(const Card &s)
+{
+    return s.panelAnim.type == "none" ? 0.0 : s.panelAnim.delay + s.panelAnim.duration * 0.6;
+}
+
+static double rowStart(const Card &s, int row)
+{
+    return contentStart(s) + 0.15 + row * s.staggerSeconds;
+}
+
+static double animEnd(const Animation &a)
+{
+    return a.type == "none" ? 0.0 : a.delay + a.duration;
+}
+
+double animationSeconds(const Card &s)
+{
+    const int n = qMax(1, int(s.rows.size()));
+    const double settle = (s.bounce || s.barEffect == "liquid") ? 0.45 : 0.0;
+    const double lastRow = rowStart(s, n - 1);
+    double end = lastRow + s.fillSeconds * (1.0 + settle);
+    end = qMax(end, lastRow + s.fillSeconds * 0.85 + animEnd(s.badgeAnim));
+    end = qMax(end, lastRow + animEnd(s.iconAnim));
+    end = qMax(end, lastRow + animEnd(s.labelAnim));
+    end = qMax(end, contentStart(s) + animEnd(s.titleAnim));
+    end = qMax(end, animEnd(s.panelAnim));
+    return end + 0.1;
+}
+
+bool isAnimatedAfterFill(const Card &s)
+{
+    return s.barEffect == "stripes" || s.barEffect == "shine" || s.barEffect == "liquid"
+           || s.iconEffect == "pulse" || s.iconEffect == "float" || s.badgeEffect == "pulse"
+           || s.badgeEffect == "bounce" || s.titleStyle.effect == "shine"
+           || s.labelStyle.effect == "shine" || s.valueStyle.effect == "shine";
+}
+
+// ---- Layout -----------------------------------------------------------
+
+struct Layout
+{
+    double k{1};
+    QRectF panel;
+    double width{kWidth};
+    double pad{kPad};
+    double headerH{kHeaderH};
+    double iconS{kIconSize};
+    double barH{kBarH};
+    double badgeS{kBadgeSize};
+    double rowH{kBarH + 16};
+    double rowGap{kRowGap};
+    double rowsTop{0};
+    bool badges{true};
+};
+
+static Layout layoutFor(const Card &s, const QSize &frame)
+{
+    Layout l;
+    l.width = kWidth * qBound(40.0, s.panelWidth, 250.0) / 100.0;
+    l.pad = kPad * qBound(0.0, s.padding, 400.0) / 100.0;
+    const bool header = !s.title.isEmpty() || !s.headerIcon.isEmpty();
+    l.headerH = header ? kHeaderH * qBound(30.0, s.titleHeight, 300.0) / 100.0 : 0.0;
+    l.iconS = kIconSize * qBound(0.0, s.iconSize, 300.0) / 100.0;
+    l.barH = kBarH * qBound(20.0, s.barHeight, 300.0) / 100.0;
+    l.badges = false;
+    for (const auto &row : s.rows)
+        l.badges = l.badges || row.verdict != NoVerdict;
+    l.badgeS = l.badges ? kBadgeSize * qBound(20.0, s.badgeSize, 300.0) / 100.0 : 0.0;
+    l.rowH = qMax(l.barH, qMax(l.iconS, l.badgeS)) + 8;
+    l.rowGap = kRowGap * qBound(0.0, s.rowSpacing, 500.0) / 100.0;
+    l.rowsTop = l.pad + (header ? l.headerH + kRowGap * 1.2 : 0.0);
+    const int n = s.rows.size();
+    const double height = l.rowsTop + n * l.rowH + qMax(0, n - 1) * l.rowGap + l.pad;
+    // Keep the card inside the frame however large it is set.
+    const double k = frame.height() / 1080.0 * qBound(0.2, s.scale, 3.0);
+    const double fit = qMin(frame.width() * 0.96 / l.width, frame.height() * 0.96 / height);
+    l.k = qMin(k, fit);
+    const double w = l.width * l.k;
+    const double h = height * l.k;
+    const double margin = frame.height() * 0.06;
+    double x = (frame.width() - w) / 2.0;
+    if (s.position == "left")
+        x = margin;
+    else if (s.position == "right")
+        x = frame.width() - w - margin;
+    l.panel = QRectF(x, (frame.height() - h) / 2.0, w, h);
+    return l;
+}
+
+QRectF panelRect(const Card &s, const QSize &frame)
+{
+    return layoutFor(s, frame).panel;
+}
+
+// ---- Animation --------------------------------------------------------
+
+struct Look
+{
+    double opacity{1.0};
+    QPointF offset;
+    double scale{1.0};
+    double scaleX{1.0};
+    double chars{1.0}; ///< share of the text shown (typewriter)
+};
+
+static Look lookAt(const Animation &a, double t, double k)
+{
+    Look look;
+    if (a.type == "none")
+        return look;
+    t -= a.delay;
+    const double u = a.duration > 0.0 ? qBound(0.0, t / a.duration, 1.0) : (t >= 0 ? 1.0 : 0.0);
+    const double e = easeOutCubic(u);
+    if (a.type == "slideLeft" || a.type == "slideRight") {
+        look.offset.setX((a.type == "slideLeft" ? -1 : 1) * (1.0 - e) * 140 * k);
+        look.opacity = qMin(1.0, u * 2.5);
+    } else if (a.type == "slideUp" || a.type == "slideDown") {
+        look.offset.setY((a.type == "slideUp" ? 1 : -1) * (1.0 - e) * 70 * k);
+        look.opacity = qMin(1.0, u * 2.5);
+    } else if (a.type == "pop") {
+        look.scale = easeOutBack(u);
+        look.opacity = qMin(1.0, u * 3.0);
+    } else if (a.type == "zoom") {
+        look.scale = 1.0 + (1.0 - e) * 0.8;
+        look.opacity = e;
+    } else if (a.type == "flip") {
+        look.scaleX = qMax(0.0, easeOutBack(u));
+        look.opacity = u > 0 ? 1.0 : 0.0;
+    } else if (a.type == "typewriter") {
+        look.chars = u;
+        look.opacity = u > 0 ? 1.0 : 0.0;
+    } else { // fade
+        look.opacity = e;
+    }
+    return look;
+}
+
+// Applies a look around a center; returns false if nothing would show.
+static bool applyLook(QPainter &p, const Look &look, const QPointF &center)
+{
+    if (look.opacity <= 0.002 || look.scale <= 0.002 || look.scaleX <= 0.002)
+        return false;
+    p.setOpacity(p.opacity() * look.opacity);
+    p.translate(center + look.offset);
+    p.scale(look.scale * look.scaleX, look.scale);
+    p.translate(-center);
+    return true;
+}
+
+// ---- Text -------------------------------------------------------------
+
+static void drawText(QPainter &p, const QRectF &rect, const TextStyle &style, const QString &text,
+                     double defaultPx, double k, double seconds, double chars = 1.0)
+{
+    const QString full = style.upper ? text.toUpper() : text;
+    if (full.isEmpty())
+        return;
+    QFont font(QStringList{style.font, "Bahnschrift", "Segoe UI", "Arial"});
+    font.setPixelSize(qMax(4, int(defaultPx * k * qBound(20.0, style.size, 400.0) / 100.0)));
+    font.setWeight(QFont::Weight(qBound(100, style.weight, 900)));
+    font.setItalic(style.italic);
+    if (style.spacing != 0.0)
+        font.setLetterSpacing(QFont::PercentageSpacing, 100.0 + style.spacing);
+    // Too wide for its place: shrink to fit.
+    const double room = rect.width() - 12 * k;
+    double wide = QFontMetricsF(font).horizontalAdvance(full);
+    if (wide > room && room > 0) {
+        font.setPixelSize(qMax(4, int(font.pixelSize() * room / wide)));
+        wide = QFontMetricsF(font).horizontalAdvance(full);
+    }
+    const QFontMetricsF metrics(font);
+    double x = rect.center().x() - wide / 2.0;
+    if (style.align == "left")
+        x = rect.left() + 8 * k;
+    else if (style.align == "right")
+        x = rect.right() - 8 * k - wide;
+    const double baseline = rect.center().y() + (metrics.ascent() - metrics.descent()) / 2.0;
+    const QString shown = chars >= 1.0 ? full : full.left(qCeil(full.size() * chars));
+    if (shown.isEmpty())
+        return;
+    QPainterPath path;
+    path.addText(QPointF(x, baseline), font, shown);
+
+    p.save();
+    p.setPen(Qt::NoPen);
+    if (style.effect == "glow") {
+        for (int i = 3; i >= 1; --i) {
+            QColor glow = style.effectColor;
+            glow.setAlpha(45);
+            QPen pen(glow, (style.outlineWidth * 2 + i * 5) * k);
+            pen.setJoinStyle(Qt::RoundJoin);
+            p.strokePath(path, pen);
+        }
+    }
+    if (style.shadow)
+        p.fillPath(path.translated(1.6 * k, 2.2 * k), QColor(0, 0, 0, 150));
+    if (style.outlineWidth > 0.0) {
+        QPen pen(style.outline, style.outlineWidth * 2 * k);
+        pen.setJoinStyle(Qt::RoundJoin);
+        p.strokePath(path, pen);
+    }
+    if (style.effect == "gradient") {
+        const QRectF box = path.boundingRect();
+        QLinearGradient g(box.topLeft(), box.bottomLeft());
+        g.setColorAt(0, style.color);
+        g.setColorAt(1, style.effectColor);
+        p.fillPath(path, g);
+    } else {
+        p.fillPath(path, style.color);
+    }
+    if (style.effect == "shine") {
+        // A light band across the text every 2.5 seconds.
+        const QRectF box = path.boundingRect();
+        const double cycle = std::fmod(qMax(0.0, seconds), 2.5) / 2.5;
+        const double sx = box.left() - 40 * k + cycle * (box.width() + 80 * k);
+        QLinearGradient shine(QPointF(sx - 30 * k, 0), QPointF(sx + 30 * k, 0));
+        shine.setColorAt(0, QColor(255, 255, 255, 0));
+        QColor light = style.effectColor.lighter(160);
+        light.setAlpha(220);
+        shine.setColorAt(0.5, light);
+        shine.setColorAt(1, QColor(255, 255, 255, 0));
+        p.fillPath(path, shine);
+    }
+    p.restore();
+}
+
+// ---- Icons ------------------------------------------------------------
 
 static bool isImagePath(const QString &icon)
 {
@@ -313,24 +681,6 @@ static void drawIcon(QPainter &p, const QString &icon, const QRectF &box, const 
     p.drawText(box, Qt::AlignCenter, icon);
 }
 
-static QFont labelFont(const Card &s, double pixelSize, int weight = QFont::DemiBold)
-{
-    QFont font(QStringList{s.fontFamily, "Bahnschrift", "Segoe UI", "Arial"});
-    font.setPixelSize(qMax(4, int(pixelSize)));
-    font.setWeight(QFont::Weight(weight));
-    return font;
-}
-
-// Text with a soft dark edge, readable on any background video.
-static void drawShadowText(QPainter &p, const QRectF &rect, int flags, const QString &text,
-                           const QColor &color, double k)
-{
-    p.setPen(QColor(0, 0, 0, 120));
-    p.drawText(rect.translated(1.5 * k, 1.5 * k), flags, text);
-    p.setPen(color);
-    p.drawText(rect, flags, text);
-}
-
 static void drawChevron(QPainter &p, const QPointF &center, double w, double h, bool up)
 {
     const double dir = up ? -1.0 : 1.0;
@@ -341,48 +691,7 @@ static void drawChevron(QPainter &p, const QPointF &center, double w, double h, 
     p.drawPath(path);
 }
 
-static void drawBadge(QPainter &p, const Card &s, int verdict, const QRectF &box, double k)
-{
-    if (verdict == NoVerdict)
-        return;
-    p.save();
-    p.setBrush(Qt::NoBrush);
-    if (verdict == 0) {
-        // Neutral: a dark disc in a light ring.
-        const double r = box.width() * 0.4;
-        p.setPen(QPen(s.borderColor, 3.0 * k));
-        p.setBrush(QColor(20, 20, 22));
-        p.drawEllipse(box.center(), r, r);
-        p.restore();
-        return;
-    }
-    const bool up = verdict > 0;
-    const int count = qMin(3, qAbs(verdict));
-    const QColor color = up ? s.upColor : s.downColor;
-    const double w = box.width() * 0.72;
-    const double h = box.height() * 0.2;
-    const double step = box.height() * 0.24;
-    const double first = box.center().y() - (count - 1) * step / 2.0;
-    for (int pass = 0; pass < 3; ++pass) {
-        QPen pen;
-        pen.setCapStyle(Qt::RoundCap);
-        pen.setJoinStyle(Qt::RoundJoin);
-        if (pass == 0) {
-            pen.setColor(QColor(color.red(), color.green(), color.blue(), 70));
-            pen.setWidthF(13.0 * k); // glow
-        } else if (pass == 1) {
-            pen.setColor(QColor(10, 30, 14));
-            pen.setWidthF(9.0 * k);
-        } else {
-            pen.setColor(color);
-            pen.setWidthF(5.0 * k);
-        }
-        p.setPen(pen);
-        for (int i = 0; i < count; ++i)
-            drawChevron(p, QPointF(box.center().x(), first + i * step), w, h, up);
-    }
-    p.restore();
-}
+// ---- Bars -------------------------------------------------------------
 
 // Water in a sideways bar: the leading edge is a moving wave, a lighter wave
 // sloshes behind it, and a few bubbles drift up.
@@ -460,8 +769,8 @@ static void drawLiquid(QPainter &p, const QRectF &inner, double fill, double vel
 static void drawBar(QPainter &p, const Card &s, const QRectF &bar, const QColor &c, double fill,
                     double velocity, bool moving, double seconds, int seed, double k)
 {
-    const double radius = 3.0 * k;
-    p.setPen(QPen(s.borderColor, 1.5 * k));
+    const double radius = s.barRadius * k;
+    p.setPen(s.barBorder > 0 ? QPen(s.borderColor, s.barBorder * k) : Qt::NoPen);
     p.setBrush(s.barTrackColor);
     p.drawRoundedRect(bar, radius, radius);
     const QRectF inner = bar.adjusted(2 * k, 2 * k, -2 * k, -2 * k);
@@ -549,13 +858,88 @@ static void drawBar(QPainter &p, const Card &s, const QRectF &bar, const QColor 
         QColor tick = s.borderColor;
         tick.setAlpha(170);
         p.setPen(QPen(tick, 1.5 * k));
-        for (int i = 1; i < 10; ++i) {
-            const double x = inner.left() + inner.width() * i / 10.0;
+        const int count = qBound(2, s.tickCount, 40);
+        for (int i = 1; i < count; ++i) {
+            const double x = inner.left() + inner.width() * i / count;
             p.drawLine(QPointF(x, inner.top()), QPointF(x, inner.top() + inner.height() * 0.16));
         }
         p.restore();
     }
 }
+
+// ---- Boxes, badges ------------------------------------------------------
+
+static void drawBox(QPainter &p, const QRectF &box, const QString &shape, const QColor &fill,
+                    const QColor &border, double borderWidth, double k)
+{
+    if (shape == "none")
+        return;
+    p.setPen(borderWidth > 0 ? QPen(border, borderWidth * k) : Qt::NoPen);
+    p.setBrush(fill);
+    if (shape == "circle")
+        p.drawEllipse(box);
+    else if (shape == "square")
+        p.drawRect(box);
+    else
+        p.drawRoundedRect(box, 6 * k, 6 * k);
+}
+
+static void drawBadge(QPainter &p, const Card &s, int verdict, const QRectF &box, double k)
+{
+    if (verdict == NoVerdict)
+        return;
+    p.save();
+    p.setBrush(Qt::NoBrush);
+    if (verdict == 0) {
+        // Neutral: a dark disc in a light ring.
+        const double r = box.width() * 0.4;
+        if (s.badgeEffect == "glow") {
+            for (int i = 3; i >= 1; --i) {
+                QColor halo = s.borderColor;
+                halo.setAlpha(30);
+                p.setPen(Qt::NoPen);
+                p.setBrush(halo);
+                p.drawEllipse(box.center(), r + i * 3 * k, r + i * 3 * k);
+            }
+        }
+        p.setPen(QPen(s.borderColor, 3.0 * k));
+        p.setBrush(QColor(20, 20, 22));
+        p.drawEllipse(box.center(), r, r);
+        p.restore();
+        return;
+    }
+    const bool up = verdict > 0;
+    const int count = qMin(3, qAbs(verdict));
+    const QColor color = up ? s.upColor : s.downColor;
+    const double w = box.width() * 0.72;
+    const double h = box.height() * 0.2;
+    const double step = box.height() * 0.24;
+    const double first = box.center().y() - (count - 1) * step / 2.0;
+    const double unit = box.width() / kBadgeSize; // thicker on bigger badges
+    for (int pass = 0; pass < 3; ++pass) {
+        QPen pen;
+        pen.setCapStyle(Qt::RoundCap);
+        pen.setJoinStyle(Qt::RoundJoin);
+        if (pass == 0) {
+            if (s.badgeEffect != "glow")
+                continue;
+            pen.setColor(QColor(color.red(), color.green(), color.blue(), 70));
+            pen.setWidthF(13.0 * unit); // glow
+        } else if (pass == 1) {
+            pen.setColor(QColor(10, 30, 14));
+            pen.setWidthF(9.0 * unit);
+        } else {
+            pen.setColor(color);
+            pen.setWidthF(5.0 * unit);
+        }
+        p.setPen(pen);
+        for (int i = 0; i < count; ++i)
+            drawChevron(p, QPointF(box.center().x(), first + i * step), w, h, up);
+    }
+    p.restore();
+}
+
+// ---- The card -----------------------------------------------------------
 
 void paint(QPainter &p, const Card &s, const QSize &frame, double seconds)
 {
@@ -563,100 +947,180 @@ void paint(QPainter &p, const Card &s, const QSize &frame, double seconds)
     p.setRenderHint(QPainter::Antialiasing);
     p.setRenderHint(QPainter::TextAntialiasing);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
-    const QRectF panel = panelRect(s, frame);
-    const double k = unitScale(s, frame);
+    const Layout l = layoutFor(s, frame);
+    const QRectF &panel = l.panel;
+    const double k = l.k;
     auto unit = [&panel, k](double x, double y, double w, double h) {
         return QRectF(panel.left() + x * k, panel.top() + y * k, w * k, h * k);
     };
 
+    // The whole card comes in with the panel animation.
+    if (!applyLook(p, lookAt(s.panelAnim, seconds, k), panel.center())) {
+        p.restore();
+        return;
+    }
+
     // Panel
     const double radius = s.radius * k;
     if (s.panelFill) {
+        if (s.panelEffect == "shadow") {
+            for (int i = 6; i >= 1; --i) {
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(0, 0, 0, 16));
+                const QRectF shadow = panel.translated(0, 6 * k).adjusted(-i * 2 * k, -i * 2 * k,
+                                                                          i * 2 * k, i * 2 * k);
+                p.drawRoundedRect(shadow, radius + i * 2 * k, radius + i * 2 * k);
+            }
+        }
         p.setPen(Qt::NoPen);
-        p.setBrush(s.panelColor);
+        if (s.panelEffect == "gradient") {
+            QLinearGradient g(panel.topLeft(), panel.bottomLeft());
+            g.setColorAt(0, s.panelColor.lighter(125));
+            g.setColorAt(1, s.panelColor.darker(130));
+            p.setBrush(g);
+        } else if (s.panelEffect == "glass") {
+            QColor glass = s.panelColor;
+            glass.setAlpha(qMin(glass.alpha(), 175));
+            p.setBrush(glass);
+        } else {
+            p.setBrush(s.panelColor);
+        }
         p.drawRoundedRect(panel, radius, radius);
+        if (s.panelEffect == "glass") {
+            QLinearGradient gloss(panel.topLeft(), panel.bottomLeft());
+            gloss.setColorAt(0, QColor(255, 255, 255, 70));
+            gloss.setColorAt(0.35, QColor(255, 255, 255, 12));
+            gloss.setColorAt(0.36, QColor(255, 255, 255, 0));
+            p.setBrush(gloss);
+            p.drawRoundedRect(panel, radius, radius);
+        }
     }
-    p.setPen(QPen(s.borderColor, 3.0 * k));
-    p.setBrush(Qt::NoBrush);
-    p.drawRoundedRect(panel.adjusted(1.5 * k, 1.5 * k, -1.5 * k, -1.5 * k), radius, radius);
+    if (s.borderWidth > 0) {
+        const double half = s.borderWidth * k / 2.0;
+        p.setPen(QPen(s.borderColor, s.borderWidth * k));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(panel.adjusted(half, half, -half, -half), radius, radius);
+    }
 
-    // Header: optional icon box and the title box
-    double titleX = kPad;
-    if (!s.headerIcon.isEmpty()) {
-        const QRectF box = unit(kPad, kPad, kHeaderH, kHeaderH);
-        p.setPen(QPen(s.borderColor, 2.0 * k));
-        p.setBrush(s.iconBoxColor);
-        p.drawRoundedRect(box, 6 * k, 6 * k);
-        drawIcon(p, s.headerIcon, box, s.textColor);
-        titleX += kHeaderH + 14;
+    // Header: optional icon box and the title
+    const double start = contentStart(s);
+    if (l.headerH > 0) {
+        p.save();
+        const Look look = lookAt(s.titleAnim, seconds - start, k);
+        const QRectF header = unit(l.pad, l.pad, l.width - 2 * l.pad, l.headerH);
+        if (applyLook(p, look, header.center())) {
+            double titleX = l.pad;
+            if (!s.headerIcon.isEmpty()) {
+                const QRectF box = unit(l.pad, l.pad, l.headerH, l.headerH);
+                drawBox(p, box, s.iconShape == "none" ? "rounded" : s.iconShape, s.iconBoxColor,
+                        s.borderColor, 2.0, k);
+                drawIcon(p, s.headerIcon, box, s.labelStyle.color);
+                titleX += l.headerH + 14;
+            }
+            const QRectF titleRect = unit(titleX, l.pad, l.width - l.pad - titleX, l.headerH);
+            if (s.titleBox)
+                drawBox(p, titleRect, "rounded", s.titleBoxColor, s.borderColor, 2.0, k);
+            drawText(p, titleRect, s.titleStyle, s.title, kTitlePx * l.headerH / kHeaderH, k,
+                     seconds, look.chars);
+        }
+        p.restore();
     }
-    const QRectF titleBox = unit(titleX, kPad, kWidth - kPad - titleX, kHeaderH);
-    p.setPen(QPen(s.borderColor, 2.0 * k));
-    p.setBrush(s.titleBoxColor);
-    p.drawRoundedRect(titleBox, 6 * k, 6 * k);
-    QFont titleFont = labelFont(s, 52 * k, QFont::Bold);
-    QFontMetricsF titleMetrics(titleFont);
-    const double titleRoom = titleBox.width() - 24 * k;
-    if (titleMetrics.horizontalAdvance(s.title) > titleRoom && titleRoom > 0)
-        titleFont.setPixelSize(qMax(4, int(titleFont.pixelSize() * titleRoom
-                                           / titleMetrics.horizontalAdvance(s.title))));
-    p.setFont(titleFont);
-    drawShadowText(p, titleBox, Qt::AlignCenter, s.title, s.titleColor, k);
 
     // Rows
-    const double rowsTop = kPad + kHeaderH + kRowGap * 1.5;
-    const double barX = kPad + kIconSize + 18;
-    const double barW = kWidth - barX - kBadgeSize - 26 - kPad + 8;
+    const double iconX = l.pad;
+    const double barX = l.pad + (l.iconS > 0 ? l.iconS + 18 : 0);
+    const double badgeRoom = l.badges ? l.badgeS + 18 : 0;
+    const double barW = qMax(40.0, l.width - barX - badgeRoom - l.pad);
     for (int i = 0; i < s.rows.size(); ++i) {
         const Row &row = s.rows.at(i);
-        const double y = rowsTop + i * (kRowH + kRowGap);
-        const double start = i * s.staggerSeconds;
-        const double t = s.fillSeconds > 0 ? (seconds - start) / s.fillSeconds : 1.0;
-        const double progress = fillProgress(s, seconds - start);
+        const double y = l.rowsTop + i * (l.rowH + l.rowGap);
+        const double begin = rowStart(s, i);
+        const double t = s.fillSeconds > 0 ? (seconds - begin) / s.fillSeconds : 1.0;
+        const double progress = fillProgress(s, seconds - begin);
         const double change = (row.value - row.from) / 100.0;
         const double fill = qBound(0.0, row.from / 100.0 + change * progress, 1.0);
         // Bar widths per second, for waves that grow while the bar moves.
-        const double velocity = (fillProgress(s, seconds - start + 0.02) - progress) / 0.02 * change;
+        const double velocity = (fillProgress(s, seconds - begin + 0.02) - progress) / 0.02
+                                * change;
 
-        const QRectF iconBox = unit(kPad, y + (kRowH - kIconSize) / 2, kIconSize, kIconSize);
-        p.setPen(QPen(s.borderColor, 2.0 * k));
-        p.setBrush(s.iconBoxColor);
-        p.drawRoundedRect(iconBox, 5 * k, 5 * k);
-        drawIcon(p, row.icon, iconBox, s.textColor);
+        // Icon
+        if (l.iconS > 0) {
+            QRectF iconBox = unit(iconX, y + (l.rowH - l.iconS) / 2, l.iconS, l.iconS);
+            p.save();
+            Look look = lookAt(s.iconAnim, seconds - begin, k);
+            if (s.iconEffect == "pulse")
+                look.scale *= 1.0 + 0.06 * qSin(2 * M_PI * 1.1 * seconds + i * 0.7);
+            else if (s.iconEffect == "float")
+                look.offset += QPointF(0, 3.5 * k * qSin(2 * M_PI * 0.6 * seconds + i * 0.9));
+            if (applyLook(p, look, iconBox.center())) {
+                if (s.iconEffect == "glow") {
+                    for (int g = 3; g >= 1; --g) {
+                        QColor halo = row.color.isValid() ? row.color : s.barFillColor;
+                        halo.setAlpha(28);
+                        p.setPen(Qt::NoPen);
+                        p.setBrush(halo);
+                        const QRectF r = iconBox.adjusted(-g * 3 * k, -g * 3 * k, g * 3 * k, g * 3 * k);
+                        if (s.iconShape == "circle" || s.iconShape == "none")
+                            p.drawEllipse(r);
+                        else
+                            p.drawRoundedRect(r, 8 * k, 8 * k);
+                    }
+                } else if (s.iconEffect == "shadow") {
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(QColor(0, 0, 0, 90));
+                    const QRectF r = iconBox.translated(3 * k, 4 * k);
+                    if (s.iconShape == "circle")
+                        p.drawEllipse(r);
+                    else if (s.iconShape != "none")
+                        p.drawRoundedRect(r, 6 * k, 6 * k);
+                }
+                drawBox(p, iconBox, s.iconShape, s.iconBoxColor, s.borderColor, 2.0, k);
+                drawIcon(p, row.icon, iconBox, s.labelStyle.color);
+            }
+            p.restore();
+        }
 
-        const QRectF bar = unit(barX, y + 8, barW, kRowH - 16);
+        // Bar, name and number
+        const QRectF bar = unit(barX, y + (l.rowH - l.barH) / 2, barW, l.barH);
         const QColor color = row.color.isValid() ? row.color : s.barFillColor;
         drawBar(p, s, bar, color, fill, velocity, t < 1.0, seconds, i, k);
-        p.setFont(labelFont(s, 30 * k));
-        QRectF labelRect = bar;
-        if (s.showValue) {
-            labelRect.setRight(bar.right() - 62 * k);
-            const QRectF valueRect(bar.right() - 62 * k, bar.top(), 54 * k, bar.height());
-            const int shown = qBound(0, qRound(row.from + (row.value - row.from) * progress), 100);
-            drawShadowText(p, valueRect, Qt::AlignRight | Qt::AlignVCenter,
-                           QString::number(shown), s.textColor, k);
+        p.save();
+        const Look labelLook = lookAt(s.labelAnim, seconds - begin, k);
+        if (applyLook(p, labelLook, bar.center())) {
+            QRectF labelRect = bar;
+            const double px = kLabelPx * l.barH / kBarH;
+            if (s.showValue) {
+                const double valueW = px * 2.2 * k * s.valueStyle.size / 100.0;
+                labelRect.setRight(bar.right() - valueW);
+                const QRectF valueRect(bar.right() - valueW - 4 * k, bar.top(), valueW, bar.height());
+                const int shown = qBound(0, qRound(row.from + (row.value - row.from) * progress), 100);
+                drawText(p, valueRect, s.valueStyle, QString::number(shown), px, k, seconds);
+            }
+            drawText(p, labelRect, s.labelStyle, row.label, px, k, seconds, labelLook.chars);
         }
-        // Long names shrink to fit their bar.
-        QFont font = labelFont(s, 30 * k);
-        const double room = labelRect.width() - 16 * k;
-        const double wide = QFontMetricsF(font).horizontalAdvance(row.label);
-        if (wide > room && room > 0)
-            font.setPixelSize(qMax(4, int(font.pixelSize() * room / wide)));
-        p.setFont(font);
-        drawShadowText(p, labelRect, Qt::AlignCenter, row.label, s.textColor, k);
+        p.restore();
 
-        // The badge pops in when its bar is full.
-        const double pop = easeOutBack((seconds - start - s.fillSeconds * 0.85) / 0.3);
-        if (pop > 0.01) {
-            const QRectF badge = unit(kWidth - kPad - kBadgeSize + 4,
-                                      y + (kRowH - kBadgeSize) / 2,
-                                      kBadgeSize,
-                                      kBadgeSize);
+        // The badge comes in when its bar is (nearly) full.
+        if (l.badges && row.verdict != NoVerdict) {
+            const QRectF badge = unit(l.width - l.pad - l.badgeS, y + (l.rowH - l.badgeS) / 2,
+                                      l.badgeS, l.badgeS);
+            const double badgeT = seconds - begin - s.fillSeconds * 0.85;
+            Animation anim = s.badgeAnim;
+            Look look;
+            if (anim.type == "none") {
+                if (badgeT < 0)
+                    continue;
+            } else {
+                look = lookAt(anim, badgeT, k);
+            }
+            if (s.badgeEffect == "pulse" && badgeT > 0)
+                look.scale *= 1.0 + 0.08 * qSin(2 * M_PI * 1.3 * badgeT);
+            else if (s.badgeEffect == "bounce" && badgeT > 0)
+                look.offset += QPointF(0, -qAbs(qSin(M_PI * 1.4 * badgeT)) * 5 * k
+                                              * (row.verdict > 0 ? 1 : -1));
             p.save();
-            p.translate(badge.center());
-            p.scale(pop, pop);
-            p.translate(-badge.center());
-            drawBadge(p, s, row.verdict, badge, k);
+            if (applyLook(p, look, badge.center()))
+                drawBadge(p, s, row.verdict, badge, k);
             p.restore();
         }
     }
@@ -679,11 +1143,10 @@ QImage renderMask(const Card &settings, const QSize &frame)
     image.fill(Qt::transparent);
     QPainter p(&image);
     p.setRenderHint(QPainter::Antialiasing);
-    const QRectF panel = panelRect(settings, frame);
-    const double k = unitScale(settings, frame);
+    const Layout l = layoutFor(settings, frame);
     p.setPen(Qt::NoPen);
     p.setBrush(Qt::white);
-    p.drawRoundedRect(panel, settings.radius * k, settings.radius * k);
+    p.drawRoundedRect(l.panel, settings.radius * l.k, settings.radius * l.k);
     p.end();
     return image;
 }
