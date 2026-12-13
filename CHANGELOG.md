@@ -4,6 +4,8 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+- v0.1.285 editing shortcuts (PR #7): Recent and Favorites sections in the effects browser (QSettings `effectsBrowser/recent`, max 24, and `effectsBrowser/favorites`; right-click a card to add or remove a favorite) and Repeat Last Effect (Ctrl+Alt+E, `pattistudioRepeatEffectAction`), which adds the newest Recent pick again.
+
 - v0.1.280 montage effects and text card fix (PR #6): Damage Flash (eq per-channel gamma) and Sniper Scope (vignette + drawbox crosshair) presets; Speed Lines, Hit Marker and Energy Ring overlays and the Hit Marker sound. Text cards never faded and stayed on screen for the whole clip, because qtext ignores the geometry opacity. `mark_active_ranges.py` now writes those keys as the `opacity` property and limits the card to its keys (Kill Card on a 10 s clip: 53 -> 142 fps). Letterbox 2.39 and Cinematic Film draw their bars as drawbox fills instead of qtcrop (42 -> 76 fps, 17.6 -> 23.5 fps).
 
 - v0.1.273 Epic Trailer and montage kit (PR #5): presets from `scripts/elements/make_trailer.py` (Trailer Title, Blackout Drop, Rumble Build, Shockwave Hit, Trailer Grade, Color Isolate Red) and `make_montage.py` (Motion Blur, Edit CC, Invert Hit, Afterimage Hit, Hype Word); cut transitions Trailer Blackout and Invert Flash; sounds Trailer Boom and Riser; an Epic Trailer section in the effects browser. Looks stay in YUV (avfilter.eq, drawbox bars, tmix, unsharp): Trailer Grade 45 fps at 1080p on one core vs 28 with qtcrop bars and 22 with lift_gamma_gain; hits limited to their frames (`mark_active_ranges.py` knows lenscorrection, eq and lagfun).
