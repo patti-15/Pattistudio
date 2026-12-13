@@ -7127,15 +7127,23 @@ bool TimelineDock::isStatCard(int trackIndex, int clipIndex)
     return StatCardClip::isCard(producer);
 }
 
-void TimelineDock::addStatCard(const QString &theme)
+// Each kind of card remembers the last one made, so a series keeps its look.
+static QString lastCardKey(const QString &kind)
+{
+    return kind.isEmpty() || kind == "stats" ? QStringLiteral("statCard/last")
+                                             : QStringLiteral("statCard/last-") + kind;
+}
+
+void TimelineDock::addStatCard(const QString &theme, const QString &kind)
 {
     if (!isMultitrackValid()) {
         emit showStatusMessage(tr("Open the timeline to add a stat card."));
         return;
     }
     // Start from the last card made, so a series keeps its look.
-    StatCard::Card settings = StatCard::Card::defaults();
-    const QByteArray last = QSettings().value("statCard/last").toByteArray();
+    StatCard::Card settings = StatCard::Card::defaultsFor(kind.isEmpty() ? QStringLiteral("stats")
+                                                                         : kind);
+    const QByteArray last = QSettings().value(lastCardKey(kind)).toByteArray();
     if (!last.isEmpty()) {
         const auto doc = QJsonDocument::fromJson(last);
         if (doc.isObject())
@@ -7148,7 +7156,7 @@ void TimelineDock::addStatCard(const QString &theme)
     if (dialog.exec() != QDialog::Accepted)
         return;
     settings = dialog.settings();
-    QSettings().setValue("statCard/last",
+    QSettings().setValue(lastCardKey(settings.kind),
                          QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact));
     const int frames = qMax(1, qRound(settings.durationSeconds * MLT.profile().fps()));
     const QString xml = StatCardClip::producerXml(settings, frames, &MAIN);
@@ -7185,7 +7193,7 @@ void TimelineDock::editStatCard(int trackIndex, int clipIndex)
         return;
     settings = dialog.settings();
     settings.panelFill = panelFill;
-    QSettings().setValue("statCard/last",
+    QSettings().setValue(lastCardKey(settings.kind),
                          QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact));
     auto info = m_model.getClipInfo(trackIndex, clipIndex);
     const int frames = info ? info->frame_count : qRound(settings.durationSeconds * MLT.profile().fps());

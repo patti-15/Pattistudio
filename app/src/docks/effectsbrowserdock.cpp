@@ -965,7 +965,8 @@ QPixmap EffectsBrowserDock::cardArt(const Pick &pick)
         QPixmap pixmap(kCardIcon * devicePixelRatioF());
         pixmap.fill(QColor("#141418"));
         QPainter p(&pixmap);
-        StatCard::Card card = StatCard::Card::defaults();
+        StatCard::Card card = StatCard::Card::defaultsFor(
+            pick.templ.contains('#') ? pick.templ.section('#', 1) : QStringLiteral("stats"));
         if (pick.templ.contains(':'))
             StatCard::applyTheme(card, pick.templ.section(':', 1));
         StatCard::paint(p, card, pixmap.size(), 100.0);
@@ -1261,6 +1262,15 @@ void EffectsBrowserDock::refreshGrid()
         if (statCard.name.toLower().contains(search) || QStringLiteral("template").contains(search)
             || QStringLiteral("stats bars rating").contains(search))
             picks.prepend(statCard);
+        for (const auto &kind : StatCard::kinds()) {
+            const QString words = kind.second.toLower() + QStringLiteral(" ") + kind.first;
+            if (kind.first != "stats" && words.contains(search)) {
+                Pick card;
+                card.templ = QStringLiteral("statcard#") + kind.first;
+                card.name = kind.second;
+                picks.prepend(card);
+            }
+        }
     } else if (m_section == tr("Essentials")) {
         for (const auto &path : std::as_const(m_overlays))
             if (kEssentialOverlays.contains(QFileInfo(path).completeBaseName()))
@@ -1290,8 +1300,17 @@ void EffectsBrowserDock::refreshGrid()
         for (const auto &path : std::as_const(m_overlays))
             picks << overlayPick(path);
     } else if (m_section == tr("How Good Is It")) {
-        // Patti'studio: the stat card template, as last made and in each theme.
+        // Patti'studio: the stat card template, the other cards of the series
+        // (comparison, verdict, match, guest), then the stat card per theme.
         picks << statCard;
+        for (const auto &kind : StatCard::kinds()) {
+            if (kind.first == "stats")
+                continue;
+            Pick card;
+            card.templ = QStringLiteral("statcard#") + kind.first;
+            card.name = kind.second;
+            picks << card;
+        }
         for (const auto &theme : StatCard::themes()) {
             Pick themed;
             themed.templ = QStringLiteral("statcard:") + theme.first;
@@ -1600,7 +1619,8 @@ void EffectsBrowserDock::applyPick(const Pick &pick)
     rememberPick(pick);
     if (pick.templ.startsWith(QLatin1String("statcard"))) {
         if (MLT.isMultitrack())
-            MAIN.timelineDock()->addStatCard(pick.templ.section(':', 1));
+            MAIN.timelineDock()->addStatCard(pick.templ.section(':', 1).section('#', 0, 0),
+                                             pick.templ.section('#', 1));
         else
             emit statusMessage(tr("Open the timeline to add a stat card."));
         return;
@@ -1696,6 +1716,9 @@ EffectsBrowserDock::Pick EffectsBrowserDock::pickFromKey(const QString &key) con
         for (const auto &theme : StatCard::themes())
             if (value == QStringLiteral("statcard:") + theme.first)
                 pick.name = tr("Stat Card: %1").arg(theme.second);
+        for (const auto &kind : StatCard::kinds())
+            if (value == QStringLiteral("statcard#") + kind.first)
+                pick.name = kind.second;
     } else if (key.startsWith("e:")) {
         for (const auto &entry : std::as_const(m_entries)) {
             if (entry.id == value) {

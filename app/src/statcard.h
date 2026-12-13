@@ -32,6 +32,7 @@
 #include <QRectF>
 #include <QSize>
 #include <QString>
+#include <QStringList>
 
 class QPainter;
 
@@ -46,6 +47,8 @@ struct Row
     int from{0};   ///< where the bar starts, e.g. the "before" value
     QColor color;  ///< the bar color of this row; invalid uses the card's
     bool highlight{false}; ///< the key stat: its bar flashes and glows once it is full
+    int valueB{50}; ///< comparison cards: the second side's value (value is the first's)
+    int valueC{50}; ///< comparison cards: the third side's value
 };
 
 enum Verdict { NoVerdict = 99 };
@@ -84,6 +87,9 @@ struct Animation
 
 struct Card
 {
+    /// stats (bars per stat), versus (2-3 sides compared), verdict (a tier
+    /// or a yes/no), match (player vs player with a score), guest (a name strip)
+    QString kind{"stats"};
     QString title;
     QString headerIcon; ///< emoji, text or image path; empty for none
     TextStyle titleStyle;
@@ -153,13 +159,42 @@ struct Card
 
     QList<Row> rows;
 
+    // Comparison (versus)
+    QStringList sides;     ///< 2 or 3 names, e.g. Bow, Crossbow
+    QStringList sideIcons; ///< one icon per side
+    QList<QColor> sideColors;
+    bool showWinner{true};
+
+    // Verdict
+    QString tier;        ///< S, A, B, C, D, F or any short text; empty for none
+    QString verdictText; ///< e.g. WORTH IT!
+    QString subtitle;    ///< a line under it; the guest's role on a name strip
+    bool verdictGood{true}; ///< the verdict stamp in the up (true) or down color
+
+    // Match
+    QString playerA, playerB;
+    QString teamA, teamB;
+    QString iconA, iconB;
+    int scoreA{0}, scoreB{0};
+    QString roundLabel; ///< e.g. PART 3 - FINAL
+    int winner{0};      ///< 0 none yet, 1 player A, 2 player B
+
+    // Guest name strip
+    QString tag; ///< the small word over the name, e.g. WITH
+
     static Card defaults();
+    /// The starting card of a kind (stats, versus, verdict, match, guest).
+    static Card defaultsFor(const QString &kind);
     QJsonObject toJson() const;
     static Card fromJson(const QJsonObject &json);
 };
 
 /// Built-in looks: (id, name). A theme changes colors and effects only.
 QList<QPair<QString, QString>> themes();
+/// The kinds of card, with their names for the user.
+QList<QPair<QString, QString>> kinds();
+/// The color of a tier letter (S gold, A green, B blue...).
+QColor tierColor(const QString &tier);
 void applyTheme(Card &card, const QString &theme);
 /// The style of a card without its content (title, icon, stats, length).
 QJsonObject styleJson(const Card &card);
