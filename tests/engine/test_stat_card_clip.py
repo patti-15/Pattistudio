@@ -17,7 +17,9 @@ import argparse
 import os
 import subprocess
 import sys
+import struct
 import tempfile
+import zlib
 
 XML = """<?xml version="1.0" encoding="utf-8"?>
 <mlt LC_NUMERIC="C">
@@ -41,6 +43,31 @@ XML = """<?xml version="1.0" encoding="utf-8"?>
 """
 
 
+def write_png(path, width, height, box):
+    """An RGBA PNG, fully transparent except an opaque white box (x, y, w, h).
+
+    Written by hand: ffmpeg's drawbox paints the color but leaves the alpha
+    channel at 0, which made the whole picture transparent.
+    """
+    bx, by, bw, bh = box
+    rows = bytearray()
+    for y in range(height):
+        rows.append(0)
+        for x in range(width):
+            inside = bx <= x < bx + bw and by <= y < by + bh
+            rows += b"\xff\xff\xff\xff" if inside else b"\x00\x00\x00\x00"
+
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff))
+
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n")
+        f.write(chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)))
+        f.write(chunk(b"IDAT", zlib.compress(bytes(rows), 6)))
+        f.write(chunk(b"IEND", b""))
+
+
 def pixel(ffmpeg, png, x, y):
     raw = subprocess.run([ffmpeg, "-loglevel", "error", "-i", png, "-vf", f"crop=1:1:{x}:{y}",
                           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], check=True,
@@ -57,14 +84,8 @@ def main():
     mask = os.path.join(tmp, "mask.png")
     card = os.path.join(tmp, "card.png")
     # The panel: x 200..440, y 60..300. The card content: a white square in it.
-    subprocess.run([args.ffmpeg, "-loglevel", "error", "-y", "-f", "lavfi", "-i",
-                    "color=c=black@0.0:s=640x360,format=rgba,"
-                    "drawbox=x=200:y=60:w=240:h=240:c=white@1.0:t=fill",
-                    "-frames:v", "1", mask], check=True)
-    subprocess.run([args.ffmpeg, "-loglevel", "error", "-y", "-f", "lavfi", "-i",
-                    "color=c=black@0.0:s=640x360,format=rgba,"
-                    "drawbox=x=300:y=160:w=40:h=40:c=white@1.0:t=fill",
-                    "-frames:v", "1", card], check=True)
+    write_png(mask, 640, 360, (200, 60, 240, 240))
+    write_png(card, 640, 360, (300, 160, 40, 40))
     xml = os.path.join(tmp, "clip.mlt")
     with open(xml, "w") as f:
         f.write(XML.format(mask=mask.replace("\\", "/"), card=card.replace("\\", "/")))
