@@ -29,6 +29,7 @@
 #include <QLinearGradient>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QObject>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPainterPathStroker>
@@ -160,10 +161,91 @@ Card Card::defaults()
     return s;
 }
 
+Card Card::defaultsFor(const QString &kind)
+{
+    Card s = defaults();
+    s.kind = kind;
+    if (kind == "versus") {
+        s.title = QStringLiteral("BOW VS CROSSBOW");
+        s.headerIcon = QString();
+        s.sides = {QStringLiteral("Bow"), QStringLiteral("Crossbow")};
+        s.sideIcons = {QStringLiteral("🏹"), QStringLiteral("🎯")};
+        s.sideColors = {QColor("#f2b632"), QColor("#4fa3ff"), QColor("#b06cff")};
+        s.showValue = true;
+        s.rows = {{QStringLiteral("💥"), QStringLiteral("Damage"), 82, NoVerdict, 0, QColor(), false, 74, 50},
+                  {QStringLiteral("⚡"), QStringLiteral("Attack Speed"), 70, NoVerdict, 0, QColor(), false, 85, 50},
+                  {QStringLiteral("🎯"), QStringLiteral("Crit"), 76, NoVerdict, 0, QColor(), false, 68, 50},
+                  {QStringLiteral("🆚"), QStringLiteral("PvP"), 88, NoVerdict, 0, QColor(), false, 79, 50}};
+    } else if (kind == "verdict") {
+        s.title = QStringLiteral("RANGER");
+        s.headerIcon = QStringLiteral("🏹");
+        s.tier = QStringLiteral("S");
+        s.verdictText = QStringLiteral("WORTH IT!");
+        s.subtitle = QStringLiteral("After the rebalance");
+        s.rows.clear();
+    } else if (kind == "match") {
+        s.title = QStringLiteral("1V1 TOURNAMENT");
+        s.headerIcon = QStringLiteral("🏆");
+        s.roundLabel = QStringLiteral("PART 3 - SEMI FINAL");
+        s.playerA = QStringLiteral("Empatti");
+        s.playerB = QStringLiteral("Mael");
+        s.teamA = QStringLiteral("Team Elf");
+        s.teamB = QStringLiteral("Team MC");
+        s.iconA = QStringLiteral("🏹");
+        s.iconB = QStringLiteral("🌿");
+        s.scoreA = 2;
+        s.scoreB = 1;
+        s.winner = 1;
+        s.sideColors = {QColor("#4fa3ff"), QColor("#ff5a5a")};
+        s.rows.clear();
+    } else if (kind == "guest") {
+        s.title = QStringLiteral("Trae");
+        s.headerIcon = QStringLiteral("🏹");
+        s.tag = QStringLiteral("WITH");
+        s.subtitle = QStringLiteral("Ranger main");
+        s.position = QStringLiteral("left");
+        s.titleStyle.align = QStringLiteral("left");
+        s.titleStyle.spacing = 2;
+        s.panelAnim = {QStringLiteral("slideRight"), 0.0, 0.45};
+        s.titleAnim = {QStringLiteral("typewriter"), 0.15, 0.5};
+        s.exitAnim = {QStringLiteral("slideLeft"), 0.0, 0.4};
+        s.rows.clear();
+    }
+    return s;
+}
+
+QList<QPair<QString, QString>> kinds()
+{
+    return {{"stats", tr("Stat card (bars)")},
+            {"versus", tr("Comparison (A vs B)")},
+            {"verdict", tr("Verdict / tier")},
+            {"match", tr("Tournament match")},
+            {"guest", tr("Guest name strip")}};
+}
+
+QColor tierColor(const QString &tier)
+{
+    const QString t = tier.trimmed().left(1).toUpper();
+    if (t == "S")
+        return QColor("#ffb627");
+    if (t == "A")
+        return QColor("#4cd964");
+    if (t == "B")
+        return QColor("#4fa3ff");
+    if (t == "C")
+        return QColor("#b06cff");
+    if (t == "D")
+        return QColor("#9aa0a6");
+    if (t == "F")
+        return QColor("#ff4b4b");
+    return QColor("#f2b632");
+}
+
 QJsonObject Card::toJson() const
 {
     QJsonObject json;
     json["version"] = 2;
+    json["kind"] = kind;
     json["title"] = title;
     json["headerIcon"] = headerIcon;
     json["titleStyle"] = titleStyle.toJson();
@@ -227,15 +309,49 @@ QJsonObject Card::toJson() const
             r["color"] = colorName(row.color);
         if (row.highlight)
             r["highlight"] = true;
+        if (kind == "versus") {
+            r["valueB"] = row.valueB;
+            r["valueC"] = row.valueC;
+        }
         rowsJson.append(r);
     }
     json["rows"] = rowsJson;
+    if (kind == "versus") {
+        json["sides"] = QJsonArray::fromStringList(sides);
+        json["sideIcons"] = QJsonArray::fromStringList(sideIcons);
+        QJsonArray colors;
+        for (const auto &color : sideColors)
+            colors.append(colorName(color));
+        json["sideColors"] = colors;
+        json["showWinner"] = showWinner;
+    }
+    if (kind == "verdict") {
+        json["tier"] = tier;
+        json["verdictText"] = verdictText;
+        json["verdictGood"] = verdictGood;
+    }
+    if (kind == "verdict" || kind == "guest")
+        json["subtitle"] = subtitle;
+    if (kind == "match") {
+        json["playerA"] = playerA;
+        json["playerB"] = playerB;
+        json["teamA"] = teamA;
+        json["teamB"] = teamB;
+        json["iconA"] = iconA;
+        json["iconB"] = iconB;
+        json["scoreA"] = scoreA;
+        json["scoreB"] = scoreB;
+        json["roundLabel"] = roundLabel;
+        json["winner"] = winner;
+    }
+    if (kind == "guest")
+        json["tag"] = tag;
     return json;
 }
 
 Card Card::fromJson(const QJsonObject &json)
 {
-    Card s = defaults();
+    Card s = defaultsFor(json.value("kind").toString(QStringLiteral("stats")));
     s.title = json.value("title").toString(s.title);
     s.headerIcon = json.value("headerIcon").toString(s.headerIcon);
     // Version 1 had one font and two text colors.
@@ -306,9 +422,42 @@ Card Card::fromJson(const QJsonObject &json)
             row.from = qBound(0, r.value("from").toInt(0), 100);
             row.color = QColor(r.value("color").toString());
             row.highlight = r.value("highlight").toBool();
+            row.valueB = qBound(0, r.value("valueB").toInt(50), 100);
+            row.valueC = qBound(0, r.value("valueC").toInt(50), 100);
             s.rows << row;
         }
     }
+    auto strings = [&json](const char *key, const QStringList &fallback) {
+        if (!json.contains(key))
+            return fallback;
+        QStringList list;
+        for (const auto &v : json.value(key).toArray())
+            list << v.toString();
+        return list;
+    };
+    s.sides = strings("sides", s.sides);
+    s.sideIcons = strings("sideIcons", s.sideIcons);
+    if (json.contains("sideColors")) {
+        s.sideColors.clear();
+        for (const auto &v : json.value("sideColors").toArray())
+            s.sideColors << QColor(v.toString());
+    }
+    s.showWinner = json.value("showWinner").toBool(s.showWinner);
+    s.tier = json.value("tier").toString(s.tier);
+    s.verdictText = json.value("verdictText").toString(s.verdictText);
+    s.verdictGood = json.value("verdictGood").toBool(s.verdictGood);
+    s.subtitle = json.value("subtitle").toString(s.subtitle);
+    s.playerA = json.value("playerA").toString(s.playerA);
+    s.playerB = json.value("playerB").toString(s.playerB);
+    s.teamA = json.value("teamA").toString(s.teamA);
+    s.teamB = json.value("teamB").toString(s.teamB);
+    s.iconA = json.value("iconA").toString(s.iconA);
+    s.iconB = json.value("iconB").toString(s.iconB);
+    s.scoreA = json.value("scoreA").toInt(s.scoreA);
+    s.scoreB = json.value("scoreB").toInt(s.scoreB);
+    s.roundLabel = json.value("roundLabel").toString(s.roundLabel);
+    s.winner = qBound(0, json.value("winner").toInt(s.winner), 2);
+    s.tag = json.value("tag").toString(s.tag);
     return s;
 }
 
@@ -423,7 +572,10 @@ void applyTheme(Card &c, const QString &theme)
 QJsonObject styleJson(const Card &card)
 {
     QJsonObject json = card.toJson();
-    for (const char *key : {"title", "headerIcon", "rows", "durationSeconds", "panelFill"})
+    for (const char *key :
+         {"kind", "title", "headerIcon", "rows", "durationSeconds", "panelFill", "sides",
+          "sideIcons", "tier", "verdictText", "verdictGood", "subtitle", "playerA", "playerB",
+          "teamA", "teamB", "iconA", "iconB", "scoreA", "scoreB", "roundLabel", "winner", "tag"})
         json.remove(key);
     return json;
 }
@@ -575,6 +727,14 @@ double animationSeconds(const Card &s)
     end = qMax(end, lastRow + animEnd(s.labelAnim));
     end = qMax(end, contentStart(s) + animEnd(s.titleAnim));
     end = qMax(end, animEnd(s.panelAnim));
+    if (s.kind == "verdict")
+        end = qMax(end, rowStart(s, 0) + 0.1 + qMax(0.45, animEnd(s.badgeAnim)) + 0.9);
+    else if (s.kind == "match")
+        end = qMax(end, rowStart(s, 0) + 0.3 + s.fillSeconds * (1.0 + settle) + 0.4);
+    else if (s.kind == "versus")
+        end = qMax(end, lastRow + s.fillSeconds + 0.15 + qMax(0.3, animEnd(s.badgeAnim)));
+    else if (s.kind == "guest")
+        end = qMax(end, contentStart(s) + animEnd(s.titleAnim));
     return end + 0.1;
 }
 
@@ -591,6 +751,12 @@ double loopSeconds(const Card &s)
 
 bool isAnimatedAfterFill(const Card &s)
 {
+    if (s.kind == "verdict")
+        return !s.tier.isEmpty() || s.titleStyle.effect == "shine";
+    if (s.kind == "match")
+        return s.winner != 0 || s.iconEffect == "pulse";
+    if (s.kind == "guest")
+        return s.titleStyle.effect == "shine" || s.labelStyle.effect == "shine";
     return s.barEffect == "stripes" || s.barEffect == "shine" || s.barEffect == "liquid"
            || s.iconEffect == "pulse" || s.iconEffect == "float" || s.badgeEffect == "pulse"
            || s.badgeEffect == "bounce" || s.titleStyle.effect == "shine"
@@ -614,6 +780,8 @@ struct Layout
     double rowGap{kRowGap};
     double rowsTop{0};
     bool badges{true};
+    double sidesH{0};  ///< comparison: the row of side names
+    double winnerH{0}; ///< comparison: the winner line
 };
 
 static Layout layoutFor(const Card &s, const QSize &frame)
@@ -621,7 +789,8 @@ static Layout layoutFor(const Card &s, const QSize &frame)
     Layout l;
     l.width = kWidth * qBound(40.0, s.panelWidth, 250.0) / 100.0;
     l.pad = kPad * qBound(0.0, s.padding, 400.0) / 100.0;
-    const bool header = !s.title.isEmpty() || !s.headerIcon.isEmpty();
+    const bool guest = s.kind == "guest";
+    const bool header = !guest && (!s.title.isEmpty() || !s.headerIcon.isEmpty());
     l.headerH = header ? kHeaderH * qBound(30.0, s.titleHeight, 300.0) / 100.0 : 0.0;
     l.iconS = kIconSize * qBound(0.0, s.iconSize, 300.0) / 100.0;
     l.barH = kBarH * qBound(20.0, s.barHeight, 300.0) / 100.0;
@@ -633,7 +802,24 @@ static Layout layoutFor(const Card &s, const QSize &frame)
     l.rowGap = kRowGap * qBound(0.0, s.rowSpacing, 500.0) / 100.0;
     l.rowsTop = l.pad + (header ? l.headerH + kRowGap * 1.2 : 0.0);
     const int n = s.rows.size();
-    const double height = l.rowsTop + n * l.rowH + qMax(0, n - 1) * l.rowGap + l.pad;
+    double content = n * l.rowH + qMax(0, n - 1) * l.rowGap;
+    if (s.kind == "versus") {
+        const int sides = qBound(2, int(s.sides.size()), 3);
+        l.sidesH = qMax(l.iconS * 0.8, 40.0) + 14;
+        l.rowH = sides == 2 ? 34 + l.barH * 0.6 : 32 + sides * (l.barH * 0.38 + 5);
+        l.winnerH = s.showWinner ? 62 : 0;
+        content = l.sidesH + n * l.rowH + qMax(0, n - 1) * l.rowGap
+                  + (l.winnerH > 0 ? l.winnerH + kRowGap : 0);
+    } else if (s.kind == "verdict") {
+        content = (s.tier.isEmpty() ? 0 : 196) + (s.verdictText.isEmpty() ? 0 : 76)
+                  + (s.subtitle.isEmpty() ? 0 : 42);
+    } else if (s.kind == "match") {
+        content = (s.roundLabel.isEmpty() ? 0 : 44) + qMax(170.0, l.iconS * 1.7 + 96);
+    } else if (guest) {
+        l.width = 560 * qBound(40.0, s.panelWidth, 250.0) / 100.0;
+        content = 104 * qBound(30.0, s.titleHeight, 300.0) / 100.0;
+    }
+    const double height = l.rowsTop + content + l.pad;
     // Keep the card inside the frame however large it is set.
     const double k = frame.height() / 1080.0 * qBound(0.2, s.scale, 3.0);
     const double fit = qMin(frame.width() * 0.96 / l.width, frame.height() * 0.96 / height);
@@ -646,7 +832,10 @@ static Layout layoutFor(const Card &s, const QSize &frame)
         x = margin;
     else if (s.position == "right")
         x = frame.width() - w - margin;
-    l.panel = QRectF(x, (frame.height() - h) / 2.0, w, h);
+    double y = (frame.height() - h) / 2.0;
+    if (guest) // a name strip sits low, like a lower third
+        y = frame.height() - h - margin * 1.6;
+    l.panel = QRectF(x, y, w, h);
     return l;
 }
 
@@ -1104,6 +1293,457 @@ static void drawBadge(QPainter &p, const Card &s, int verdict, const QRectF &box
 
 // ---- The card -----------------------------------------------------------
 
+// ---- Other kinds of card ----------------------------------------------
+
+static QRectF unitRect(const Layout &l, double x, double y, double w, double h)
+{
+    return QRectF(l.panel.left() + x * l.k, l.panel.top() + y * l.k, w * l.k, h * l.k);
+}
+
+static QColor sideColor(const Card &s, int side)
+{
+    if (side < s.sideColors.size() && s.sideColors.at(side).isValid())
+        return s.sideColors.at(side);
+    static const QColor fallback[] = {QColor("#f2b632"), QColor("#4fa3ff"), QColor("#b06cff")};
+    return side == 0 ? s.barFillColor : fallback[qBound(0, side, 2)];
+}
+
+static int rowValue(const Row &row, int side)
+{
+    return side == 0 ? row.value : side == 1 ? row.valueB : row.valueC;
+}
+
+static void drawNumber(QPainter &p, const Card &s, const QRectF &rect, double value, double px,
+                       double k, double seconds, const QString &align)
+{
+    TextStyle style = s.valueStyle;
+    style.align = align;
+    const double shown = value * s.valueMax / 100.0;
+    const QString number = s.valueMax < 20 ? QString::number(shown, 'f', 1)
+                                           : QString::number(qRound(shown));
+    drawText(p, rect, style, s.valuePrefix + number + s.valueSuffix, px, k, seconds);
+}
+
+// A comparison: 2 sides mirrored around the middle, or 3 sides stacked.
+static void paintVersus(QPainter &p, const Card &s, const Layout &l, double seconds)
+{
+    const double k = l.k;
+    const int sides = qBound(2, int(s.sides.size()), 3);
+    const double top = l.rowsTop;
+    const double innerW = l.width - 2 * l.pad;
+    const double start = contentStart(s);
+
+    // Side names with their icons, and a VS mark between two sides.
+    {
+        p.save();
+        const Look look = lookAt(s.iconAnim, seconds - start, k);
+        const QRectF row = unitRect(l, l.pad, top, innerW, l.sidesH - 14);
+        if (applyLook(p, look, row.center())) {
+            const double iconS = l.sidesH - 14;
+            if (sides == 2) {
+                for (int side = 0; side < 2; ++side) {
+                    const bool left = side == 0;
+                    const double iconX = left ? l.pad : l.width - l.pad - iconS;
+                    const QRectF box = unitRect(l, iconX, top, iconS, iconS);
+                    drawBox(p, box, s.iconShape == "none" ? "rounded" : s.iconShape,
+                            s.iconBoxColor, sideColor(s, side), 2.5, k);
+                    drawIcon(p, s.sideIcons.value(side), box, s.labelStyle.color);
+                    TextStyle name = s.labelStyle;
+                    name.align = left ? "left" : "right";
+                    name.color = sideColor(s, side).lighter(115);
+                    const double nameX = left ? l.pad + iconS + 10 : l.width / 2 + 34;
+                    drawText(p, unitRect(l, nameX, top, l.width / 2 - 34 - l.pad - iconS - 10, iconS),
+                             name, s.sides.value(side), kLabelPx * 1.05, k, seconds);
+                }
+                const QRectF vs = unitRect(l, l.width / 2 - 26, top + (iconS - 52) / 2, 52, 52);
+                drawBox(p, vs, "circle", s.titleBoxColor, s.borderColor, 2.5, k);
+                TextStyle mark = s.titleStyle;
+                mark.align = "center";
+                drawText(p, vs, mark, QStringLiteral("VS"), 26, k, seconds);
+            } else {
+                const double chipW = (innerW - (sides - 1) * 10) / sides;
+                for (int side = 0; side < sides; ++side) {
+                    const double x = l.pad + side * (chipW + 10);
+                    const QRectF chip = unitRect(l, x, top, chipW, iconS);
+                    drawBox(p, chip, "rounded", s.iconBoxColor, sideColor(s, side), 2.5, k);
+                    const QRectF icon = unitRect(l, x + 4, top + 4, iconS - 8, iconS - 8);
+                    drawIcon(p, s.sideIcons.value(side), icon, s.labelStyle.color);
+                    TextStyle name = s.labelStyle;
+                    name.color = sideColor(s, side).lighter(115);
+                    drawText(p, unitRect(l, x + iconS, top, chipW - iconS - 6, iconS), name,
+                             s.sides.value(side), kLabelPx * 0.8, k, seconds);
+                }
+            }
+        }
+        p.restore();
+    }
+
+    // One row per stat; each side's bar fills to its value.
+    QVector<int> wins(sides, 0);
+    double lastFill = 0;
+    for (int i = 0; i < s.rows.size(); ++i) {
+        const Row &row = s.rows.at(i);
+        const double y = top + l.sidesH + i * (l.rowH + l.rowGap);
+        const double begin = rowStart(s, i);
+        const double t = s.fillSeconds > 0 ? (seconds - begin) / s.fillSeconds : 1.0;
+        const double progress = fillProgress(s, seconds - begin);
+        const double velocity = (fillProgress(s, seconds - begin + 0.02) - progress) / 0.02;
+        lastFill = begin + s.fillSeconds;
+        int best = 0;
+        for (int side = 1; side < sides; ++side)
+            if (rowValue(row, side) > rowValue(row, best))
+                best = side;
+        bool tie = false;
+        for (int side = 0; side < sides; ++side)
+            tie = tie || (side != best && rowValue(row, side) == rowValue(row, best));
+        if (!tie)
+            ++wins[best];
+        const bool settled = t >= 1.0;
+
+        p.save();
+        const Look look = lookAt(s.labelAnim, seconds - begin, k);
+        const QRectF rowRect = unitRect(l, l.pad, y, innerW, l.rowH);
+        if (!applyLook(p, look, rowRect.center())) {
+            p.restore();
+            continue;
+        }
+        const double labelH = 28;
+        TextStyle label = s.labelStyle;
+        label.align = sides == 2 ? "center" : "left";
+        const QString text = row.icon.isEmpty() || isImagePath(row.icon)
+                                 ? row.label
+                                 : row.icon + QStringLiteral("  ") + row.label;
+        drawText(p, unitRect(l, l.pad, y, innerW, labelH), label, text, kLabelPx * 0.82, k,
+                 seconds, look.chars);
+        const double numW = 62;
+        if (sides == 2) {
+            const double barH = l.barH * 0.6;
+            const double half = (innerW - 2 * numW - 16) / 2;
+            for (int side = 0; side < 2; ++side) {
+                const bool left = side == 0;
+                const double value = rowValue(row, side) * progress / 100.0;
+                const QRectF bar = unitRect(l, left ? l.pad + numW : l.width / 2 + 8,
+                                            y + labelH + 2, half, barH);
+                const QColor color = sideColor(s, side);
+                p.save();
+                if (left) {
+                    // Mirrored: the left bar fills from the middle outwards.
+                    p.translate(bar.center());
+                    p.scale(-1, 1);
+                    p.translate(-bar.center());
+                }
+                if (settled && !tie && side == best) {
+                    QColor halo = color;
+                    halo.setAlpha(60);
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(halo);
+                    p.drawRoundedRect(bar.adjusted(-4 * k, -4 * k, 4 * k, 4 * k),
+                                      (s.barRadius + 4) * k, (s.barRadius + 4) * k);
+                }
+                drawBar(p, s, bar, color, qBound(0.0, value, 1.0),
+                        velocity * rowValue(row, side) / 100.0, t < 1.0, seconds, i * 3 + side, k);
+                p.restore();
+                const QRectF num = unitRect(l, left ? l.pad : l.width - l.pad - numW + 4,
+                                            y + labelH + 2, numW - 4, barH);
+                drawNumber(p, s, num, rowValue(row, side) * progress, kLabelPx * 0.85, k,
+                           seconds, left ? "left" : "right");
+            }
+        } else {
+            const double barH = l.barH * 0.38;
+            for (int side = 0; side < sides; ++side) {
+                const double by = y + labelH + side * (barH + 5);
+                const QRectF bar = unitRect(l, l.pad, by, innerW - numW, barH);
+                const QColor color = sideColor(s, side);
+                if (settled && !tie && side == best) {
+                    QColor halo = color;
+                    halo.setAlpha(60);
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(halo);
+                    p.drawRoundedRect(bar.adjusted(-3 * k, -3 * k, 3 * k, 3 * k),
+                                      (s.barRadius + 3) * k, (s.barRadius + 3) * k);
+                }
+                drawBar(p, s, bar, color, qBound(0.0, rowValue(row, side) * progress / 100.0, 1.0),
+                        velocity * rowValue(row, side) / 100.0, t < 1.0, seconds, i * 3 + side, k);
+                drawNumber(p, s, unitRect(l, l.width - l.pad - numW + 6, by, numW - 6, barH),
+                           rowValue(row, side) * progress, kLabelPx * 0.7, k, seconds, "right");
+            }
+        }
+        p.restore();
+    }
+
+    // The winner: the side that is ahead in the most stats.
+    if (l.winnerH > 0) {
+        int best = 0;
+        for (int side = 1; side < sides; ++side)
+            if (wins.at(side) > wins.at(best))
+                best = side;
+        bool draw = false;
+        for (int side = 0; side < sides; ++side)
+            draw = draw || (side != best && wins.at(side) == wins.at(best));
+        const double y = top + l.sidesH + s.rows.size() * (l.rowH + l.rowGap) - l.rowGap + kRowGap;
+        const QRectF box = unitRect(l, l.pad, y, innerW, l.winnerH);
+        Animation anim = s.badgeAnim;
+        if (anim.type == "none")
+            anim.type = QStringLiteral("fade");
+        const Look look = lookAt(anim, seconds - lastFill - 0.15, k);
+        p.save();
+        if (applyLook(p, look, box.center())) {
+            const QColor color = draw ? s.titleBoxColor : sideColor(s, best);
+            drawBox(p, box, "rounded", color.darker(draw ? 100 : 160), color, 3.0, k);
+            TextStyle style = s.titleStyle;
+            style.align = "center";
+            const QString text = draw ? QObject::tr("DRAW")
+                                      : QObject::tr("WINNER: %1").arg(s.sides.value(best));
+            drawText(p, box, style, text, 34, k, seconds);
+        }
+        p.restore();
+    }
+}
+
+// A verdict: a big tier letter, then a stamp like WORTH IT!, then a line.
+static void paintVerdict(QPainter &p, const Card &s, const Layout &l, double seconds)
+{
+    const double k = l.k;
+    double y = l.rowsTop;
+    const double reveal = rowStart(s, 0) + 0.1;
+    if (!s.tier.isEmpty()) {
+        const double size = 170;
+        const QRectF box = unitRect(l, (l.width - size) / 2, y + 8, size, size);
+        Animation anim = s.badgeAnim;
+        if (anim.type == "none")
+            anim.type = QStringLiteral("pop");
+        anim.duration = qMax(anim.duration, 0.45);
+        Look look = lookAt(anim, seconds - reveal, k);
+        p.save();
+        if (applyLook(p, look, box.center())) {
+            const QColor color = tierColor(s.tier);
+            // A soft glow that breathes after it lands.
+            const double after = seconds - reveal - anim.duration;
+            const double breathe = after > 0 ? 0.5 + 0.5 * qSin(2 * M_PI * 0.6 * after) : 0.0;
+            for (int g = 4; g >= 1; --g) {
+                QColor halo = color;
+                halo.setAlpha(int(18 + 14 * breathe));
+                p.setPen(Qt::NoPen);
+                p.setBrush(halo);
+                const double grow = g * 6 * k;
+                p.drawRoundedRect(box.adjusted(-grow, -grow, grow, grow), 26 * k + grow, 26 * k + grow);
+            }
+            QLinearGradient fill(box.topLeft(), box.bottomLeft());
+            fill.setColorAt(0, color.lighter(130));
+            fill.setColorAt(1, color.darker(140));
+            p.setBrush(fill);
+            p.setPen(QPen(color.lighter(160), 4 * k));
+            p.drawRoundedRect(box, 26 * k, 26 * k);
+            TextStyle letter = s.titleStyle;
+            letter.align = "center";
+            letter.size = 100;
+            letter.color = Qt::white;
+            letter.outlineWidth = 3;
+            letter.outline = color.darker(250);
+            letter.effect = QStringLiteral("none");
+            drawText(p, box.adjusted(0, -10 * k, 0, 0), letter, s.tier, 130, k, seconds);
+            TextStyle small = s.labelStyle;
+            small.align = "center";
+            small.color = QColor(255, 255, 255, 220);
+            drawText(p, QRectF(box.left(), box.bottom() - 40 * k, box.width(), 34 * k), small,
+                     QObject::tr("TIER"), 20, k, seconds);
+        }
+        p.restore();
+        y += 196;
+    }
+    if (!s.verdictText.isEmpty()) {
+        const QRectF stamp = unitRect(l, l.pad + 30, y + 6, l.width - 2 * l.pad - 60, 60);
+        Animation anim{QStringLiteral("zoom"), 0.0, 0.3};
+        const Look look = lookAt(anim, seconds - reveal - 0.45, k);
+        p.save();
+        if (applyLook(p, look, stamp.center())) {
+            // Tilted like a rubber stamp.
+            p.translate(stamp.center());
+            p.rotate(-4);
+            p.translate(-stamp.center());
+            const QColor color = s.verdictGood ? s.upColor : s.downColor;
+            QColor fill = color;
+            fill.setAlpha(60);
+            drawBox(p, stamp, "rounded", fill, color, 4.0, k);
+            TextStyle style = s.titleStyle;
+            style.align = "center";
+            style.color = color.lighter(130);
+            style.effect = QStringLiteral("none");
+            style.outlineWidth = 2;
+            style.outline = color.darker(250);
+            drawText(p, stamp, style, s.verdictText, 38, k, seconds);
+        }
+        p.restore();
+        y += 76;
+    }
+    if (!s.subtitle.isEmpty()) {
+        p.save();
+        const QRectF line = unitRect(l, l.pad, y, l.width - 2 * l.pad, 38);
+        if (applyLook(p, lookAt(s.labelAnim, seconds - reveal - 0.6, k), line.center()))
+            drawText(p, line, s.labelStyle, s.subtitle, kLabelPx * 0.9, k, seconds);
+        p.restore();
+    }
+}
+
+// A tournament match: two players, a score that counts up, then the winner.
+static void paintMatch(QPainter &p, const Card &s, const Layout &l, double seconds)
+{
+    const double k = l.k;
+    double y = l.rowsTop;
+    const double begin = rowStart(s, 0);
+    if (!s.roundLabel.isEmpty()) {
+        p.save();
+        const QRectF line = unitRect(l, l.pad, y, l.width - 2 * l.pad, 36);
+        if (applyLook(p, lookAt(s.labelAnim, seconds - begin + 0.1, k), line.center())) {
+            TextStyle style = s.labelStyle;
+            style.color = s.borderColor.lighter(120);
+            style.spacing = qMax(style.spacing, 3.0);
+            drawText(p, line, style, s.roundLabel, kLabelPx * 0.75, k, seconds);
+        }
+        p.restore();
+        y += 44;
+    }
+    const double avatar = qMax(64.0, l.iconS * 1.7);
+    const double sideW = (l.width - 2 * l.pad - 120) / 2;
+    const double progress = fillProgress(s, seconds - begin - 0.2);
+    const double revealT = seconds - begin - 0.2 - s.fillSeconds - 0.1;
+    const QStringList names{s.playerA, s.playerB};
+    const QStringList teams{s.teamA, s.teamB};
+    const QStringList icons{s.iconA, s.iconB};
+    const int scores[2] = {s.scoreA, s.scoreB};
+    for (int side = 0; side < 2; ++side) {
+        const bool left = side == 0;
+        const double x = left ? l.pad : l.width - l.pad - sideW;
+        const QRectF area = unitRect(l, x, y, sideW, avatar + 90);
+        Animation anim = s.iconAnim;
+        if (anim.type == "none" || anim.type == "pop")
+            anim.type = left ? QStringLiteral("slideLeft") : QStringLiteral("slideRight");
+        Look look = lookAt(anim, seconds - begin, k);
+        const bool won = s.winner == side + 1 && revealT > 0;
+        const bool lost = s.winner != 0 && s.winner != side + 1 && revealT > 0;
+        if (lost)
+            look.opacity *= 1.0 - 0.45 * qMin(1.0, revealT / 0.3);
+        p.save();
+        if (applyLook(p, look, area.center())) {
+            const QColor color = sideColor(s, side);
+            const QRectF box = unitRect(l, x + (sideW - avatar) / 2, y, avatar, avatar);
+            if (won) {
+                const double pulse = 0.5 + 0.5 * qSin(2 * M_PI * 1.2 * revealT);
+                for (int g = 4; g >= 1; --g) {
+                    QColor halo = s.upColor;
+                    halo.setAlpha(int(20 + 20 * pulse));
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(halo);
+                    const double grow = g * 5 * k;
+                    p.drawEllipse(box.adjusted(-grow, -grow, grow, grow));
+                }
+            }
+            drawBox(p, box, "circle", s.iconBoxColor, won ? s.upColor : color, 4.0, k);
+            drawIcon(p, icons.at(side), box.adjusted(8 * k, 8 * k, -8 * k, -8 * k),
+                     s.labelStyle.color);
+            drawText(p, unitRect(l, x, y + avatar + 6, sideW, 40), s.labelStyle, names.at(side),
+                     kLabelPx * 1.1, k, seconds);
+            TextStyle team = s.labelStyle;
+            team.color = color.lighter(120);
+            team.weight = 500;
+            drawText(p, unitRect(l, x, y + avatar + 46, sideW, 30), team, teams.at(side),
+                     kLabelPx * 0.7, k, seconds);
+            if (won) {
+                // A WINNER ribbon over the avatar.
+                const Look ribbon = lookAt({QStringLiteral("pop"), 0.0, 0.35}, revealT, k);
+                const QRectF tag = unitRect(l, x + (sideW - 120) / 2, y - 14, 120, 30);
+                p.save();
+                if (applyLook(p, ribbon, tag.center())) {
+                    drawBox(p, tag, "rounded", s.upColor, s.upColor.lighter(140), 2.0, k);
+                    TextStyle style = s.titleStyle;
+                    style.align = "center";
+                    style.color = Qt::white;
+                    style.effect = QStringLiteral("none");
+                    drawText(p, tag, style, QObject::tr("WINNER"), 18, k, seconds);
+                }
+                p.restore();
+            }
+        }
+        p.restore();
+        // The score counts up next to the VS.
+        const double scoreX = left ? l.width / 2 - 60 : l.width / 2 + 20;
+        const QRectF score = unitRect(l, scoreX, y + avatar / 2 - 30, 40, 60);
+        p.save();
+        if (applyLook(p, lookAt(s.labelAnim, seconds - begin - 0.2, k), score.center())) {
+            TextStyle style = s.titleStyle;
+            style.align = "center";
+            style.color = won ? s.upColor.lighter(130) : style.color;
+            drawText(p, score, style, QString::number(qRound(scores[side] * progress)), 56, k,
+                     seconds);
+        }
+        p.restore();
+    }
+    const QRectF vs = unitRect(l, l.width / 2 - 20, y + avatar / 2 - 18, 40, 36);
+    p.save();
+    if (applyLook(p, lookAt(s.titleAnim, seconds - begin, k), vs.center())) {
+        TextStyle style = s.labelStyle;
+        style.align = "center";
+        style.color = s.borderColor;
+        drawText(p, vs, style, QStringLiteral(":"), 40, k, seconds);
+    }
+    p.restore();
+}
+
+// A guest's name strip: icon, a small word (WITH), the name and a line.
+static void paintGuest(QPainter &p, const Card &s, const Layout &l, double seconds)
+{
+    const double k = l.k;
+    const double h = l.panel.height() / k - 2 * l.pad;
+    double x = l.pad;
+    const double start = contentStart(s);
+    if (!s.headerIcon.isEmpty()) {
+        const QRectF box = unitRect(l, l.pad, l.pad, h, h);
+        p.save();
+        if (applyLook(p, lookAt(s.iconAnim, seconds - start, k), box.center())) {
+            drawBox(p, box, s.iconShape == "none" ? "rounded" : s.iconShape, s.iconBoxColor,
+                    s.borderColor, 2.5, k);
+            drawIcon(p, s.headerIcon, box.adjusted(6 * k, 6 * k, -6 * k, -6 * k),
+                     s.labelStyle.color);
+        }
+        p.restore();
+        x += h + 16;
+    }
+    const double w = l.width - l.pad - x;
+    // A colored accent bar on the left of the text.
+    p.save();
+    p.setPen(Qt::NoPen);
+    p.setBrush(s.barFillColor);
+    const double grow = qBound(0.0, (seconds - start) / 0.35, 1.0);
+    p.drawRoundedRect(unitRect(l, x, l.pad + h * (1 - grow) / 2, 5, h * grow), 2 * k, 2 * k);
+    p.restore();
+    x += 16;
+    p.save();
+    const Look look = lookAt(s.titleAnim, seconds - start, k);
+    const QRectF text = unitRect(l, x, l.pad, w - 16, h);
+    if (applyLook(p, look, text.center())) {
+        TextStyle tag = s.labelStyle;
+        tag.align = "left";
+        tag.color = s.barFillColor;
+        tag.spacing = qMax(tag.spacing, 3.0);
+        tag.upper = true;
+        const bool hasSub = !s.subtitle.isEmpty();
+        if (!s.tag.isEmpty())
+            drawText(p, unitRect(l, x, l.pad, w - 16, h * 0.26), tag, s.tag, 20, k, seconds);
+        TextStyle name = s.titleStyle;
+        name.align = "left";
+        drawText(p, unitRect(l, x, l.pad + h * 0.22, w - 16, h * (hasSub ? 0.5 : 0.78)), name,
+                 s.title, 46 * h / 104, k, seconds, look.chars);
+        if (hasSub) {
+            TextStyle sub = s.labelStyle;
+            sub.align = "left";
+            sub.weight = 500;
+            drawText(p, unitRect(l, x, l.pad + h * 0.72, w - 16, h * 0.28), sub, s.subtitle, 22,
+                     k, seconds, look.chars);
+        }
+    }
+    p.restore();
+}
+
 void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
 {
     // After the entrance the card loops its idle motion (waves, pulses) for
@@ -1232,6 +1872,19 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
                      seconds, look.chars);
         }
         p.restore();
+    }
+
+    if (s.kind == "versus" || s.kind == "verdict" || s.kind == "match" || s.kind == "guest") {
+        if (s.kind == "versus")
+            paintVersus(p, s, l, seconds);
+        else if (s.kind == "verdict")
+            paintVerdict(p, s, l, seconds);
+        else if (s.kind == "match")
+            paintMatch(p, s, l, seconds);
+        else
+            paintGuest(p, s, l, seconds);
+        p.restore();
+        return;
     }
 
     // Rows

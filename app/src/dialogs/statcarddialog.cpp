@@ -99,7 +99,12 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
     , m_settings(settings)
 {
     using namespace StatCard;
-    setWindowTitle(editing ? tr("Edit Stat Card") : tr("Stat Card"));
+    QString kindName = tr("Stat Card");
+    for (const auto &kind : kinds())
+        if (kind.first == settings.kind && kind.first != "stats")
+            kindName = kind.second;
+    setWindowTitle(editing ? tr("Edit %1").arg(kindName) : kindName);
+    const QString kind = settings.kind;
     setMinimumSize(1280, 720);
     // The preview has the project's shape (16:9, 9:16, 1:1...).
     m_previewFrame = QSize(MLT.profile().width(), MLT.profile().height());
@@ -242,15 +247,127 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         looksLayout->addWidget(moreStyles);
         refreshStyles();
         form->addRow(tr("Look"), looks);
-        addText(form, tr("Title"), [](Card &c) -> QString & { return c.title; });
-        auto headerIcon = new QLineEdit(m_settings.headerIcon, this);
-        connect(headerIcon, &QLineEdit::textChanged, this, &StatCardDialog::changed);
-        m_readers << [headerIcon](Card &c) { c.headerIcon = headerIcon->text().trimmed(); };
-        m_writers << [headerIcon](const Card &c) { headerIcon->setText(c.headerIcon); };
-        form->addRow(tr("Title icon"), iconField(headerIcon));
-        addHeading(form, tr("Stats"));
-        auto header = new QLabel(tr("Icon (emoji or image)  ·  Name  ·  From → Value (0-100)  ·  "
-                                    "Bar color  ·  Badge  ·  ★ Key stat"),
+        addText(form, kind == "guest" ? tr("Name") : tr("Title"),
+                [](Card &c) -> QString & { return c.title; });
+        // An icon field bound to a text setting.
+        auto addIcon = [this, form](const QString &label, Field<QString> field) {
+            auto edit = new QLineEdit(field(m_settings), this);
+            connect(edit, &QLineEdit::textChanged, this, &StatCardDialog::changed);
+            m_readers << [edit, field](Card &c) { field(c) = edit->text().trimmed(); };
+            m_writers << [edit, field](const Card &c) {
+                edit->setText(field(const_cast<Card &>(c)));
+            };
+            form->addRow(label, iconField(edit));
+        };
+        addIcon(kind == "guest" ? tr("Icon") : tr("Title icon"),
+                [](Card &c) -> QString & { return c.headerIcon; });
+        if (kind == "versus") {
+            addHeading(form, tr("Sides"));
+            for (int side = 0; side < 3; ++side) {
+                auto edit = new QLineEdit(m_settings.sides.value(side), this);
+                edit->setPlaceholderText(side == 2 ? tr("Empty: compare two") : QString());
+                connect(edit, &QLineEdit::textChanged, this, &StatCardDialog::replay);
+                auto iconEdit = new QLineEdit(m_settings.sideIcons.value(side), this);
+                connect(iconEdit, &QLineEdit::textChanged, this, &StatCardDialog::changed);
+                auto color = new QPushButton(this);
+                color->setFixedSize(34, 22);
+                setButtonColor(color, m_settings.sideColors.value(side));
+                connect(color, &QPushButton::clicked, this, [this, color]() {
+                    const QColor chosen = QColorDialog::getColor(
+                        color->property("color").value<QColor>(), this, tr("Choose Side Color"));
+                    if (chosen.isValid()) {
+                        setButtonColor(color, chosen);
+                        changed();
+                    }
+                });
+                if (side == 2)
+                    m_thirdSide = edit;
+                auto line = new QWidget(this);
+                auto lineLayout = new QHBoxLayout(line);
+                lineLayout->setContentsMargins(0, 0, 0, 0);
+                auto icon = iconField(iconEdit);
+                icon->setFixedWidth(100);
+                lineLayout->addWidget(icon);
+                lineLayout->addWidget(edit, 1);
+                lineLayout->addWidget(color);
+                form->addRow(tr("Side %1").arg(side + 1), line);
+                m_readers << [edit, iconEdit, color, side](Card &c) {
+                    while (c.sides.size() < 3)
+                        c.sides << QString();
+                    while (c.sideIcons.size() < 3)
+                        c.sideIcons << QString();
+                    while (c.sideColors.size() < 3)
+                        c.sideColors << QColor();
+                    c.sides[side] = edit->text().trimmed();
+                    c.sideIcons[side] = iconEdit->text().trimmed();
+                    c.sideColors[side] = color->property("color").value<QColor>();
+                    if (side == 2 && c.sides.at(2).isEmpty()) {
+                        c.sides = c.sides.mid(0, 2); // compare two
+                        c.sideIcons = c.sideIcons.mid(0, 2);
+                    }
+                };
+                m_writers << [edit, iconEdit, color, side](const Card &c) {
+                    edit->setText(c.sides.value(side));
+                    iconEdit->setText(c.sideIcons.value(side));
+                    setButtonColor(color, c.sideColors.value(side));
+                };
+                connect(edit, &QLineEdit::textChanged, this, [this]() { updateRowKind(); });
+            }
+            addCheck(form, tr("Show the winner at the end"),
+                     [](Card &c) -> bool & { return c.showWinner; }, true);
+        } else if (kind == "verdict") {
+            addHeading(form, tr("Verdict"));
+            auto tier = addChoice(form, tr("Tier"), [](Card &c) -> QString & { return c.tier; },
+                                  {{"S", "S"}, {"A", "A"}, {"B", "B"}, {"C", "C"}, {"D", "D"},
+                                   {"F", "F"}, {"", tr("None")}},
+                                  true);
+            tier->setToolTip(tr("The big letter. Each tier has its own color."));
+            addText(form, tr("Stamp"), [](Card &c) -> QString & { return c.verdictText; })
+                ->setPlaceholderText(tr("e.g. WORTH IT!  NOT WORTH IT  BUFFED  NERFED"));
+            addCheck(form, tr("Good news (green stamp; off: red)"),
+                     [](Card &c) -> bool & { return c.verdictGood; });
+            addText(form, tr("Line under it"), [](Card &c) -> QString & { return c.subtitle; });
+        } else if (kind == "match") {
+            addHeading(form, tr("Match"));
+            addText(form, tr("Round"), [](Card &c) -> QString & { return c.roundLabel; })
+                ->setPlaceholderText(tr("e.g. PART 3 - SEMI FINAL"));
+            addText(form, tr("Player 1"), [](Card &c) -> QString & { return c.playerA; });
+            addText(form, tr("Team 1"), [](Card &c) -> QString & { return c.teamA; });
+            addIcon(tr("Icon 1"), [](Card &c) -> QString & { return c.iconA; });
+            addText(form, tr("Player 2"), [](Card &c) -> QString & { return c.playerB; });
+            addText(form, tr("Team 2"), [](Card &c) -> QString & { return c.teamB; });
+            addIcon(tr("Icon 2"), [](Card &c) -> QString & { return c.iconB; });
+            addInteger(form, tr("Score 1"), [](Card &c) -> int & { return c.scoreA; }, 0, 99);
+            addInteger(form, tr("Score 2"), [](Card &c) -> int & { return c.scoreB; }, 0, 99);
+            auto winner = new QComboBox(this);
+            winner->addItem(tr("Not shown"), 0);
+            winner->addItem(tr("Player 1"), 1);
+            winner->addItem(tr("Player 2"), 2);
+            winner->setCurrentIndex(qBound(0, m_settings.winner, 2));
+            connect(winner, &QComboBox::currentIndexChanged, this, &StatCardDialog::replay);
+            m_readers << [winner](Card &c) { c.winner = winner->currentData().toInt(); };
+            m_writers << [winner](const Card &c) { winner->setCurrentIndex(qBound(0, c.winner, 2)); };
+            form->addRow(tr("Winner"), winner);
+            for (int side = 0; side < 2; ++side)
+                addColor(form, tr("Color %1").arg(side + 1), [side](Card &c) -> QColor & {
+                    while (c.sideColors.size() < 3)
+                        c.sideColors << QColor("#4fa3ff");
+                    return c.sideColors[side];
+                });
+        } else if (kind == "guest") {
+            addText(form, tr("Word over the name"), [](Card &c) -> QString & { return c.tag; })
+                ->setPlaceholderText(tr("e.g. WITH, GUEST, FEAT."));
+            addText(form, tr("Line under the name"),
+                    [](Card &c) -> QString & { return c.subtitle; })
+                ->setPlaceholderText(tr("e.g. Ranger main, EU server"));
+        }
+        const bool hasRows = kind == "stats" || kind == "versus";
+        auto statsHeading = new QLabel(QStringLiteral("<b>%1</b>").arg(tr("Stats")), this);
+        form->addRow(statsHeading);
+        auto header = new QLabel(kind == "versus"
+                                     ? tr("Icon  ·  Name  ·  Value of side 1, 2 (and 3)")
+                                     : tr("Icon (emoji or image)  ·  Name  ·  From → Value (0-100)  ·  "
+                                          "Bar color  ·  Badge  ·  ★ Key stat"),
                                  this);
         header->setStyleSheet("color: #9a9aa4;");
         form->addRow(header);
@@ -261,7 +378,8 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         form->addRow(rowsWidget);
         m_addRow = new QPushButton(tr("Add stat"), this);
         connect(m_addRow, &QPushButton::clicked, this, [this]() {
-            addRow({QStringLiteral("⭐"), tr("New stat"), 50, 1, 0, QColor()});
+            addRow({QStringLiteral("⭐"), tr("New stat"), 50,
+                    m_settings.kind == "versus" ? int(StatCard::NoVerdict) : 1, 0, QColor()});
             changed();
         });
         auto after = new QPushButton(tr("Make the After card: current values become the start"),
@@ -280,6 +398,11 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         rowButtonsLayout->addWidget(after);
         rowButtonsLayout->addStretch(1);
         form->addRow(rowButtons);
+        after->setVisible(kind == "stats");
+        statsHeading->setVisible(hasRows);
+        header->setVisible(hasRows);
+        rowsWidget->setVisible(hasRows);
+        rowButtons->setVisible(hasRows);
         addHeading(form, tr("Clip"));
         auto length = addNumber(form, tr("Length"),
                                 [](Card &c) -> double & { return c.durationSeconds; }, 1.0, 60.0,
@@ -441,13 +564,9 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
     auto resetButton = new QPushButton(tr("Reset style to the gray template"), this);
     resetButton->setToolTip(tr("Keeps the title and stats, resets everything else"));
     connect(resetButton, &QPushButton::clicked, this, [this]() {
-        const Card current = this->settings();
-        Card reset = Card::defaults();
-        reset.title = current.title;
-        reset.headerIcon = current.headerIcon;
-        reset.rows = current.rows;
-        reset.durationSeconds = current.durationSeconds;
-        reset.panelFill = current.panelFill;
+        // The text and stats stay; the look goes back to this kind's start.
+        Card reset = this->settings();
+        applyStyle(reset, styleJson(Card::defaultsFor(reset.kind)));
         applyToControls(reset);
     });
     buttonsRow->addWidget(resetButton);
@@ -704,7 +823,8 @@ void StatCardDialog::addRow(const StatCard::Row &row)
     r.from->setValue(row.from);
     r.from->setToolTip(tr("Where the bar starts, e.g. the value before the change"));
     layout->addWidget(r.from);
-    layout->addWidget(new QLabel(QStringLiteral("→"), r.widget));
+    r.arrow = new QLabel(QStringLiteral("→"), r.widget);
+    layout->addWidget(r.arrow);
     auto slider = new QSlider(Qt::Horizontal, r.widget);
     slider->setRange(0, 100);
     slider->setFixedWidth(70);
@@ -760,6 +880,15 @@ void StatCardDialog::addRow(const StatCard::Row &row)
     r.highlight->setToolTip(tr("Key stat: the bar flashes and keeps glowing once it is full"));
     layout->addWidget(r.highlight);
     connect(r.highlight, &QToolButton::toggled, this, &StatCardDialog::replay);
+    // Comparison cards: the other sides' values.
+    for (QSpinBox **spin : {&r.valueB, &r.valueC}) {
+        *spin = new QSpinBox(r.widget);
+        (*spin)->setRange(0, 100);
+        (*spin)->setValue(spin == &r.valueB ? row.valueB : row.valueC);
+        (*spin)->setToolTip(spin == &r.valueB ? tr("Value of side 2") : tr("Value of side 3"));
+        connect(*spin, &QSpinBox::valueChanged, this, &StatCardDialog::replay);
+        layout->insertWidget(layout->indexOf(r.color), *spin);
+    }
     auto up = new QToolButton(r.widget);
     up->setText(QStringLiteral("↑"));
     up->setToolTip(tr("Move this stat up"));
@@ -779,6 +908,25 @@ void StatCardDialog::addRow(const StatCard::Row &row)
     m_rowsLayout->addWidget(r.widget);
     m_rows << r;
     updateRowButtons();
+    updateRowKind();
+}
+
+// A comparison row shows a value per side; a stat row a from -> value pair,
+// a color, a badge and the key stat star.
+void StatCardDialog::updateRowKind()
+{
+    const bool versus = m_settings.kind == "versus";
+    const bool third = versus && m_thirdSide && !m_thirdSide->text().trimmed().isEmpty();
+    for (auto &r : m_rows) {
+        r.from->setVisible(!versus);
+        r.arrow->setVisible(!versus);
+        r.verdict->setVisible(!versus);
+        r.highlight->setVisible(!versus);
+        r.color->setVisible(!versus);
+        r.valueB->setVisible(versus);
+        r.valueC->setVisible(third);
+        r.value->setToolTip(versus ? tr("Value of side 1") : tr("Where the bar ends"));
+    }
 }
 
 void StatCardDialog::moveRowUp(QWidget *widget)
@@ -828,7 +976,9 @@ StatCard::Card StatCardDialog::settings() const
                                 r.verdict->currentData().toInt(),
                                 r.from->value(),
                                 r.color->property("color").value<QColor>(),
-                                r.highlight->isChecked()};
+                                r.highlight->isChecked(),
+                                r.valueB->value(),
+                                r.valueC->value()};
     return s;
 }
 

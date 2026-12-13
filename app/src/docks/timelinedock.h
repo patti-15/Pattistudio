@@ -247,7 +247,7 @@ public slots:
     // maxFrames > 0 shortens it. Returns false when it could not be placed.
     bool addOverlayAt(const QString &xml, int position, int maxFrames = 0);
     // Patti'studio: the "How good is it" stat card template.
-    void addStatCard(const QString &theme = QString());
+    void addStatCard(const QString &theme = QString(), const QString &kind = QString());
     void editStatCard(int trackIndex = -1, int clipIndex = -1);
     bool isStatCard(int trackIndex, int clipIndex);
     Q_INVOKABLE void toggleClipToLayerBelow(int trackIndex);

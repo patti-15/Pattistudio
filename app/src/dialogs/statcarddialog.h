@@ -69,6 +69,9 @@ private:
         QComboBox *verdict{nullptr};
         QPushButton *color{nullptr};
         QToolButton *highlight{nullptr};
+        QLabel *arrow{nullptr};
+        QSpinBox *valueB{nullptr};
+        QSpinBox *valueC{nullptr};
     };
 
     QWidget *iconField(QLineEdit *edit);
@@ -94,6 +97,7 @@ private:
     void moveRowUp(QWidget *widget);
     void removeRow(QWidget *widget);
     void updateRowButtons();
+    void updateRowKind();
     void changed();
     void replay();
     void showFrame();
@@ -104,6 +108,7 @@ private:
     QVBoxLayout *m_rowsLayout{nullptr};
     QList<RowWidgets> m_rows;
     QPushButton *m_addRow{nullptr};
+    QLineEdit *m_thirdSide{nullptr}; // comparison cards: empty compares two sides
     QComboBox *m_styles{nullptr};
     QLabel *m_preview{nullptr};
     QTimer *m_timer{nullptr};
