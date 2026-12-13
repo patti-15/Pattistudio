@@ -91,6 +91,7 @@ private:
     void applyToControls(const StatCard::Card &card);
     void refreshStyles();
     void addRow(const StatCard::Row &row);
+    void moveRowUp(QWidget *widget);
     void removeRow(QWidget *widget);
     void updateRowButtons();
     void changed();

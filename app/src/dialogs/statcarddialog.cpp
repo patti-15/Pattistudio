@@ -32,6 +32,7 @@
 #include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QFontComboBox>
 #include <QFormLayout>
 #include <QFrame>
@@ -42,9 +43,12 @@
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
+#include <QMessageBox>
 #include <QPainter>
 #include <QProgressDialog>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QScrollArea>
 #include <QSettings>
 #include <QSlider>
@@ -163,9 +167,11 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
             refreshStyles();
         });
         looksLayout->addWidget(saveStyle);
-        auto deleteStyle = new QToolButton(this);
-        deleteStyle->setText(tr("Delete style..."));
-        connect(deleteStyle, &QToolButton::clicked, this, [this]() {
+        auto moreStyles = new QToolButton(this);
+        moreStyles->setText(tr("Styles"));
+        moreStyles->setPopupMode(QToolButton::InstantPopup);
+        auto stylesMenu = new QMenu(moreStyles);
+        stylesMenu->addAction(tr("Delete a saved style..."), this, [this]() {
             QJsonObject styles = QJsonDocument::fromJson(
                                      QSettings().value("statCard/styles").toByteArray())
                                      .object();
@@ -182,7 +188,57 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
                                  QJsonDocument(styles).toJson(QJsonDocument::Compact));
             refreshStyles();
         });
-        looksLayout->addWidget(deleteStyle);
+        stylesMenu->addSeparator();
+        stylesMenu->addAction(tr("Export this style to a file..."), this, [this]() {
+            QString path = QFileDialog::getSaveFileName(this, tr("Export Style"),
+                                                        Settings.savePath(),
+                                                        tr("Stat Card style (*.statcard.json)"));
+            if (path.isEmpty())
+                return;
+            if (!path.endsWith(QStringLiteral(".json"), Qt::CaseInsensitive))
+                path += QStringLiteral(".statcard.json");
+            QFile file(path);
+            if (!file.open(QIODevice::WriteOnly)) {
+                QMessageBox::warning(this, tr("Export Style"), file.errorString());
+                return;
+            }
+            QJsonObject json = styleJson(this->settings());
+            json["pattistudioStatCardStyle"] = 1;
+            file.write(QJsonDocument(json).toJson());
+        });
+        stylesMenu->addAction(tr("Import a style file..."), this, [this]() {
+            const QString path = QFileDialog::getOpenFileName(this, tr("Import Style"),
+                                                              Settings.openPath(),
+                                                              tr("Stat Card style (*.json)"));
+            if (path.isEmpty())
+                return;
+            QFile file(path);
+            QJsonParseError error;
+            const QJsonDocument doc = file.open(QIODevice::ReadOnly)
+                                          ? QJsonDocument::fromJson(file.readAll(), &error)
+                                          : QJsonDocument();
+            if (!doc.isObject() || !doc.object().contains("pattistudioStatCardStyle")) {
+                QMessageBox::warning(this, tr("Import Style"),
+                                     tr("This file is not a Stat Card style."));
+                return;
+            }
+            Card card = this->settings();
+            applyStyle(card, doc.object());
+            applyToControls(card);
+            // Keep it with the saved styles, named after the file.
+            QJsonObject styles = QJsonDocument::fromJson(
+                                     QSettings().value("statCard/styles").toByteArray())
+                                     .object();
+            QString name = QFileInfo(path).fileName();
+            name.remove(QRegularExpression(QStringLiteral("(\\.statcard)?\\.json$"),
+                                              QRegularExpression::CaseInsensitiveOption));
+            styles[name] = doc.object();
+            QSettings().setValue("statCard/styles",
+                                 QJsonDocument(styles).toJson(QJsonDocument::Compact));
+            refreshStyles();
+        });
+        moreStyles->setMenu(stylesMenu);
+        looksLayout->addWidget(moreStyles);
         refreshStyles();
         form->addRow(tr("Look"), looks);
         addText(form, tr("Title"), [](Card &c) -> QString & { return c.title; });
@@ -697,6 +753,11 @@ void StatCardDialog::addRow(const StatCard::Row &row)
     r.highlight->setToolTip(tr("Key stat: the bar flashes and keeps glowing once it is full"));
     layout->addWidget(r.highlight);
     connect(r.highlight, &QToolButton::toggled, this, &StatCardDialog::replay);
+    auto up = new QToolButton(r.widget);
+    up->setText(QStringLiteral("↑"));
+    up->setToolTip(tr("Move this stat up"));
+    connect(up, &QToolButton::clicked, this, [this, widget = r.widget]() { moveRowUp(widget); });
+    layout->addWidget(up);
     auto remove = new QToolButton(r.widget);
     remove->setText(QStringLiteral("✕"));
     remove->setToolTip(tr("Remove this stat"));
@@ -711,6 +772,19 @@ void StatCardDialog::addRow(const StatCard::Row &row)
     m_rowsLayout->addWidget(r.widget);
     m_rows << r;
     updateRowButtons();
+}
+
+void StatCardDialog::moveRowUp(QWidget *widget)
+{
+    for (int i = 1; i < m_rows.size(); ++i) {
+        if (m_rows.at(i).widget == widget) {
+            m_rows.swapItemsAt(i, i - 1);
+            m_rowsLayout->removeWidget(widget);
+            m_rowsLayout->insertWidget(i - 1, widget);
+            replay();
+            return;
+        }
+    }
 }
 
 void StatCardDialog::removeRow(QWidget *widget)
