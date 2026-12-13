@@ -1250,24 +1250,8 @@ void EffectsBrowserDock::refreshGrid()
                 picks << soundPick(path);
     } else if (m_section == tr("Recent") || m_section == tr("Favorites")) {
         const char *settingsKey = m_section == tr("Recent") ? kRecentKey : kFavoritesKey;
-        for (const auto &key : QSettings().value(settingsKey).toStringList()) {
-            const QString value = key.mid(2);
-            if (key.startsWith("e:")) {
-                picks << effectPick(value);
-            } else if (key.startsWith("t:")) {
-                for (const auto &style : styles)
-                    if (style.first == value)
-                        picks << Pick{{}, {}, style.first, {}, style.second};
-            } else if (key.startsWith("o:") || key.startsWith("s:")) {
-                const bool overlay = key.startsWith("o:");
-                for (const auto &path : std::as_const(overlay ? m_overlays : m_sounds)) {
-                    if (QFileInfo(path).completeBaseName() == value) {
-                        picks << (overlay ? overlayPick(path) : soundPick(path));
-                        break;
-                    }
-                }
-            }
-        }
+        for (const auto &key : QSettings().value(settingsKey).toStringList())
+            picks << pickFromKey(key);
         if (picks.isEmpty())
             emit statusMessage(m_section == tr("Recent")
                                    ? tr("Effects you add show up here.")
@@ -1621,6 +1605,54 @@ QString EffectsBrowserDock::pickKey(const Pick &pick)
     if (!pick.sound.isEmpty())
         return "s:" + QFileInfo(pick.sound).completeBaseName();
     return {};
+}
+
+EffectsBrowserDock::Pick EffectsBrowserDock::pickFromKey(const QString &key) const
+{
+    Pick pick;
+    const QString value = key.mid(2);
+    if (key.startsWith("e:")) {
+        for (const auto &entry : std::as_const(m_entries)) {
+            if (entry.id == value) {
+                pick.effect = value;
+                pick.name = entry.name;
+                break;
+            }
+        }
+    } else if (key.startsWith("t:")) {
+        for (const auto &style : TimelineDock::transitionStyles()) {
+            if (style.first == value) {
+                pick.transition = style.first;
+                pick.name = style.second;
+                break;
+            }
+        }
+    } else if (key.startsWith("o:") || key.startsWith("s:")) {
+        const bool overlay = key.startsWith("o:");
+        for (const auto &path : std::as_const(overlay ? m_overlays : m_sounds)) {
+            if (QFileInfo(path).completeBaseName() == value) {
+                (overlay ? pick.overlay : pick.sound) = path;
+                pick.name = value;
+                break;
+            }
+        }
+    }
+    return pick;
+}
+
+// Patti'studio: add the last used effect, transition, overlay or sound again,
+// for editors who put the same punch-in or whoosh on cut after cut.
+void EffectsBrowserDock::repeatLastPick()
+{
+    if (m_entries.isEmpty())
+        rebuild(); // the browser was never opened this session
+    const QStringList recent = QSettings().value(kRecentKey).toStringList();
+    const Pick pick = recent.isEmpty() ? Pick() : pickFromKey(recent.first());
+    if (pick.isEmpty()) {
+        emit statusMessage(tr("Add an effect first, then repeat it with Ctrl+Alt+E."));
+        return;
+    }
+    applyPick(pick);
 }
 
 void EffectsBrowserDock::rememberPick(const Pick &pick)
