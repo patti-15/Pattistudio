@@ -1,5 +1,9 @@
 # HANDOFF — Patti'studio (read this first)
 
+**Current checkpoint, 2026-12-14.** Read sections 8h–8k before older
+instructions. The latest verified video release is v0.1.321. The next
+assignment is Patti Hub and Pattimage. Preserve the video baseline.
+
 Written 2026-12-11 by the Claude session that held all roles (Lead, UI, Effects)
 from 2026-12-08 to 2026-12-11; sections 8b-8e were added through 2026-12-13. It is for the next AI agent or developer.
 Read this file, then `AGENTS.md`, then `docs/development/PROJECT_STATUS.md`.
@@ -369,8 +373,54 @@ GitHub Releases). Each PR went into `claude/project-thread-b1qin0`.
   XML round trip, reverse seek and final hold. Local MSVC syntax checks
   passed. A local Qt harness with MLT and stand-in timeline/controller
   verified key insertion, navigation, move, hold, freeze, percentage presets
-  and alpha retention. Check live dock sync, playback and undo/redo in
-  the complete Windows editor before releasing these changes.
+  and alpha retention. Still check live dock sync, playback and undo/redo
+  interactively in the complete Windows editor.
+
+## 8j. Release evidence and remaining checks
+
+- PR #13 delivered Scoreboard in v0.1.317. PR #14 added Properties animation.
+  The combined release is [v0.1.321](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.321)
+  at abb85e4c6b968d3d29e2f7461927479c93bdf883. Use this tag for rollback
+  comparisons. Work from claude/project-thread-b1qin0. Keep main separate.
+- [Run 49359530419](https://github.com/patti-15/Pattistudio/actions/runs/49359530419)
+  passed 9 unit tests, 15 motion presets, export stress, launch, install,
+  update over a previous installation and rendering an unchanged old project.
+  The informational audit recorded 85 OK, 33 no-change, 10 missing, 0 errors.
+  Investigate missing services separately. The installer is 153930970 bytes,
+  downloaded SHA-256 a0d1b0cdfa1bf290f1613e0d6afff673e23c4d200a6e3cada6a7b59507caf280.
+  No local installation was performed.
+- Manual checks still open: score a real recording at 01:00, scrub back
+  to 00:59, undo, redo, save and reopen. Compare Transform and Keyframes
+  on a trimmed clip and check rendered transparency. Preserve source media.
+
+## 8k. Next assignment — Patti Creative Ecosystem V1
+
+The owner requested this handoff first. The plan below is prospective.
+Use a separate branch. New products require their own release decision.
+
+1. **Phase 0, lead.** Audit startup, settings, home, project discovery,
+   packaging and tests. Compare Krita, GIMP, GEGL, libvips, OpenCV, Qt and
+   alternatives. Prototype alpha selection, layer styles and save/reopen.
+   Record architecture decisions, licenses, measured results and task owners.
+2. **Hub, lead and UI.** Prefer a separate Windows launcher with Applications,
+   red Patti’studio and green Pattimage, independent searchable recent lists,
+   presets, real status and clear errors. Launch local processes independently.
+   Preserve standalone use and the video project format. No engine changes.
+3. **Pattimage core.** Implement canvas, image layers, order, transforms,
+   selection, undo/redo, atomic versioned portable saves and PNG/JPEG export.
+   First milestone is a working Hub opening both editors.
+4. **Thumbnail workflow, effects and UI.** Ctrl-click alpha, expand, contract,
+   feather, duplicate and delete the interior. Add editable text, stroke,
+   inner/outer glow and shadow, then masks, adjustments, quick styles,
+   pixel-perfect resize, replacement, preview and quick export.
+5. **Second milestone.** Exercise the 1280×720 gaming thumbnail workflow
+   with background, character, item and editable styled title. Reopen and
+   compare preview, PNG and JPEG. Check holes, semi-transparent edges,
+   transforms, off-canvas layers, undo and zero fill opacity.
+6. **Integration and release.** Exchange still frames and exported images,
+   share only appropriate settings. Test process isolation, video regressions,
+   memory, performance, recovery and packaging before distribution.
+   No additional creative apps, account system, cloud requirement or Hub updater.
 
 ## 9. Where approvals and notes are kept
 

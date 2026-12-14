@@ -4,6 +4,12 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+## [v0.1.321](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.321) — 2026-12-14
+
+- Clip Properties now has time entry, stopwatches, diamonds, arrow navigation, keyframe timing and easing. Position, Scale and Opacity share keys. Rotation has its own track.
+- Corrected rendered opacity and guarded invalid marker selections. Includes the Scoreboard template from 0.1.317.
+- [Windows release checks](https://github.com/patti-15/Pattistudio/actions/runs/49359530419) and downloaded installer SHA-256 verification passed.
+
 ## [v0.1.317](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.317) — 2026-12-14
 
 - Scoreboard adds animated digits, two class icons and editable score history in one clip. Use Left +1 or Right +1 at the playhead.
