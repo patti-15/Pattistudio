@@ -1,5 +1,7 @@
 # Role: UI/UX and Timeline Developer
 
+2026-12-15 · UI owns HUB-001. Check visible Windows switching, high-DPI layout, tool shortcuts, thumbnail editing and focus against the Hub test plan.
+
 > Since 2026-12-08 one Claude session holds all three roles. Use this file to know which rules
 > apply to the part of a task you are doing, and to hand work over if the team is split again.
 

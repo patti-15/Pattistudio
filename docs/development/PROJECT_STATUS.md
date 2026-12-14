@@ -1,13 +1,17 @@
 # Project Status
 
-> Latest state and handoff: see [`HANDOFF.md`](../../HANDOFF.md) (2026-12-11, latest release v0.1.248).
+> Current release evidence is in [HANDOFF 8j](../../HANDOFF.md). See the
+> [ecosystem preview](../ecosystem/MASTER_ECOSYSTEM.md) for independent builds.
 
-- Version: 0.1.0-dev (pre-Alpha)
+- Video release 0.1.321 includes Scoreboard and Properties keyframes.
+- Hub and Pattimage are local Windows previews on feature/eco-hub-pattimage.
+  Six tests, the isolated launch test and two frozen self-tests passed. Interactive video regression
+  and the owner's production art review remain open.
 - Sprint: 1 (Alpha 0.1), started 2026-12-08
 - Team: one Claude session holds Lead, UI and Effects roles (owner instruction 2026-12-08)
 - Architecture: Shotcut fork (Qt 6 + MLT) — ADR-0001 accepted
 - Upstream base: Shotcut `5364ad6b` (2026-12-05) in `app/`
-- Build status: Windows CI green (run 48165925417, 2026-12-08): build, 9/9 unit tests, engine, export presets, effect presets (10/10), transitions, export formats (10/10), audio incl. LADSPA, launch smoke test, UI screenshots. Build step ~3 min with ccache (11.5 min cold)
+- Video build status: Windows CI green, run 49359530419, 2026-12-14.
 - Latest integration commit: branch `claude/project-thread-b1qin0` (PR to `main` pending review)
 
 ## Completed (verified)

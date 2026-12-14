@@ -1,5 +1,8 @@
 # CLAUDE.md
 
+For Hub and Pattimage start at HANDOFF 8k and docs/ecosystem/MASTER_ECOSYSTEM.md.
+Keep app/ and its installer independent. Use the role assignments in TASKS.md.
+
 Read [`HANDOFF.md`](HANDOFF.md) first (latest state), then follow [`AGENTS.md`](AGENTS.md).
 
 Before any work, **identify your assigned role**:

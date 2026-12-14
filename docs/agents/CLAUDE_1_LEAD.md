@@ -1,5 +1,7 @@
 # Role: Lead Developer / Technical Director
 
+2026-12-15 · Lead owns ECO-001, IMG-001, TEST-001 and ECO-002. Review process launch, archive validation and the video regression boundary before integration.
+
 > Since 2026-12-08 one Claude session holds all three roles. Use this file to know which rules
 > apply to the part of a task you are doing, and to hand work over if the team is split again.
 

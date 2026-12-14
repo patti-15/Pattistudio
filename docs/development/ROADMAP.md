@@ -1,5 +1,12 @@
 # Roadmap
 
+## Creative ecosystem track
+
+The independent preview follows [HANDOFF 8k](../../HANDOFF.md). First verify
+launcher isolation and editable thumbnails. Next validate real artwork, improve
+grouping, templates, mask controls and keyboard interaction, then add still-frame
+exchange. Gate packaging on video regression and license review. See TASKS.md.
+
 Adjusted to the selected foundation: features Shotcut already provides are not rebuilt; they are
 verified and polished in the version where they appear.
 

@@ -1,0 +1,10 @@
+# Patti Hub
+
+Home refreshes the selected product. The left rail switches apps and offers New,
+Open and executable location. The main view shows presets, recent files, sorting
+and search. Video presets stay in the original Studio Home. Image presets prefill a
+modifiable dialog. Use the recent row menu to pin, open the folder or hide a path.
+No account, marketplace or automatic update process.
+
+See [architecture](HUB_ARCHITECTURE.md), [apps](APPLICATION_REGISTRY.md)
+and [recents](PROJECT_REGISTRY.md).

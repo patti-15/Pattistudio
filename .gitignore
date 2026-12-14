@@ -29,6 +29,8 @@ credentials*.json
 .claude/settings.local.json
 
 # Editors / OS
+__pycache__/
+.ruff_cache/
 .vs/
 .vscode/
 .idea/

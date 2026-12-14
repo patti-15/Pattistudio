@@ -1,8 +1,8 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-14.** Read sections 8h–8k before older
-instructions. The latest verified video release is v0.1.321. The next
-assignment is Patti Hub and Pattimage. Preserve the video baseline.
+**Current checkpoint, 2026-12-15.** Read sections 8h–8l before older
+instructions. Latest verified video release v0.1.321. Hub and Pattimage
+are local Windows previews only. Preserve the video baseline.
 
 Written 2026-12-11 by the Claude session that held all roles (Lead, UI, Effects)
 from 2026-12-08 to 2026-12-11; sections 8b-8e were added through 2026-12-13. It is for the next AI agent or developer.
@@ -421,6 +421,53 @@ Use a separate branch. New products require their own release decision.
    share only appropriate settings. Test process isolation, video regressions,
    memory, performance, recovery and packaging before distribution.
    No additional creative apps, account system, cloud requirement or Hub updater.
+
+## 8l. ECO-001 / HUB-001 / IMG-001 / STYLE-001 · local preview
+
+- Branch feature/eco-hub-pattimage started at 46583c6 after the video release
+  notes and owner-requested plan. No changes to app/ or the video workflow.
+  [Build instructions](docs/ecosystem/MASTER_ECOSYSTEM.md) and decisions
+  ADR-ECOSYSTEM-001, ADR-HUB-001 and ADR-PATTIMAGE-001 record the split.
+- Local preview folder beside this checkout is Preview-2026-12-15. Run
+  PattiCreative/PattiHub.exe or PattiCreative/Pattimage.exe and retain
+  _internal. Arena.pattimage is a generated, editable ten-layer local fixture.
+  Do not distribute these binaries. No installer or Studio update for them.
+- Six tests passed in tests/ecosystem/test_editor.py with real Qt controls,
+  including Ctrl-click, Contract 5 px, deletion, effects, masks, history,
+  recovery, reopen, exact PNG equality and JPEG/WebP decoding. The two
+  packaged --self-test processes returned 0. Ruff check passed. See
+  docs/testing/PATTIMAGE_PERFORMANCE_BASELINE.md for local CPU measurements.
+- Windows check_processes.py passed against the installed Studio binary and
+  packaged Pattimage. The source Hub launched temporary projects with isolated
+  settings. Both processes survived 20 seconds. Studio survived Hub and image
+  editor shutdown. The video fixture was unchanged. In this test only, set
+  SHOTCUT_WATCHDOG=1 so the fixture owns the editor process directly. Earlier
+  attempts exposed a detached launch crash and leftover watchdog children.
+  Use argument-list subprocess launches and isolate the frozen DLL directory.
+- Next Lead check the complete visible video regression list, archive limits,
+  packaging notices and shared full-resolution frame exchange. UI should
+  verify display scaling, keyboard focus, real thumbnail production, layer
+  grouping and template management. Effects should test semi-transparent
+  edges, mask painting and style blending on actual owner-approved sprites.
+  The public channel did not yield reliably attributable art for inspection.
+  Keep tests synthetic until representative art is available. Groups, custom
+  keybindings and direct frame transfer are open. No public release yet.
+
+## 8m. DIST-002 · combined Windows update
+
+The owner authorized this update on 2026-12-15 subject to passing checks.
+The two additional desktop applications are previews. The video application
+keeps its existing executable, shortcuts and project handling. Run the release
+workflow only after the Windows PR run succeeds. Record tag and verification
+after publication. The earlier local-only notes in 8l describe the first
+prototype. Keep subsequent release approvals separate.
+
+Build with apps/package_preview.py in an isolated Python 3.12 environment.
+It runs the six editor tests, freezes both programs, collects notices, inventories
+the bundle and runs both packaged self-tests. The workflow also checks process
+isolation, installer upgrades, Start menu links and installed self-tests.
+Continue manual thumbnail and visible video regression testing. No production
+parity or full artwork acceptance is claimed.
 
 ## 9. Where approvals and notes are kept
 

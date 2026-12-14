@@ -1,0 +1,244 @@
+"""Run python tests/ecosystem/test_editor.py from the repository root."""
+
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps"))
+import shared
+from PattiHub import Hub
+from Pattimage import Editor
+from pattimage.dialogs import New, Styles, Text
+from pattimage.engine import MODES, STYLES, Document, Layer, modify, wand
+from PIL import Image, ImageDraw
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QInputDialog
+
+
+class Thumbnail(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.tmp.name)
+        shared.LOCAL = cls.root
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def window(self, kind=Editor):
+        w = kind()
+        w.setAttribute(Qt.WA_DontShowOnScreen)
+        w.show()
+        self.app.processEvents()
+        self.addCleanup(w.deleteLater)
+        return w
+
+    def sprite(self):
+        im = Image.new("RGBA", (128, 140))
+        draw = ImageDraw.Draw(im)
+        draw.ellipse((10, 5, 118, 110), fill="#66bfff")
+        draw.rectangle((34, 73, 92, 131), fill="#1f6abe")
+        draw.ellipse((49, 25, 69, 47), fill=(0, 0, 0, 0))
+        im.putpixel((5, 5), (255, 0, 0, 97))
+        return im
+
+    def test_workflow(self):
+        w = self.window()
+        w.error = self.fail
+        bg = self.root / "Arena.png"
+        char = self.root / "Avatar.png"
+        item = self.root / "Item.png"
+        Image.new("RGBA", (1280, 720), "#171f38").save(bg)
+        self.sprite().save(char)
+        Image.new("RGBA", (64, 64), "#eeba55").save(item)
+        original = char.read_bytes()
+        w.import_images([bg, char, item])
+        w.reorder(-1)
+        self.assertEqual([l.name for l in w.doc.layers], ["Arena", "Item", "Avatar"])
+        w.list.setCurrentRow(0)
+        w.fields["width"].setValue(256)
+        w.change(pixel=True, x=800, y=165)
+        w.duplicate()
+        self.app.processEvents()
+        point = w.list.visualItemRect(w.list.item(0)).center()
+        QTest.mouseClick(w.list.viewport(), Qt.LeftButton, Qt.ControlModifier, point)
+        d = w.doc
+        self.assertEqual(d.selection.getpixel((810, 175)), 97)
+        self.assertEqual(d.selection.getpixel((920, 230)), 0)
+        with patch.object(QInputDialog, "getInt", return_value=(5, True)):
+            w.modify("Contract")
+        w.delete()
+        self.assertEqual(d.layer.image.getpixel((75, 60))[3], 0)
+        self.assertEqual(d.layer.image.getpixel((10, 57))[3], 255)
+        w.history()
+        self.assertEqual(d.layer.image.getpixel((75, 60))[3], 255)
+        w.history(True)
+        self.assertEqual(d.layer.image.getpixel((75, 60))[3], 0)
+        w.select(None)
+        w.change(
+            effects={
+                k: STYLES[k]
+                for k in ("Inner Glow", "Outer Glow", "Drop Shadow", "Color Overlay")
+            }
+        )
+        w.add(
+            Layer(
+                "Title",
+                text="First title",
+                x=95,
+                y=260,
+                size=76,
+                effects={k: STYLES[k] for k in ("Stroke", "Drop Shadow", "Outer Glow")},
+            )
+        )
+        w.change(text="Arena Finals")
+        w.list.setCurrentRow(w.list.count() - 1)
+        w.change(brightness=70, blur=2)
+        path = self.root / "Final.pattimage"
+        d.save(path)
+        preview = d.render().tobytes()
+        self.assertTrue(w.close())
+        w = self.window()
+        w.open(path)
+        loaded = w.doc
+        self.assertEqual(len(loaded.layers), 5)
+        self.assertEqual(loaded.layer.text, "Arena Finals")
+        self.assertEqual(loaded.render().tobytes(), preview)
+        for ext in ("png", "jpg", "webp"):
+            out = path.with_suffix("." + ext)
+            loaded.export(out)
+            with Image.open(out) as image:
+                self.assertEqual(image.size, (1280, 720))
+                if ext == "png":
+                    self.assertEqual(image.convert("RGBA").tobytes(), preview)
+                else:
+                    self.assertGreater(
+                        image.convert("RGB").getpixel((640, 360))[0], 100
+                    )
+        w.change(text="Still editable")
+        self.assertNotEqual(loaded.render().tobytes(), preview)
+        self.assertEqual(original, char.read_bytes())
+
+    def test_alpha(self):
+        layer = Layer(
+            "Sprite", self.sprite(), angle=30, width=155, height=163, x=-22, y=3
+        )
+        doc = Document((200, 205), [layer])
+        mask = layer.on_canvas(doc.size).getchannel("A")
+        self.assertEqual(mask.getbbox()[0], 0)
+        self.assertGreater(
+            sum(modify(mask, "Expand", 4).get_flattened_data()),
+            sum(mask.get_flattened_data()),
+        )
+        doc.select(modify(mask, "Feather", 6))
+        doc.delete_pixels()
+        self.assertTrue(
+            any(
+                0 < a < 255
+                for a in doc.layer.image.getchannel("A").get_flattened_data()
+            )
+        )
+        self.assertEqual(wand(layer.image, (0, 0), 0).getpixel((57, 34)), 0)
+        self.assertEqual(wand(layer.image, (0, 0), 0, False).getpixel((57, 34)), 255)
+        doc.select(mask)
+        doc.select(mask, "Subtract")
+        self.assertIsNone(doc.selection.getbbox())
+        doc.update(fill=0, effects={"Stroke": STYLES["Stroke"]})
+        self.assertTrue(doc.render().getbbox())
+        doc.update(enabled=False)
+        self.assertFalse(doc.render().getbbox())
+
+    def test_canvas_and_recovery(self):
+        w = self.window()
+        w.error = self.fail
+        w.add(Layer("Avatar", self.sprite(), x=230, y=125))
+        view = w.canvas
+        view.fit()
+        for tool in ("Rectangle", "Ellipse", "Lasso"):
+            w.tools[tool].click()
+            start = view.mapFromScene(QPointF(200, 100))
+            mid = view.mapFromScene(QPointF(370, 110))
+            end = view.mapFromScene(QPointF(380, 270))
+            QTest.mousePress(view.viewport(), Qt.LeftButton, Qt.NoModifier, start)
+            QTest.mouseMove(view.viewport(), mid)
+            QTest.mouseRelease(view.viewport(), Qt.LeftButton, Qt.NoModifier, end)
+            self.assertTrue(w.doc.selection.getbbox(), tool)
+        w.mask()
+        self.assertIsNotNone(w.doc.layer.mask)
+        w.invert_mask()
+        w.change(angle=20, effects=STYLES)
+        w.recovery = self.root / "recovery.pattimage"
+        w.autosave()
+        self.assertTrue(w.dirty())
+        restored = self.window()
+        restored.open(w.recovery, True)
+        self.assertIsNone(restored.path)
+        self.assertTrue(restored.dirty())
+        self.assertEqual(restored.doc.render().tobytes(), w.doc.render().tobytes())
+        self.assertEqual(restored.doc.layer.effects, STYLES)
+
+    def test_launch_failure(self):
+        with (
+            patch.object(
+                shared, "program", return_value=(self.root / "missing.exe", [])
+            ),
+            patch.object(shared.QMessageBox, "warning") as warning,
+        ):
+            self.assertFalse(shared.launch(None, "studio"))
+            warning.assert_called_once()
+
+    def test_hub(self):
+        hub = self.window(Hub)
+        hub.apps[0].click()
+        self.assertIn(shared.RED, hub.styleSheet())
+        hub.apps[1].click()
+        self.assertIn(shared.GREEN, hub.styleSheet())
+        p = self.root / "Test.pattimage"
+        Document((80, 45), [Layer("A", self.sprite())]).save(p)
+        shared.remember(p)
+        reopened = self.window(Hub)
+        self.assertFalse(reopened.video)
+        reopened.search.setText("Test.pattimage")
+        self.assertEqual(reopened.items.topLevelItemCount(), 1)
+        self.assertFalse(shared.recent(True))
+        self.assertTrue(p.exists())
+
+    def test_styles_and_files(self):
+        w = self.window()
+        w.add(Layer("Test", self.sprite()))
+        dialog = Styles(w, {}, lambda fx: None)
+        dialog.controls["Outer Glow"][1]["size"].setValue(10)
+        self.assertEqual(dialog.values()["Outer Glow"]["size"], 10)
+        dialog.reset()
+        self.assertFalse(dialog.values())
+        dialog.reject()
+        self.assertFalse(w.doc.layer.effects)
+        self.assertEqual(Text(w, Layer("T", text="Hello")).values()["text"], "Hello")
+        self.assertEqual(New(w, "4K Artwork").w.value(), 3840)
+        for mode in MODES:
+            w.doc.update(blend=mode)
+            w.doc.render()
+        path = self.root / "safe.pattimage"
+        w.doc.save(path)
+        original = path.read_bytes()
+        with (
+            patch.object(Document, "load", side_effect=ValueError("invalid")),
+            self.assertRaises(ValueError),
+        ):
+            w.doc.save(path)
+        self.assertEqual(path.read_bytes(), original)
+        broken = self.root / "bad.pattimage"
+        with zipfile.ZipFile(broken, "w") as f:
+            f.writestr("document.json", '{"version":99}')
+        with self.assertRaises(ValueError):
+            Document.load(broken)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
