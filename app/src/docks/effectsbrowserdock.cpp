@@ -989,7 +989,17 @@ QPixmap EffectsBrowserDock::cardArt(const Pick &pick)
             pick.templ.contains('#') ? pick.templ.section('#', 1) : QStringLiteral("stats"));
         if (pick.templ.contains(':'))
             StatCard::applyTheme(card, pick.templ.section(':', 1));
-        StatCard::paint(p, card, pixmap.size(), 100.0);
+        if (card.kind == "scoreboard") {
+            const QSize canvas(1920, 1080);
+            const QRectF panel = StatCard::panelRect(card, canvas);
+            const double zoom = pixmap.width() * 0.96 / panel.width();
+            p.translate(pixmap.width() / 2.0, pixmap.height() / 2.0);
+            p.scale(zoom, zoom);
+            p.translate(-panel.center());
+            StatCard::paint(p, card, canvas, 0);
+        } else {
+            StatCard::paint(p, card, pixmap.size(), 100.0);
+        }
         p.end();
         pixmap.setDevicePixelRatio(devicePixelRatioF());
         return pixmap;

@@ -283,7 +283,7 @@ void MltXmlChecker::processProperties()
     // Patti'studio: a stat card clip (or the mask of a layer clipped to one)
     // whose frames are missing, e.g. a project from another computer, gets
     // them drawn again here instead of showing up as a missing file.
-    if (mlt_class == "producer" || mlt_class == "filter") {
+    if (mlt_class == "producer" || mlt_class == "filter" || mlt_class == "chain") {
         QString cardJson;
         bool isMask = false;
         for (const auto &p : std::as_const(m_properties)) {
@@ -292,7 +292,7 @@ void MltXmlChecker::processProperties()
             else if (p.first == "pattistudio:statcardmask")
                 isMask = true;
         }
-        if (!cardJson.isEmpty() && (mlt_class == "producer" || isMask)) {
+        if (!cardJson.isEmpty() && (mlt_class == "producer" || mlt_class == "chain" || isMask)) {
             for (auto &p : m_properties) {
                 if (p.first == "resource"
                     && StatCardClip::fixResource(cardJson, m_profileSize, m_profileFps, isMask,

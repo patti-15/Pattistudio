@@ -162,11 +162,51 @@ Card Card::defaults()
     return s;
 }
 
+Score Card::scoreAt(qint64 us) const
+{
+    auto it = scores.upperBound(us);
+    return it == scores.cbegin() ? Score(scoreA, scoreB) : (--it).value();
+}
+
+void Card::setScore(qint64 us, Score value)
+{
+    value.first = qBound(0, value.first, 999);
+    value.second = qBound(0, value.second, 999);
+    if (us == 0) {
+        scoreA = value.first;
+        scoreB = value.second;
+    } else if (us > 0) {
+        scores.insert(us, value);
+    }
+}
+
 Card Card::defaultsFor(const QString &kind)
 {
     Card s = defaults();
     s.kind = kind;
-    if (kind == "versus") {
+    if (kind == "scoreboard") {
+        s.rows.clear();
+        s.title.clear();
+        s.headerIcon.clear();
+        s.iconA = QStringLiteral(":wing:");
+        s.iconB = QStringLiteral(":paw:");
+        s.durationSeconds = 180;
+        s.panelAnim = {};
+        s.panelColor = QColor("#191a20");
+        s.panelEffect = "gradient";
+        s.borderColor = QColor("#07080b");
+        s.borderWidth = 2;
+        s.radius = 6;
+        s.position = "right";
+        s.upColor = QColor("#55db58");
+        s.downColor = QColor("#36c853");
+        s.valueStyle.align = "center";
+        s.valueStyle.font = QStringLiteral("Bahnschrift SemiCondensed");
+        s.valueStyle.outlineWidth = 3;
+        s.valueStyle.weight = 700;
+        s.valueStyle.effect = "gradient";
+        s.valueStyle.effectColor = QColor("#d6dce7");
+    } else if (kind == "versus") {
         s.title = QStringLiteral("BOW VS CROSSBOW");
         s.headerIcon = QString();
         s.sides = {QStringLiteral("Bow"), QStringLiteral("Crossbow")};
@@ -218,6 +258,7 @@ Card Card::defaultsFor(const QString &kind)
 QList<QPair<QString, QString>> kinds()
 {
     return {{"stats", tr("Stat card (bars)")},
+            {"scoreboard", tr("Scoreboard")},
             {"versus", tr("Comparison (A vs B)")},
             {"verdict", tr("Verdict / tier")},
             {"match", tr("Tournament match")},
@@ -333,7 +374,20 @@ QJsonObject Card::toJson() const
     }
     if (kind == "verdict" || kind == "guest")
         json["subtitle"] = subtitle;
-    if (kind == "match") {
+    if (kind == "scoreboard") {
+        QJsonArray events;
+        for (auto it = scores.cbegin(); it != scores.cend(); ++it)
+            events.append(QJsonArray{it.key(), it.value().first, it.value().second});
+        json["scores"] = events;
+        json["scoreMotion"] = scoreMotion;
+        json["scoreSeconds"] = scoreSeconds;
+        json["separator"] = separator;
+        json["insetX"] = insetX;
+        json["insetY"] = insetY;
+        json["panelOpacity"] = panelOpacity;
+        json["scoreFlash"] = scoreFlash;
+    }
+    if (kind == "match" || kind == "scoreboard") {
         json["playerA"] = playerA;
         json["playerB"] = playerB;
         json["teamA"] = teamA;
@@ -456,6 +510,21 @@ Card Card::fromJson(const QJsonObject &json)
     s.iconB = json.value("iconB").toString(s.iconB);
     s.scoreA = json.value("scoreA").toInt(s.scoreA);
     s.scoreB = json.value("scoreB").toInt(s.scoreB);
+    if (s.kind == "scoreboard") {
+        s.setScore(0, {s.scoreA, s.scoreB});
+        for (const auto &event : json.value("scores").toArray()) {
+            const auto a = event.toArray();
+            if (a.size() == 3 && a.at(0).toInteger() > 0)
+                s.setScore(a.at(0).toInteger(), {a.at(1).toInt(), a.at(2).toInt()});
+        }
+        s.scoreMotion = json.value("scoreMotion").toString(s.scoreMotion);
+        s.scoreSeconds = qBound(0.05, json.value("scoreSeconds").toDouble(s.scoreSeconds), 2.0);
+        s.separator = json.value("separator").toString(s.separator).left(3);
+        s.insetX = qBound(0.0, json.value("insetX").toDouble(s.insetX), 45.0);
+        s.insetY = qBound(0.0, json.value("insetY").toDouble(s.insetY), 90.0);
+        s.panelOpacity = qBound(0.0, json.value("panelOpacity").toDouble(s.panelOpacity), 100.0);
+        s.scoreFlash = json.value("scoreFlash").toBool(true);
+    }
     s.roundLabel = json.value("roundLabel").toString(s.roundLabel);
     s.winner = qBound(0, json.value("winner").toInt(s.winner), 2);
     s.tag = json.value("tag").toString(s.tag);
@@ -576,7 +645,7 @@ QJsonObject styleJson(const Card &card)
     for (const char *key :
          {"kind", "title", "headerIcon", "rows", "durationSeconds", "panelFill", "sides",
           "sideIcons", "tier", "verdictText", "verdictGood", "subtitle", "playerA", "playerB",
-          "teamA", "teamB", "iconA", "iconB", "scoreA", "scoreB", "roundLabel", "winner", "tag"})
+          "teamA", "teamB", "iconA", "iconB", "scoreA", "scoreB", "scores", "roundLabel", "winner", "tag"})
         json.remove(key);
     return json;
 }
@@ -788,6 +857,17 @@ struct Layout
 static Layout layoutFor(const Card &s, const QSize &frame)
 {
     Layout l;
+    if (s.kind == "scoreboard") {
+        l.width = 432 * qBound(0.85, s.panelWidth / 100, 1.8);
+        const double w = frame.width(), h = frame.height();
+        l.k = qMin(qMin(w, h) / 1080 * qBound(0.2, s.scale, 3.0), w / l.width);
+        const double width = l.width * l.k, height = 108 * l.k;
+        const double dx = qMin(w - width, w * s.insetX / 100);
+        const double x = s.position == "left" ? dx
+                         : s.position == "center" ? (w - width) / 2 : w - width - dx;
+        l.panel = QRectF(x, qMax(0.0, h - height - h * s.insetY / 100), width, height);
+        return l;
+    }
     l.width = kWidth * qBound(40.0, s.panelWidth, 250.0) / 100.0;
     l.pad = kPad * qBound(0.0, s.padding, 400.0) / 100.0;
     const bool guest = s.kind == "guest";
@@ -1754,8 +1834,200 @@ static void paintGuest(QPainter &p, const Card &s, const Layout &l, double secon
     p.restore();
 }
 
+// Patti'studio: two built-in badges. Users can replace either with their
+// class image or an emoji without needing an external asset pack.
+static void drawClassBadge(QPainter &p, const QString &symbol, const QRectF &target)
+{
+    p.save();
+    p.translate(target.topLeft());
+    p.scale(target.width() / 108, target.height() / 108);
+    const QColor ink("#0c1425");
+    p.setPen(QPen(ink, 4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    if (symbol == ":wing:") {
+        QLinearGradient silver(24, 14, 81, 88);
+        silver.setColorAt(0, "#c3ecff");
+        silver.setColorAt(0.35, "#ffffff");
+        silver.setColorAt(0.65, "#85beea");
+        silver.setColorAt(1, "#27477b");
+        p.setBrush(silver);
+        p.drawPolygon(QPolygonF{{13, 86}, {27, 58}, {22, 47}, {47, 43}, {43, 32},
+                                {94, 13}, {83, 40}, {72, 42}, {76, 51}, {60, 56},
+                                {62, 66}, {38, 72}, {29, 89}});
+        p.setPen(QPen(QColor("#37588c"), 3, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(26, 76, 85, 23);
+        p.drawLine(45, 59, 71, 50);
+        p.drawLine(59, 46, 80, 36);
+        p.setBrush(QColor("#53d8ff"));
+        p.setPen(QPen(ink, 3));
+        p.drawPolygon(QPolygonF{{26, 63}, {39, 77}, {23, 95}, {10, 81}});
+        p.setPen(Qt::NoPen);
+        p.setBrush(Qt::white);
+        p.drawPolygon(QPolygonF{{26, 68}, {28, 78}, {15, 81}});
+    } else {
+        QLinearGradient dark(0, 29, 0, 100);
+        dark.setColorAt(0, "#503641");
+        dark.setColorAt(1, "#160e19");
+        p.setBrush(dark);
+        p.setPen(QPen(QColor("#11151c"), 3));
+        QPainterPath pad;
+        pad.moveTo(54, 45);
+        pad.cubicTo(39, 45, 17, 71, 21, 84);
+        pad.cubicTo(26, 99, 42, 86, 54, 86);
+        pad.cubicTo(66, 86, 82, 99, 87, 84);
+        pad.cubicTo(91, 71, 69, 45, 54, 45);
+        p.drawPath(pad);
+        for (int i = 0; i < 4; ++i) {
+            const bool outer = i == 0 || i == 3;
+            p.save();
+            p.translate(outer ? (i == 0 ? 19 : 89) : (i == 1 ? 42 : 66), outer ? 44 : 26);
+            p.rotate((i < 2 ? -1 : 1) * (outer ? 26 : 9));
+            p.setBrush(QColor("#281b28"));
+            p.drawEllipse(QRectF(-8, -13, 16, 26));
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor("#996774"));
+            p.drawEllipse(QRectF(-5, -9, 4, 8));
+            p.restore();
+        }
+    }
+    p.restore();
+}
+
+// Patti'studio: render from the requested time, never from playback history.
+// Scrubbing backwards, jumping and parallel export all give the same score.
+static void paintBoard(QPainter &p, const Card &s, const Layout &l, double seconds)
+{
+    const qint64 us = qRound64(seconds * 1000000);
+    const auto current = s.scoreAt(us);
+    auto it = s.scores.upperBound(us);
+    const bool initial = it == s.scores.cbegin();
+    const qint64 start = initial ? 0 : (--it).key();
+    const auto previous = initial ? current : s.scoreAt(start - 1);
+    const double t = initial ? 1 : qBound(0.0, (us - start) / (s.scoreSeconds * 1000000), 1.0);
+    const double ease = 1.0 - std::pow(1.0 - t, 3);
+    const double pulse = std::sin(t * 3.141592653589793);
+    const double k = l.k;
+    const double width = l.width;
+    const double middle = width / 2;
+    const double slot = middle - 108 - 18;
+    p.save();
+    p.translate(l.panel.topLeft());
+    p.scale(k, k);
+    QPainterPath clip;
+    clip.addRoundedRect(QRectF(0, 0, width, 108), s.radius, s.radius);
+    p.setClipPath(clip, Qt::IntersectClip);
+    p.setPen(Qt::NoPen);
+    if (s.panelFill) {
+        p.save();
+        p.setOpacity(s.panelOpacity / 100);
+        if (s.panelEffect == "shadow")
+            p.fillRect(QRectF(0, 0, width, 108), QColor(0, 0, 0, 80));
+        if (s.panelEffect == "gradient") {
+            QLinearGradient metal(0, 0, width, 0);
+            metal.setColorAt(0, s.panelColor.darker(180));
+            metal.setColorAt(0.5, s.panelColor.lighter(175));
+            metal.setColorAt(1, s.panelColor.darker(180));
+            p.fillRect(QRectF(0, 0, width, 108), metal);
+        } else {
+            p.fillRect(QRectF(0, 0, width, 108), s.panelColor);
+        }
+        if (isImagePath(s.panelImage)) {
+            const auto image = loadIcon(s.panelImage);
+            p.setOpacity(p.opacity() * s.panelImageOpacity / 100);
+            p.drawImage(QRectF(108, 0, width - 216, 108), image);
+        }
+        if (s.panelEffect == "glass") {
+            QLinearGradient gloss(0, 0, 0, 108);
+            gloss.setColorAt(0, QColor(255, 255, 255, 80));
+            gloss.setColorAt(0.47, QColor(255, 255, 255, 26));
+            gloss.setColorAt(0.48, Qt::transparent);
+            p.fillRect(QRectF(0, 0, width, 108), gloss);
+        }
+        p.restore();
+    }
+    for (int side = 0; side < 2; ++side) {
+        const QColor accent = side ? s.downColor : s.upColor;
+        const int score = side ? current.second : current.first;
+        const int old = side ? previous.second : previous.first;
+        const bool active = score != old && t < 1;
+        const QRectF icon(side ? width - 108 : 0, 0, 108, 108);
+        const QRectF number(side ? middle + 18 : 108, 0, slot, 108);
+        const QString symbol = side ? s.iconB : s.iconA;
+        QLinearGradient band(icon.topLeft(), icon.bottomRight());
+        band.setColorAt(0, accent.lighter(130));
+        band.setColorAt(1, accent.darker(150));
+        p.fillRect(icon, band);
+        p.save();
+        p.setClipRect(icon, Qt::IntersectClip);
+        const double diameter = 108 * s.iconSize / 100;
+        QRectF target(0, 0, diameter, diameter);
+        target.moveCenter(icon.center());
+        if (symbol == ":wing:" || symbol == ":paw:") {
+            drawClassBadge(p, symbol, target);
+        } else if (isImagePath(symbol)) {
+            const auto image = loadIcon(symbol);
+            QSizeF fit = image.size();
+            fit.scale(target.size(), Qt::KeepAspectRatio);
+            target.setSize(fit);
+            target.moveCenter(icon.center());
+            p.setRenderHint(QPainter::SmoothPixmapTransform, false);
+            p.drawImage(target, image);
+        } else if (!symbol.contains('/') && !symbol.contains('\\')) {
+            drawIcon(p, symbol, target, Qt::white);
+        }
+        p.restore();
+        p.fillRect(QRectF(number.left(), 104, number.width(), 4), accent);
+        if (active && s.scoreFlash) {
+            QColor light = accent;
+            light.setAlphaF(0.56 * (1 - ease));
+            p.fillRect(number, light);
+            p.fillRect(icon, QColor(255, 255, 255, qRound(115 * (1 - ease))));
+        }
+        p.save();
+        p.setClipRect(number, Qt::IntersectClip);
+        auto digit = [&](int value, double y, double scale, double opacity) {
+            p.save();
+            p.setOpacity(opacity);
+            p.translate(number.center() + QPointF(0, y));
+            p.scale(scale, scale);
+            const QRectF box(-slot / 2, -54, slot, 108);
+            auto style = s.valueStyle;
+            style.size = qMin(115.0, style.size);
+            drawText(p, box, style, QString::number(value), 81, 1, 2.5 * (active ? t : 1));
+            p.restore();
+        };
+        if (active && s.scoreMotion == "roll") {
+            digit(old, -108 * ease, 1, 1 - ease);
+            digit(score, 108 * (1 - ease), 1, 1);
+        } else if (active && s.scoreMotion == "fade") {
+            digit(old, 0, 1, 1 - ease);
+            digit(score, 0, 1, ease);
+        } else {
+            digit(score, 0, active && s.scoreMotion == "pop" ? 1 + 0.20 * pulse : 1, 1);
+        }
+        p.restore();
+    }
+    auto separator = s.valueStyle;
+    separator.effect = "none";
+    separator.size = 100;
+    drawText(p, QRectF(middle - 22, 0, 44, 108), separator, s.separator, 55, 1, 0);
+    if (s.borderWidth > 0) {
+        p.setPen(QPen(s.borderColor, s.borderWidth * 2));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(clip);
+    }
+    p.restore();
+}
+
 void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
 {
+    if (card.kind == "scoreboard") {
+        p.save();
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setRenderHint(QPainter::TextAntialiasing);
+        paintBoard(p, card, layoutFor(card, frame), seconds);
+        p.restore();
+        return;
+    }
     // After the entrance the card loops its idle motion (waves, pulses) for
     // as long as the clip lasts; the exit still follows the clip's real time.
     const double loopStart = loopStartSeconds(card);

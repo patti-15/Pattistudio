@@ -386,6 +386,10 @@ TimelineDock::TimelineDock(QWidget *parent)
     m_clipMenu->addAction(Actions["timelineGroupAction"]);
     m_clipMenu->addSeparator();
     m_clipMenu->addAction(Actions["timelineEditStatCardAction"]);
+    m_scoreLeft = m_clipMenu->addAction(tr("Left +1 at Playhead"), this, [this]() { scorePoint(false); });
+    m_scoreRight = m_clipMenu->addAction(tr("Right +1 at Playhead"), this, [this]() { scorePoint(true); });
+    m_scoreLeft->setVisible(false);
+    m_scoreRight->setVisible(false);
     m_clipMenu->addAction(Actions["timelineReplaceAction"]);
     m_clipMenu->addAction(Actions["timelineFreezeFrameAction"]);
     m_clipMenu->addAction(Actions["timelineSpeedDurationAction"]);
@@ -6663,11 +6667,21 @@ void TimelineDock::onTimelineRightClicked()
 void TimelineDock::onClipRightClicked()
 {
     bool card = false;
+    bool board = false;
     if (!m_selection.selectedClips.isEmpty()) {
         const QPoint selected = m_selection.selectedClips.first();
         card = isStatCard(selected.y(), selected.x());
+        if (card) {
+            auto producer = producerForClip(selected.y(), selected.x());
+            StatCard::Card settings;
+            board = StatCardClip::readSettings(producer, &settings) && settings.kind == "scoreboard";
+        }
     }
+    Actions["timelineEditStatCardAction"]->setText(board ? tr("Edit Scoreboard at Playhead...")
+                                                        : tr("Edit Stat Card..."));
     Actions["timelineEditStatCardAction"]->setVisible(card);
+    m_scoreLeft->setVisible(board);
+    m_scoreRight->setVisible(board);
     m_clipMenu->popup(QCursor::pos());
 }
 
@@ -7170,6 +7184,14 @@ void TimelineDock::addStatCard(const QString &theme, const QString &kind)
             settings = StatCard::Card::fromJson(doc.object());
     }
     settings.panelFill = true;
+    if (kind == "scoreboard") {
+        // A new match inherits the look and icons, never the previous game's kills.
+        settings.scores.clear();
+        settings.setScore(0, {0, 0});
+        const int remaining = m_model.tractor()->get_length() - m_position;
+        if (remaining > 1)
+            settings.durationSeconds = qBound(1.0, remaining / MLT.profile().fps(), 7200.0);
+    }
     if (!theme.isEmpty())
         StatCard::applyTheme(settings, theme); // keeps the title and stats
     StatCardDialog dialog(settings, false, &MAIN);
@@ -7180,10 +7202,57 @@ void TimelineDock::addStatCard(const QString &theme, const QString &kind)
                          QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact));
     const int frames = qMax(1, qRound(settings.durationSeconds * MLT.profile().fps()));
     const QString xml = StatCardClip::producerXml(settings, frames, &MAIN);
-    if (xml.isEmpty())
+    if (xml.isEmpty()) {
+        if (kind == "scoreboard")
+            emit showStatusMessage(tr("Could not create the scoreboard. Check the render cache and free disk space."));
         return;
+    }
     if (addOverlayAt(xml, m_position))
-        emit showStatusMessage(tr("Stat card added. Right-click it and choose Edit Stat Card to change it."));
+        emit showStatusMessage(kind == "scoreboard"
+            ? tr("Move to a kill, right-click the scoreboard and choose Edit Scoreboard at Playhead.")
+            : tr("Stat card added. Right-click it and choose Edit Stat Card to change it."));
+}
+
+// Patti'studio: keep a kill to one menu action. Use the clip's source time
+// so moving, splitting or trimming its left edge does not move older scores.
+void TimelineDock::scorePoint(bool right)
+{
+    if (m_selection.selectedClips.isEmpty())
+        return;
+    const QPoint selected = m_selection.selectedClips.first();
+    const int row = selected.y(), index = selected.x();
+    if (!isStatCard(row, index))
+        return;
+    if (isTrackLocked(row)) {
+        emit warnTrackLocked(row);
+        return;
+    }
+    auto info = m_model.getClipInfo(row, index);
+    if (!info || m_position < info->start || m_position >= info->start + info->frame_count) {
+        emit showStatusMessage(tr("Place the playhead inside the scoreboard clip first."));
+        return;
+    }
+    auto producer = producerForClip(row, index);
+    StatCard::Card card;
+    if (!StatCardClip::readSettings(producer, &card) || card.kind != "scoreboard")
+        return;
+    const auto us = qRound64((info->frame_in + m_position - info->start) * 1000000.0
+                             / MLT.profile().fps());
+    auto value = card.scoreAt(us);
+    int &points = right ? value.second : value.first;
+    if (points >= 999)
+        return;
+    ++points;
+    card.setScore(us, value);
+    const auto xml = StatCardClip::producerXml(card, info->frame_count, &MAIN, info->frame_in);
+    if (xml.isEmpty()) {
+        emit showStatusMessage(tr("Could not render the scoreboard. The score is unchanged."));
+        return;
+    }
+    auto command = new Timeline::ReplaceCommand(m_model, row, index, xml);
+    command->setText(tr("Change score"));
+    MAIN.undoStack()->push(command);
+    emit showStatusMessage(tr("Score from here: %1 - %2").arg(value.first).arg(value.second));
 }
 
 void TimelineDock::editStatCard(int trackIndex, int clipIndex)
@@ -7206,8 +7275,13 @@ void TimelineDock::editStatCard(int trackIndex, int clipIndex)
         return;
     const bool panelFill = settings.panelFill; // off while a layer is clipped to it
     // The exit animation ends with the clip, however it was trimmed.
-    if (auto clip = m_model.getClipInfo(trackIndex, clipIndex))
-        settings.durationSeconds = clip->frame_count / MLT.profile().fps();
+    const auto info = m_model.getClipInfo(trackIndex, clipIndex);
+    if (!info)
+        return;
+    const int frames = info->frame_count;
+    const int sourceIn = settings.kind == "scoreboard" ? info->frame_in : 0;
+    const int playhead = m_position - info->start;
+    settings.durationSeconds = frames / MLT.profile().fps();
     // A layer clipped to this card takes the card's new shape.
     const int below = trackIndex + 1;
     bool maskBelow = false;
@@ -7220,7 +7294,7 @@ void TimelineDock::editStatCard(int trackIndex, int clipIndex)
                 maskBelow = true;
         }
     }
-    StatCardDialog dialog(settings, true, &MAIN);
+    StatCardDialog dialog(settings, true, &MAIN, playhead, sourceIn, frames);
     for (;;) {
         if (dialog.exec() != QDialog::Accepted)
             return;
@@ -7233,11 +7307,12 @@ void TimelineDock::editStatCard(int trackIndex, int clipIndex)
                                     "Keep the same panel size, position and corner radius, "
                                     "or release the background before changing the layout."));
     }
-    auto info = m_model.getClipInfo(trackIndex, clipIndex);
-    const int frames = info ? info->frame_count : qRound(settings.durationSeconds * MLT.profile().fps());
-    const QString xml = StatCardClip::producerXml(settings, frames, &MAIN);
-    if (xml.isEmpty())
+    const QString xml = StatCardClip::producerXml(settings, frames, &MAIN, sourceIn);
+    if (xml.isEmpty()) {
+        if (settings.kind == "scoreboard")
+            emit showStatusMessage(tr("Could not render the scoreboard. The original clip is unchanged."));
         return;
+    }
     QSettings().setValue(lastCardKey(settings.kind),
                          QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact));
     if (!maskBelow) {
@@ -7344,7 +7419,8 @@ void TimelineDock::toggleClipToLayerBelow(int trackIndex)
             auto info = m_model.getClipInfo(track, clip);
             const QString xml = StatCardClip::producerXml(settings,
                                                           info ? info->frame_count : 1,
-                                                          &MAIN);
+                                                          &MAIN,
+                                                          info ? info->frame_in : 0);
             if (xml.isEmpty())
                 return QList<QPair<int, QString>>();
             result << qMakePair(clip, xml);

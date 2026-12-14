@@ -325,6 +325,31 @@ GitHub Releases). Each PR went into `claude/project-thread-b1qin0`.
 - Local Windows regression checks passed for 62 video presets, 15 motion
   checks, 33 active ranges, 3 mask checks and nearest-neighbor pixel art.
 
+## 8h. Scoreboard on codex/scoreboard
+
+- Effects → Templates → Scoreboard. Insert once above gameplay. At a kill,
+  right-click the scoreboard clip and choose Left +1 at Playhead or Right +1
+  at Playhead. Edit Scoreboard at Playhead opens both icon fields, score
+  history, manual time entry, text effects, transition choices and layout.
+  Preview +1 simulates a change without writing it to the history.
+- A fresh board starts at 0-0. It remembers the previous look and icons.
+  The initial pair lives in scoreA/B and later absolute pairs are stored in
+  scores by source-relative microseconds. A correction lasts up to the next
+  explicit score. Timeline edits add frame_in and subtract the clip start.
+  The template is one XML producer in the timeline. Keep the XML service
+  for this feature. xml-clip was unstable on seeks into image sequences.
+- Cached PNGs live under AppData/scoreboards. Static scores occupy one
+  image each. Short change sequences start on the actual event frame.
+  Project reload rebuilds missing assets from card JSON. Keep the original
+  class icon files available when moving a project.
+- Compile tests/engine/check_scoreboard.cpp with app/src/statcard.cpp and
+  app/src/scoreboard.cpp, Qt6 Core/Gui and the app/src include directory.
+  Run tests/engine/check_scoreboard_mlt.py with the executable path and
+  melt and ffmpeg on PATH. Local tests passed at 30 and 60 fps including
+  saving, trimming, reverse seeks and holding the final score.
+- Still check the full Windows editor, undo/redo on the context menu,
+  reopening a saved project and output over a recording. No release yet.
+
 ## 9. Where approvals and notes are kept
 
 - `CHANGELOG.md` and `docs/release-notes/` — what shipped.

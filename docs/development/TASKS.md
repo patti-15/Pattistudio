@@ -8,6 +8,7 @@ All roles are currently held by one Claude session.
 
 | ID | Title | Agent | Pri | Depends | Status | Acceptance criteria / tests |
 |---|---|---|---|---|---|---|
+| FX-009 | One-clip scoreboard with playhead scoring and class icons | E | P1 | FX-008 | REVIEW | Offscreen editor and 30/60 fps MLT seek/trim tests passed. Full editor integration pending |
 | FX-008 | Repair missing stat card masks and guard shared panel shapes | E | P1 | FX-006 | REVIEW | Mask rendering, cache repair and layer clipping checks |
 | TIMELINE-005 | Preserve track heights, kinds and Pixel Art when saving | U | P1 | FX-006 | REVIEW | Qt model changes and project round trip |
 | FX-007 | Avoid redundant static highlight mask redraws | E | P1 | FX-006 | REVIEW | Pixel parity and repeated performance tests |
