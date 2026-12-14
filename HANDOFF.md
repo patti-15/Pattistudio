@@ -303,8 +303,23 @@ GitHub Releases). Each PR went into `claude/project-thread-b1qin0`.
   flush on release.
 - Windows motion tests 15/15, Qt offscreen checks and NVIDIA export on an
   RTX 5060 passed. See `docs/development/PERFORMANCE.md` for timings.
-- Full C++ build and editor interaction checks still pending. Local changes
-  only. No release or remote branch update.
+- PR #12 passed Windows run 49163058127 and merged into the integration branch.
+
+## 8g. Follow-up changes on codex/highlight-mask-performance
+
+- FX-007 makes static alphaspot values exactly representable as floats.
+  Both Highlight presets passed pixel comparisons before and after saving.
+- TIMELINE-005 saves track height factors on playlists. Existing Graphics and
+  Effects track kinds and Pixel Art settings use the shotcut prefix on save.
+  The XML consumer drops unprefixed custom properties on playlists and tractors.
+  Old keys are read if available. Missing values cannot be recovered.
+- FX-008 regenerates a missing or empty panel mask when a completed render
+  remains. One whole-track background requires matching panel geometry.
+  Check Alt+click, undo, mixed card sizes, and a missing mask in a full build.
+- Tests: tests/engine/test_highlight_masks.py, check_track_height.py and
+  check_statcard_masks.cpp (link statcard.cpp with Qt Core and Gui).
+  MSVC syntax checks used Qt 6.10.2, MLT 7.42 headers and local compatibility
+  declarations for POSIX types. These follow-up changes still need a full build.
 
 ## 9. Where approvals and notes are kept
 

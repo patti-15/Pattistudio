@@ -4793,6 +4793,14 @@ void MultitrackModel::refreshTrackList()
                 t.mlt_index = i;
                 t.type = VideoTrackType;
                 t.number = v++;
+                // Patti'studio: migrate legacy track kinds before the next XML save.
+                if (track->property_exists(kLegacyTrackKindProperty)) {
+                    const QString kind = QString::fromUtf8(track->get(kLegacyTrackKindProperty));
+                    if (!track->property_exists(kTrackKindProperty)
+                        && (kind == "graphics" || kind == "effects"))
+                        track->set(kTrackKindProperty, kind.toUtf8().constData());
+                    track->Mlt::Properties::clear(kLegacyTrackKindProperty);
+                }
                 QString trackName = track->get(kTrackNameProperty);
                 if (trackName.isEmpty())
                     trackName = QStringLiteral("V%1").arg(v);

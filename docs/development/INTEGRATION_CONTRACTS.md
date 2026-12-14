@@ -5,7 +5,8 @@ Keep this list current; it is the checklist for `git subtree pull`.
 
 | File | Change | Task |
 |---|---|---|
-| `app/src/models/multitrackmodel.{cpp,h}` and timeline.qml | Store individual heights as shotcut:pattistudioHeightScale on track playlists | TIMELINE-003 |
+| `app/src/models/multitrackmodel.{cpp,h}`, timeline.qml, mltcontroller.cpp and shotcut_mlt_properties.h | Store track height, track kind and pixel art settings with the XML consumer's shotcut prefix | TIMELINE-005 |
+| `app/src/statcard.{cpp,h}`, statcarddialog.cpp and timelinedock.{cpp,h} | Check shared mask geometry and recover missing masks | FX-008 |
 | `app/src/qml/filters/mask_alphaspot/{ui,vui}.qml` | Static geometry and softness use the mask's internal float precision | FX-007 |
 | `app/src/docks/effectsbrowserdock.cpp` | Bound thumbnail caching and stop hidden preview work | FX-006 |
 | `app/src/qml/filters/pattistudio_motion/` | Gaussian ramps for new blurs, legacy IIR controls, short clip timing | FX-006 |

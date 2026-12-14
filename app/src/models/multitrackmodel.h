@@ -48,13 +48,14 @@ typedef enum {
     PremixedProgramAudioRole
 } AudioTrackRole;
 
-typedef struct
+// Patti'studio: a named type allows default member initializers on MSVC.
+struct Track
 {
     TrackType type;
     int number;
     int mlt_index;
     double audioLevel = -100.0;
-} Track;
+};
 
 typedef QList<Track> TrackList;
 

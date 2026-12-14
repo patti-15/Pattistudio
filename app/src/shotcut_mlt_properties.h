@@ -42,7 +42,10 @@
 #define kTrackHeaderWidthProperty "shotcut:trackHeaderWidth"
 #define kTrackNameProperty "shotcut:name"
 #define kTrackAudioRoleProperty "shotcut:audioRole"
-#define kTrackKindProperty "pattistudio:track_kind" // Patti'studio TIMELINE-004
+// Patti'studio: the XML consumer only stores playlist and tractor metadata
+// with the "shotcut" prefix. Read the older names when importing projects.
+#define kTrackKindProperty "shotcut:pattistudioTrackKind"
+#define kLegacyTrackKindProperty "pattistudio:track_kind"
 #define kTrackLockProperty "shotcut:lock"
 #define kVideoTrackProperty "shotcut:video"
 #define kShotcutCaptionProperty "shotcut:caption"
@@ -76,7 +79,8 @@
 #define kShotcutProjectAudioChannels "shotcut:projectAudioChannels"
 #define kShotcutProjectFolder "shotcut:projectFolder"
 #define kShotcutProjectNote "shotcut:projectNote"
-#define kPattistudioProjectPixelArt "pattistudio:pixelArt"
+#define kPattistudioProjectPixelArt "shotcut:pattistudioPixelArt"
+#define kLegacyPattistudioProjectPixelArt "pattistudio:pixelArt"
 #define kShotcutProjectProcessingMode "shotcut:processingMode"
 #define kShotcutProjectTargetLoudnessProperty "shotcut:targetLoudness"
 #define kShotcutColorTransfer "shotcut:colorTransfer"

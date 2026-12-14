@@ -71,10 +71,13 @@ def check_xml(melt):
         work = Path(temp)
         source = work / "source.mlt"
         source.write_text("""<mlt>
-          <playlist id="normal"><blank length="10"/></playlist>
-          <playlist id="tall"><property name="shotcut:pattistudioHeightScale">12632</property>
+          <playlist id="normal"><property name="shotcut:pattistudioTrackKind">graphics</property>
             <blank length="10"/></playlist>
-          <tractor><track producer="normal"/><track producer="tall"/></tractor>
+          <playlist id="tall"><property name="shotcut:pattistudioHeightScale">12632</property>
+            <property name="shotcut:pattistudioTrackKind">effects</property>
+            <blank length="10"/></playlist>
+          <tractor><property name="shotcut:pattistudioPixelArt">1</property>
+            <track producer="normal"/><track producer="tall"/></tractor>
         </mlt>""", encoding="utf-8")
         for i in range(2):
             target = work / f"saved{i}.mlt"
@@ -86,8 +89,11 @@ def check_xml(melt):
             values = [p.findtext("property[@name='shotcut:pattistudioHeightScale']")
                       for p in xml.findall("playlist") if p.find("blank") is not None]
             assert values == [None, "12632"], values
+            kinds = [p.text for p in xml.findall("playlist/property[@name='shotcut:pattistudioTrackKind']")]
+            assert kinds == ["graphics", "effects"], kinds
+            assert xml.findtext("tractor/property[@name='shotcut:pattistudioPixelArt']") == "1"
             source = target
-    print("PASS MLT playlist height survived two XML saves")
+    print("PASS MLT track heights, kinds and Pixel Art survived two XML saves")
 
 
 if __name__ == "__main__":
