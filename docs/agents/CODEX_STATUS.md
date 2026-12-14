@@ -1,6 +1,8 @@
 # Status: CODEX
 
 - Role: see `CODEX_EFFECTS.md`
+- FX-010 on `codex/properties-keyframes` adds inline clip time, transform
+  keyframe controls and opacity rendering fixes. See HANDOFF 8i for checks.
 - FX-009 on `codex/scoreboard` adds a one-clip scoreboard. See HANDOFF 8h.
   Native rendering, isolated editor controls, C++ syntax checks and MLT timeline
   tests passed. A complete Windows editor build and live timeline check remain.

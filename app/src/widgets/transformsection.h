@@ -24,6 +24,8 @@
 class QDoubleSpinBox;
 class QLabel;
 class QSlider;
+class QToolButton;
+class TimeSpinBox;
 
 // Patti'studio: Premiere-style Transform / Opacity block at the top of the
 // Properties panel for a timeline clip. It edits the clip's "Size, Position &
@@ -39,7 +41,21 @@ public slots:
     void reload();
 
 private:
-    void apply();
+    enum Channel { Position, Scale, Rotation, Opacity };
+    enum Action { Edit, ToggleKey, Freeze, ChangeCurve, MoveKey };
+    struct Row {
+        QToolButton *clock, *previous, *diamond, *next;
+        int before{-1}, after{-1};
+        int curve{-1};
+        bool animated{false}, keyed{false};
+    };
+    void apply(Channel channel, Action action = Edit, int argument = -1);
+    void moveKey(Channel channel);
+    void seek(int frame);
+    int clipFrame();
+    int clipIn();
+    Row m_rows[4];
+    TimeSpinBox *m_time;
     Mlt::Filter *findFilter() const;
 
     Mlt::Producer m_producer;
@@ -51,6 +67,9 @@ private:
     QLabel *m_opacityLabel;
     QLabel *m_note;
     bool m_loading{false};
+    bool m_animated{false};
+    bool m_inside{false};
+    int m_first{0}, m_last{0};
 };
 
 #endif // TRANSFORMSECTION_H
