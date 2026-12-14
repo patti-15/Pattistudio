@@ -350,6 +350,27 @@ GitHub Releases). Each PR went into `claude/project-thread-b1qin0`.
 - Still check the full Windows editor, undo/redo on the context menu,
   reopening a saved project and output over a recording. No release yet.
 
+## 8i. Clip Properties keyframes on codex/properties-keyframes
+
+- Toggle the stopwatch to start animation at the playhead. Enter Clip time
+  or seek, then edit a value. The diamond adds or removes the current key.
+  Its context menu moves the key between its neighbors or changes the
+  outgoing interpolation. Arrows seek to the previous or next key.
+- Position, Scale and Opacity share the native affine transition.rect track.
+  Rotation uses transition.fix_rotate_x. Disabling the stopwatch asks before
+  collapsing a track to the sampled value. Simple Animate In/Out presets
+  and GPU mode stay in Effect Controls. No new project format.
+- MLT affine defaults to copying source alpha. Set transition.b_alpha to 0
+  on new filters or explicit opacity edits. An output test caught fully
+  opaque pixels at 50% without this setting.
+- Run python tests/engine/check_transform_keys.py with melt and ffmpeg on
+  PATH. Passed at 30/60 fps with a trimmed source, nonzero filter start,
+  XML round trip, reverse seek and final hold. Local MSVC syntax checks
+  passed. A local Qt harness with MLT and stand-in timeline/controller
+  verified key insertion, navigation, move, hold, freeze, percentage presets
+  and alpha retention. Check live dock sync, playback and undo/redo in
+  the complete Windows editor before releasing these changes.
+
 ## 9. Where approvals and notes are kept
 
 - `CHANGELOG.md` and `docs/release-notes/` — what shipped.

@@ -37,6 +37,7 @@
 #include <QIODevice>
 #include <QTemporaryFile>
 #include <QtXml>
+#include <cfloat>
 
 /*!
     \qmltype Filter
@@ -290,7 +291,9 @@ void QmlFilter::removeRectPercents(QString name)
                                 qRound(rect.w * MLT.profile().width()),
                                 qRound(rect.h * MLT.profile().height()));
                 LOG_DEBUG() << r << position;
-                set(name, r.x(), r.y(), r.width(), r.height(), 1.0, position, keyType);
+                // Patti'studio: converting preset geometry must retain the opacity channel.
+                const double opacity = name == "transition.rect" && rect.o != DBL_MIN ? rect.o : 1.;
+                set(name, r.x(), r.y(), r.width(), r.height(), opacity, position, keyType);
                 LOG_DEBUG() << m_service.get(qUtf8Printable(name));
             }
         }
@@ -533,7 +536,17 @@ void QmlFilter::setGradient(QString name, const QStringList &gradient)
 
 void QmlFilter::set(QString name, const QRectF &rect, int position, mlt_keyframe_type keyframeType)
 {
-    set(name, rect.x(), rect.y(), rect.width(), rect.height(), 1.0, position, keyframeType);
+    // Patti'studio: QRectF has no alpha. Moving a handle or adding a marker
+    // in the Keyframes dock must preserve the interpolated opacity.
+    double opacity = 1.0;
+    if (name == "transition.rect" && m_service.is_valid() && m_service.get("transition.rect")
+        && m_service.get("transition.b_alpha") && !m_service.get_int("transition.b_alpha")) {
+        auto properties = propertiesForValueRead(name, position);
+        auto current = properties.anim_get_rect("transition.rect", qMax(0, position), duration());
+        if (current.o != DBL_MIN)
+            opacity = current.o;
+    }
+    set(name, rect.x(), rect.y(), rect.width(), rect.height(), opacity, position, keyframeType);
 }
 
 /*!

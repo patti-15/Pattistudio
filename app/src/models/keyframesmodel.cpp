@@ -452,13 +452,15 @@ void KeyframesModel::load(QmlFilter *filter, QmlMetadata *meta)
 
 bool KeyframesModel::remove(int parameterIndex, int keyframeIndex)
 {
+    // Patti'studio: a dock selection can be -1 while the animated rows are rebuilt.
     bool error = true;
-    if (m_filter && parameterIndex < m_propertyNames.count()) {
+    if (m_filter && parameterIndex >= 0 && parameterIndex < m_propertyNames.count()) {
         QString name = m_propertyNames[parameterIndex];
         Mlt::Animation animation = m_filter->getAnimation(name);
         // Do not allow the user to delete the last keyframe.
         // Keyframes should be disabled in the filter panel instead
-        if (animation.is_valid() && animation.key_count() > 1) {
+        if (animation.is_valid() && animation.key_count() > 1 && keyframeIndex >= 0
+            && keyframeIndex < animation.key_count()) {
             int frame_num = animation.key_get_frame(keyframeIndex);
             error = animation.remove(frame_num);
             if (!error) {
@@ -499,7 +501,7 @@ bool KeyframesModel::remove(int parameterIndex, int keyframeIndex)
 int KeyframesModel::previousKeyframePosition(int parameterIndex, int currentPosition)
 {
     int result = -1;
-    if (m_filter && parameterIndex < m_propertyNames.count()) {
+    if (m_filter && parameterIndex >= 0 && parameterIndex < m_propertyNames.count()) {
         QString name = m_propertyNames[parameterIndex];
         Mlt::Animation animation = m_filter->getAnimation(name);
         if (animation.is_valid()) {
@@ -518,7 +520,7 @@ int KeyframesModel::previousKeyframePosition(int parameterIndex, int currentPosi
 int KeyframesModel::nextKeyframePosition(int parameterIndex, int currentPosition)
 {
     int result = -1;
-    if (m_filter && parameterIndex < m_propertyNames.count()) {
+    if (m_filter && parameterIndex >= 0 && parameterIndex < m_propertyNames.count()) {
         QString name = m_propertyNames[parameterIndex];
         Mlt::Animation animation = m_filter->getAnimation(name);
         if (animation.is_valid()) {
@@ -542,7 +544,7 @@ int KeyframesModel::nextKeyframePosition(int parameterIndex, int currentPosition
 int KeyframesModel::keyframeIndex(int parameterIndex, int currentPosition)
 {
     int result = -1;
-    if (m_filter && parameterIndex < m_propertyNames.count()) {
+    if (m_filter && parameterIndex >= 0 && parameterIndex < m_propertyNames.count()) {
         QString name = m_propertyNames[parameterIndex];
         Mlt::Animation animation = m_filter->getAnimation(name);
         if (animation.is_valid()) {
@@ -578,10 +580,10 @@ int KeyframesModel::parameterIndex(const QString &propertyName) const
 bool KeyframesModel::setInterpolation(int parameterIndex, int keyframeIndex, InterpolationType type)
 {
     bool error = true;
-    if (m_filter && parameterIndex < m_propertyNames.count()) {
+    if (m_filter && parameterIndex >= 0 && parameterIndex < m_propertyNames.count()) {
         QString name = m_propertyNames[parameterIndex];
         Mlt::Animation animation = m_filter->getAnimation(name);
-        if (animation.is_valid()) {
+        if (animation.is_valid() && keyframeIndex >= 0 && keyframeIndex < animation.key_count()) {
             if (!animation.key_set_type(keyframeIndex, mlt_keyframe_type(type))) {
                 //                LOG_DEBUG() << "keyframe index" << keyframeIndex << "keyframe type" << type;
                 m_filter->startUndoModifyKeyframeCommand(parameterIndex, keyframeIndex);
@@ -628,7 +630,7 @@ void KeyframesModel::setKeyframePosition(int parameterIndex, int keyframeIndex, 
         return;
     }
 
-    if (parameterIndex >= m_propertyNames.count()) {
+    if (parameterIndex < 0 || parameterIndex >= m_propertyNames.count()) {
         LOG_ERROR() << "Invalid parameter index" << parameterIndex;
         return;
     }
@@ -640,7 +642,7 @@ void KeyframesModel::setKeyframePosition(int parameterIndex, int keyframeIndex, 
         return;
     }
 
-    if (keyframeIndex >= animation.key_count()) {
+    if (keyframeIndex < 0 || keyframeIndex >= animation.key_count()) {
         LOG_ERROR() << "Invalid key index" << parameterIndex << keyframeIndex;
         return;
     }
@@ -695,7 +697,7 @@ void KeyframesModel::addKeyframe(int parameterIndex,
                                  int position,
                                  KeyframesModel::InterpolationType type)
 {
-    if (m_filter && parameterIndex < m_propertyNames.count()) {
+    if (m_filter && parameterIndex >= 0 && parameterIndex < m_propertyNames.count()) {
         QString name = m_propertyNames[parameterIndex];
         m_filter->startUndoAddKeyframeCommand();
         m_filter->set(name, value, position, mlt_keyframe_type(type));
@@ -710,7 +712,7 @@ void KeyframesModel::addKeyframe(int parameterIndex,
 
 void KeyframesModel::addKeyframe(int parameterIndex, int position)
 {
-    if (m_filter && parameterIndex < m_propertyNames.count()) {
+    if (m_filter && parameterIndex >= 0 && parameterIndex < m_propertyNames.count()) {
         QString name = m_propertyNames[parameterIndex];
         auto parameter = m_metadata->keyframes()->parameter(m_metadataIndex[parameterIndex]);
         if (parameter->isRectangle()) {
@@ -796,7 +798,7 @@ void KeyframesModel::setKeyframeValue(int parameterIndex, int keyframeIndex, dou
         return;
     }
 
-    if (parameterIndex >= m_propertyNames.count()) {
+    if (parameterIndex < 0 || parameterIndex >= m_propertyNames.count()) {
         LOG_ERROR() << "Invalid parameter index" << parameterIndex;
         return;
     }
@@ -808,7 +810,7 @@ void KeyframesModel::setKeyframeValue(int parameterIndex, int keyframeIndex, dou
         return;
     }
 
-    if (keyframeIndex >= animation.key_count()) {
+    if (keyframeIndex < 0 || keyframeIndex >= animation.key_count()) {
         LOG_ERROR() << "Invalid key index" << parameterIndex << keyframeIndex;
         return;
     }
@@ -860,7 +862,7 @@ void KeyframesModel::setKeyframeValuePosition(int parameterIndex,
         return;
     }
 
-    if (parameterIndex >= m_propertyNames.count()) {
+    if (parameterIndex < 0 || parameterIndex >= m_propertyNames.count()) {
         LOG_ERROR() << "Invalid parameter index" << parameterIndex;
         return;
     }
@@ -872,7 +874,7 @@ void KeyframesModel::setKeyframeValuePosition(int parameterIndex,
         return;
     }
 
-    if (keyframeIndex >= animation.key_count()) {
+    if (keyframeIndex < 0 || keyframeIndex >= animation.key_count()) {
         LOG_ERROR() << "Invalid key index" << parameterIndex << keyframeIndex;
         return;
     }
@@ -977,7 +979,7 @@ void KeyframesModel::setLoop(int parameterIndex, bool loop)
 
 bool KeyframesModel::isKeyframe(int parameterIndex, int position)
 {
-    if (m_filter && parameterIndex < m_propertyNames.count()) {
+    if (m_filter && parameterIndex >= 0 && parameterIndex < m_propertyNames.count()) {
         QString name = m_propertyNames[parameterIndex];
         Mlt::Animation anim = m_filter->getAnimation(name);
         return anim.is_valid() && anim.is_key(position);
@@ -1054,12 +1056,20 @@ void KeyframesModel::removeSimpleKeyframes()
             // Find out if all keyframe values are the same. If they are all the same,
             // then clear keyframes and set the parameter to a single value.
             if (parameter->isRectangle()) {
+                // Patti'studio: QRectF equality alone misses opacity-only animation.
                 auto firstValue = m_filter->getRect(name, 0);
+                auto alpha = [&](int frame) {
+                    return name == "transition.rect"
+                        ? m_filter->service().anim_get_rect("transition.rect", frame,
+                                                            m_filter->duration()).o
+                        : 1.;
+                };
+                const double initialAlpha = alpha(0);
                 Mlt::Animation anim = m_filter->getAnimation(name);
                 if (anim.is_valid()) {
                     for (int k = 1; k < anim.key_count(); k++) {
                         auto value = m_filter->getRect(name, anim.key_get_frame(k));
-                        if (value != firstValue) {
+                        if (value != firstValue || alpha(anim.key_get_frame(k)) != initialAlpha) {
                             clearKeyframes = false;
                             break;
                         }
@@ -1222,7 +1232,7 @@ void KeyframesModel::trimFilterOut(int out)
 
 int KeyframesModel::keyframeCount(int index) const
 {
-    if (index < m_propertyNames.count())
+    if (m_filter && index >= 0 && index < m_propertyNames.count())
         return qMax(const_cast<QmlFilter *>(m_filter)->keyframeCount(m_propertyNames[index]), 0);
     else
         return 0;
