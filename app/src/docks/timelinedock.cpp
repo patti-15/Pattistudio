@@ -63,6 +63,7 @@
 #include <QGuiApplication>
 #include <QJsonDocument>
 #include <QMenu>
+#include <QMessageBox>
 #include <QSettings>
 #include <QUndoStack>
 #include <memory>
@@ -7127,6 +7128,25 @@ bool TimelineDock::isStatCard(int trackIndex, int clipIndex)
     return StatCardClip::isCard(producer);
 }
 
+// Patti'studio: the background mask is attached to the entire track.
+bool TimelineDock::canShareCardMask(int trackIndex, int clipIndex, const StatCard::Card &settings)
+{
+    const QSize size(MLT.profile().width(), MLT.profile().height());
+    for (int i = 0; i < clipCount(trackIndex); ++i) {
+        if (i == clipIndex || !isStatCard(trackIndex, i))
+            continue;
+        Mlt::Producer producer = producerForClip(trackIndex, i);
+        StatCard::Card other;
+        if (!StatCardClip::readSettings(producer, &other)
+            || !StatCard::samePanelMask(settings, other, size)) {
+            emit showStatusMessage(tr("A clipped background uses one mask per track. "
+                                      "Put cards with different panel shapes on separate tracks."));
+            return false;
+        }
+    }
+    return true;
+}
+
 // Each kind of card remembers the last one made, so a series keeps its look.
 static QString lastCardKey(const QString &kind)
 {
@@ -7188,18 +7208,6 @@ void TimelineDock::editStatCard(int trackIndex, int clipIndex)
     // The exit animation ends with the clip, however it was trimmed.
     if (auto clip = m_model.getClipInfo(trackIndex, clipIndex))
         settings.durationSeconds = clip->frame_count / MLT.profile().fps();
-    StatCardDialog dialog(settings, true, &MAIN);
-    if (dialog.exec() != QDialog::Accepted)
-        return;
-    settings = dialog.settings();
-    settings.panelFill = panelFill;
-    QSettings().setValue(lastCardKey(settings.kind),
-                         QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact));
-    auto info = m_model.getClipInfo(trackIndex, clipIndex);
-    const int frames = info ? info->frame_count : qRound(settings.durationSeconds * MLT.profile().fps());
-    const QString xml = StatCardClip::producerXml(settings, frames, &MAIN);
-    if (xml.isEmpty())
-        return;
     // A layer clipped to this card takes the card's new shape.
     const int below = trackIndex + 1;
     bool maskBelow = false;
@@ -7212,11 +7220,35 @@ void TimelineDock::editStatCard(int trackIndex, int clipIndex)
                 maskBelow = true;
         }
     }
+    StatCardDialog dialog(settings, true, &MAIN);
+    for (;;) {
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        settings = dialog.settings();
+        settings.panelFill = panelFill;
+        if (!maskBelow || canShareCardMask(trackIndex, clipIndex, settings))
+            break;
+        QMessageBox::information(&MAIN, tr("Shared background"),
+                                 tr("Cards on this track share one background mask. "
+                                    "Keep the same panel size, position and corner radius, "
+                                    "or release the background before changing the layout."));
+    }
+    auto info = m_model.getClipInfo(trackIndex, clipIndex);
+    const int frames = info ? info->frame_count : qRound(settings.durationSeconds * MLT.profile().fps());
+    const QString xml = StatCardClip::producerXml(settings, frames, &MAIN);
+    if (xml.isEmpty())
+        return;
+    QSettings().setValue(lastCardKey(settings.kind),
+                         QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact));
     if (!maskBelow) {
         MAIN.undoStack()->push(new Timeline::ReplaceCommand(m_model, trackIndex, clipIndex, xml));
         return;
     }
     const QString mask = StatCardClip::maskPath(settings, &MAIN);
+    if (mask.isEmpty()) {
+        emit showStatusMessage(tr("Could not update the panel mask. The original card is unchanged."));
+        return;
+    }
     const QString cardJson = QString::fromUtf8(
         QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact));
     MAIN.undoStack()->beginMacro(tr("Edit stat card"));
@@ -7307,7 +7339,7 @@ void TimelineDock::toggleClipToLayerBelow(int trackIndex)
             Mlt::Producer producer = producerForClip(track, clip);
             StatCard::Card settings;
             if (!StatCardClip::readSettings(producer, &settings))
-                continue;
+                return QList<QPair<int, QString>>();
             settings.panelFill = panelFill;
             auto info = m_model.getClipInfo(track, clip);
             const QString xml = StatCardClip::producerXml(settings,
@@ -7346,12 +7378,18 @@ void TimelineDock::toggleClipToLayerBelow(int trackIndex)
     StatCard::Card settings;
     if (!StatCardClip::readSettings(first, &settings))
         return;
+    if (!canShareCardMask(lower, lowerCards.first(), settings))
+        return;
     settings.panelFill = false;
     const QString mask = StatCardClip::maskPath(settings, &MAIN);
+    if (mask.isEmpty()) {
+        emit showStatusMessage(tr("The card mask was not created. The tracks are unchanged."));
+        return;
+    }
     const QString cardJson = QString::fromUtf8(
         QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact));
     const auto xmls = cardXml(lower, lowerCards, false);
-    if (mask.isEmpty() || xmls.isEmpty())
+    if (xmls.isEmpty())
         return;
     MAIN.undoStack()->beginMacro(tr("Clip layer to stat card"));
     for (const auto &pair : xmls)

@@ -33,6 +33,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPainterPathStroker>
+#include <QSaveFile>
 #include <QtMath>
 
 #include <cmath>
@@ -842,6 +843,15 @@ static Layout layoutFor(const Card &s, const QSize &frame)
 QRectF panelRect(const Card &s, const QSize &frame)
 {
     return layoutFor(s, frame).panel;
+}
+
+// Patti'studio: one track mask can serve several cards only when their
+// rounded rectangles coincide. Use the same layout calculation as renderMask.
+bool samePanelMask(const Card &a, const Card &b, const QSize &frame)
+{
+    const Layout first = layoutFor(a, frame);
+    const Layout second = layoutFor(b, frame);
+    return first.panel == second.panel && qFuzzyCompare(a.radius * first.k, b.radius * second.k);
 }
 
 // ---- Animation --------------------------------------------------------
@@ -2042,6 +2052,14 @@ QImage renderMask(const Card &settings, const QSize &frame)
     p.drawRoundedRect(l.panel, settings.radius * l.k, settings.radius * l.k);
     p.end();
     return image;
+}
+
+// Patti'studio: a failed write must never replace the last valid mask.
+bool saveMask(const Card &settings, const QSize &frame, const QString &path)
+{
+    QSaveFile file(path);
+    return !frame.isEmpty() && file.open(QIODevice::WriteOnly)
+           && renderMask(settings, frame).save(&file, "PNG") && file.commit();
 }
 
 } // namespace StatCard

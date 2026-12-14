@@ -226,10 +226,12 @@ double loopSeconds(const Card &settings);
 double fillProgress(const Card &settings, double seconds);
 /// Where the panel sits in a frame of this size.
 QRectF panelRect(const Card &settings, const QSize &frame);
+bool samePanelMask(const Card &a, const Card &b, const QSize &frame);
 void paint(QPainter &painter, const Card &settings, const QSize &frame, double seconds);
 QImage renderFrame(const Card &settings, const QSize &frame, double seconds);
 /// The panel shape alone, opaque inside: the mask for a clipped layer.
 QImage renderMask(const Card &settings, const QSize &frame);
+bool saveMask(const Card &settings, const QSize &frame, const QString &path);
 
 } // namespace StatCard
 

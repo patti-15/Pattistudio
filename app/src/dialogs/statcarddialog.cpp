@@ -49,6 +49,7 @@
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QScrollArea>
 #include <QSettings>
 #include <QSlider>
@@ -1124,10 +1125,28 @@ static bool linkFrame(const QString &from, const QString &to, bool &linksWork)
 
 static int framesRendered(const QString &folder)
 {
-    QFile done(QDir(folder).filePath("done"));
+    const QDir dir(folder);
+    QFile done(dir.filePath("done"));
     if (!done.open(QIODevice::ReadOnly))
         return 0;
-    return done.readAll().trimmed().toInt();
+    const int files = done.readAll().trimmed().toInt();
+    // Check the endpoints without opening thousands of idle-loop links.
+    if (files <= 0 || QFileInfo(framePath(dir, 0)).size() <= 0
+        || QFileInfo(framePath(dir, files - 1)).size() <= 0)
+        return 0;
+    return files;
+}
+
+// Patti'studio: the mask is independent of the animation. Repair it on its
+// own when the PNG has disappeared, even if the frame cache still has "done".
+static bool writeMask(const StatCard::Card &settings, const QSize &size, const QDir &dir)
+{
+    const QString path = dir.filePath("mask.png");
+    if (!StatCard::saveMask(settings, size, path)) {
+        LOG_ERROR() << "stat card: cannot save mask" << path;
+        return false;
+    }
+    return true;
 }
 
 static QString cacheRoot()
@@ -1184,6 +1203,8 @@ QString render(const StatCard::Card &settings, const QSize &size, double fps, QW
     const QString folder = folderFor(settings, size, fps);
     QDir dir(folder);
     if (framesRendered(folder) > 0) {
+        if (QFileInfo(dir.filePath("mask.png")).size() <= 0 && !writeMask(settings, size, dir))
+            return {};
         touch(dir.filePath("done"));
         return folder; // rendered before
     }
@@ -1251,11 +1272,14 @@ QString render(const StatCard::Card &settings, const QSize &size, double fps, QW
             return {};
         }
     }
-    StatCard::renderMask(settings, size).save(dir.filePath("mask.png"));
-    QFile done(dir.filePath("done"));
-    if (done.open(QIODevice::WriteOnly))
-        done.write(QByteArray::number(files));
-    done.close();
+    if (!writeMask(settings, size, dir))
+        return {};
+    QSaveFile done(dir.filePath("done"));
+    const QByteArray count = QByteArray::number(files);
+    if (!done.open(QIODevice::WriteOnly) || done.write(count) != count.size() || !done.commit()) {
+        LOG_ERROR() << "stat card: cannot complete render" << folder << done.errorString();
+        return {};
+    }
     progress.setValue(frames + 1);
     LOG_INFO() << "stat card rendered" << frames << "frames," << files << "files to" << folder;
     return folder;
@@ -1313,7 +1337,7 @@ bool fixResource(const QString &settingsJson, const QSize &frame, double fps, bo
     const QString folder = folderFor(settings, frame, fps);
     const QString expected = mask ? QDir::fromNativeSeparators(QDir(folder).filePath("mask.png"))
                                   : sequencePath(folder);
-    const bool rendered = framesRendered(folder) > 0;
+    const bool rendered = framesRendered(folder) > 0 && (!mask || QFileInfo(expected).size() > 0);
     if (rendered && QDir::fromNativeSeparators(resource) == expected) {
         touch(QDir(folder).filePath("done"));
         return false;
