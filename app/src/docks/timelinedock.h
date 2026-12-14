@@ -36,6 +36,9 @@ namespace Timeline {
 class UpdateCommand;
 class TrimCommand;
 } // namespace Timeline
+namespace StatCard {
+struct Card;
+}
 class UndoHelper;
 class QMenu;
 class QProcess;
@@ -280,6 +283,8 @@ protected:
     void keyReleaseEvent(QKeyEvent *event);
 
 private:
+    bool canShareCardMask(int trackIndex, int clipIndex, const StatCard::Card &settings);
+    void scorePoint(bool right);
     bool isBlank(int trackIndex, int clipIndex);
     bool clipsAreSelected();
     bool blankIsSelected();
@@ -335,6 +340,8 @@ private:
     int m_currentTrack{0};
     QMenu *m_mainMenu{nullptr};
     QMenu *m_clipMenu{nullptr};
+    QAction *m_scoreLeft{nullptr};
+    QAction *m_scoreRight{nullptr};
     int m_loopStart{-1};
     int m_loopEnd{-1};
     bool m_pendingClearSelectionIfInvalid{false};

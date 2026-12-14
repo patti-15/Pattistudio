@@ -170,7 +170,11 @@ int Controller::open(const QString &url, const QString &urlToSave, bool skipConv
             if (!mode.isEmpty()) {
                 m_processingMode = Settings.processingModeId(mode);
             }
-            m_pixelArt = newProducer->get_int(kPattistudioProjectPixelArt) != 0;
+            // Patti'studio: also accept projects carrying the original property.
+            const char *pixelKey = newProducer->property_exists(kPattistudioProjectPixelArt)
+                                       ? kPattistudioProjectPixelArt
+                                       : kLegacyPattistudioProjectPixelArt;
+            m_pixelArt = newProducer->get_int(pixelKey) != 0;
         }
         if (Util::isFpsDifferent(profile().fps(), fps)
             || (Settings.playerGPU() && !profile().is_explicit())) {
@@ -504,6 +508,7 @@ bool Controller::saveXML(const QString &filename,
         s.set(kShotcutProjectFolder, m_projectFolder.isEmpty() ? 0 : 1);
         s.set(kShotcutProjectProcessingMode,
               Settings.processingModeStr(Settings.processingMode()).toUtf8().constData());
+        s.clear(kLegacyPattistudioProjectPixelArt);
         if (m_pixelArt)
             s.set(kPattistudioProjectPixelArt, 1);
         else

@@ -37,6 +37,7 @@
 #include <QFormLayout>
 #include <QFrame>
 #include <QGroupBox>
+#include <QHeaderView>
 #include <QHBoxLayout>
 #include <QImageWriter>
 #include <QInputDialog>
@@ -49,9 +50,12 @@
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QScrollArea>
 #include <QSettings>
 #include <QSlider>
+#include <QSignalBlocker>
+#include <QTableWidget>
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QThread>
@@ -94,7 +98,8 @@ static void addHeading(QFormLayout *form, const QString &text)
     form->addRow(label);
 }
 
-StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWidget *parent)
+StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWidget *parent,
+                               int playheadFrame, int sourceIn, int clipFrames)
     : QDialog(parent)
     , m_settings(settings)
 {
@@ -105,7 +110,8 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
             kindName = kind.second;
     setWindowTitle(editing ? tr("Edit %1").arg(kindName) : kindName);
     const QString kind = settings.kind;
-    setMinimumSize(1280, 720);
+    const bool board = kind == "scoreboard";
+    setMinimumSize(board ? 960 : 1280, board ? 600 : 720);
     // The preview has the project's shape (16:9, 9:16, 1:1...).
     m_previewFrame = QSize(MLT.profile().width(), MLT.profile().height());
     if (m_previewFrame.isEmpty())
@@ -117,7 +123,7 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
 
     auto mainLayout = new QHBoxLayout(this);
     auto tabs = new QTabWidget(this);
-    tabs->setMinimumWidth(700);
+    tabs->setMinimumWidth(board ? 560 : 700);
     mainLayout->addWidget(tabs, 0);
 
     // Content
@@ -127,6 +133,8 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         auto looks = new QWidget(this);
         auto looksLayout = new QHBoxLayout(looks);
         looksLayout->setContentsMargins(0, 0, 0, 0);
+        if (board)
+            looksLayout->setSpacing(4);
         auto themeBox = new QComboBox(this);
         themeBox->addItem(tr("Theme..."));
         for (const auto &theme : themes())
@@ -141,6 +149,12 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         });
         looksLayout->addWidget(themeBox, 1);
         m_styles = new QComboBox(this);
+        if (board) {
+            for (auto box : {themeBox, m_styles}) {
+                box->setMinimumContentsLength(7);
+                box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+            }
+        }
         connect(m_styles, &QComboBox::activated, this, [this](int index) {
             if (index <= 0)
                 return;
@@ -154,7 +168,7 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         });
         looksLayout->addWidget(m_styles, 1);
         auto saveStyle = new QToolButton(this);
-        saveStyle->setText(tr("Save style..."));
+        saveStyle->setText(board ? tr("Save...") : tr("Save style..."));
         saveStyle->setToolTip(tr("Keep this look to use on the next cards of a series"));
         connect(saveStyle, &QToolButton::clicked, this, [this]() {
             bool ok = false;
@@ -247,8 +261,9 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         looksLayout->addWidget(moreStyles);
         refreshStyles();
         form->addRow(tr("Look"), looks);
-        addText(form, kind == "guest" ? tr("Name") : tr("Title"),
-                [](Card &c) -> QString & { return c.title; });
+        if (!board)
+            addText(form, kind == "guest" ? tr("Name") : tr("Title"),
+                    [](Card &c) -> QString & { return c.title; });
         // An icon field bound to a text setting.
         auto addIcon = [this, form](const QString &label, Field<QString> field) {
             auto edit = new QLineEdit(field(m_settings), this);
@@ -257,11 +272,16 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
             m_writers << [edit, field](const Card &c) {
                 edit->setText(field(const_cast<Card &>(c)));
             };
-            form->addRow(label, iconField(edit));
+            form->addRow(label, iconField(edit, m_settings.kind == "scoreboard"));
         };
-        addIcon(kind == "guest" ? tr("Icon") : tr("Title icon"),
-                [](Card &c) -> QString & { return c.headerIcon; });
-        if (kind == "versus") {
+        if (!board)
+            addIcon(kind == "guest" ? tr("Icon") : tr("Title icon"),
+                    [](Card &c) -> QString & { return c.headerIcon; });
+        if (board) {
+            addIcon(tr("Left class icon"), [](Card &c) -> QString & { return c.iconA; });
+            addIcon(tr("Right class icon"), [](Card &c) -> QString & { return c.iconB; });
+            addScoreEditor(form, playheadFrame, sourceIn, clipFrames);
+        } else if (kind == "versus") {
             addHeading(form, tr("Sides"));
             for (int side = 0; side < 3; ++side) {
                 auto edit = new QLineEdit(m_settings.sides.value(side), this);
@@ -405,12 +425,21 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         rowButtons->setVisible(hasRows);
         addHeading(form, tr("Clip"));
         auto length = addNumber(form, tr("Length"),
-                                [](Card &c) -> double & { return c.durationSeconds; }, 1.0, 60.0,
+                                [](Card &c) -> double & { return c.durationSeconds; }, 1.0,
+                                board ? 7200.0 : 60.0,
                                 0.5, tr(" s"));
+        if (board && !editing) {
+            auto limit = [this](double duration) {
+                const double fps = MLT.profile().fps();
+                m_boardCursor->setMaximum((qRound(duration * fps) - 1) / fps);
+                m_refreshScore(qRound(m_boardCursor->value() * fps));
+            };
+            limit(length->value());
+            connect(length, &QDoubleSpinBox::valueChanged, this, limit);
+        }
         if (editing) {
             length->setEnabled(false);
-            length->setToolTip(tr("Drag the end of the clip on the timeline to change its length. "
-                                 "After the entrance the card keeps moving in a loop."));
+            length->setToolTip(tr("Drag the end of the clip on the timeline to change its length."));
         }
         addChoice(form, tr("Position"), [](Card &c) -> QString & { return c.position; },
                   {{"center", tr("Center")}, {"left", tr("Left")}, {"right", tr("Right")}});
@@ -424,8 +453,38 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         form->addRow(tr("Card size"), scale);
     }
 
+    if (board) {
+        auto numbers = newPage(tabs, tr("Numbers"));
+        addTextStyle(numbers, [](Card &c) -> TextStyle & { return c.valueStyle; }, false);
+        addChoice(numbers, tr("Separator"), [](Card &c) -> QString & { return c.separator; },
+                  {{"-", "-"}, {":", ":"}, {"/", "/"}, {"", tr("None")}});
+        auto motion = newPage(tabs, tr("Score change"));
+        addChoice(motion, tr("Animation"), [](Card &c) -> QString & { return c.scoreMotion; },
+                  {{"pop", tr("Pop")}, {"roll", tr("Roll up")}, {"fade", tr("Crossfade")},
+                   {"cut", tr("Instant")}}, true);
+        addNumber(motion, tr("Duration"), [](Card &c) -> double & { return c.scoreSeconds; },
+                  0.05, 2, 0.05, tr(" s"), true);
+        addCheck(motion, tr("Flash the scoring side"),
+                 [](Card &c) -> bool & { return c.scoreFlash; }, true);
+        auto layout = newPage(tabs, tr("Layout"));
+        addNumber(layout, tr("Side inset"), [](Card &c) -> double & { return c.insetX; },
+                  0, 45, 0.5, tr(" %"));
+        addNumber(layout, tr("Bottom inset"), [](Card &c) -> double & { return c.insetY; },
+                  0, 90, 0.5, tr(" %"));
+        addNumber(layout, tr("Width"), [](Card &c) -> double & { return c.panelWidth; },
+                  85, 180, 5, tr(" %"));
+        addNumber(layout, tr("Icon size"), [](Card &c) -> double & { return c.iconSize; },
+                  20, 160, 5, tr(" %"));
+        addColor(layout, tr("Left accent"), [](Card &c) -> QColor & { return c.upColor; });
+        addColor(layout, tr("Right accent"), [](Card &c) -> QColor & { return c.downColor; });
+        addInteger(layout, tr("Corner radius"), [](Card &c) -> int & { return c.radius; }, 0, 54);
+        addNumber(layout, tr("Border"), [](Card &c) -> double & { return c.borderWidth; },
+                  0, 12, 0.5, tr(" px"));
+        addNumber(layout, tr("Background opacity"), [](Card &c) -> double & { return c.panelOpacity; },
+                  0, 100, 1, tr(" %"));
+    }
     // Text
-    {
+    if (!board) {
         auto form = newPage(tabs, tr("Text"));
         addHeading(form, tr("Title"));
         addTextStyle(form, [](Card &c) -> TextStyle & { return c.titleStyle; }, true);
@@ -442,7 +501,7 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
     }
 
     // Sizes
-    {
+    if (!board) {
         auto form = newPage(tabs, tr("Sizes"));
         const QString pc = QStringLiteral(" %");
         addNumber(form, tr("Card width"), [](Card &c) -> double & { return c.panelWidth; }, 40,
@@ -470,7 +529,7 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
     }
 
     // Bars
-    {
+    if (!board) {
         auto form = newPage(tabs, tr("Bars"));
         QList<QPair<QString, QString>> effects;
         for (const auto &effect : barEffects())
@@ -490,7 +549,7 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
     }
 
     // Icons & badges
-    {
+    if (!board) {
         auto form = newPage(tabs, tr("Icons && Badges"));
         addHeading(form, tr("Icons"));
         addChoice(form, tr("Box"), [](Card &c) -> QString & { return c.iconShape; }, iconShapes());
@@ -508,8 +567,10 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
     {
         auto form = newPage(tabs, tr("Panel"));
         addColor(form, tr("Panel color"), [](Card &c) -> QColor & { return c.panelColor; });
-        addChoice(form, tr("Panel style"), [](Card &c) -> QString & { return c.panelEffect; },
-                  panelEffects());
+        auto effects = panelEffects();
+        if (board)
+            effects.removeIf([](const auto &choice) { return choice.first == "shadow"; });
+        addChoice(form, tr("Panel style"), [](Card &c) -> QString & { return c.panelEffect; }, effects);
         auto image = new QLineEdit(m_settings.panelImage, this);
         image->setPlaceholderText(tr("None: the panel color"));
         connect(image, &QLineEdit::textChanged, this, &StatCardDialog::changed);
@@ -522,12 +583,14 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
                   [](Card &c) -> double & { return c.panelImageOpacity; }, 0, 100, 5,
                   QStringLiteral(" %"));
         addColor(form, tr("Borders"), [](Card &c) -> QColor & { return c.borderColor; });
-        addCheck(form, tr("Box behind the title"), [](Card &c) -> bool & { return c.titleBox; });
-        addColor(form, tr("Title box color"), [](Card &c) -> QColor & { return c.titleBoxColor; });
+        if (!board) {
+            addCheck(form, tr("Box behind the title"), [](Card &c) -> bool & { return c.titleBox; });
+            addColor(form, tr("Title box color"), [](Card &c) -> QColor & { return c.titleBoxColor; });
+        }
     }
 
     // Animation
-    {
+    if (!board) {
         auto form = newPage(tabs, tr("Animation"));
         auto note = new QLabel(tr("How each part comes in. Delays count from when the card (or, "
                                   "for stats, their own row) starts."),
@@ -547,21 +610,45 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
     // Preview and buttons on the right.
     auto right = new QVBoxLayout;
     m_preview = new QLabel(this);
-    m_preview->setMinimumSize(m_previewFrame / 1.8);
+    m_preview->setMinimumSize(board ? QSize(320, 210) : m_previewFrame / 1.8);
     m_preview->setAlignment(Qt::AlignCenter);
     m_preview->setStyleSheet("background: #101014; border: 1px solid #303036;");
     right->addWidget(m_preview, 1);
+    if (board) {
+        auto detail = new QCheckBox(tr("Enlarge scoreboard preview"), this);
+        detail->setChecked(true);
+        m_detailPreview = true;
+        connect(detail, &QCheckBox::toggled, this, [this](bool enabled) {
+            m_detailPreview = enabled;
+            changed();
+        });
+        right->addWidget(detail);
+    }
     auto hint = new QLabel(tr("Tip: put a video on the track above the card and Alt+click that "
                               "track's header: the video becomes the card's background."),
                            this);
     hint->setWordWrap(true);
+    if (board)
+        hint->setText(tr("Place the playhead on a kill and choose Edit Scoreboard. "
+                         "Only the changed number animates. Later score entries stay fixed."));
     hint->setStyleSheet("color: #9a9aa4;");
     right->addWidget(hint);
     auto buttonsRow = new QHBoxLayout;
     auto replayButton = new QPushButton(tr("Replay animation"), this);
     connect(replayButton, &QPushButton::clicked, this, &StatCardDialog::replay);
     buttonsRow->addWidget(replayButton);
+    if (board) {
+        auto demo = new QPushButton(tr("Preview +1"), this);
+        demo->setToolTip(tr("Test a score change without adding it to the history."));
+        connect(demo, &QPushButton::clicked, this, [this]() {
+            replay();
+            m_demoPoint = true;
+        });
+        buttonsRow->addWidget(demo);
+    }
     auto resetButton = new QPushButton(tr("Reset style to the gray template"), this);
+    if (board)
+        resetButton->setText(tr("Reset scoreboard style"));
     resetButton->setToolTip(tr("Keeps the title and stats, resets everything else"));
     connect(resetButton, &QPushButton::clicked, this, [this]() {
         // The text and stats stay; the look goes back to this kind's start.
@@ -574,6 +661,7 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
     right->addLayout(buttonsRow);
     auto buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     buttons->button(QDialogButtonBox::Ok)->setText(tr("Apply"));
+    buttons->button(QDialogButtonBox::Ok)->setDefault(true);
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     right->addWidget(buttons);
@@ -583,6 +671,122 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         addRow(row);
     updateRowButtons();
     replay();
+}
+
+// Patti'studio: the editor owns a working copy. Apply commits all changes
+// as one undoable replacement, while Cancel leaves the timeline untouched.
+void StatCardDialog::addScoreEditor(QFormLayout *form, int playhead, int sourceIn, int clipFrames)
+{
+    const double fps = MLT.profile().fps();
+    auto micros = [fps](int frame) { return qRound64(frame * 1000000.0 / fps); };
+    auto timecode = [fps](int frame) {
+        const int ms = qRound(frame * 1000.0 / fps);
+        return QStringLiteral("%1:%2.%3").arg(ms / 60000, 2, 10, QChar('0'))
+            .arg(ms / 1000 % 60, 2, 10, QChar('0')).arg(ms % 1000, 3, 10, QChar('0'));
+    };
+    const int last = clipFrames > 0 ? clipFrames - 1 : qRound(7200 * fps) - 1;
+    const int here = qBound(0, playhead, last);
+    auto time = new QDoubleSpinBox(this);
+    time->setObjectName("scoreboardTime");
+    m_boardCursor = time;
+    time->setDecimals(3);
+    time->setRange(0, last / fps);
+    time->setSingleStep(1 / fps);
+    time->setSuffix(tr(" s"));
+    time->setKeyboardTracking(false);
+    auto jump = new QPushButton(tr("Playhead · %1").arg(timecode(here)), this);
+    jump->setEnabled(clipFrames > 0);
+    auto line = new QHBoxLayout;
+    line->addWidget(time);
+    line->addWidget(jump);
+    form->addRow(tr("Time in clip"), line);
+    auto a = new QSpinBox(this);
+    auto b = new QSpinBox(this);
+    auto score = new QHBoxLayout;
+    for (auto spin : {a, b}) {
+        spin->setRange(0, 999);
+        spin->setKeyboardTracking(false);
+        spin->setAlignment(Qt::AlignCenter);
+        spin->setStyleSheet("QSpinBox { font-size: 22px; font-weight: bold; padding: 4px; }");
+        score->addWidget(spin, 1);
+        auto plus = new QPushButton(spin == a ? tr("Left +1") : tr("Right +1"), this);
+        plus->setAutoDefault(false);
+        connect(plus, &QPushButton::clicked, spin, &QSpinBox::stepUp);
+        score->addWidget(plus);
+        if (spin == a)
+            score->addSpacing(20);
+    }
+    form->addRow(tr("Score from here"), score);
+    auto note = new QLabel(tr("Changing a number adds a score at this time. Earlier scores and "
+                              "later entries stay unchanged. Select a row to correct it."), this);
+    note->setWordWrap(true);
+    form->addRow(note);
+    auto history = new QTableWidget(0, 3, this);
+    history->setObjectName("scoreboardHistory");
+    history->setAlternatingRowColors(true);
+    history->setShowGrid(false);
+    history->setStyleSheet("QTableWidget::item { padding: 3px 6px; }"
+                           "QTableWidget::item:selected { background: #354c61; color: white; }");
+    history->setHorizontalHeaderLabels({tr("Time in clip"), tr("Left"), tr("Right")});
+    history->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    history->verticalHeader()->hide();
+    history->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    history->setSelectionBehavior(QAbstractItemView::SelectRows);
+    history->setSelectionMode(QAbstractItemView::SingleSelection);
+    history->setMinimumHeight(130);
+    form->addRow(tr("Score history"), history);
+    auto remove = new QPushButton(tr("Remove change at this time"), this);
+    form->addRow(QString(), remove);
+    auto refresh = [this, time, a, b, history, remove, micros, timecode, sourceIn, last, fps](int frame) {
+        const QSignalBlocker blockTime(time), blockA(a), blockB(b), blockTable(history);
+        frame = qBound(0, frame, qRound(time->maximum() * fps));
+        time->setValue(frame / fps);
+        m_scoreTime = micros(sourceIn + frame);
+        const auto current = m_settings.scoreAt(m_scoreTime);
+        a->setValue(current.first);
+        b->setValue(current.second);
+        remove->setEnabled(m_scoreTime > 0 && m_settings.scores.contains(m_scoreTime));
+        history->setRowCount(0);
+        auto row = [&](int at, StatCard::Score value) {
+            const int n = history->rowCount();
+            history->insertRow(n);
+            auto stamp = new QTableWidgetItem(timecode(at));
+            stamp->setData(Qt::UserRole, at);
+            history->setItem(n, 0, stamp);
+            history->setItem(n, 1, new QTableWidgetItem(QString::number(value.first)));
+            history->setItem(n, 2, new QTableWidgetItem(QString::number(value.second)));
+            if (at == frame) {
+                history->selectRow(n);
+                history->scrollToItem(stamp);
+            }
+        };
+        row(0, m_settings.scoreAt(micros(sourceIn)));
+        for (auto i = m_settings.scores.cbegin(); i != m_settings.scores.cend(); ++i) {
+            const int at = qRound(i.key() * fps / 1000000) - sourceIn;
+            if (at > 0 && at <= last && at <= qRound(time->maximum() * fps))
+                row(at, i.value());
+        }
+        replay();
+    };
+    connect(time, &QDoubleSpinBox::valueChanged, this, [=](double seconds) {
+        refresh(qBound(0, qRound(seconds * fps), last));
+    });
+    m_refreshScore = refresh;
+    connect(jump, &QPushButton::clicked, this, [=]() { refresh(here); });
+    connect(history, &QTableWidget::cellClicked, this, [=](int row, int) {
+        refresh(history->item(row, 0)->data(Qt::UserRole).toInt());
+    });
+    auto record = [this, a, b, refresh, time, fps]() {
+        m_settings.setScore(m_scoreTime, {a->value(), b->value()});
+        refresh(qRound(time->value() * fps));
+    };
+    connect(a, &QSpinBox::valueChanged, this, record);
+    connect(b, &QSpinBox::valueChanged, this, record);
+    connect(remove, &QPushButton::clicked, this, [this, refresh, time, fps]() {
+        m_settings.scores.remove(m_scoreTime);
+        refresh(qRound(time->value() * fps));
+    });
+    refresh(here);
 }
 
 void StatCardDialog::applyToControls(const StatCard::Card &card)
@@ -729,7 +933,8 @@ void StatCardDialog::addTextStyle(QFormLayout *form,
         fontBox->setCurrentFont(QFont(style(const_cast<Card &>(c)).font));
     };
     form->addRow(tr("Font"), fontBox);
-    addNumber(form, tr("Size"), [style](Card &c) -> double & { return style(c).size; }, 20, 400,
+    addNumber(form, tr("Size"), [style](Card &c) -> double & { return style(c).size; }, 20,
+              m_settings.kind == "scoreboard" ? 115 : 400,
               5, QStringLiteral(" %"));
     auto weight = new QComboBox(this);
     const QList<QPair<QString, int>> weights{{tr("Light"), 300},
@@ -778,7 +983,7 @@ void StatCardDialog::addAnimation(QFormLayout *form, const QString &label,
               tr(" s"), true);
 }
 
-QWidget *StatCardDialog::iconField(QLineEdit *edit)
+QWidget *StatCardDialog::iconField(QLineEdit *edit, bool classBadge)
 {
     auto field = new QWidget(this);
     auto layout = new QHBoxLayout(field);
@@ -787,6 +992,16 @@ QWidget *StatCardDialog::iconField(QLineEdit *edit)
     edit->setPlaceholderText(tr("Emoji (Win+.) or image"));
     edit->setToolTip(tr("Type or paste an emoji, or choose an image file"));
     layout->addWidget(edit, 1);
+    if (classBadge) {
+        auto badges = new QToolButton(this);
+        badges->setText(tr("Badge"));
+        badges->setPopupMode(QToolButton::InstantPopup);
+        auto menu = new QMenu(badges);
+        menu->addAction(tr("Wing"), edit, [edit]() { edit->setText(":wing:"); });
+        menu->addAction(tr("Paw"), edit, [edit]() { edit->setText(":paw:"); });
+        badges->setMenu(menu);
+        layout->addWidget(badges);
+    }
     auto browse = new QToolButton(field);
     browse->setText(QStringLiteral("…"));
     browse->setToolTip(tr("Choose an image (PNG, SVG, JPG, WebP)"));
@@ -992,6 +1207,7 @@ void StatCardDialog::replay()
 {
     if (!m_timer)
         return;
+    m_demoPoint = false;
     m_clock.restart();
     m_timer->start();
 }
@@ -1000,17 +1216,38 @@ void StatCardDialog::showFrame()
 {
     if (!m_preview)
         return;
-    const StatCard::Card s = settings();
+    StatCard::Card s = settings();
     double seconds = m_clock.isValid() ? m_clock.elapsed() / 1000.0 : 100.0;
     const double end = StatCard::animationSeconds(s);
-    if (StatCard::needsFullLength(s)) {
+    if (s.kind == "scoreboard") {
+        // Do not let a replay show a *future* score when the cursor is a
+        // fraction of a second before a kill. Only animate the selected point.
+        const auto current = s.scoreAt(m_scoreTime);
+        const auto previous = m_scoreTime > 0 ? s.scoreAt(m_scoreTime - 1) : current;
+        s.scores.clear();
+        if (m_demoPoint && seconds < s.scoreSeconds + 0.55) {
+            s.setScore(0, current);
+            s.setScore(1, {current.first == 999 ? 998 : current.first + 1, current.second});
+        } else {
+            m_demoPoint = false;
+            s.setScore(0, previous);
+            s.setScore(1, current);
+        }
+        if (seconds >= s.scoreSeconds && !m_demoPoint)
+            m_timer->stop();
+        seconds = 0.000001 + qMin(seconds, s.scoreSeconds);
+    } else if (StatCard::needsFullLength(s)) {
         // Plays the whole clip, exit included, then starts over.
         seconds = std::fmod(seconds, qMax(0.5, s.durationSeconds + 0.6));
     } else if (seconds > end + 0.5) {
         m_timer->stop();
     }
     const qreal dpr = devicePixelRatioF();
-    QImage frame(m_previewFrame, QImage::Format_ARGB32_Premultiplied);
+    const bool detail = s.kind == "scoreboard" && m_detailPreview;
+    const QSize canvas = detail ? m_previewFrame * 4 : m_previewFrame;
+    const QRect crop = detail ? StatCard::panelRect(s, canvas).toAlignedRect().adjusted(-16, -16, 16, 16)
+                              : QRect(QPoint(), canvas);
+    QImage frame(crop.size(), QImage::Format_ARGB32_Premultiplied);
     frame.fill(QColor("#1d1f24"));
     {
         QPainter p(&frame);
@@ -1018,7 +1255,8 @@ void StatCardDialog::showFrame()
         for (int y = 0; y < frame.height(); y += 24)
             for (int x = (y / 24) % 2 * 24; x < frame.width(); x += 48)
                 p.fillRect(x, y, 24, 24, QColor("#24272d"));
-        StatCard::paint(p, s, m_previewFrame, seconds);
+        p.translate(-crop.topLeft());
+        StatCard::paint(p, s, canvas, seconds);
     }
     const QSize box = m_preview->size() - QSize(4, 4);
     QPixmap pixmap = QPixmap::fromImage(
@@ -1124,10 +1362,28 @@ static bool linkFrame(const QString &from, const QString &to, bool &linksWork)
 
 static int framesRendered(const QString &folder)
 {
-    QFile done(QDir(folder).filePath("done"));
+    const QDir dir(folder);
+    QFile done(dir.filePath("done"));
     if (!done.open(QIODevice::ReadOnly))
         return 0;
-    return done.readAll().trimmed().toInt();
+    const int files = done.readAll().trimmed().toInt();
+    // Check the endpoints without opening thousands of idle-loop links.
+    if (files <= 0 || QFileInfo(framePath(dir, 0)).size() <= 0
+        || QFileInfo(framePath(dir, files - 1)).size() <= 0)
+        return 0;
+    return files;
+}
+
+// Patti'studio: the mask is independent of the animation. Repair it on its
+// own when the PNG has disappeared, even if the frame cache still has "done".
+static bool writeMask(const StatCard::Card &settings, const QSize &size, const QDir &dir)
+{
+    const QString path = dir.filePath("mask.png");
+    if (!StatCard::saveMask(settings, size, path)) {
+        LOG_ERROR() << "stat card: cannot save mask" << path;
+        return false;
+    }
+    return true;
 }
 
 static QString cacheRoot()
@@ -1184,6 +1440,8 @@ QString render(const StatCard::Card &settings, const QSize &size, double fps, QW
     const QString folder = folderFor(settings, size, fps);
     QDir dir(folder);
     if (framesRendered(folder) > 0) {
+        if (QFileInfo(dir.filePath("mask.png")).size() <= 0 && !writeMask(settings, size, dir))
+            return {};
         touch(dir.filePath("done"));
         return folder; // rendered before
     }
@@ -1251,11 +1509,14 @@ QString render(const StatCard::Card &settings, const QSize &size, double fps, QW
             return {};
         }
     }
-    StatCard::renderMask(settings, size).save(dir.filePath("mask.png"));
-    QFile done(dir.filePath("done"));
-    if (done.open(QIODevice::WriteOnly))
-        done.write(QByteArray::number(files));
-    done.close();
+    if (!writeMask(settings, size, dir))
+        return {};
+    QSaveFile done(dir.filePath("done"));
+    const QByteArray count = QByteArray::number(files);
+    if (!done.open(QIODevice::WriteOnly) || done.write(count) != count.size() || !done.commit()) {
+        LOG_ERROR() << "stat card: cannot complete render" << folder << done.errorString();
+        return {};
+    }
     progress.setValue(frames + 1);
     LOG_INFO() << "stat card rendered" << frames << "frames," << files << "files to" << folder;
     return folder;
@@ -1266,8 +1527,36 @@ static QString sequencePath(const QString &folder)
     return QDir::fromNativeSeparators(folder) + "/frame_%04d.png";
 }
 
-QString producerXml(const StatCard::Card &settings, int frames, QWidget *parent)
+static QString boardPath(const StatCard::Card &s, const QSize &size, double fps, bool mask)
 {
+    const QString root = QDir(Settings.appDataLocation()).filePath("scoreboards");
+    const auto path = StatCard::scoreboardResource(s, size, fps, root);
+    if (!mask || path.isEmpty())
+        return path;
+    const QDir folder = QFileInfo(path).absoluteDir();
+    const QString png = folder.filePath("mask.png");
+    if (QFileInfo(png).size() <= 0 && !writeMask(s, size, folder))
+        return {};
+    return png;
+}
+
+QString producerXml(const StatCard::Card &settings, int frames, QWidget *parent, int sourceIn)
+{
+    if (settings.kind == "scoreboard") {
+        const auto path = boardPath(settings, frameSize(), MLT.profile().fps(), false);
+        if (path.isEmpty())
+            return {};
+        // The internal playlist uses the project's own profile. The regular
+        // XML producer supports random seeks across transparent PNG sequences.
+        Mlt::Producer clip(MLT.profile(), "xml", path.toUtf8().constData());
+        if (!clip.is_valid() || clip.get_length() < sourceIn + frames)
+            return {};
+        clip.set(kShotcutVirtualClip, 1);
+        clip.set(kShotcutCaptionProperty, "Scoreboard");
+        clip.set(kProperty, QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact).constData());
+        clip.set_in_and_out(sourceIn, sourceIn + frames - 1);
+        return MLT.XML(&clip);
+    }
     const QString folder = render(settings, parent);
     if (folder.isEmpty())
         return {};
@@ -1299,6 +1588,8 @@ QString producerXml(const StatCard::Card &settings, int frames, QWidget *parent)
 
 QString maskPath(const StatCard::Card &settings, QWidget *parent)
 {
+    if (settings.kind == "scoreboard")
+        return boardPath(settings, frameSize(), MLT.profile().fps(), true);
     const QString folder = render(settings, parent);
     return folder.isEmpty() ? QString() : QDir(folder).filePath("mask.png");
 }
@@ -1310,10 +1601,17 @@ bool fixResource(const QString &settingsJson, const QSize &frame, double fps, bo
     if (!doc.isObject() || frame.isEmpty() || fps <= 0.0)
         return false;
     const StatCard::Card settings = StatCard::Card::fromJson(doc.object());
+    if (settings.kind == "scoreboard") {
+        const auto path = boardPath(settings, frame, fps, mask);
+        if (path.isEmpty() || QDir::fromNativeSeparators(resource) == path)
+            return false;
+        resource = path;
+        return true;
+    }
     const QString folder = folderFor(settings, frame, fps);
     const QString expected = mask ? QDir::fromNativeSeparators(QDir(folder).filePath("mask.png"))
                                   : sequencePath(folder);
-    const bool rendered = framesRendered(folder) > 0;
+    const bool rendered = framesRendered(folder) > 0 && (!mask || QFileInfo(expected).size() > 0);
     if (rendered && QDir::fromNativeSeparators(resource) == expected) {
         touch(QDir(folder).filePath("done"));
         return false;

@@ -28,6 +28,7 @@
 #include <QImage>
 #include <QJsonObject>
 #include <QList>
+#include <QMap>
 #include <QPair>
 #include <QRectF>
 #include <QSize>
@@ -84,6 +85,8 @@ struct Animation
     QJsonObject toJson() const;
     void fromJson(const QJsonObject &json);
 };
+
+using Score = QPair<int, int>;
 
 struct Card
 {
@@ -179,6 +182,18 @@ struct Card
     QString roundLabel; ///< e.g. PART 3 - FINAL
     int winner{0};      ///< 0 none yet, 1 player A, 2 player B
 
+    // Patti'studio: absolute scores at source-relative microseconds. The
+    // initial pair is scoreA/scoreB. Only an explicit edit at zero changes it.
+    QMap<qint64, Score> scores;
+    QString scoreMotion{"pop"};
+    QString separator{"-"};
+    double scoreSeconds{0.36};
+    double insetX{2.0}, insetY{3.0};
+    double panelOpacity{95.0};
+    bool scoreFlash{true};
+    Score scoreAt(qint64 us) const;
+    void setScore(qint64 us, Score value);
+
     // Guest name strip
     QString tag; ///< the small word over the name, e.g. WITH
 
@@ -226,10 +241,13 @@ double loopSeconds(const Card &settings);
 double fillProgress(const Card &settings, double seconds);
 /// Where the panel sits in a frame of this size.
 QRectF panelRect(const Card &settings, const QSize &frame);
+bool samePanelMask(const Card &a, const Card &b, const QSize &frame);
 void paint(QPainter &painter, const Card &settings, const QSize &frame, double seconds);
 QImage renderFrame(const Card &settings, const QSize &frame, double seconds);
 /// The panel shape alone, opaque inside: the mask for a clipped layer.
 QImage renderMask(const Card &settings, const QSize &frame);
+bool saveMask(const Card &settings, const QSize &frame, const QString &path);
+QString scoreboardResource(const Card &card, const QSize &size, double fps, const QString &root);
 
 } // namespace StatCard
 

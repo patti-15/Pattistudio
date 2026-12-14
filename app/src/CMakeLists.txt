@@ -57,6 +57,7 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   dialogs/slideshowgeneratordialog.cpp dialogs/slideshowgeneratordialog.h
   dialogs/statcarddialog.cpp dialogs/statcarddialog.h
   statcard.cpp statcard.h
+  scoreboard.cpp
   dialogs/speechdialog.h dialogs/speechdialog.cpp
   dialogs/subtitletrackdialog.cpp dialogs/subtitletrackdialog.h
   dialogs/systemsyncdialog.cpp dialogs/systemsyncdialog.h

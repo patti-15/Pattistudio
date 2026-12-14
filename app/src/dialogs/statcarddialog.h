@@ -52,7 +52,10 @@ public:
     /// With editing, the card is already on the timeline: its length is the clip's.
     explicit StatCardDialog(const StatCard::Card &settings,
                             bool editing = false,
-                            QWidget *parent = nullptr);
+                            QWidget *parent = nullptr,
+                            int playheadFrame = 0,
+                            int sourceIn = 0,
+                            int clipFrames = 0);
     StatCard::Card settings() const;
 
 private:
@@ -74,7 +77,13 @@ private:
         QSpinBox *valueC{nullptr};
     };
 
-    QWidget *iconField(QLineEdit *edit);
+    QWidget *iconField(QLineEdit *edit, bool classBadge = false);
+    void addScoreEditor(QFormLayout *form, int playhead, int sourceIn, int clipFrames);
+    qint64 m_scoreTime{0};
+    bool m_detailPreview{false};
+    bool m_demoPoint{false};
+    QDoubleSpinBox *m_boardCursor{nullptr};
+    std::function<void(int)> m_refreshScore;
     // Each adds a labeled control for one setting to the form.
     QLineEdit *addText(QFormLayout *form, const QString &label, Field<QString> field);
     QDoubleSpinBox *addNumber(QFormLayout *form, const QString &label, Field<double> field,
@@ -135,7 +144,7 @@ int frameRepeat(double fps);
 bool fixResource(const QString &settingsJson, const QSize &frame, double fps, bool mask,
                  QString &resource);
 /// MLT XML for a clip of the card, frames long.
-QString producerXml(const StatCard::Card &settings, int frames, QWidget *parent);
+QString producerXml(const StatCard::Card &settings, int frames, QWidget *parent, int sourceIn = 0);
 /// The panel shape image for clipping a layer to the card.
 QString maskPath(const StatCard::Card &settings, QWidget *parent);
 } // namespace StatCardClip

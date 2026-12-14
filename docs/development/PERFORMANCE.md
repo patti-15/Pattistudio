@@ -1,5 +1,26 @@
 # Effect performance notes
 
+## FX-007 Static highlight masks, Windows 2026-12-14
+
+The [frei0r 3.9.0 alphaspot setter](https://github.com/dyne/frei0r/blob/v3.9.0/src/filter/alpha0ps/alpha0ps_alphaspot.c)
+compares incoming doubles to stored floats. Passing 0.22 again can trigger a
+complete redraw every frame. Store the exact float value for static height
+and feathering. Preserve interpolation precision for animated rectangles.
+
+Windows melt 7.42, 1080p60, 180 frames, one render thread. Each optimized
+run was bracketed by two original runs. The saved column uses the XML consumer
+to serialize and reload the optimized project.
+
+| Preset | Original FPS | Optimized FPS | Saved FPS |
+| --- | --- | --- | --- |
+| Player Highlight | 22.1, 21.9 | 47.4 | 47.0 |
+| Skill Highlight | 18.8, 19.0 | 35.0 | 33.8 |
+
+Run `python tests/engine/test_highlight_masks.py` with melt and ffmpeg on PATH.
+Each preset produced identical RGB output over 12 frames per resolution
+(854x480 and 1920x1080), both immediately and after an XML round trip.
+For throughput use `python tests/engine/bench_effects.py --frames 180 --only Highlight`.
+
 ## FX-006 Windows measurements, 2026-12-13
 
 Bundled melt 7.42, synthetic 1080p60 media. These measure engine throughput.

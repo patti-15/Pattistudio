@@ -48,13 +48,14 @@ typedef enum {
     PremixedProgramAudioRole
 } AudioTrackRole;
 
-typedef struct
+// Patti'studio: a named type allows default member initializers on MSVC.
+struct Track
 {
     TrackType type;
     int number;
     int mlt_index;
     double audioLevel = -100.0;
-} Track;
+};
 
 typedef QList<Track> TrackList;
 
@@ -106,6 +107,7 @@ public:
         IsAdjustmentRole,  /// clip only
         AudioRoleRole,     /// track only
         TrackKindRole,     /// track only (Patti'studio: video, graphics, effects, audio)
+        TrackHeightFactorRole, /// Patti'studio: per-track scale relative to the timeline
     };
 
     explicit MultitrackModel(QObject *parent = 0);
@@ -194,6 +196,7 @@ signals:
 public slots:
     void refreshTrackList();
     void setTrackName(int row, const QString &value);
+    void setTrackHeightFactor(int row, double factor);
     void setTrackRole(int row, AudioTrackRole role);
     void setTrackKind(int row, const QString &kind);
     void setTrackMute(int row, bool mute);

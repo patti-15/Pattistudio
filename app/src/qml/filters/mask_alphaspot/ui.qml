@@ -61,7 +61,10 @@ Item {
         var position = getPosition();
         operationCombo.currentIndex = Math.round(filter.getDouble(paramOperation) * 4);
         shapeCombo.currentIndex = Math.round(filter.getDouble(paramShape) * 3);
+        // Reading a saved preset must not create an undo step or round its softness.
+        softnessSlider.loading = true;
         softnessSlider.value = filter.getDouble(paramSoftness) * 100;
+        softnessSlider.loading = false;
     }
 
     function setKeyframedControls() {
@@ -135,10 +138,13 @@ Item {
         rect.x = rect.x / profile.width + rect.width;
         rect.y = rect.y / profile.height + rect.height;
         filter.blockSignals = true;
-        filter.set(paramHorizontal, rect.x, position);
-        filter.set(paramVertical, rect.y, position);
-        filter.set(paramWidth, rect.width, position);
-        filter.set(paramHeight, rect.height, position);
+        // Patti'studio: alphaspot stores floats but compares incoming doubles.
+        // Match its precision for static masks, preserving interpolation keys.
+        const fixed = position === undefined || position < 0;
+        filter.set(paramHorizontal, fixed ? Math.fround(rect.x) : rect.x, position);
+        filter.set(paramVertical, fixed ? Math.fround(rect.y) : rect.y, position);
+        filter.set(paramWidth, fixed ? Math.fround(rect.width) : rect.width, position);
+        filter.set(paramHeight, fixed ? Math.fround(rect.height) : rect.height, position);
         filter.blockSignals = false;
     }
 
@@ -304,10 +310,10 @@ Item {
             filter.set(rectProperty, '40%/40%:20%x20%');
             filter.set(paramHorizontal, 0.5);
             filter.set(paramVertical, 0.5);
-            filter.set(paramWidth, 0.1);
-            filter.set(paramHeight, 0.1);
+            filter.set(paramWidth, Math.fround(0.1));
+            filter.set(paramHeight, Math.fround(0.1));
             filter.set(paramRotation, 0.5);
-            filter.set(paramSoftness, 0.2);
+            filter.set(paramSoftness, Math.fround(0.2));
             filter.savePreset(defaultParameters);
         } else {
             initSimpleAnimation();
@@ -569,12 +575,13 @@ Item {
 
         Shotcut.SliderSpinner {
             id: softnessSlider
+            property bool loading: false
 
             minimumValue: 0
             maximumValue: 100
             decimals: 2
             suffix: ' %'
-            onValueChanged: filter.set(paramSoftness, value / 100)
+            onValueChanged: if (!loading) filter.set(paramSoftness, Math.fround(value / 100))
         }
 
         Shotcut.UndoButton {

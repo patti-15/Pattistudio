@@ -303,8 +303,52 @@ GitHub Releases). Each PR went into `claude/project-thread-b1qin0`.
   flush on release.
 - Windows motion tests 15/15, Qt offscreen checks and NVIDIA export on an
   RTX 5060 passed. See `docs/development/PERFORMANCE.md` for timings.
-- Full C++ build and editor interaction checks still pending. Local changes
-  only. No release or remote branch update.
+- PR #12 passed Windows run 49163058127 and merged into the integration branch.
+- Released v0.1.313 on 2026-12-14 from 584cf49. Windows run 49267006614
+  passed. Verified the downloaded installer against the published SHA-256.
+
+## 8g. Follow-up changes on codex/highlight-mask-performance
+
+- FX-007 makes static alphaspot values exactly representable as floats.
+  Both Highlight presets passed pixel comparisons before and after saving.
+- TIMELINE-005 saves track height factors on playlists. Existing Graphics and
+  Effects track kinds and Pixel Art settings use the shotcut prefix on save.
+  The XML consumer drops unprefixed custom properties on playlists and tractors.
+  Old keys are read if available. Missing values cannot be recovered.
+- FX-008 regenerates a missing or empty panel mask when a completed render
+  remains. One whole-track background requires matching panel geometry.
+  Check Alt+click, undo, mixed card sizes, and a missing mask in a full build.
+- Tests: tests/engine/test_highlight_masks.py, check_track_height.py and
+  check_statcard_masks.cpp (link statcard.cpp with Qt Core and Gui).
+  MSVC syntax checks used Qt 6.10.2, MLT 7.42 headers and local compatibility
+  declarations for POSIX types. These follow-up changes still need a full build.
+- Local Windows regression checks passed for 62 video presets, 15 motion
+  checks, 33 active ranges, 3 mask checks and nearest-neighbor pixel art.
+
+## 8h. Scoreboard on codex/scoreboard
+
+- Effects → Templates → Scoreboard. Insert once above gameplay. At a kill,
+  right-click the scoreboard clip and choose Left +1 at Playhead or Right +1
+  at Playhead. Edit Scoreboard at Playhead opens both icon fields, score
+  history, manual time entry, text effects, transition choices and layout.
+  Preview +1 simulates a change without writing it to the history.
+- A fresh board starts at 0-0. It remembers the previous look and icons.
+  The initial pair lives in scoreA/B and later absolute pairs are stored in
+  scores by source-relative microseconds. A correction lasts up to the next
+  explicit score. Timeline edits add frame_in and subtract the clip start.
+  The template is one XML producer in the timeline. Keep the XML service
+  for this feature. xml-clip was unstable on seeks into image sequences.
+- Cached PNGs live under AppData/scoreboards. Static scores occupy one
+  image each. Short change sequences start on the actual event frame.
+  Project reload rebuilds missing assets from card JSON. Keep the original
+  class icon files available when moving a project.
+- Compile tests/engine/check_scoreboard.cpp with app/src/statcard.cpp and
+  app/src/scoreboard.cpp, Qt6 Core/Gui and the app/src include directory.
+  Run tests/engine/check_scoreboard_mlt.py with the executable path and
+  melt and ffmpeg on PATH. Local tests passed at 30 and 60 fps including
+  saving, trimming, reverse seeks and holding the final score.
+- Still check the full Windows editor, undo/redo on the context menu,
+  reopening a saved project and output over a recording. No release yet.
 
 ## 9. Where approvals and notes are kept
 
