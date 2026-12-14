@@ -5,6 +5,9 @@ Keep this list current; it is the checklist for `git subtree pull`.
 
 | File | Change | Task |
 |---|---|---|
+| `app/src/docks/effectsbrowserdock.cpp` | Bound thumbnail caching and stop hidden preview work | FX-006 |
+| `app/src/qml/filters/pattistudio_motion/` | Gaussian ramps for new blurs, legacy IIR controls, short clip timing | FX-006 |
+| `app/src/qml/views/timeline/timeline.qml` | Coalesce pointer seeks and flush on release | FX-006 |
 | `app/src/main.cpp` | Organization/application name, display name “Patti’studio” | CORE-002 |
 | `app/src/CMakeLists.txt` | Output name `pattistudio`; `SHOTCUT_NOUPGRADE` | CORE-002 |
 | `app/packaging/windows/shotcut.rc.in` | Version-info strings; icon `pattistudio.ico` | CORE-002 |

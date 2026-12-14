@@ -22,6 +22,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from make_looks import motion_blur_keys
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "app" / "elements" / "previews"
@@ -168,8 +169,8 @@ FILTERS = {
                                                               "38=-40%/-10%:160%x160%;47~=0%/0%:100%x100%")),
     "pattistudioFlashIn": ("brightness", {"level": "0e=3.5;14=1"}),
     "pattistudioFlashOut": ("brightness", {"level": "0=1;30d=1;47=3.5"}),
-    "pattistudioBlurIn": ("frei0r.IIRblur", {"1": "0.99", "0": "0e=0.6;16=0"}),
-    "pattistudioBlurOut": ("frei0r.IIRblur", {"1": "0.99", "0": "0=0;30d=0;47=0.6"}),
+    "pattistudioBlurIn": ("avfilter.gblur", motion_blur_keys(0.6, 0, 16, False)),
+    "pattistudioBlurOut": ("avfilter.gblur", motion_blur_keys(0.6, 30, 17, True)),
     "pattistudioBars": ("qtcrop", {"rect": "0h=0 0 100% 100%;12=0 12% 100% 76%", "color": "#ff000000", "radius": "0"}),
     "pattistudioSpeedRamp": ("link:timeremap", {"map": "00:00:00.000=0;00:00:00.600=0.6;00:00:01.200=0.85;"
                                                        "00:00:01.500=1.5;00:00:02.000=2", "image_mode": "nearest"}),
@@ -252,7 +253,8 @@ def main():
     only = set(sys.argv[1:])
     work = Path(tempfile.mkdtemp(prefix="pattistudio-previews-"))
     try:
-        save_transition_shots()
+        if not only:
+            save_transition_shots()
         video = make_scene(work)
         jobs = []
         for effect_id, (service, props) in FILTERS.items():

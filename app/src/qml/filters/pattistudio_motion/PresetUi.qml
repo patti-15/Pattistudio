@@ -57,8 +57,12 @@ Item {
         return 2 * (v - Math.floor(v)) - 1;
     }
 
-    function shake(frames, amplitude, decay) {
+    function shake(frames, amplitude, decay, end) {
         let keys = [];
+        // Reserve a recovery tail even when the requested impact exceeds the clip.
+        const settle = decay ? Math.min(end, frames + 2 + Math.max(6, Math.round(frames / 2))) : end;
+        if (decay)
+            frames = Math.max(1, Math.min(frames, Math.floor(settle * 2 / 3)));
         for (let f = 0; f <= frames; f += 2) {
             const fall = decay ? Math.max(0, 1 - f / frames) : 1;
             const a = amplitude * fall;
@@ -67,22 +71,42 @@ Item {
         if (decay) {
             // Settle back to the untouched picture (it stayed zoomed in for
             // the rest of the clip).
-            keys.push((frames + 2) + 'h=' + rect(1 + 2 * amplitude / 100, 0, 0));
-            keys.push((frames + 2 + Math.max(6, Math.round(frames / 2))) + '=' + rect(1, 0, 0));
+            if (frames + 2 < settle)
+                keys.push((frames + 2) + 'h=' + rect(1 + 2 * amplitude / 100, 0, 0));
+            keys.push(settle + '=' + rect(1, 0, 0));
+        }
+        return keys.join(';');
+    }
+
+    // Patti'studio: same calibration as make_looks.iir_sigma, up to the
+    // slider maximum of 0.75. Ease the original amount before conversion.
+    function blurKeys(strength, frames, end, outgoing) {
+        const sigma = [0, 0.8, 1.2, 1.6, 2, 2.5, 3, 4, 5.5, 7, 9, 11.5, 15, 19, 25, 32];
+        const keys = [];
+        const count = Math.min(frames, end);
+        for (let i = 0; i <= count; ++i) {
+            const t = count ? (outgoing ? i : count - i) / count : 0;
+            const x = (3 + 12 * strength) * t * t;
+            const j = Math.min(14, Math.floor(x));
+            const value = sigma[j] + (sigma[j + 1] - sigma[j]) * (x - j);
+            keys.push((outgoing ? end - count + i : i) + '=' + value.toFixed(2));
         }
         return keys.join(';');
     }
 
     function build() {
         const s = strengthSlider.value / 100;
-        const n = Math.max(2, Math.round(secondsSpinner.value * fps()));
-        const d = Math.max(n + 1, filter.duration);
-        const end = d - 1;
+        const end = Math.max(1, filter.duration - 1);
+        const n = Math.min(end, Math.max(2, Math.round(secondsSpinner.value * fps())));
         switch (kind) {
         case 'punch':
             filter.set(rectKey(), '0h=' + rect(1, 0, 0) + ';' + n + '=' + rect(1 + 0.35 * s, 0, 0));
             break;
         case 'pulse': {
+            if (n < 2) {
+                filter.set(rectKey(), rect(1, 0, 0));
+                break;
+            }
             const peak = Math.max(1, Math.round(n * 0.35));
             filter.set(rectKey(), '0e=' + rect(1, 0, 0) + ';' + peak + 'b=' + rect(1 + 0.25 * s, 0, 0) + ';' + n + '=' + rect(1, 0, 0));
             break;
@@ -94,20 +118,22 @@ Item {
             filter.set(rectKey(), '0=' + rect(1, 0, 0) + ';' + end + '=' + rect(1 + 0.25 * s, 0, 0));
             break;
         case 'shake':
-            filter.set(rectKey(), shake(end, 4 * s, false));
+            filter.set(rectKey(), shake(end, 4 * s, false, end));
             break;
         case 'impact':
-            filter.set(rectKey(), shake(n, 6 * s, true));
+            filter.set(rectKey(), shake(n, 6 * s, true, end));
             break;
         case 'beatloop': {
             // A pulse every Duration seconds, for the whole clip.
             let keys = [];
             const half = Math.max(1, Math.round(n * 0.3));
-            for (let f = 0; f + n <= end; f += n) {
+            let f = 0;
+            for (; n >= 2 && f + n <= end; f += n) {
                 keys.push(f + 'e=' + rect(1, 0, 0));
                 keys.push((f + half) + 'b=' + rect(1 + 0.12 * s, 0, 0));
             }
-            keys.push(end + '=' + rect(1, 0, 0));
+            // End the last pulse on beat, even when a partial beat remains.
+            keys.push(f + '=' + rect(1, 0, 0));
             filter.set(rectKey(), keys.join(';'));
             break;
         }
@@ -139,10 +165,17 @@ Item {
             filter.set('level', (end - n) + 'd=1;' + end + '=' + (1 + 4 * s).toFixed(2));
             break;
         case 'blurin':
-            filter.set('0', '0e=' + (0.15 + 0.6 * s).toFixed(3) + ';' + n + '=0');
-            break;
         case 'blurout':
-            filter.set('0', (end - n) + 'd=0;' + end + '=' + (0.15 + 0.6 * s).toFixed(3));
+            if (filter.get('mlt_service') === 'avfilter.gblur') {
+                const keys = blurKeys(s, n, Math.max(0, filter.duration - 1), kind === 'blurout');
+                filter.set('av.sigma', keys);
+                filter.set('av.sigmaV', keys);
+            } else if (kind === 'blurin') {
+                // Keep existing projects on their original IIR service.
+                filter.set('0', '0e=' + (0.15 + 0.6 * s).toFixed(3) + ';' + n + '=0');
+            } else {
+                filter.set('0', (end - n) + 'd=0;' + end + '=' + (0.15 + 0.6 * s).toFixed(3));
+            }
             break;
         }
         filter.set('pattistudio.strength', strengthSlider.value);
@@ -157,7 +190,7 @@ Item {
                 filter.set('color', '#ff000000');
                 filter.set('radius', 0);
             }
-            if (kind === 'blurin' || kind === 'blurout')
+            if (filter.get('mlt_service') === 'frei0r.IIRblur')
                 filter.set('1', '0.99'); // IIR blur type: Gaussian
             if (filter.get('mlt_service') === 'affine') {
                 filter.set('transition.fill', 1);
@@ -172,6 +205,8 @@ Item {
         const savedSeconds = filter.getDouble('pattistudio.seconds');
         strengthSlider.value = filter.isNew || savedStrength <= 0 ? defaultStrength : savedStrength;
         secondsSpinner.value = filter.isNew || savedSeconds <= 0 ? defaultSeconds : savedSeconds;
+        // Loading the controls must not overwrite saved keys or queue a second build.
+        buildTimer.stop();
         if (filter.isNew)
             build();
     }

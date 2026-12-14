@@ -39,6 +39,7 @@
 #include <QTemporaryDir>
 #include <QUrl>
 #include <QPixmap>
+#include <QPixmapCache>
 #include <QDir>
 #include <QFileInfo>
 #include <QMovie>
@@ -731,7 +732,7 @@ bool EffectsBrowserDock::eventFilter(QObject *watched, QEvent *event)
             return true;
         }
     } else if (m_grid && watched == m_grid->viewport()) {
-        if (event->type() == QEvent::Leave) {
+        if (event->type() == QEvent::Leave || event->type() == QEvent::Hide) {
             stopHover();
         } else if (event->type() == QEvent::MouseButtonPress) {
             auto me = static_cast<QMouseEvent *>(event);
@@ -754,6 +755,17 @@ bool EffectsBrowserDock::eventFilter(QObject *watched, QEvent *event)
             m_gridDragStart = QPoint();
         }
     } else if (watched == m_list->viewport()) {
+        // Patti'studio: a hidden list must not keep decoding a second movie.
+        if (event->type() == QEvent::Hide && m_previewTimer) {
+            m_previewTimer->stop();
+            if (m_previewMovie)
+                m_previewMovie->setPaused(true);
+        } else if (event->type() == QEvent::Show && m_previewTimer) {
+            QTimer::singleShot(0, this, [this]() {
+                if (m_list->isVisible() && !m_previewTimer->isActive())
+                    showLargePreview(pickOf(m_list->currentItem()));
+            });
+        }
         if (event->type() == QEvent::MouseButtonPress) {
             auto me = static_cast<QMouseEvent *>(event);
             if (me->button() == Qt::LeftButton)
@@ -936,7 +948,15 @@ void EffectsBrowserDock::selectSection(const QString &section)
 // Patti'studio: a favorite card wears a small star in its corner.
 QPixmap EffectsBrowserDock::cardIcon(const Pick &pick)
 {
-    QPixmap pixmap = cardArt(pick);
+    // Patti'studio: reuse the still when leaving a hover or rebuilding a grid.
+    // Qt evicts old pixmaps under its shared memory limit. Stars stay live.
+    const QString key = QStringLiteral("Patti/card/") + QString::number(devicePixelRatioF())
+                        + '/' + pickKey(pick) + '/' + pick.name + '/' + pick.overlay;
+    QPixmap pixmap;
+    if (!QPixmapCache::find(key, &pixmap)) {
+        pixmap = cardArt(pick);
+        QPixmapCache::insert(key, pixmap);
+    }
     if (!m_favorites.contains(pickKey(pick)))
         return pixmap;
     QPainter p(&pixmap);
@@ -1042,7 +1062,13 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
     out.fill(Qt::black);
     const QRectF box(QPointF(0, 0), QSizeF(kCardIcon));
     auto shot = [&](bool b) {
-        QPixmap pm(kCardIcon * dpr);
+        // Patti'studio: both sample shots stay identical throughout a transition.
+        const QString key = (b ? QStringLiteral("Patti/shotB/") : QStringLiteral("Patti/shotA/"))
+                            + QString::number(dpr);
+        QPixmap pm;
+        if (QPixmapCache::find(key, &pm))
+            return pm;
+        pm = QPixmap(kCardIcon * dpr);
         pm.setDevicePixelRatio(dpr);
         QPainter q(&pm);
         q.setRenderHint(QPainter::Antialiasing);
@@ -1062,6 +1088,8 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
         font.setPixelSize(22);
         q.setFont(font);
         q.drawText(box.adjusted(6, 0, 0, -4), Qt::AlignLeft | Qt::AlignBottom, b ? "B" : "A");
+        q.end();
+        QPixmapCache::insert(key, pm);
         return pm;
     };
     const QPixmap a = shot(false), b = shot(true);
@@ -1375,7 +1403,6 @@ void EffectsBrowserDock::startHover(QListWidgetItem *item)
     } else if (!pick.transition.isEmpty()) {
         m_hoverTimer->start();
     }
-    showLargePreview(pick);
 }
 
 void EffectsBrowserDock::stopHover()
@@ -1413,6 +1440,8 @@ void EffectsBrowserDock::showHoverFrame()
 
 void EffectsBrowserDock::showLargePreview(const Pick &pick)
 {
+    if (!m_preview->isVisible())
+        return;
     if (m_previewMovie) {
         m_previewMovie->stop();
         m_previewMovie->deleteLater();
@@ -1779,6 +1808,8 @@ void EffectsBrowserDock::rememberPick(const Pick &pick)
 
 void EffectsBrowserDock::requestPreview()
 {
+    if (!m_list->isVisible())
+        return;
     // The list view shows the same ready-made previews as the cards.
     const Pick pick = pickOf(m_list->currentItem());
     showLargePreview(pick);

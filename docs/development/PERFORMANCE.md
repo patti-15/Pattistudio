@@ -1,5 +1,42 @@
 # Effect performance notes
 
+## FX-006 Windows measurements, 2026-12-13
+
+Bundled melt 7.42, synthetic 1080p60 media. These measure engine throughput.
+Interactive playback in the complete editor still needs a separate check.
+
+- 66 filter sets and the baseline finished with exit code 0. The single-thread
+  90-frame sweep measured 97.6 fps unfiltered, 17.5 for Skill Highlight,
+  19.1 for Player Highlight and 19.8 for VHS Retro. The two highlights both
+  use mask_start, frei0r.alphaspot and mask_apply. Profile the mask and
+  compositing stages separately before replacing them.
+- Blur In, 180 frames with a 30-frame ramp at 50 percent, one render thread.
+  The legacy IIR runs took 9.25 and 8.86 seconds. Gaussian took 2.33 and
+  2.55 seconds in the same alternating comparison. The two kernels have
+  slightly different falloff. Editing saved IIR filters retains the old keys.
+- The 60-second project took 40.0 seconds with libx264 fast CRF 23 (8 render
+  threads) and 34.2 seconds with RTX 5060 H.264 NVENC CQ 19 (11 threads).
+  ffprobe verified 3,600 video frames at 60 fps and AAC. These presets have
+  different rate controls. This comparison does not measure quality parity.
+  Rendering to a null sink took 34.0 seconds with 11 threads and 33.6
+  seconds with 8. Increasing the thread limit did not help on this project.
+  Frame processing and layer compositing are the next targets for profiling.
+- Qt offscreen check with 95 move events in one burst observed three position
+  changes including the initial click and the final release at frame 150.
+  No stale timer seek followed the release.
+
+Run with the portable bin directory on PATH. The two optional Qt checks use
+PySide6-Essentials 6.12.1. Only pass --nvenc on a supported NVIDIA machine.
+
+```sh
+python tests/engine/bench_effects.py --frames 90
+python tests/engine/bench_effects.py --frames 180 --motion-blur-pair
+python tests/engine/test_motion_presets.py
+python tests/engine/check_motion_panel.py
+python tests/engine/check_scrubbing.py
+python tests/engine/stress_export.py --nvenc
+```
+
 Measured 2026-12-12 with `tests/engine/bench_effects.py` (melt 7.22, Linux
 container, one render thread, 1080p60 test clip, 120 frames). Absolute numbers
 depend on the machine; compare effects with each other and with "(none)".
@@ -75,8 +112,8 @@ Presets and cut transitions that animated `frei0r.IIRblur` now animate
 per frame: sigma = `iirSigma(amount)` (table in `make_looks.py` and
 `timelinedock.cpp`), fitted with melt on a test chart and an edge profile
 (30-46 dB per frame against the IIR presets). Both blurs are in pixels, so
-preview scaling changes them the same way. The user-facing Blur In / Blur Out
-motion effects still use IIR blur (their panel shows its amount).
+preview scaling changes them the same way. FX-006 extends this approach to
+new Blur In / Blur Out effects. Saved IIR effects keep their original service.
 
 ## Text cards and static bars (2026-12-12, evening)
 

@@ -8,6 +8,7 @@ All roles are currently held by one Claude session.
 
 | ID | Title | Agent | Pri | Depends | Status | Acceptance criteria / tests |
 |---|---|---|---|---|---|---|
+| FX-006 | Speed up Blur In/Out, browsing and scrubbing | E | P1 | FX-004 | REVIEW | Compare renders, check legacy blur and hidden previews |
 | CORE-001 | Foundation research + ADR-0001 | L | P0 | — | DONE | ADR accepted by owner 2026-12-08 |
 | CORE-002 | Import Shotcut into `app/`, rebrand (name, exe, settings dir, no auto-update) | L | P0 | CORE-001 | REVIEW | Windows build shows “Patti’studio” title; exe `pattistudio.exe`; settings under `Pattistudio\pattistudio`; no upgrade check. Evidence: CI + owner launch |
 | CORE-003 | Windows CI build + portable package | L | P0 | CORE-002 | DONE (CI run 48065684554; owner launch pending) | CI green; artifact runs on owner PC from any folder; launch smoke test passes |
