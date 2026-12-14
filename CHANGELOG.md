@@ -4,6 +4,15 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+## [v0.1.313](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.313) — 2026-12-14
+
+- New Blur In and Blur Out effects use Gaussian ramps. Existing IIR projects retain their original controls.
+- The effects browser caches thumbnails and transition samples. Hidden previews stop decoding. Timeline scrubbing combines rapid pointer moves while preserving the final seek.
+- Fixed short Impact Shake clips, the last Beat Loop pulse and motion controls overwriting saved keys.
+- [Windows build and installer checks](https://github.com/patti-15/Pattistudio/actions/runs/49267006614) passed, including the old-project update test.
+
+## Earlier releases
+
 - v0.1.307 more template cards (PR #11): `Card::kind` versus (2 mirrored or 3 stacked sides, winner line), verdict (tier letter S-F with `tierColor`, stamp, line), match (players, teams, counting score, winner ribbon) and guest (lower-third name strip); kind-specific Content controls in `StatCardDialog`; each kind keeps its last card (`statCard/last-<kind>`); the browser section is now Templates.
 
 - v0.1.302 stat card fixes (PR #10): the card plays its entrance once, then loops its idle motion every `StatCard::kLoopSeconds` (5 s; all idle frequencies are steps of 0.2 Hz); frames past the first loop are hard links (`framePlan`, copies where links fail), clips up to 180 s, because a qimage sequence wraps past its last file. How Good Is It browser section with a card per theme (`addStatCard(theme)`). Non-editable font combo. Alt+click clips on either track or the track name. Alt+wheel sizes only the track under the mouse (`trackHeightFactors` in timeline.qml). Styles menu (delete, export/import `.statcard.json`) and stat reorder.
