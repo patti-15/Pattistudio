@@ -304,6 +304,8 @@ GitHub Releases). Each PR went into `claude/project-thread-b1qin0`.
 - Windows motion tests 15/15, Qt offscreen checks and NVIDIA export on an
   RTX 5060 passed. See `docs/development/PERFORMANCE.md` for timings.
 - PR #12 passed Windows run 49163058127 and merged into the integration branch.
+- Released v0.1.313 on 2026-12-14 from 584cf49. Windows run 49267006614
+  passed. Verified the downloaded installer against the published SHA-256.
 
 ## 8g. Follow-up changes on codex/highlight-mask-performance
 
@@ -320,6 +322,8 @@ GitHub Releases). Each PR went into `claude/project-thread-b1qin0`.
   check_statcard_masks.cpp (link statcard.cpp with Qt Core and Gui).
   MSVC syntax checks used Qt 6.10.2, MLT 7.42 headers and local compatibility
   declarations for POSIX types. These follow-up changes still need a full build.
+- Local Windows regression checks passed for 62 video presets, 15 motion
+  checks, 33 active ranges, 3 mask checks and nearest-neighbor pixel art.
 
 ## 9. Where approvals and notes are kept
 
