@@ -11,6 +11,13 @@ Distribution is personal; if a build is shared, include source per LICENSE_REGIS
 
 ## Windows installer and updates (DIST-001)
 
+DIST-002 adds preview executables under PattiCreative and Start menu links
+for Patti Hub and Pattimage. The Windows workflow uses an isolated Python
+environment, runs apps/package_preview.py and copies the verified bundle
+into the portable folder before Inno compilation with /DWithCreative.
+Only PattiCreative/_internal is cleared for runtime replacement. Keep
+settings, projects, templates and recovery outside the installed runtime.
+
 - `installer/pattistudio.iss` (Inno Setup 6) packs `dist/Pattistudio` into
   `Pattistudio-<version>-Setup.exe`. Per-user install in
   `%LOCALAPPDATA%\Programs\Pattistudio`, no administrator prompt.

@@ -13,7 +13,7 @@ python -m pip install -r apps/requirements.txt
 python tests/ecosystem/test_editor.py
 python tests/ecosystem/benchmark.py
 python apps/PattiHub.py
-python -m PyInstaller --distpath dist --workpath build/creative apps/desktop.spec
+python apps/package_preview.py dist
 dist/PattiCreative/PattiHub.exe --self-test
 dist/PattiCreative/Pattimage.exe --self-test
 ```

@@ -299,6 +299,10 @@ class Layer:
                 Image.Resampling.NEAREST if self.pixel else Image.Resampling.LANCZOS,
             )
         if self.angle:
+            # Check the expanded bounds before Pillow allocates a rotated raster.
+            a = math.radians(self.angle)
+            c, s = abs(math.cos(a)), abs(math.sin(a))
+            check_size(math.ceil(w*c + h*s), math.ceil(w*s + h*c))
             image = image.rotate(
                 -self.angle,
                 expand=True,

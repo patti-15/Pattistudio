@@ -453,6 +453,22 @@ Use a separate branch. New products require their own release decision.
   Keep tests synthetic until representative art is available. Groups, custom
   keybindings and direct frame transfer are open. No public release yet.
 
+## 8m. DIST-002 · combined Windows update
+
+The owner authorized this update on 2026-12-15 subject to passing checks.
+The two additional desktop applications are previews. The video application
+keeps its existing executable, shortcuts and project handling. Run the release
+workflow only after the Windows PR run succeeds. Record tag and verification
+after publication. The earlier local-only notes in 8l describe the first
+prototype. Keep subsequent release approvals separate.
+
+Build with apps/package_preview.py in an isolated Python 3.12 environment.
+It runs the six editor tests, freezes both programs, collects notices, inventories
+the bundle and runs both packaged self-tests. The workflow also checks process
+isolation, installer upgrades, Start menu links and installed self-tests.
+Continue manual thumbnail and visible video regression testing. No production
+parity or full artwork acceptance is claimed.
+
 ## 9. Where approvals and notes are kept
 
 - `CHANGELOG.md` and `docs/release-notes/` — what shipped.

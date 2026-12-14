@@ -37,6 +37,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # DIST-002: build separately from the MSYS2 video runtime.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and test Patti Hub and Pattimage
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m venv .creative-env
+          if ($LASTEXITCODE) { throw 'Could not create the desktop Python environment' }
+          $python = "$PWD\.creative-env\Scripts\python.exe"
+          & $python -m pip install --only-binary=:all: -r apps/requirements.txt
+          if ($LASTEXITCODE) { throw 'Desktop dependencies failed' }
+          & $python apps/package_preview.py creative-out
+          if ($LASTEXITCODE) { throw 'Desktop build or tests failed' }
+
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -1181,6 +1197,14 @@ jobs:
             Invoke-RestMethod -Method Post -TimeoutSec 5 -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/statuses/$env:TRAIL_SHA" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -ContentType 'application/json' -Body (@{ state = 'success'; context = 'ui-trail'; description = 'UI step finished' } | ConvertTo-Json) | Out-Null
           } catch { "status post failed: $($_.Exception.Message)" }
 
+      - name: Include desktop preview and verify isolated editor launch
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Copy-Item -LiteralPath creative-out\PattiCreative -Destination dist\Pattistudio\PattiCreative -Recurse
+          & .\.creative-env\Scripts\python.exe tests/ecosystem/check_processes.py dist/Pattistudio/bin/pattistudio.exe dist/Pattistudio/PattiCreative/Pattimage.exe
+          if ($LASTEXITCODE) { throw 'Desktop process isolation test failed' }
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -1202,7 +1226,7 @@ jobs:
             choco install innosetup -y --no-progress | Out-Null
           }
           $version = "0.1.$env:GITHUB_RUN_NUMBER"
-          & $iscc /Q "/DAppVersion=$version" "/DSourceDir=$PWD\dist\Pattistudio" "/DOutputDir=$PWD\installer-out" installer\pattistudio.iss
+          & $iscc /Q /DWithCreative "/DAppVersion=$version" "/DSourceDir=$PWD\dist\Pattistudio" "/DOutputDir=$PWD\installer-out" installer\pattistudio.iss
           if ($LASTEXITCODE -ne 0) { throw "iscc failed: $LASTEXITCODE" }
           $setup = Get-Item "installer-out\Pattistudio-$version-Setup.exe"
           $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower()
@@ -1222,11 +1246,22 @@ jobs:
           Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
           if (-not (Test-Path "$dir\bin\pattistudio.exe")) { throw "first install missing" }
           if (-not (Test-Path "$dir\unins000.exe")) { throw "uninstaller missing" }
+          $creative = "$dir\PattiCreative"
+          if (-not (Test-Path "$creative\Notices\inventory.txt")) { throw 'Desktop notices missing' }
+          New-Item -ItemType File "$creative\_internal\stale-preview.dll" | Out-Null
           # A stale file from an "older version" must be gone after the update.
           New-Item -ItemType File -Force "$dir\lib\stale-from-old-version.dll" | Out-Null
           Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
           if (Test-Path "$dir\lib\stale-from-old-version.dll") { throw "stale file survived the update" }
           if (-not (Test-Path "$dir\bin\pattistudio.exe")) { throw "update install missing" }
+          if (Test-Path "$creative\_internal\stale-preview.dll") { throw 'Old desktop runtime survived' }
+          foreach ($name in 'Patti Hub','Pattimage') {
+            $link = Join-Path ([Environment]::GetFolderPath('Programs')) "$name.lnk"
+            if (-not (Test-Path -LiteralPath $link)) { throw "Missing shortcut $name" }
+            $exe = Join-Path $creative ($name.Replace(' ','') + '.exe')
+            $self = Start-Process -FilePath $exe -ArgumentList '--self-test' -WindowStyle Hidden -PassThru
+            if (-not $self.WaitForExit(60000) -or $self.ExitCode -ne 0) { throw "Installed self-test failed for $name" }
+          }
           $after = (Get-FileHash "$env:USERPROFILE\Documents\OldProjects\old.mlt").Hash
           if ($before -ne $after) { throw "old project changed by the update" }
           & "$dir\bin\melt.exe" -silent "$env:USERPROFILE\Documents\OldProjects\old.mlt" in=100 out=100 -consumer "avformat:$PWD\artifacts\installed-old-project.png" 2>&1 | Select-Object -Last 3

@@ -67,6 +67,9 @@ def remember(path, video=False):
 
 
 def studio():
+    sibling = ROOT.parent / "bin" / "pattistudio.exe"
+    if FROZEN and sibling.is_file() and not prefs().value("studio"):
+        return sibling
     default = LOCAL / "Programs" / "Pattistudio" / "bin" / "pattistudio.exe"
     return Path(prefs().value("studio", str(default)))
 

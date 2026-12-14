@@ -61,11 +61,18 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Type: filesandordirs; Name: "{app}\bin"
 Type: filesandordirs; Name: "{app}\lib"
 Type: filesandordirs; Name: "{app}\share"
+#ifdef WithCreative
+Type: filesandordirs; Name: "{app}\PattiCreative\_internal"
+#endif
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
+#ifdef WithCreative
+Name: "{autoprograms}\Patti Hub"; Filename: "{app}\PattiCreative\PattiHub.exe"
+Name: "{autoprograms}\Pattimage"; Filename: "{app}\PattiCreative\Pattimage.exe"
+#endif
 Name: "{autoprograms}\Patti'studio"; Filename: "{app}\bin\pattistudio.exe"
 Name: "{autodesktop}\Patti'studio"; Filename: "{app}\bin\pattistudio.exe"; Tasks: desktopicon
 

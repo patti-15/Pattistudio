@@ -8,7 +8,7 @@ code inside `app/`; follow them for code style there, and this file for project 
 
 For the independent Hub and Pattimage preview see docs/ecosystem/MASTER_ECOSYSTEM.md.
 Keep video regressions and preview tests separate. Preserve the three existing roles.
-The preview has no authorization for public release.
+Release approval applies to one update at a time. See HANDOFF 8m.
 
 1. The project owner (Kerem) decides product scope. Do not add rejected features
    (`docs/design/OUT_OF_SCOPE.md`) or promote conditional ones without approval.
