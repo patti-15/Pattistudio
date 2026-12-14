@@ -1,8 +1,8 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-15.** Read sections 8h–8l before older
-instructions. Latest verified video release v0.1.321. Hub and Pattimage
-are local Windows previews only. Preserve the video baseline.
+**Current checkpoint, 2026-12-15.** Read sections 8h–8m before older
+instructions. Latest release v0.1.326 includes the Hub and Pattimage previews.
+Await owner feedback from the first real edit.
 
 Written 2026-12-11 by the Claude session that held all roles (Lead, UI, Effects)
 from 2026-12-08 to 2026-12-11; sections 8b-8e were added through 2026-12-13. It is for the next AI agent or developer.
@@ -454,6 +454,15 @@ Use a separate branch. New products require their own release decision.
   keybindings and direct frame transfer are open. No public release yet.
 
 ## 8m. DIST-002 · combined Windows update
+
+Published [v0.1.326](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.326)
+from 3e951f97abecc2bbe21db5e8c7bae5478d7520d2 after renewed owner approval.
+Run 325 was cancelled before publication at the owner's request during a render.
+[Run 326](https://github.com/patti-15/Pattistudio/actions/runs/49413646322)
+passed. Verified installer size 212809021 bytes and SHA-256
+4b9cb939f4b2623a2234be2db2a8868545185b55a8d0986f5787921683745c99.
+No local install. Wait until all renders finish before accepting installation.
+The startup updater still launches setup before the close-event job checks.
 
 The owner authorized this update on 2026-12-15 subject to passing checks.
 The two additional desktop applications are previews. The video application

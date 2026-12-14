@@ -8,7 +8,7 @@ All roles are currently held by one Claude session.
 
 | ID | Title | Agent | Pri | Depends | Status | Acceptance criteria / tests |
 |---|---|---|---|---|---|---|
-| DIST-002 | Ship the Hub and image editor preview in the Windows update | L | P0 | HUB-001, IMG-001 | IN_PROGRESS | Verify archive notices, both shortcuts and installed self-tests on install and upgrade |
+| DIST-002 | Ship the Hub and image editor preview in the Windows update | L | P0 | HUB-001, IMG-001 | DONE | [Run 326](https://github.com/patti-15/Pattistudio/actions/runs/49413646322) passed notices, shortcuts, installed self-tests and upgrade. SHA-256 in HANDOFF 8m |
 | ECO-001 | Baseline, launcher contract and architecture validation | L | P0 | FX-010 | REVIEW | HANDOFF 8j and ADR-ECOSYSTEM-001, ADR-HUB-001, ADR-PATTIMAGE-001 |
 | HUB-001 | Independent application launcher and recents | U | P0 | ECO-001 | REVIEW | Theme, recents and two-process tests passed. Check visible scaling |
 | IMG-001 | Portable image documents and canvas | L | P0 | ECO-001 | REVIEW | Save, reopen, recovery, undo and export passed on generated projects |

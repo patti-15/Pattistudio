@@ -6,7 +6,7 @@ Personal use only. No accounts, no subscriptions, no telemetry.
 
 ## Status
 
-The verified video baseline is [0.1.321](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.321).
+[Windows release 0.1.326](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.326) includes the Hub and Pattimage previews.
 This branch also contains separate [Patti Hub and Pattimage preview build instructions](docs/ecosystem/MASTER_ECOSYSTEM.md).
 See [project status](docs/development/PROJECT_STATUS.md) for verification limits.
 

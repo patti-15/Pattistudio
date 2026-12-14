@@ -4,9 +4,14 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+## [v0.1.326](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.326) — 2026-12-15
+
 - Separate Windows development preview of Patti Hub and Pattimage. Includes
   portable layered projects, editable text, alpha selection, layer styles,
-  history and PNG, JPEG and WebP export. No change to the video installer.
+  history and PNG, JPEG and WebP export. Both previews ship in the Studio
+  installer with separate Start menu shortcuts.
+- [Windows tests and publication](https://github.com/patti-15/Pattistudio/actions/runs/49413646322)
+  passed. The downloaded installer matched the published size and SHA-256.
 
 ## [v0.1.321](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.321) — 2026-12-14
 
