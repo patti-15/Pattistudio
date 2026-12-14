@@ -4,6 +4,13 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+## [v0.1.317](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.317) — 2026-12-14
+
+- Scoreboard adds animated digits, two class icons and editable score history in one clip. Use Left +1 or Right +1 at the playhead.
+- Player Highlight and Skill Highlight reuse static masks. Track heights, Graphics and Effects track kinds and Pixel Art survive project saves.
+- Fixed missing stat card masks and added a warning for conflicting panel shapes.
+- [Windows release checks](https://github.com/patti-15/Pattistudio/actions/runs/49349795589) passed. The downloaded installer matched the published SHA-256.
+
 ## [v0.1.313](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.313) — 2026-12-14
 
 - New Blur In and Blur Out effects use Gaussian ramps. Existing IIR projects retain their original controls.

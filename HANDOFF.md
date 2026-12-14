@@ -348,7 +348,8 @@ GitHub Releases). Each PR went into `claude/project-thread-b1qin0`.
   melt and ffmpeg on PATH. Local tests passed at 30 and 60 fps including
   saving, trimming, reverse seeks and holding the final score.
 - Still check the full Windows editor, undo/redo on the context menu,
-  reopening a saved project and output over a recording. No release yet.
+  reopening a saved project and output over a recording. Released in v0.1.317,
+  Windows run 49349795589. Verified tag and installer SHA-256.
 
 ## 8i. Clip Properties keyframes on codex/properties-keyframes
 
