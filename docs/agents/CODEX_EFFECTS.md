@@ -1,5 +1,7 @@
 # Role: Effects, Animation and Editing Tools Developer
 
+2026-12-15 · Effects owns STYLE-001. Check partially transparent edges, transformed masks, zero fill, text editability and glow falloff in the thumbnail workflow.
+
 > Since 2026-12-08 one Claude session holds all three roles. Use this file to know which rules
 > apply to the part of a task you are doing, and to hand work over if the team is split again.
 

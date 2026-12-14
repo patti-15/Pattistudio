@@ -1,0 +1,1 @@
+"""Pattimage desktop editor."""

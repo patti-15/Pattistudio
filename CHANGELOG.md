@@ -4,6 +4,10 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+- Separate Windows development preview of Patti Hub and Pattimage. Includes
+  portable layered projects, editable text, alpha selection, layer styles,
+  history and PNG, JPEG and WebP export. No change to the video installer.
+
 ## [v0.1.321](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.321) — 2026-12-14
 
 - Clip Properties now has time entry, stopwatches, diamonds, arrow navigation, keyframe timing and easing. Position, Scale and Opacity share keys. Rotation has its own track.

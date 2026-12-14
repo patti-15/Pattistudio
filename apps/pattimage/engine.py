@@ -1,0 +1,600 @@
+"""Pattimage CPU compositor. The document owns immutable raster buffers."""
+
+import json
+import math
+import os
+import tempfile
+import zipfile
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageChops, ImageColor, ImageEnhance, ImageFilter, ImageOps
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter
+
+MODES = [
+    "Normal",
+    "Multiply",
+    "Screen",
+    "Overlay",
+    "Plus",
+    "Darken",
+    "Lighten",
+    "SoftLight",
+    "HardLight",
+    "Difference",
+]
+STYLES = {
+    "Drop Shadow": {
+        "color": "#000000",
+        "opacity": 80,
+        "angle": 45,
+        "distance": 12,
+        "spread": 2,
+        "size": 12,
+    },
+    "Outer Glow": {"color": "#24ed93", "opacity": 90, "spread": 3, "size": 18},
+    "Color Overlay": {"color": "#ffc047", "opacity": 100},
+    "Gradient Overlay": {
+        "color": "#ffd250",
+        "end": "#ef443a",
+        "opacity": 100,
+        "angle": 90,
+        "scale": 100,
+        "type": "Linear",
+        "midpoint": 50,
+    },
+    "Inner Shadow": {
+        "color": "#000000",
+        "opacity": 70,
+        "angle": 45,
+        "distance": 6,
+        "choke": 0,
+        "size": 6,
+    },
+    "Inner Glow": {
+        "color": "#fffbbb",
+        "opacity": 90,
+        "size": 8,
+        "choke": 1,
+        "source": "Edge",
+    },
+    "Stroke": {"color": "#ffffff", "size": 4, "opacity": 100, "position": "Outside"},
+}
+for settings in STYLES.values():
+    settings["blend"] = "Normal"
+
+
+def check_size(w, h):
+    if (
+        type(w) is not int
+        or type(h) is not int
+        or not (0 < w <= 16384 and 0 < h <= 16384 and w * h <= 32_000_000)
+    ):
+        raise ValueError("Invalid dimensions or image exceeds the 32 MP working limit.")
+
+
+def read_image(path, mode="RGBA"):
+    with Image.open(path) as image:
+        check_size(*image.size)
+        return ImageOps.exif_transpose(image).convert(mode)
+
+
+def qt(image):
+    rgba = image.convert("RGBA") if image.mode != "RGBA" else image
+    return QImage(
+        rgba.tobytes(), *rgba.size, rgba.width * 4, QImage.Format_RGBA8888
+    ).copy()
+
+
+def pil(image):
+    buf = image.convertToFormat(QImage.Format_RGBA8888)
+    return Image.frombytes("RGBA", (buf.width(), buf.height()), bytes(buf.constBits()))
+
+
+def rgba(color, mask):
+    out = Image.new("RGBA", mask.size, color)
+    out.putalpha(mask)
+    return out
+
+
+def mix(base, top, mode="Normal", opacity=100):
+    if mode == "Normal":
+        if opacity != 100:
+            top = top.copy()
+            top.putalpha(top.getchannel("A").point(lambda a: a * opacity / 100))
+        return Image.alpha_composite(base, top)
+    dst = qt(base)
+    with QPainter(dst) as painter:
+        painter.setOpacity(opacity / 100)
+        painter.setCompositionMode(getattr(QPainter, "CompositionMode_" + mode))
+        painter.drawImage(0, 0, qt(top))
+    return pil(dst)
+
+
+def morph(mask, amount):
+    if not amount:
+        return mask
+    r = min(256, abs(int(amount)))
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
+    op = cv2.dilate if amount > 0 else cv2.erode
+    return Image.fromarray(
+        op(np.asarray(mask), kernel, borderType=cv2.BORDER_CONSTANT, borderValue=0)
+    )
+
+
+def modify(mask, mode, radius):
+    if mode == "Feather":
+        return mask.filter(ImageFilter.GaussianBlur(radius))
+    if mode == "Border":
+        return ImageChops.subtract(morph(mask, radius), morph(mask, -radius))
+    if mode == "Smooth":
+        return morph(morph(mask, -radius), radius)
+    return morph(mask, radius if mode == "Expand" else -radius)
+
+
+def wand(image, xy, tolerance, contiguous=True):
+    data = np.asarray(image)
+    x, y = xy
+    selected = np.max(np.abs(data.astype(np.int16) - data[y, x]), axis=2) <= tolerance
+    if not data[y, x, 3]:
+        selected = data[:, :, 3] <= tolerance
+    values = selected.astype(np.uint8)
+    if contiguous:
+        cv2.floodFill(values, None, xy, 2)
+        values = (values == 2).astype(np.uint8)
+    return Image.fromarray(values * 255)
+
+
+def gradient(size, fx):
+    w, h = size
+    y, x = np.ogrid[:h, :w]
+    x, y = (x.astype("f") / max(w - 1, 1) - 0.5), (y.astype("f") / max(h - 1, 1) - 0.5)
+    angle = math.radians(fx["angle"])
+    u = (
+        np.hypot(x, y) * 2
+        if fx["type"] == "Radial"
+        else x * math.cos(angle) + y * math.sin(angle) + 0.5
+    )
+    u = np.clip(u * 100 / fx["scale"], 0, 1)
+    mid = fx["midpoint"] / 100
+    t = np.where(u < mid, 0.5 * u / mid, 0.5 + 0.5 * (u - mid) / (1 - mid))
+    return ImageOps.colorize(
+        Image.fromarray((t * 255).astype("uint8")), fx["color"], fx["end"]
+    ).convert("RGBA")
+
+
+def style(image, effects, fill):
+    alpha = image.getchannel("A")
+    back = Image.new("RGBA", image.size)
+    face = rgba("#000000", alpha)
+    face.paste(image)
+    face.putalpha(alpha.point(lambda a: a * fill / 100))
+    for name in STYLES:
+        if name not in effects:
+            continue
+        fx = effects[name]
+        opacity, mode = fx["opacity"], fx["blend"]
+        r = fx.get("size", 0)
+        if name == "Stroke":
+            outside = {"Inside": 0, "Center": (r + 1) // 2, "Outside": r}[
+                fx["position"]
+            ]
+            mask = ImageChops.subtract(morph(alpha, outside), morph(alpha, outside - r))
+        elif "Overlay" in name:
+            overlay = (
+                gradient(image.size, fx)
+                if name.startswith("Gradient")
+                else Image.new("RGBA", image.size, fx["color"])
+            )
+            overlay.putalpha(alpha)
+            face = mix(face, overlay, mode, opacity)
+            continue
+        else:
+            inner = name.startswith("Inner")
+            mask = ImageOps.invert(alpha) if inner else alpha
+            if "Shadow" in name:
+                theta = math.radians(fx["angle"])
+                d = fx["distance"]
+                shifted = Image.new("L", mask.size, 255 if inner else 0)
+                shifted.paste(
+                    mask, (round(d * math.cos(theta)), round(d * math.sin(theta)))
+                )
+                mask = shifted
+            mask = morph(mask, fx.get("spread", fx.get("choke", 0))).filter(
+                ImageFilter.GaussianBlur(r)
+            )
+            if inner:
+                if fx.get("source") == "Center":
+                    mask = ImageOps.invert(mask)
+                mask = ImageChops.multiply(alpha, mask)
+            else:
+                back = mix(back, rgba(fx["color"], mask), mode, opacity)
+                continue
+        face = mix(face, rgba(fx["color"], mask), mode, opacity)
+    return Image.alpha_composite(back, face)
+
+
+@dataclass(frozen=True, eq=False)
+class Layer:
+    name: str
+    image: Image.Image | None = None
+    text: str = ""
+    font: str = "Arial"
+    size: int = 96
+    bold: bool = True
+    italic: bool = False
+    spacing: int = 0
+    leading: int = 0
+    align: str = "Center"
+    color: str = "#ffffff"
+    x: int = 0
+    y: int = 0
+    width: int = 0
+    height: int = 0
+    angle: int = 0
+    flip_x: bool = False
+    flip_y: bool = False
+    pixel: bool = False
+    opacity: int = 100
+    fill: int = 100
+    blend: str = "Normal"
+    visible: bool = True
+    locked: bool = False
+    effects: dict = field(default_factory=dict)
+    enabled: bool = True
+    mask: Image.Image | None = None
+    masked: bool = True
+    brightness: int = 100
+    contrast: int = 100
+    saturation: int = 100
+    blur: int = 0
+
+    def source(self):
+        if self.image is not None:
+            return self.image
+        font = QFont(self.font)
+        font.setPixelSize(self.size)
+        font.setBold(self.bold)
+        font.setItalic(self.italic)
+        font.setLetterSpacing(QFont.AbsoluteSpacing, self.spacing)
+        fm = QFontMetrics(font)
+        lines = self.text.split("\n")
+        step = fm.height() + self.leading
+        w = max(fm.horizontalAdvance(s) for s in lines) + self.size
+        h = step * len(lines) + self.size
+        check_size(w, h)
+        buf = QImage(w, h, QImage.Format_RGBA8888)
+        buf.fill(Qt.transparent)
+        with QPainter(buf) as p:
+            p.setFont(font)
+            p.setPen(QColor(self.color))
+            for i, line in enumerate(lines):
+                left = self.size // 2 + round(
+                    (w - self.size - fm.horizontalAdvance(line))
+                    * {"Left": 0, "Center": 0.5, "Right": 1}[self.align]
+                )
+                p.drawText(left, self.size // 2 + fm.ascent() + step * i, line)
+        out = pil(buf)
+        return out.crop(out.getbbox() or (0, 0, 1, 1))
+
+    def render(self, styled=True):
+        image = self.source()
+        if self.mask is not None and self.masked:
+            image = image.copy()
+            image.putalpha(
+                ImageChops.multiply(image.getchannel("A"), self.mask.resize(image.size))
+            )
+        if self.flip_x:
+            image = ImageOps.mirror(image)
+        if self.flip_y:
+            image = ImageOps.flip(image)
+        w, h = self.width or image.width, self.height or image.height
+        check_size(w, h)
+        if image.size != (w, h):
+            image = image.resize(
+                (w, h),
+                Image.Resampling.NEAREST if self.pixel else Image.Resampling.LANCZOS,
+            )
+        if self.angle:
+            image = image.rotate(
+                -self.angle,
+                expand=True,
+                resample=Image.Resampling.NEAREST
+                if self.pixel
+                else Image.Resampling.BICUBIC,
+            )
+        x, y = self.x + (w - image.width) // 2, self.y + (h - image.height) // 2
+        if styled:
+            for kind, value in [
+                (ImageEnhance.Brightness, self.brightness),
+                (ImageEnhance.Contrast, self.contrast),
+                (ImageEnhance.Color, self.saturation),
+            ]:
+                if value != 100:
+                    image = kind(image).enhance(value / 100)
+            if self.blur:
+                image = image.filter(ImageFilter.GaussianBlur(self.blur))
+            effects = self.effects if self.enabled else {}
+            if effects or self.fill != 100:
+                pad = max(
+                    (
+                        f.get("size", 0) * 3
+                        + f.get("distance", 0)
+                        + f.get("spread", 0)
+                        + 2
+                        for f in effects.values()
+                    ),
+                    default=0,
+                )
+                check_size(image.width + pad * 2, image.height + pad * 2)
+                image = style(ImageOps.expand(image, pad), effects, self.fill)
+                x, y = x - pad, y - pad
+        return image, (x, y)
+
+    def on_canvas(self, size, styled=False):
+        result = Image.new("RGBA", size)
+        image, pos = self.render(styled)
+        result.paste(image, pos)
+        return result
+
+    def mask_from_canvas(self, mask):
+        source = self.source()
+        w, h = self.width or source.width, self.height or source.height
+        if self.angle:
+            rotated = Image.new("L", (w, h)).rotate(-self.angle, expand=True)
+            x, y = self.x + (w - rotated.width) // 2, self.y + (h - rotated.height) // 2
+            mask = mask.crop((x, y, x + rotated.width, y + rotated.height)).rotate(
+                self.angle, expand=True
+            )
+            x, y = (mask.width - w) // 2, (mask.height - h) // 2
+        else:
+            x, y = self.x, self.y
+        mask = mask.crop((x, y, x + w, y + h))
+        if self.flip_x:
+            mask = ImageOps.mirror(mask)
+        if self.flip_y:
+            mask = ImageOps.flip(mask)
+        return mask.resize(
+            source.size,
+            Image.Resampling.NEAREST if self.pixel else Image.Resampling.BILINEAR,
+        )
+
+
+def validate(layer):
+    if (
+        not isinstance(layer.name, str)
+        or not isinstance(layer.text, str)
+        or len(layer.text) > 5000
+    ):
+        raise ValueError("Invalid layer text")
+    if layer.blend not in MODES or layer.align not in ("Left", "Center", "Right"):
+        raise ValueError("Invalid blend or alignment")
+    for k, v in vars(Layer("")).items():
+        value = getattr(layer, k)
+        if v is not None and type(value) is not type(v):
+            raise ValueError("Invalid layer field " + k)
+        if type(v) is int and abs(value) > 65536:
+            raise ValueError("Invalid layer number")
+    if not (
+        1 <= layer.size <= 1000
+        and 0 <= layer.blur <= 128
+        and layer.leading >= 0
+        and 0 <= layer.opacity <= 100
+        and 0 <= layer.fill <= 100
+        and 0 <= layer.spacing <= 200
+    ):
+        raise ValueError("Invalid layer values")
+    ImageColor.getrgb(layer.color)
+    for name, fx in layer.effects.items():
+        if fx.keys() != STYLES[name].keys() or fx["blend"] not in MODES:
+            raise ValueError("Invalid style")
+        for key, value in fx.items():
+            if type(value) is not type(STYLES[name][key]):
+                raise ValueError("Invalid effect value")
+            if key in ("color", "end"):
+                ImageColor.getrgb(value)
+            if type(value) is int and not (0 <= value <= 360):
+                raise ValueError("Invalid effect range")
+            if (key == "scale" and not value) or (
+                key == "midpoint" and not 0 < value < 100
+            ):
+                raise ValueError("Invalid gradient")
+    layer.render(False)
+
+
+def atomic(path, writer):
+    path = Path(path)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
+        pending = Path(temp.name)
+    try:
+        writer(pending)
+        os.replace(pending, path)
+    finally:
+        pending.unlink(missing_ok=True)
+
+
+class Document:
+    def __init__(self, size, layers=()):
+        check_size(*size)
+        self.size = tuple(size)
+        self.layers = tuple(layers)
+        self.index = len(layers) - 1
+        self.selection = None
+        self.undo_stack = []
+        self.redo_stack = []
+        self.cache = {}
+        self.saved = None
+
+    @property
+    def layer(self):
+        return self.layers[self.index] if self.index >= 0 else None
+
+    def state(self):
+        return self.size, self.layers, self.index, self.selection
+
+    def checkpoint(self, state=None):
+        self.undo_stack.append(state or self.state())
+        self.redo_stack.clear()
+        seen = set()
+        used = 0
+        for i, (_, layers, _, mask) in enumerate(reversed(self.undo_stack)):
+            for image in [mask] + [
+                value for layer in layers for value in (layer.image, layer.mask)
+            ]:
+                if image and id(image) not in seen:
+                    used += image.width * image.height * len(image.getbands())
+                    seen.add(id(image))
+            if used > 512 * 1024**2 or i >= 99:
+                del self.undo_stack[: len(self.undo_stack) - max(1, i)]
+                break
+
+    def history(self, redo=False):
+        src, dst = (
+            (self.redo_stack, self.undo_stack)
+            if redo
+            else (self.undo_stack, self.redo_stack)
+        )
+        if src:
+            dst.append(self.state())
+            self.size, self.layers, self.index, self.selection = src.pop()
+
+    def update(self, **changes):
+        layers = list(self.layers)
+        layers[self.index] = replace(self.layer, **changes)
+        self.layers = tuple(layers)
+
+    def add(self, layer):
+        self.index += 1
+        self.layers = self.layers[: self.index] + (layer,) + self.layers[self.index :]
+
+    def select(self, mask, mode="New"):
+        if self.selection is None or mode == "New":
+            self.selection = mask
+        else:
+            op = {
+                "Add": ImageChops.lighter,
+                "Subtract": ImageChops.subtract,
+                "Intersect": ImageChops.darker,
+            }[mode]
+            self.selection = op(self.selection, mask)
+
+    def delete_pixels(self):
+        if self.selection is None or not self.layer or self.layer.locked:
+            return
+        mask = ImageOps.invert(self.layer.mask_from_canvas(self.selection))
+        if self.layer.image is None:
+            if self.layer.mask is not None and self.layer.masked:
+                mask = ImageChops.multiply(mask, self.layer.mask.resize(mask.size))
+            self.update(mask=mask, masked=True)
+        else:
+            image = self.layer.image.copy()
+            image.putalpha(ImageChops.multiply(image.getchannel("A"), mask))
+            self.update(image=image)
+
+    def crop(self, box):
+        left, top, right, bottom = box
+        check_size(right - left, bottom - top)
+        self.size = right - left, bottom - top
+        self.layers = tuple(replace(l, x=l.x - left, y=l.y - top) for l in self.layers)
+        self.selection = None
+
+    def render(self):
+        output = Image.new("RGBA", self.size)
+        current = {}
+        remaining = 256 * 1024**2
+        for layer in self.layers:
+            if not layer.visible:
+                continue
+            image, pos = self.cache.get(layer) or layer.render()
+            if image.width * image.height * 4 <= remaining:
+                current[layer] = (image, pos)
+                remaining -= image.width * image.height * 4
+            if layer.blend == "Normal" and layer.opacity == 100:
+                output.alpha_composite(image, pos)
+            else:
+                top = Image.new("RGBA", self.size)
+                top.paste(image, pos)
+                output = mix(output, top, layer.blend, layer.opacity)
+        self.cache = current
+        return output
+
+    def save(self, path, recovery=False):
+        def write(temp):
+            with zipfile.ZipFile(temp, "w") as archive:
+                layers = []
+                for i, layer in enumerate(self.layers):
+                    validate(layer)
+                    data = vars(layer).copy()
+                    for key in ("image", "mask"):
+                        if data[key] is not None:
+                            entry = f"{i}-{key}.png"
+                            with archive.open(entry, "w") as handle:
+                                data[key].save(handle, "PNG")
+                            data[key] = entry
+                    layers.append(data)
+                preview = self.render()
+                preview.thumbnail((320, 180))
+                with archive.open("preview.png", "w") as handle:
+                    preview.save(handle, "PNG")
+                archive.writestr(
+                    "document.json",
+                    json.dumps({"version": 1, "size": self.size, "layers": layers}),
+                )
+            Document.load(temp)
+
+        atomic(path, write)
+        if not recovery:
+            self.saved = (self.size, self.layers)
+
+    @classmethod
+    def load(cls, path):
+        with zipfile.ZipFile(path) as archive:
+            if archive.getinfo("document.json").file_size > 8 * 1024**2:
+                raise ValueError("Oversized manifest")
+            data = json.loads(archive.read("document.json"))
+            if data["version"] != 1:
+                raise ValueError("Unknown project version")
+            check_size(*data["size"])
+            layers = []
+            remaining = 1024**3
+            for i, obj in enumerate(data["layers"]):
+                for key, mode in (("image", "RGBA"), ("mask", "L")):
+                    entry = obj[key]
+                    if entry is not None:
+                        if (
+                            entry != f"{i}-{key}.png"
+                            or archive.getinfo(entry).file_size > 150 * 1024**2
+                        ):
+                            raise ValueError("Invalid image member")
+                        with archive.open(entry) as handle:
+                            obj[key] = read_image(handle, mode)
+                        remaining -= obj[key].width * obj[key].height * len(mode)
+                        if remaining < 0:
+                            raise ValueError("Project exceeds the decoded image budget")
+                layer = Layer(**obj)
+                validate(layer)
+                layers.append(layer)
+            result = cls(data["size"], layers)
+            result.saved = (result.size, result.layers)
+            return result
+
+    def export(
+        self, path, size=None, quality=95, background="#ffffff", transparent=True
+    ):
+        kind = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".webp": "WEBP"}[
+            Path(path).suffix.lower()
+        ]
+        image = self.render()
+        if size and size != self.size:
+            check_size(*size)
+            image = image.resize(size, Image.Resampling.LANCZOS)
+        if kind == "JPEG" or not transparent:
+            base = Image.new("RGB", image.size, background)
+            base.paste(image, mask=image.getchannel("A"))
+            image = base
+        atomic(
+            path, lambda temp: image.save(temp, kind, quality=quality, subsampling=0)
+        )

@@ -8,6 +8,12 @@ All roles are currently held by one Claude session.
 
 | ID | Title | Agent | Pri | Depends | Status | Acceptance criteria / tests |
 |---|---|---|---|---|---|---|
+| ECO-001 | Baseline, launcher contract and architecture validation | L | P0 | FX-010 | REVIEW | HANDOFF 8j and ADR-ECOSYSTEM-001, ADR-HUB-001, ADR-PATTIMAGE-001 |
+| HUB-001 | Independent application launcher and recents | U | P0 | ECO-001 | REVIEW | Theme, recents and two-process tests passed. Check visible scaling |
+| IMG-001 | Portable image documents and canvas | L | P0 | ECO-001 | REVIEW | Save, reopen, recovery, undo and export passed on generated projects |
+| STYLE-001 | Alpha selection and editable thumbnail styles | E | P0 | IMG-001 | REVIEW | Contract 5 px, delete, glow, text and PNG equality passed. Test real artwork |
+| TEST-001 | Video regression and production thumbnail pass | L | P0 | HUB-001, STYLE-001 | READY | Complete owner workflow on Windows before release |
+| ECO-002 | Cross-app transfer and shared assets | L | P1 | TEST-001 | BACKLOG | Round-trip full-resolution stills without changing source projects |
 | FX-010 | Edit Transform keyframes in clip Properties | E | P1 | FX-009 | REVIEW | Isolated Qt controls and real 30/60 fps render checks passed. Verify undo and dock sync in the Windows editor |
 | FX-009 | One-clip scoreboard with playhead scoring and class icons | E | P1 | FX-008 | REVIEW | Offscreen editor and 30/60 fps MLT seek/trim tests passed. Full editor integration pending |
 | FX-008 | Repair missing stat card masks and guard shared panel shapes | E | P1 | FX-006 | REVIEW | Mask rendering, cache repair and layer clipping checks |

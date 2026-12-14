@@ -6,10 +6,9 @@ Personal use only. No accounts, no subscriptions, no telemetry.
 
 ## Status
 
-**Pre-Alpha (Sprint 1).** The technical foundation is selected and the first
-Windows build pipeline exists. Nothing in this README is a promise that a
-feature is finished; see [`docs/development/PROJECT_STATUS.md`](docs/development/PROJECT_STATUS.md)
-for what is actually verified.
+The verified video baseline is [0.1.321](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.321).
+This branch also contains separate [Patti Hub and Pattimage preview build instructions](docs/ecosystem/MASTER_ECOSYSTEM.md).
+See [project status](docs/development/PROJECT_STATUS.md) for verification limits.
 
 ## Architecture (selected)
 

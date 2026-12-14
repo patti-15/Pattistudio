@@ -1,5 +1,14 @@
 # License Register
 
+## Hub and Pattimage local preview
+
+See [dependency register](DEPENDENCY_REGISTER.md) for versions and sources.
+Before redistributing, inventory the exact bundled DLLs and plugins, include
+runtime, wheel and codec notices, Qt module license texts and applicable
+source and relinking information. Review Python, NumPy and Pillow notices,
+OpenCV LICENSE-3RD-PARTY.txt and PyInstaller's bootloader exception.
+No third-party game art or fonts are bundled. Public packaging remains open.
+
 Patti’studio is a modified version of Shotcut and is therefore distributed under
 **GPL-3.0-or-later** (root `LICENSE`). Personal use has no distribution obligations,
 but if a build is ever given to someone else:

@@ -1,5 +1,7 @@
 # Status: CLAUDE_1
 
+2026-12-15 · Ecosystem review queue for Lead. Windows preview source and architecture are available on feature/eco-hub-pattimage. Verify full video regression before release.
+
 - Role: see `CLAUDE_1_LEAD.md`
 - Active tasks: CORE-002 (REVIEW), CORE-003, TEST-002
 - Branch: claude/project-thread-b1qin0
