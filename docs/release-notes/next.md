@@ -7,6 +7,7 @@
 - Pattimage: Thumbnail preview shows the YouTube list sizes (320 x 180 and 160 x 90) with a duration badge, the safe area and an A/B comparison with another thumbnail. None of it is exported.
 - Pattimage text: Max width makes long names smaller instead of cutting them; the text dialog says when a font is not installed.
 - Pattimage: File > Animate in Studio turns a thumbnail into a Patti'studio scene: every layer is its own track with keyframes (characters slide in, VS grows into place, titles drop in, the background slowly pushes in). Everything stays editable.
+- Pattimage: File > New Buff & Nerf builds a thumbnail from a table of skill changes (old and new value, unit, whether lower is better, icon): percentages, green/red double arrows and neon frames, all editable.
 
 ## Fixes
 

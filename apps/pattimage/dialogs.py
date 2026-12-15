@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
     QDialogButtonBox,
+    QDoubleSpinBox,
     QFileDialog,
     QFontComboBox,
     QFormLayout,
@@ -19,6 +20,8 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -36,6 +39,7 @@ from .engine import (
     new_effect,
     new_effect_key,
 )
+from .generators import Row
 
 
 class Form(QDialog):
@@ -321,3 +325,73 @@ class Styles(Form):
     def done(self, result):
         self.timer.stop()
         super().done(result)
+
+
+class BuffNerf(Form):
+    """Rows of skill changes for the Buff & Nerf generator."""
+
+    COLUMNS = ("Skill", "Old", "New", "Unit", "Lower is better", "Icon file")
+
+    def __init__(self, parent):
+        super().__init__(parent, "Buff & Nerf")
+        self.resize(760, 420)
+        self.title = self.add("Title", QLineEdit("BUFF & NERF"))
+        self.subtitle = self.add("Subtitle", QLineEdit("UPDATE"))
+        self.table = QTableWidget(0, len(self.COLUMNS))
+        self.table.setHorizontalHeaderLabels(self.COLUMNS)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.form.addRow(self.table)
+        tools = QHBoxLayout()
+        tools.addWidget(button("Add skill", lambda: self.add_row()))
+        tools.addWidget(button("Remove", self.remove_row))
+        tools.addWidget(button("Icon…", self.pick_icon))
+        self.form.addRow(tools)
+        for row in (("Cooldown", 12, 10, "s", True), ("Damage", 100, 120, "", False)):
+            self.add_row(*row)
+
+    def add_row(self, skill="Skill", old=0, new=0, unit="", lower=False, icon=""):
+        r = self.table.rowCount()
+        self.table.insertRow(r)
+        self.table.setItem(r, 0, QTableWidgetItem(skill))
+        for col, value in ((1, old), (2, new)):
+            box = QDoubleSpinBox()
+            box.setRange(-1e9, 1e9)
+            box.setDecimals(2)
+            box.setValue(value)
+            self.table.setCellWidget(r, col, box)
+        self.table.setItem(r, 3, QTableWidgetItem(unit))
+        check = QCheckBox()
+        check.setChecked(lower)
+        check.setToolTip("For values where less is better, such as a cooldown")
+        self.table.setCellWidget(r, 4, check)
+        self.table.setItem(r, 5, QTableWidgetItem(icon))
+
+    def remove_row(self):
+        if self.table.currentRow() >= 0:
+            self.table.removeRow(self.table.currentRow())
+
+    def pick_icon(self):
+        r = self.table.currentRow()
+        if r >= 0:
+            name, _ = QFileDialog.getOpenFileName(
+                self, "Skill icon", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)")
+            if name:
+                self.table.setItem(r, 5, QTableWidgetItem(name))
+
+    def rows(self):
+        out = []
+        for r in range(self.table.rowCount()):
+            def text(col, r=r):
+                item = self.table.item(r, col)
+                return item.text().strip() if item else ""
+            out.append(Row(
+                text(0) or f"Skill {r + 1}",
+                self.table.cellWidget(r, 1).value(),
+                self.table.cellWidget(r, 2).value(),
+                text(3),
+                self.table.cellWidget(r, 4).isChecked(),
+                text(5),
+            ))
+        if not out:
+            raise ValueError("Add at least one skill.")
+        return out

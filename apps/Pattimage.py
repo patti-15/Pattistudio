@@ -11,7 +11,7 @@ from pathlib import Path
 import shared
 from exchange import SharedImages, folder, send_artwork
 from pattimage.canvas import Canvas
-from pattimage.dialogs import Form, New, Styles, Text
+from pattimage.dialogs import BuffNerf, Form, New, Styles, Text
 from pattimage.engine import (
     STYLES,
     Document,
@@ -27,6 +27,7 @@ from pattimage.engine import (
     thumbnail_preview,
     validate,
 )
+from pattimage.generators import buff_nerf
 from pattimage.motion import export_scene
 from pattimage.workspace import mount
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
@@ -147,6 +148,7 @@ class Editor(QMainWindow):
                 ("Save as Template…", "", lambda: self.template(True)),
                 ("New from Template…", "", self.template),
                 ("New from Empatti template…", "", self.builtin_template),
+                ("New Buff & Nerf…", "", self.buff_nerf),
                 ("Recover autosave…", "", self.recover),
                 ("Export…", "Ctrl+Shift+E", self.export),
                 ("Quick export PNG", "Ctrl+Alt+E", lambda: self.export(True)),
@@ -973,6 +975,20 @@ class Editor(QMainWindow):
             QMessageBox.information(
                 self, "Animate in Studio",
                 f"Open this file in Patti'studio:\n{path}")
+
+    def buff_nerf(self):
+        """Buff & Nerf generator: skill rows -> editable layers."""
+        dlg = BuffNerf(self)
+        if not dlg.exec():
+            return
+        try:
+            layers = buff_nerf(dlg.rows(), (1280, 720), dlg.title.text().strip(),
+                               dlg.subtitle.text().strip())
+            for path in {r.icon for r in dlg.rows() if r.icon}:
+                self.sources.add(Path(path).resolve())
+            self.install_doc(Document((1280, 720), layers))
+        except EDIT_ERRORS as exc:
+            self.error(exc)
 
     def builtin_template(self):
         """Thumbnail templates shipped with Pattimage (Empatti brief): every

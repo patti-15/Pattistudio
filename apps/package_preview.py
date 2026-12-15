@@ -60,6 +60,7 @@ def main():
     subprocess.run([sys.executable, "tests/ecosystem/test_effect_stack.py"], check=True, timeout=180)
     subprocess.run([sys.executable, "tests/ecosystem/test_templates.py"], check=True, timeout=180)
     subprocess.run([sys.executable, "tests/ecosystem/test_motion.py"], check=True, timeout=300)
+    subprocess.run([sys.executable, "tests/ecosystem/test_generators.py"], check=True, timeout=180)
     subprocess.run([sys.executable, "-m", "PyInstaller", "--distpath", str(out),
                     "--workpath", str(out.parent / "creative-build"),
                     "apps/desktop.spec"], check=True)

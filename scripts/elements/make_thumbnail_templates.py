@@ -183,8 +183,12 @@ def versus():
         "Outer Glow": glow_preset("Legendary Gold"),
         "Stroke": dict(STYLES["Stroke"], color="#000000", size=6),
     }))
-    layers.append(title("PLAYER 1", 600, 44, x=60, font="Arial", fit=320))
-    layers.append(title("PLAYER 2", 600, 44, x=W - 330, font="Arial", fit=320))
+    layers.append(title("PLAYER 1", 560, 44, x=60, font="Arial", fit=320))
+    layers.append(title("PLAYER 2", 560, 44, x=W - 330, font="Arial", fit=320))
+    layers.append(title("BLADE DANCER · 7 BOOKS", 615, 26, x=64, color="#00e5ff",
+                        font="Arial", spacing=2, fit=320))
+    layers.append(title("BEASTMASTER · 4 BOOKS", 615, 26, x=W - 326, color="#ff8a3d",
+                        font="Arial", spacing=2, fit=320))
     layers.append(title("EPISODE 1", 660, 36, color="#cfd6e4", font="Arial", spacing=6))
     return layers
 
