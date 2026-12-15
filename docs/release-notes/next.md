@@ -10,6 +10,7 @@
 - Studio: Empatti Motion Pack presets Buff Arrow Pop, Nerf Arrow Pop, VS Impact and Chapter Title Blur in the Effects panel (the arrows and titles are editable text).
 - Pattimage: Layer > Remove background (auto mask) cuts a character out of its background on this computer and puts the result in the layer's mask, so the picture stays untouched: fix the edges with the mask brush, or Remove mask to undo. A selection around the character helps.
 - Pattimage: File > Cut out a moving character… follows a character you box on the first frame through a short clip and removes the background on every frame, on this computer. The result is a transparent video (or PNG frames) to drop on a track above the gameplay in Patti'studio.
+- Pattimage: six more Empatti templates: Which Is Better? (class comparison with stat bars), Best Books, Solo Dungeon, Arena Highlights, Worst Class? and 1v1 Tournament.
 
 ## Fixes
 

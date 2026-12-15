@@ -402,6 +402,87 @@ def best_build():
     return layers
 
 
+def bold_title(text, y, size, preset, spacing=8, **kw):
+    return title(text, y, size, spacing=spacing, effects={
+        "Outer Glow": glow_preset(preset),
+        "Stroke": dict(STYLES["Stroke"], color="#000000", size=5),
+    }, **kw)
+
+
+def class_comparison():
+    layers = [pack_bg("Dual Color VS")]
+    layers.append(bold_title("WHICH IS BETTER?", 18, 78, "Legendary Gold", fit=1180))
+    layers.append(box("Class A (drop, transparent PNG)", 400, 480, 60, 150, glow_fx("Ice Blue")))
+    layers.append(box("Class B (drop, transparent PNG)", 400, 480, W - 460, 150, glow_fx("Fire Orange")))
+    layers.append(title("CLASS A", 640, 46, x=80, font="Arial", fit=360))
+    layers.append(title("CLASS B", 640, 46, x=W - 440, font="Arial", fit=360))
+    for i, stat in enumerate(("DAMAGE", "DEFENSE", "SPEED")):
+        y = 250 + i * 110
+        layers.append(title(stat, y, 40, font="Arial", spacing=6))
+        layers.append(image_layer(f"{stat.title()} bar A", score_bar(7, 150, 20), 462, y + 54))
+        layers.append(image_layer(f"{stat.title()} bar B", score_bar(5, 150, 20), 668, y + 54))
+    return layers
+
+
+def book_showcase():
+    layers = [pack_bg("Fantasy Particles")]
+    layers.append(bold_title("BEST BOOKS", 18, 96, "Death Knight"))
+    for i in range(4):
+        x = 70 + i * 290
+        layers.append(box(f"Book {i + 1} (drop an icon)", 220, 220, x, 200,
+                          glow_fx("Death Knight", {"Stroke": dict(STYLES["Stroke"], size=3)})))
+        layers.append(title(f"BOOK {i + 1}", 450, 38, x=x + 20, font="Arial", fit=180))
+        layers.append(title("+0%", 510, 46, x=x + 50, color="#39ff14", spacing=2))
+    layers.append(title("FOR EVERY CLASS", 640, 34, color="#e7c8ff", font="Arial", spacing=8))
+    return layers
+
+
+def solo_dungeon():
+    layers = [pack_bg("Dark Arena")]
+    layers.append(image_layer("Red light", light("#ff1838", 420), W - 640, -200, blend="Screen", opacity=70))
+    layers.append(box("Character (drop, transparent PNG)", 420, 560, 50, 150, glow_fx("Nerf Red")))
+    layers.append(bold_title("SOLO", 120, 150, "Fire Orange", spacing=10, x=560))
+    layers.append(bold_title("DUNGEON", 290, 110, "Nerf Red", spacing=8, x=530, fit=700))
+    layers.append(title("NO HEALER · NO PARTY", 430, 38, x=560, color="#ffb3b3", font="Arial", fit=640))
+    layers.append(box("Boss (drop, optional)", 200, 200, W - 260, 500, glow_fx("Nerf Red")))
+    return layers
+
+
+def arena_highlights():
+    layers = [pack_bg("Motion Blur Background")]
+    layers.append(bold_title("ARENA HIGHLIGHTS", 18, 80, "Empatti Green", fit=1180))
+    layers.append(box("Best moment (drop a frame)", 760, 430, 40, 160,
+                      glow_fx("Empatti Green", {"Stroke": dict(STYLES["Stroke"], size=4)})))
+    for i in range(2):
+        layers.append(box(f"Moment {i + 2} (drop a frame)", 400, 200, 840, 160 + i * 230,
+                          {"Stroke": dict(STYLES["Stroke"], color="#39ff14", size=3)}))
+    layers.append(title("TOP 10", 620, 64, x=60, color="#39ff14", spacing=6))
+    return layers
+
+
+def worst_class():
+    layers = [pack_bg("Red Fire")]
+    layers.append(bold_title("WORST CLASS?", 18, 100, "Nerf Red"))
+    layers.append(box("Class character (drop, transparent PNG)", 400, 490, (W - 400) // 2, 150,
+                      glow_fx("Nerf Red")))
+    layers.append(image_layer("Down arrows left", arrows(False, "#ff1838"), 150, 300))
+    layers.append(image_layer("Down arrows right", arrows(False, "#ff1838"), W - 270, 300))
+    layers.append(title("NERFED AGAIN", 662, 40, color="#ffd0d0", font="Arial", spacing=8))
+    return layers
+
+
+def one_v_one():
+    layers = [pack_bg("Golden Legendary")]
+    layers.append(bold_title("1V1 TOURNAMENT", 18, 84, "Legendary Gold", fit=1180))
+    layers.append(box("Player 1 (drop, faces right)", 400, 480, 40, 160, glow_fx("Empatti Green")))
+    layers.append(box("Player 2 (drop, faces left)", 400, 480, W - 440, 160, glow_fx("Death Knight")))
+    layers.append(bold_title("0 - 0", 300, 130, "Legendary Gold", spacing=4))
+    layers.append(title("BO5 · ROUND 1", 460, 36, color="#ffe28a", font="Arial", spacing=6))
+    layers.append(title("PLAYER 1", 656, 44, x=60, font="Arial", fit=360))
+    layers.append(title("PLAYER 2", 656, 44, x=W - 380, font="Arial", fit=360))
+    return layers
+
+
 TEMPLATES = {
     "How Good Is It": how_good,
     "Tournament VS": versus,
@@ -414,6 +495,12 @@ TEMPLATES = {
     "Equipment Showcase": equipment_showcase,
     "Tournament Final": tournament_final,
     "Best Build": best_build,
+    "Class Comparison": class_comparison,
+    "Book Showcase": book_showcase,
+    "Solo Dungeon": solo_dungeon,
+    "Arena Highlights": arena_highlights,
+    "Worst Class": worst_class,
+    "1v1 Tournament": one_v_one,
 }
 
 
