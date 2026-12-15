@@ -1,6 +1,6 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-15.** Read sections 8h–8p before older
+**Current checkpoint, 2026-12-15.** Read sections 8h–8t before older
 instructions. Latest release v0.1.335 includes the first edit fixes and grouped
 effects. Approval was used for this release only.
 
@@ -559,6 +559,82 @@ scrolling. An offscreen DropArea probe accepted single, multi-URL and media
 playlist data on the release track as copies. Verify real proxy projects,
 repeated moves and mixed audio/video sync using copies only. Windows CI does
 not reproduce the owner's original intermittent preview case. No local upgrade.
+
+## 8q. ECO-002 · shared stills, local preview
+
+The downloaded 0.1.335 installer also matched the size and digest recorded in 8p.
+The owner subsequently asked to keep developing the applications. No new release.
+See [image exchange](docs/ecosystem/APP_INTEGRATION.md) for the new workflow.
+Use Frames-Preview/Desktop/PattiCreative beside the checkout for the local Hub
+and Pattimage executables. Keep _internal. The installed Studio is unchanged.
+
+Eleven editor and Hub tests, Ruff and both frozen self-tests passed. Reviewed
+hidden Windows Qt grabs at 1100 × 690 and 780 × 530. A one-frame render test
+using installed melt checked 1920 × 1080 frames 4, 5 and 14 across a red/blue cut
+and PNG pixel equality. MSVC /Zs passed on frameexchange.cpp and uic processed
+mainwindow.ui. A Qt probe exercised the extracted original-media guard and
+ProxyManager rewrite on regular and 5x producers, malformed and missing paths.
+The full Studio build, queue cancellation, actual detached launch, import into
+a copy of an active timeline, undo and project reopen remain for Windows QA.
+Do not substitute proxies or remove shared PNGs referenced by a project.
+
+## 8r. DESK-003 · local recovery and preview performance
+
+Branch fix/desktop-recovery includes feature/studio-frames. Public version remains
+0.1.335. Automatic approval review blocked pushing feature/studio-frames to
+patti-15/Pattistudio because the owner had not explicitly authorized this transfer.
+Do not retry that transfer or send the same code through another route without
+explicit approval. Continue safe local development and isolated tests. Do not
+install, publish, change active projects or touch ongoing renders.
+
+Recovery-Preview/Desktop/PattiCreative beside the checkout contains both new
+desktop executables and the shared runtime. Keep them together. Fifteen tests
+passed, plus the three frame boundary cases, Ruff and both frozen self-tests.
+Two-window stale saves now fail before replacement and leave Save As available.
+The metadata comparison cannot guarantee exclusion of simultaneous saves.
+A recovered session no longer deletes its own source on open. Failed autosaves
+retry, unchanged snapshots skip compression and missing snapshots regenerate.
+Hub caches up to 100 validated image previews per window.
+
+Local measurements with 40 synthetic 1280x720 projects and five refreshes per
+condition gave median 73.24 ms empty vs 16.68 ms warm. A single one-layer
+recovery measured 194.82 ms initially and 0.20 ms unchanged. No general speed
+guarantee. Next check the original Studio proxy split issue with synthetic
+media, and test recovery across a fresh process. See 8q for pending Windows QA.
+
+## 8s. EDIT-003 · local proxy replacement regression
+
+fix/proxy-split-length follows fix/desktop-recovery. Keep 8r's remote transfer
+restriction. With a synthetic 180-frame target and a 30 fps MLT profile, an
+isolated probe of Util::applyCustomProperties reproduced cumulative scaling.
+After 3x, reusing the target for 5x produced 12 frames instead of 36 and the
+requested 18–35 cut collapsed to 11–11. A following 6x cut had only two frames.
+The fix uses the original length every time and writes the resource in MLT XML
+form (speed:path). Timeline proxy replacement keeps the original export path.
+
+The probe then passed both orders, including 3x, 5x, 6x and normal. The new
+Qt test also covers negative speed and clock-form lengths. MSVC syntax checks
+passed for both modified translation units. test_first_edit.py rendered 48
+non-black frames and test_time_remap.py passed. These isolated tests do not
+establish that all black previews have the same cause. Full Windows editor QA
+still needs proxy generation after retiming, save, reopen, undo and original
+resolution export on a disposable project. No installed app or user project
+was changed. Next local task can verify recovery in a fresh process.
+
+## 8t. DESK-004 · recovery across restarts
+
+Local branch fix/recovery-restart follows fix/proxy-split-length. The 8r
+restriction on remote transfers remains. No new build or release. Recovery
+files now open as unsaved copies via ordinary Open, the launcher and drop.
+Save As and template writes protect the Recovery folder. Saving current work
+during the recovery prompt keeps the selected snapshot. Cancel preserves the
+current session path. Tests use isolated local data, including the editor's
+recovery directory.
+
+All 18 desktop tests passed with offscreen Qt, including abrupt exit after
+autosave, fresh-process restore and an unchanged source archive. Ruff and
+git diff --check passed. Pending follow-up: improve identification of
+snapshots in the recovery picker without deleting or changing older files.
 
 ## 9. Where approvals and notes are kept
 

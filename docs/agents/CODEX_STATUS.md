@@ -1,5 +1,17 @@
 # Status: CODEX
 
+2026-12-15 · DESK-004 on fix/recovery-restart protects ordinary opens of
+Pattimage recovery files. Eighteen tests passed locally. See HANDOFF 8t.
+
+2026-12-15 · EDIT-003 on fix/proxy-split-length locally fixes cumulative proxy
+retiming. See HANDOFF 8s. No publication or remote transfer.
+
+2026-12-15 · DESK-003 on fix/desktop-recovery builds on ECO-002 locally.
+See HANDOFF 8r. Do not retry the blocked remote transfer without explicit approval.
+
+2026-12-15 · ECO-002 is in review on feature/studio-frames. Local desktop preview
+and isolated engine checks passed. See HANDOFF 8q before packaging Studio.
+
 2026-12-15 · Released EDIT-001 and EDIT-002 in 0.1.335. See HANDOFF 8o–8p for
 engine, interaction and Windows checks and remaining real-project validation.
 

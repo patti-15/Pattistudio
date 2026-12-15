@@ -1,8 +1,10 @@
 # Project Status
 
-> Current release evidence is in [HANDOFF 8n](../../HANDOFF.md). See the
+> Current release evidence is in [HANDOFF 8p](../../HANDOFF.md). See the
 > [ecosystem preview](../ecosystem/MASTER_ECOSYSTEM.md) for independent builds.
 
+- Public release 0.1.335 includes the first-edit fixes and grouped effects.
+- ECO-002 and DESK-003 are local candidates. See HANDOFF 8q and 8r.
 - Video release 0.1.321 includes Scoreboard and Properties keyframes.
 - Release 0.1.330 ships the redesigned Hub and Pattimage Windows previews.
   Eight tests, the isolated launch test and two frozen self-tests passed. Interactive video regression

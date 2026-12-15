@@ -1,5 +1,7 @@
 """Run python tests/ecosystem/test_editor.py from the repository root."""
 
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -9,12 +11,13 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps"))
 import shared
+from exchange import SharedImages, folder
 from PattiHub import Hub
 from Pattimage import Editor
 from pattimage.dialogs import New, Styles, Text
 from pattimage.engine import MODES, STYLES, Document, Layer, modify, wand
 from PIL import Image, ImageDraw
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QInputDialog
 
@@ -222,6 +225,262 @@ class Thumbnail(unittest.TestCase):
             w.spectrum, Qt.LeftButton, Qt.NoModifier, w.spectrum.rect().center()
         )
         self.assertNotEqual(w.ink.text(), before)
+
+    def test_shared_images(self):
+        editor = self.window()
+        editor.error = self.fail
+        folder().mkdir(parents=True, exist_ok=True)
+        frame = folder() / "Frame-çizim.png"
+        Image.new("RGBA", (1920, 1080), (18, 48, 211, 165)).save(frame)
+        source = frame.read_bytes()
+        editor.open(frame)
+        self.assertEqual(editor.doc.size, (1920, 1080))
+        self.assertEqual(editor.suggested.parent, Path.home() / "Pictures")
+        original = editor.doc.state()
+        artwork = editor.share_artwork()
+        second = editor.share_artwork()
+        self.assertNotEqual(artwork, second)
+        self.assertEqual(artwork.parent, folder(True))
+        self.assertEqual(editor.doc.state(), original)
+        with Image.open(artwork) as out:
+            self.assertEqual(out.size, (1920, 1080))
+            self.assertEqual(out.tobytes(), editor.doc.render().tobytes())
+        gallery = SharedImages(editor, importing=True)
+        gallery.kind.setCurrentIndex(1)
+        gallery.search.setText(artwork.name)
+        gallery.load_one()
+        self.assertEqual(gallery.path(), artwork)
+        self.assertTrue(gallery.open_button.isEnabled())
+        gallery.reject()
+        target = self.window()
+        target.error = self.fail
+        target.import_images([frame], fit=True)
+        self.assertEqual(target.doc.layer.image.size, (1920, 1080))
+        self.assertEqual((target.doc.layer.width, target.doc.layer.height), (1280, 720))
+        target.history()
+        self.assertFalse(target.doc.layers)
+        self.assertEqual(frame.read_bytes(), source)
+
+    def test_shared_thumbnail(self):
+        folder().mkdir(parents=True, exist_ok=True)
+        source = folder() / "Frame-portrait.png"
+        Image.new("RGB", (720, 1280), "orange").save(source)
+        hub = self.window(Hub)
+
+        def choose():
+            dialog = hub.findChild(SharedImages)
+            dialog.search.setText("portrait")
+            dialog.load_one()
+            dialog.thumbnail.setChecked(True)
+            dialog.open_button.click()
+
+        with patch("PattiHub.launch", return_value=True) as start:
+            QTimer.singleShot(0, choose)
+            hub.shared_images()
+            start.assert_called_once_with(hub, "Pattimage", "--thumbnail-from", str(source))
+        editor = self.window()
+        editor.error = self.fail
+        editor.thumbnail_from(source)
+        self.assertEqual(editor.doc.size, (1280, 720))
+        self.assertEqual(editor.doc.layer.image.size, (720, 1280))
+        self.assertLess(editor.doc.layer.y, 0)
+        self.assertEqual(editor.doc.render().getbbox(), (0, 0, 1280, 720))
+        saved = self.root / "Frame-thumb.pattimage"
+        editor.doc.save(saved)
+        self.assertEqual(Document.load(saved).layer.image.size, (720, 1280))
+
+    def test_unavailable_shared_image(self):
+        window = self.window()
+        folder().mkdir(parents=True, exist_ok=True)
+        damaged = folder() / "bad-frame.png"
+        damaged.write_bytes(b"not a png")
+        gallery = SharedImages(window)
+        gallery.search.setText("bad-frame")
+        gallery.load_one()
+        self.assertFalse(gallery.open_button.isEnabled())
+        self.assertIsNone(gallery.path())
+        gallery.search.setText("nothing-matches")
+        self.assertEqual(gallery.grid.count(), 0)
+        gallery.reject()
+
+    def test_recovery_reuse_and_failure(self):
+        w = self.window()
+        w.recovery = self.root / "saved-once.pattimage"
+        w.add(Layer("A", self.sprite()))
+        with patch.object(w.doc, "save", wraps=w.doc.save) as save:
+            w.autosave()
+            w.autosave()
+            w.alpha(0)
+            w.autosave()
+            self.assertEqual(save.call_count, 1)
+            w.change(x=8)
+            w.autosave()
+            self.assertEqual(save.call_count, 2)
+            w.recovery.unlink()
+            w.autosave()
+            self.assertEqual(save.call_count, 3)
+        previous = w.recovery.read_bytes()
+        w.change(x=10)
+        with patch.object(Document, "save", side_effect=OSError("disk full")):
+            w.autosave()
+        self.assertEqual(previous, w.recovery.read_bytes())
+        w.autosave()
+        self.assertEqual(Document.load(w.recovery).layer.x, 10)
+        w.remove()
+        w.autosave()
+        self.assertFalse(w.dirty())
+        self.assertFalse(w.recovery.exists())
+        w.history()
+        w.doc.save(self.root / "nonempty.pattimage")
+        w.remove()
+        w.autosave()
+        self.assertTrue(w.dirty())
+        self.assertFalse(Document.load(w.recovery).layers)
+
+    def test_recover_current_copy(self):
+        w = self.window()
+        w.recovery = self.root / "active-session.pattimage"
+        w.add(Layer("A", self.sprite()))
+        w.autosave()
+        source = w.recovery
+        with patch.object(w, "confirm", return_value=True):
+            w.open(source, True)
+        self.assertIsNone(w.path)
+        self.assertTrue(w.dirty())
+        self.assertNotEqual(w.recovery, source)
+        self.assertTrue(source.is_file())
+        self.assertIn("recovered", w.suggested.name)
+
+    def test_recovery_after_abrupt_exit(self):
+        # Fresh app data and real independent interpreters, including the normal
+        # Open path a user takes when dragging an autosave from Explorer.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = dict(os.environ, LOCALAPPDATA=tmp, APPDATA=tmp, QT_QPA_PLATFORM="offscreen")
+
+            def session(body):
+                script = """
+import os
+from pathlib import Path
+from unittest.mock import patch
+from PIL import Image
+from PySide6.QtWidgets import QApplication
+from Pattimage import Editor, Layer
+app = QApplication([])
+w = Editor()
+def fail(exc):
+    raise AssertionError(str(exc))
+w.error = fail
+""" + body
+                subprocess.run(
+                    [sys.executable, "-c", script],
+                    cwd=Path(__file__).resolve().parents[2] / "apps",
+                    env=env, check=True, timeout=30,
+                )
+
+            session("""
+w.add(Layer("Avatar", Image.new("RGBA", (16, 16), (20, 30, 40, 127)), x=10))
+w.add(Layer("Title", text="Arena"))
+w.autosave()
+assert w.recovery.is_file()
+os._exit(0)
+""")
+            snapshots = root / "PattiCreative" / "Recovery"
+            source, = snapshots.glob("*.pattimage")
+            before = source.read_bytes()
+            session("""
+source, = w.recovery_dir.glob("*.pattimage")
+w.open(source)
+assert w.path is None and w.dirty()
+assert w.recovery != source
+assert w.doc.layers[0].image.getpixel((0, 0)) == (20, 30, 40, 127)
+assert w.doc.layer.text == "Arena"
+w.change(text="Edited")
+w.autosave()
+assert w.recovery.is_file()
+target = Path(os.environ["LOCALAPPDATA"]) / "recovered.pattimage"
+with patch("Pattimage.QFileDialog.getSaveFileName", return_value=(str(target), "")):
+    assert w.save()
+assert w.close()
+""")
+            self.assertEqual(source.read_bytes(), before)
+            self.assertEqual(list(snapshots.glob("*.pattimage")), [source])
+            self.assertEqual(Document.load(root / "recovered.pattimage").layer.text, "Edited")
+            self.assertEqual(Document.load(source).layer.text, "Arena")
+
+    def test_recovery_confirmation_preserves_snapshot(self):
+        w = self.window()
+        w.add(Layer("Before", self.sprite()))
+        w.autosave()
+        source = w.recovery
+        original = source.read_bytes()
+        w.change(name="After")
+        with patch.object(w, "confirm", return_value=False):
+            w.open(source)
+        self.assertEqual(w.recovery, source)
+        self.assertEqual(w.doc.layer.name, "After")
+        target = self.root / "before-recovery.pattimage"
+        with (
+            patch.object(w, "confirm", side_effect=w.save),
+            patch("Pattimage.QFileDialog.getSaveFileName", return_value=(str(target), "")),
+        ):
+            w.open(source)
+        self.assertEqual(source.read_bytes(), original)
+        self.assertEqual(Document.load(target).layer.name, "After")
+        self.assertEqual(w.doc.layer.name, "Before")
+        self.assertNotEqual(source, w.recovery)
+
+    def test_save_as_cannot_replace_snapshot(self):
+        w = self.window()
+        w.add(Layer("Avatar", self.sprite()))
+        w.autosave()
+        before = w.recovery.read_bytes()
+        w.change(x=42)
+        with (
+            patch("Pattimage.QFileDialog.getSaveFileName", return_value=(str(w.recovery), "")),
+            patch.object(w, "error") as error,
+        ):
+            self.assertFalse(w.save(True))
+            self.assertIn("outside the recovery folder", str(error.call_args.args[0]))
+        self.assertEqual(w.recovery.read_bytes(), before)
+        self.assertTrue(w.dirty())
+
+    def test_concurrent_save(self):
+        path = self.root / "shared.pattimage"
+        Document((100, 100), [Layer("Start", self.sprite())]).save(path)
+        a, b = self.window(), self.window()
+        a.open(path)
+        b.open(path)
+        a.change(x=12)
+        b.change(x=40)
+        self.assertTrue(a.save())
+        with patch.object(b, "error") as error:
+            self.assertFalse(b.save())
+            self.assertIn("Save As", str(error.call_args.args[0]))
+        self.assertEqual(Document.load(path).layer.x, 12)
+        self.assertTrue(b.dirty())
+        copy = self.root / "separate.pattimage"
+        with patch("Pattimage.QFileDialog.getSaveFileName", return_value=(str(copy), "")):
+            self.assertTrue(b.save(True))
+        self.assertEqual(Document.load(copy).layer.x, 40)
+        self.assertEqual(Document.load(path).layer.x, 12)
+
+    def test_hub_previews_are_reused(self):
+        path = self.root / "Preview-cache.pattimage"
+        doc = Document((120, 80), [Layer("A", self.sprite())])
+        doc.save(path)
+        shared.remember(path)
+        hub = self.window(Hub)
+        hub.select(False)
+        hub.search.setText("Preview-cache")
+        self.assertTrue(hub.items.topLevelItem(0).text(1).endswith("1 layer"))
+        with patch("PattiHub.zipfile.ZipFile", side_effect=AssertionError("preview reopened")):
+            hub.search.setText("Preview-cache.pattimage")
+            hub.refresh()
+        doc.add(Layer("B", self.sprite()))
+        doc.save(path)
+        hub.refresh()
+        self.assertIn("2 layers", hub.items.topLevelItem(0).text(1))
 
     def test_hub_grid(self):
         hub = self.window(Hub)

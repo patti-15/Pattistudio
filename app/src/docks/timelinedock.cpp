@@ -7246,8 +7246,10 @@ void TimelineDock::replaceClipsWithHash(const QString &hash, Mlt::Producer &prod
         if (info && info->producer->is_valid() && trackIndex >= 0 && clipIndex >= 0
             && info->producer->type() != mlt_service_tractor_type) {
             if (producer.get_int(kIsProxyProperty) && info->producer->get_int(kIsProxyProperty)) {
-                // Not much to do on a proxy clip but change its resource
-                info->producer->set(kOriginalResourceProperty, producer.get("resource"));
+                // Patti'studio: never make a proxy path the original export source.
+                const auto original = producer.get(kOriginalResourceProperty);
+                if (original && *original)
+                    info->producer->set(kOriginalResourceProperty, original);
                 auto caption = Util::baseName(ProxyManager::resource(*info->producer), true);
                 if (!::qstrcmp(info->producer->get("mlt_service"), "timewarp")) {
                     caption

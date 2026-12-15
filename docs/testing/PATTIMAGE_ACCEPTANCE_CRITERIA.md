@@ -11,4 +11,9 @@ mode execution, style reset, unknown versions and failed atomic replacement.
 
 Open acceptance work includes real thumbnail art, all controls through mouse
 and keyboard rather than method calls, visual comparison of lossy exports,
-fresh-process recovery and more destructive edge cases. No production claim.
+and more destructive edge cases. No production claim.
+
+The restart regression exits a separate Python process immediately after
+autosaving. A fresh process opens the snapshot, edits its text layer and saves
+a separate project. The test checks the foreground pixel including alpha, the
+original snapshot bytes and cleanup of the second recovery file.

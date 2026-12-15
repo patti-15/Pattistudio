@@ -110,7 +110,7 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   jobs/videoqualityjob.cpp jobs/videoqualityjob.h
   jobs/whisperjob.cpp jobs/whisperjob.h
   main.cpp
-  mainwindow.cpp mainwindow.h
+  mainwindow.cpp mainwindow.h frameexchange.cpp
   mainwindow.ui
   mltcontroller.cpp mltcontroller.h
   mltxmlchecker.cpp mltxmlchecker.h

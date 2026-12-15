@@ -396,6 +396,8 @@ private slots:
     void onClipCopied();
     void on_actionExportEDL_triggered();
     void on_actionExportFrame_triggered();
+    void on_actionFrameToPattimage_triggered();
+    void on_actionImportArtwork_triggered();
     void onVideoWidgetImageReady();
     void on_actionAppDataSet_triggered();
     void on_actionAppDataShow_triggered();

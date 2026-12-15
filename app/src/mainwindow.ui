@@ -51,6 +51,7 @@
       <string>Export</string>
      </property>
      <addaction name="actionExportFrame"/>
+     <addaction name="actionFrameToPattimage"/>
      <addaction name="actionExportVideo"/>
      <addaction name="actionExportChapters"/>
      <addaction name="actionExportEDL"/>
@@ -70,6 +71,7 @@
     <addaction name="menuNew"/>
     <addaction name="actionOpen"/>
     <addaction name="actionOpenOther"/>
+    <addaction name="actionImportArtwork"/>
     <addaction name="actionOpenXML"/>
     <addaction name="separator"/>
     <addaction name="actionSave"/>
@@ -959,6 +961,19 @@
    </property>
    <property name="toolTip">
     <string>Export EDL</string>
+   </property>
+  </action>
+  <action name="actionFrameToPattimage">
+   <property name="text">
+    <string>Send Timeline Frame to Pattimage</string>
+   </property>
+   <property name="toolTip">
+    <string>Render the playhead at project resolution using original media</string>
+   </property>
+  </action>
+  <action name="actionImportArtwork">
+   <property name="text">
+    <string>Import Pattimage Artwork...</string>
    </property>
   </action>
   <action name="actionExportFrame">

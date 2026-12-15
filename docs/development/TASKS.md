@@ -8,6 +8,9 @@ All roles are currently held by one Claude session.
 
 | ID | Title | Agent | Pri | Depends | Status | Acceptance criteria / tests |
 |---|---|---|---|---|---|---|
+| DESK-004 | Protect recovery archives on ordinary open and Save As | E | P0 | DESK-003 | DONE | Two-process abrupt exit and restore, Save As, confirmation and cancellation tests passed. See HANDOFF 8t |
+| EDIT-003 | Preserve each split speed when reusing a replacement proxy | E | P0 | EDIT-001 | REVIEW | Reproduced invalid 5x and 6x lengths. Local Qt, MSVC and render checks passed. See HANDOFF 8s for pending live preview |
+| DESK-003 | Protect recovered projects and reduce repeated preview reads and autosaves | E | P0 | ECO-002 | REVIEW | 15 tests and frozen self-tests passed. See HANDOFF 8r for measured results and remaining limitations |
 | EDIT-002 | Green Screen Removal, composite controls and multi-file dragging | E | P0 | EDIT-001 | DONE | Two-color engine, group routing, media drag probes and Windows release passed. See HANDOFF 8p |
 | EDIT-001 | First real edit feedback on drag, speed, audio, Basic 3D, overlays and clip controls | E | P0 | FX-010 | REVIEW | Released in 0.1.335. Windows checks passed. Confirm original proxy case on a copy per HANDOFF 8o–8p |
 | UI-REF-001 | Apply owner reference layouts and logos to both desktop tools | U | P0 | DIST-002 | REVIEW | Eight tests, two frozen self-tests, icon resources and isolation passed. Check live Windows DPI and taskbar appearance |
@@ -17,7 +20,7 @@ All roles are currently held by one Claude session.
 | IMG-001 | Portable image documents and canvas | L | P0 | ECO-001 | REVIEW | Save, reopen, recovery, undo and export passed on generated projects |
 | STYLE-001 | Alpha selection and editable thumbnail styles | E | P0 | IMG-001 | REVIEW | Contract 5 px, delete, glow, text and PNG equality passed. Test real artwork |
 | TEST-001 | Video regression and production thumbnail pass | L | P0 | HUB-001, STYLE-001 | READY | Complete owner workflow on Windows before release |
-| ECO-002 | Cross-app transfer and shared assets | L | P1 | TEST-001 | BACKLOG | Round-trip full-resolution stills without changing source projects |
+| ECO-002 | Cross-app transfer and shared assets | L | P1 | TEST-001 | REVIEW | Frame cuts, alpha, thumbnail, missing originals and frozen desktop tests passed. Full Windows Studio round-trip pending per HANDOFF 8q |
 | FX-010 | Edit Transform keyframes in clip Properties | E | P1 | FX-009 | REVIEW | Isolated Qt controls and real 30/60 fps render checks passed. Verify undo and dock sync in the Windows editor |
 | FX-009 | One-clip scoreboard with playhead scoring and class icons | E | P1 | FX-008 | REVIEW | Offscreen editor and 30/60 fps MLT seek/trim tests passed. Full editor integration pending |
 | FX-008 | Repair missing stat card masks and guard shared panel shapes | E | P1 | FX-006 | REVIEW | Mask rendering, cache repair and layer clipping checks |

@@ -38,7 +38,9 @@ def prefs():
 
 def recent(video):
     key = "video" if video else "image"
-    values = prefs().value(key, [], type=list)
+    settings = prefs()
+    values = settings.value(key, [], type=list)
+    hidden = set(settings.value("hidden", [], type=list))
     if video:
         file = LOCAL / "Pattistudio" / "pattistudio" / "recent.ini"
         if file.is_file():
@@ -52,7 +54,7 @@ def recent(video):
             for v in values
             if isinstance(v, str)
             and v.lower().endswith(suffix)
-            and str(Path(v)) not in prefs().value("hidden", [], type=list)
+            and str(Path(v)) not in hidden
         )
     )
 

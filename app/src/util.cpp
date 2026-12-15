@@ -24,6 +24,7 @@
 #include "dialogs/transcodedialog.h"
 #include "mainwindow.h"
 #include "proxymanager.h"
+#include "proxyretime.h"
 #include "qmltypes/qmlapplication.h"
 #include "settings.h"
 #include "shotcut_mlt_properties.h"
@@ -414,6 +415,7 @@ QTemporaryFile *Util::writableTemporaryFile(const QString &filePath, const QStri
 
 void Util::applyCustomProperties(Mlt::Producer &destination, Mlt::Producer &source, int in, int out)
 {
+    ProxyRetime::prepare(destination);
     Mlt::Properties p(destination);
     p.clear("force_progressive");
     p.clear("force_tff");
@@ -441,30 +443,15 @@ void Util::applyCustomProperties(Mlt::Producer &destination, Mlt::Producer &sour
         "," kShotcutProducerProperty "," kDefaultAudioIndexProperty "," kOriginalInProperty
         "," kOriginalOutProperty "," kOriginalResourceProperty "," kDisableProxyProperty
         "," kShotcutBinsProperty);
-    if (!destination.get("_shotcut:resource")) {
-        destination.set("_shotcut:resource", destination.get("resource"));
-        destination.set("_shotcut:length", destination.get("length"));
-    }
-    QString resource = ProxyManager::resource(destination);
+    ProxyRetime::apply(destination, source);
+    const QString resource = ProxyManager::resource(destination);
     if (!qstrcmp("timewarp", source.get("mlt_service"))) {
         auto speed = qAbs(source.get_double("warp_speed"));
         auto caption = QStringLiteral("%1 (%2x)").arg(Util::baseName(resource, true)).arg(speed);
         destination.set(kShotcutCaptionProperty, caption.toUtf8().constData());
-
-        resource = destination.get("_shotcut:resource");
-        destination.set("warp_resource", resource.toUtf8().constData());
-        resource = QStringLiteral("%1:%2:%3").arg("timewarp", source.get("warp_speed"), resource);
-        destination.set("resource", resource.toUtf8().constData());
-        double speedRatio = 1.0 / speed;
-        int length = qRound(destination.get_length() * speedRatio);
-        destination.set("length", destination.frames_to_time(length, mlt_time_clock));
     } else {
         auto caption = Util::baseName(resource, true);
         destination.set(kShotcutCaptionProperty, caption.toUtf8().constData());
-
-        p.clear("warp_resource");
-        destination.set("resource", destination.get("_shotcut:resource"));
-        destination.set("length", destination.get("_shotcut:length"));
     }
     destination.set_in_and_out(in, out);
 }
