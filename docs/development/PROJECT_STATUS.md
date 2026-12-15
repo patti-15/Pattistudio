@@ -39,7 +39,7 @@
 
 ## Known critical issues
 - Shotcut master cannot be built on Ubuntu 24.04 (Qt 6.4); Linux dev builds need Qt ≥ 6.8.
-- AI API key stored in plain QSettings upstream (AI-001).
+- AI API key: moved to Windows Credential Manager on 2026-12-08 (AI-001); legacy QSettings key migrated.
 - Windows build has no movit GPU effects (Alpha is CPU effects; NVENC export unaffected) — CORE-004 decision. NVENC itself is untested (no GPU in CI).
 
 ## Blockers

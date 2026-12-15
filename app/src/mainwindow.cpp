@@ -349,18 +349,80 @@ MainWindow::MainWindow()
             auto updater = new UpdateChecker(this);
             UpdateDialog dialog(updater, this);
             dialog.exec();
-            if (dialog.installRequested() && updater->startInstaller(true)) {
-                LOG_INFO() << "closing for the update";
-                QTimer::singleShot(0, this, &QWidget::close);
-            } else {
+            if (dialog.installRequested())
+                installUpdateWhenIdle(updater);
+            else
                 updater->deleteLater();
-            }
         });
     }
 #endif
 
     LOG_DEBUG() << "end";
 }
+
+#ifdef Q_OS_WIN
+// Patti'studio (owner review 2026-12-15): the installer replaces the program
+// files and closes this window, so it must not start while this window has
+// jobs or an export running, or while another program from this installation
+// (a second editor, a render or proxy engine, Hub, Pattimage) is still open.
+// It waits for them, checking every few seconds, unless the user postpones.
+void MainWindow::installUpdateWhenIdle(UpdateChecker *updater)
+{
+    const auto busyReason = [this]() -> QString {
+        QStringList reasons;
+        if (JOBS.hasIncomplete())
+            reasons << tr("jobs in the Jobs panel (renders, proxies)");
+        if (m_encodeDock->isExportInProgress())
+            reasons << tr("an export");
+        const QStringList others = UpdateChecker::busyProcesses();
+        if (!others.isEmpty())
+            reasons << tr("other running programs: %1").arg(others.join(", "));
+        return reasons.join("\n");
+    };
+    QString reason = busyReason();
+    if (reason.isEmpty()) {
+        if (updater->startInstaller(true)) {
+            LOG_INFO() << "closing for the update";
+            QTimer::singleShot(0, this, &QWidget::close);
+        } else {
+            updater->deleteLater();
+        }
+        return;
+    }
+    LOG_INFO() << "update waits for:" << reason;
+    QMessageBox box(QMessageBox::Information,
+                    QGuiApplication::applicationDisplayName(),
+                    tr("The update will install when these finish:\n%1\n\n"
+                       "Your work is not interrupted. Choose Later to install it "
+                       "the next time Patti'studio starts.")
+                        .arg(reason),
+                    QMessageBox::NoButton,
+                    this);
+    auto wait = box.addButton(tr("Install when finished"), QMessageBox::AcceptRole);
+    box.addButton(tr("Later"), QMessageBox::RejectRole);
+    box.setDefaultButton(wait);
+    box.exec();
+    if (box.clickedButton() != wait) {
+        updater->deleteLater();
+        return;
+    }
+    auto timer = new QTimer(this);
+    timer->setInterval(3000);
+    connect(timer, &QTimer::timeout, this, [this, timer, updater, busyReason]() {
+        if (!busyReason().isEmpty())
+            return;
+        timer->stop();
+        timer->deleteLater();
+        if (updater->startInstaller(true)) {
+            LOG_INFO() << "closing for the update after jobs finished";
+            QTimer::singleShot(0, this, &QWidget::close);
+        } else {
+            updater->deleteLater();
+        }
+    });
+    timer->start();
+}
+#endif
 
 void MainWindow::connectFocusSignals()
 {

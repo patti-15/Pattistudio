@@ -19,7 +19,16 @@
 
 #include "Logger.h"
 
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <tlhelp32.h>
+#endif
+
 #include <QCoreApplication>
+#include <QFileInfo>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -287,4 +296,42 @@ bool UpdateChecker::startInstaller(bool relaunch)
         args << "/RELAUNCH";
     LOG_INFO() << "starting update" << m_installer << args;
     return QProcess::startDetached(m_installer, args);
+}
+
+QStringList UpdateChecker::busyProcesses()
+{
+    QStringList names;
+#ifdef Q_OS_WIN
+    // The installation root is the folder above bin.
+    QDir root(QCoreApplication::applicationDirPath());
+    root.cdUp();
+    const QString prefix = QDir::cleanPath(root.absolutePath()).toLower() + "/";
+    const DWORD self = GetCurrentProcessId();
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE)
+        return names;
+    PROCESSENTRY32W entry;
+    entry.dwSize = sizeof(entry);
+    for (BOOL ok = Process32FirstW(snapshot, &entry); ok; ok = Process32NextW(snapshot, &entry)) {
+        if (entry.th32ProcessID == self || entry.th32ProcessID == 0)
+            continue;
+        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID);
+        if (!process)
+            continue;
+        wchar_t buffer[MAX_PATH * 2];
+        DWORD size = DWORD(sizeof(buffer) / sizeof(buffer[0]));
+        if (QueryFullProcessImageNameW(process, 0, buffer, &size)) {
+            const QString path = QDir::cleanPath(QDir::fromNativeSeparators(
+                QString::fromWCharArray(buffer, int(size))));
+            if (path.toLower().startsWith(prefix)) {
+                const QString name = QFileInfo(path).fileName();
+                if (!names.contains(name, Qt::CaseInsensitive))
+                    names << name;
+            }
+        }
+        CloseHandle(process);
+    }
+    CloseHandle(snapshot);
+#endif
+    return names;
 }

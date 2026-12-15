@@ -54,6 +54,10 @@ public:
     bool hasPendingInstall() const { return !m_installer.isEmpty(); }
 
     static bool isInstalledCopy();
+    // Patti'studio: programs from this installation that are still running
+    // (another editor window, a render or proxy engine, Hub, Pattimage).
+    // The installer replaces their files, so it must wait for them.
+    static QStringList busyProcesses();
     static bool isReleaseVersion();
 
 signals:

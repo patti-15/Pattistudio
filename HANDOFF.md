@@ -1,6 +1,6 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-15.** Read section 8u before earlier notes.
+**Current checkpoint, 2026-12-15.** Read section 8u (latest release) and the "Review findings" in section 7 before earlier notes.
 Public version 0.1.339 includes shared images, proxy retiming and recovery.
 The owner authorized this release only. Continue local development separately.
 
@@ -44,8 +44,10 @@ Where this file and older docs disagree, this file is newer.
 
 - Repo: `patti-15/Pattistudio` (private). Public download mirror:
   `patti-15/pattistudio-releases` (filled by CI if the `RELEASES_TOKEN` secret exists).
-- All work so far is on branch **`claude/project-thread-b1qin0`**, open as
-  **PR #1** into `main`. It has not been merged. ~270 commits.
+- The integration branch is **`claude/project-thread-b1qin0`** (open as **PR #1**
+  into `main`, not merged; `main` is far behind). Feature work goes on its own
+  branch and is merged into the integration branch by PR (#2-#18 so far).
+  Releases are built from the integration branch.
 - Upstream Shotcut lives in `app/` (subtree, base `5364ad6b`, 2026-12-05).
 - Layout:
   - `app/` — Shotcut source with Patti'studio changes (C++ in `app/src`, QML in `app/src/qml`).
@@ -87,7 +89,9 @@ Where this file and older docs disagree, this file is newer.
    (`app/src/updatechecker.cpp`) finds it.
 4. After success: add the entry to `CHANGELOG`, reset `docs/release-notes/next.md` to
    `## What's new` / `## Fixes`, push.
-- Published so far: v0.1.170, 176, 190, 220, 229, 237, 242, 248, 264, 267, 273, 280, 285, 297, 302, **307 (2026-12-13)**.
+- Published so far: v0.1.170, 176, 190, 220, 229, 237, 242, 248, 264, 267, 273, 280,
+  285, 297, 302, 307, 313, 317, 321, 326, 330, 335, **339 (2026-12-15, latest)**.
+  The GitHub Releases page is the source of truth; see the 8x sections for evidence.
 - See `docs/development/RELEASE_GUIDE.md` for installer/update details.
 
 ## 5. What has been built (high level)
@@ -140,15 +144,20 @@ Where this file and older docs disagree, this file is newer.
   doc comment (`\qmlmethod ...`) — that once caused a link failure.
 - Ctrl+Alt+B and Ctrl+Alt+K are taken; Mark Beats / Split at Markers have no shortcut.
 - `hwaccel d3d11 av_hwdevice_ctx_create() failed` shows on the CI runner (no GPU); harmless there.
-- AI API key is stored in plain QSettings upstream (AI-001) — must move to the OS
-  credential store before any AI feature ships.
+- AI API key: done since 2026-12-08 (AI-001, commit 1401917). It lives in Windows
+  Credential Manager (`app/src/credentialstore.cpp`); a legacy QSettings key is
+  migrated and removed on first read. Older docs that say "plain QSettings" are stale.
 - No movit GPU effects on Windows; effects are CPU.
 
-### Review findings (2026-12-11, not yet fixed)
-- Effect trial absorbs **every** undo step within 2 s after a trial starts
-  (`effectsbrowserdock.cpp`, `m_trialClock`). If the user makes a real edit in that
-  window and then presses Remove, that edit is undone too. Fix: absorb only commands
-  that touch the trial's filter/producer, not by time.
+### Review findings (2026-12-11; status updated 2026-12-15)
+- FIXED in 8b: an effect trial now absorbs only filter parameter/keyframe steps,
+  not every undo step within 2 s.
+- FIXED 2026-12-15 (DIST-003): the startup updater no longer starts Setup while this
+  window has jobs or an export, or while another program from the installation
+  folder runs (second editor, melt/ffmpeg render or proxy, Hub, Pattimage).
+  `MainWindow::installUpdateWhenIdle` asks "Install when finished" / "Later" and
+  polls every 3 s; `UpdateChecker::busyProcesses()` lists processes whose image
+  path is under the install root. Not yet clicked through on a real PC.
 - `TimelineDock::onShowFrame` and `FiltersDock::onShowFrame` skip frames during
   playback (~30 Hz). The paused frame still updates, but verify the playhead lands on the
   exact frame after stop and that audio meters don't look choppy.
@@ -158,6 +167,10 @@ Where this file and older docs disagree, this file is newer.
 - `main` is far behind; PR #1 holds everything. Merge only with Kerem's approval.
 
 ## 8. Kerem's open feedback / next steps (in priority order)
+
+> Historical list from 2026-12-11. Items 1-3 were worked on in 8b-8g and later
+> releases; check the newest 8x section and ask Kerem what still feels slow before
+> taking these as current.
 
 1. **Fluidity**: play/pause and scrubbing were heavy. v0.1.248 turns on proxy editing by
    default; wait for his test. If still heavy, next ideas: lower preview scale while
