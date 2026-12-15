@@ -8,5 +8,7 @@
 - Studio: Focus Blur preset blurs and darkens everything outside an oval you move on the player (the oval can follow the player with the Motion Tracker).
 - Pattimage: new Class Rating template (blue panel, yellow title band, score bars and buff/nerf arrows).
 
+- Studio: Light Sweep and Mask Reveal cut transitions. Light Sweep sends a slanted band of light across the cut; Mask Reveal opens the next clip from a growing round window out of black. Both are in the Effects panel's trailer kit and the transition menu.
+
 ## Fixes
 

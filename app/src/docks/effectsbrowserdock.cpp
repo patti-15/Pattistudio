@@ -861,7 +861,8 @@ static const QStringList kTrailerEffects{"Patti'studio Trailer Title",
                                          "Patti'studio Sniper Scope",
                                          "Patti'studio Motion Blur",
                                          "Patti'studio Edit CC"};
-static const QStringList kTrailerTransitions{"trailerhit", "invertflash", "impactcut", "flash",
+static const QStringList kTrailerTransitions{"trailerhit", "invertflash", "impactcut", "lightsweep",
+                                             "maskreveal", "flash",
                                              "dip", "whipleft"};
 static const QStringList kTrailerOverlays{"Speed Lines", "Energy Ring", "Hit Marker",
                                           "Light Leak",  "Sparks Burst", "Smoke",
@@ -1171,6 +1172,34 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
             drawScaled(QPixmap::fromImage(negative), first ? 1.0 : 1.2 - 0.2 * outB, 0.0, QPointF());
         } else {
             drawScaled(src, first ? 1.0 : 1.2 - 0.2 * outB, 0.0, QPointF());
+        }
+    } else if (style == "lightsweep") {
+        // A slanted band of light crosses from the left edge to the right.
+        p.drawPixmap(box, first ? a : b, QRectF(a.rect()));
+        const double x = box.left() + (-0.15 + 1.3 * t) * w;
+        p.save();
+        p.translate(x, box.center().y());
+        p.rotate(20);
+        QLinearGradient band(-w * 0.08, 0, w * 0.08, 0);
+        band.setColorAt(0, QColor(255, 255, 255, 0));
+        band.setColorAt(0.5, QColor(255, 255, 255, 200));
+        band.setColorAt(1, QColor(255, 255, 255, 0));
+        p.setCompositionMode(QPainter::CompositionMode_Plus);
+        p.fillRect(QRectF(-w * 0.08, -h, w * 0.16, 2 * h), band);
+        p.restore();
+    } else if (style == "maskreveal") {
+        // A dips to black; B opens from a small round window that grows.
+        if (first) {
+            p.drawPixmap(box, a, QRectF(a.rect()));
+            p.setOpacity(inA);
+            p.fillRect(box, Qt::black);
+        } else {
+            p.fillRect(box, Qt::black);
+            QPainterPath path;
+            const double r = 0.02 + 0.88 * outB;
+            path.addEllipse(box.center(), w * r, h * r);
+            p.setClipPath(path);
+            p.drawPixmap(box, b, QRectF(b.rect()));
         }
     } else if (style == "strobe") {
         p.drawPixmap(box, first ? a : b, QRectF(a.rect()));

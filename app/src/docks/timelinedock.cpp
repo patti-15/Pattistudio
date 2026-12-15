@@ -5002,6 +5002,8 @@ QList<QPair<QString, QString>> TimelineDock::transitionStyles()
         {"strobe", tr("Strobe Cut")},
         {"trailerhit", tr("Trailer Blackout")},
         {"invertflash", tr("Invert Flash")},
+        {"lightsweep", tr("Light Sweep")},
+        {"maskreveal", tr("Mask Reveal")},
         {"wipeleft", tr("Wipe")},
         {"wipedown", tr("Wipe Down")},
         {"barndoor", tr("Barn Door")},
@@ -5096,6 +5098,34 @@ QMap<QString, QString> blur(int f1, int f2, const std::function<double(double)> 
 QMap<QString, QString> brightness(const QString &level)
 {
     return {{"mlt_service", "brightness"}, {kShotcutFilterProperty, "brightness"}, {"level", level}};
+}
+
+// Patti'studio: a Mask: Simple Shape (frei0r.alphaspot) on frames f1..f2.
+// `shape` 0 = rectangle, 0.3 = ellipse (alphaspot's scale); x, y, w, h are
+// keyframe strings or plain values (0..1, w and h are half sizes); tilt 0.5
+// = upright; inside / outside are the mask values there. Ends with the
+// filters to apply through it and a Mask: Apply, all on the same frames so
+// the three share one active range (limitToActiveRange).
+QList<QMap<QString, QString>> masked(int f1,
+                                     int f2,
+                                     const QMap<QString, QString> &shape,
+                                     const QList<QMap<QString, QString>> &inner)
+{
+    QMap<QString, QString> start{{"mlt_service", "mask_start"},
+                                 {kShotcutFilterProperty, "maskSimpleShape"},
+                                 {"filter", "frei0r.alphaspot"},
+                                 {"filter.9", "0"}};
+    for (auto it = shape.cbegin(); it != shape.cend(); ++it)
+        start.insert(it.key(), it.value());
+    QList<QMap<QString, QString>> list{start};
+    list << inner;
+    list << QMap<QString, QString>{{"mlt_service", "mask_apply"},
+                                   {kShotcutFilterProperty, "mask_apply"},
+                                   {"transition", "qtblend"},
+                                   {"transition.threads", "0"},
+                                   {"_pattistudio:activeIn", QString::number(f1)},
+                                   {"_pattistudio:activeOut", QString::number(f2)}};
+    return list;
 }
 
 // Side A eases in (accelerates) to the cut, side B eases out from it.
@@ -5267,6 +5297,46 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
                                        {"av.saturation", saturation.join(';')}};
         if (!sideA)
             motion(zoomRect(1.2), 0.0);
+    } else if (style == "lightsweep") {
+        // Patti'studio: a slanted band of light crosses the picture: from
+        // the left edge to the middle on A, from the middle off the right
+        // edge on B, brightening what it passes (Empatti brief: Light Sweep).
+        const int f1 = sideA ? a0 : 0, f2 = sideA ? a1 : n;
+        const QString x = sideA ? keys(a0, "", "-0.15", a1, "0.5") : keys(0, "", "0.5", n, "1.15");
+        list << masked(f1, f2,
+                       {{"filter.0", "0"},
+                        {"filter.1", x},
+                        {"filter.2", "0.5"},
+                        {"filter.3", "0.1"},
+                        {"filter.4", "0.9"},
+                        {"filter.5", "0.5556"},
+                        {"filter.6", "0.25"},
+                        {"filter.7", "0"},
+                        {"filter.8", "1"}},
+                       // eq adds light (brightness only scales it, which
+                       // hardly shows on dark scenes) and washes out color.
+                       {QMap<QString, QString>{{"mlt_service", "avfilter.eq"},
+                                               {"av.brightness", keys(f1, "", "0.5", f2, "0.5")},
+                                               {"av.saturation", keys(f1, "", "0.5", f2, "0.5")}}});
+    } else if (style == "maskreveal") {
+        // Patti'studio: B opens from a small rounded window in the middle
+        // that grows past the frame; outside it is black (A dips to black).
+        if (sideA) {
+            level(0.0);
+        } else {
+            const QString size = keys(0, "h", "0.02", n, "0.9");
+            list << masked(0, n,
+                           {{"filter.0", "0.3"},
+                            {"filter.1", "0.5"},
+                            {"filter.2", "0.5"},
+                            {"filter.3", size},
+                            {"filter.4", size},
+                            {"filter.5", "0.5"},
+                            {"filter.6", "0.15"},
+                            {"filter.7", "1"},
+                            {"filter.8", "0"}},
+                           {brightness(keys(0, "", "0", n, "0"))});
+        }
     } else if (style == "shake") {
         if (sideA) {
             auto f = motionFilter(QString());

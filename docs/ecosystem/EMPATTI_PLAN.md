@@ -17,8 +17,8 @@ Status words: **Working** (in a release, tested), **Partial**, **Missing**.
 | Keyframes for position, scale, rotation, opacity, volume | Working | FX-010 Properties keyframes; curves limited to MLT types |
 | Visual Bézier curve editor, Bounce/Elastic/Back | Partial | Shotcut keyframe types exist; no Patti curve editor |
 | Smooth/Punch Zoom, Freeze, Speed Ramp, Hit Flash, Shake, RGB, Glitch, Shockwave | Working | Effects browser, Game / Epic Trailer sections |
-| Spotlight / Focus Blur on a chosen player, motion tracking | Partial | OpenCV tracker module built; no Spotlight preset |
-| Transitions (fade, dissolve, zoom, whip, flash, glitch…) | Working | Cut transitions; Light Sweep / Mask Reveal missing |
+| Spotlight / Focus Blur on a chosen player, motion tracking | Partial | OpenCV tracker module built; Focus Blur filter set (oval stays sharp, the rest blurs and darkens; the oval can follow the player with the Motion Tracker) |
+| Transitions (fade, dissolve, zoom, whip, flash, glitch…) | Working | Cut transitions; Light Sweep and Mask Reveal cuts added (EMP-015, alphaspot mask + eq / black) |
 | YouTube chapters from markers | Working (new) | Upstream File > Export > Chapters (.txt) + new Timeline > Markers > Copy YouTube Chapters (clipboard, warnings, unit test with the Ranger sample) |
 | Beat detection, beat markers | Working | Mark Beats |
 | Audio ducking, normalize, EQ, reverb | Partial | Shotcut filters; no one-click ducking |
