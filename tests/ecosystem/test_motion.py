@@ -78,8 +78,17 @@ class Motion(unittest.TestCase):
 
     def test_render_matches_thumbnail(self):
         melt = os.environ.get("MELT") or shutil.which("melt")
+        if melt and not os.environ.get("MELT"):
+            # Another program can be called melt (WiX Toolset has melt.exe).
+            try:
+                probe = subprocess.run([melt, "-version"], check=False, capture_output=True,
+                                       text=True, timeout=30)
+                if "meltytech" not in (probe.stdout + probe.stderr).lower():
+                    melt = None
+            except (OSError, subprocess.SubprocessError):
+                melt = None
         if not melt:
-            self.skipTest("melt not found")
+            self.skipTest("MLT melt not found")
         doc = Document((1280, 720), scene_doc().layers[:4])  # no text: fonts differ
         path = export_scene(doc, self.root / "render", "R", fps=30, seconds=2)
         out = self.root / "render" / "last.png"
