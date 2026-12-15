@@ -4,6 +4,13 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+## [v0.1.335](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.335) — 2026-12-15
+
+- Green Screen Removal supports multiple sampled colors. Combined presets share one editable row.
+- Volume and Basic 3D keyframes, scoreboard buttons, adjacent clip nesting, animation menus and cut markers.
+- Improved drag selection, audio routing, transparent PNGs, single and batch speed edits.
+- [Windows release checks](https://github.com/patti-15/Pattistudio/actions/runs/49520748024) passed. Published size and SHA-256 match the build.
+
 ## [v0.1.330](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.330) — 2026-12-15
 
 - New Patti Hub and Pattimage branding, app cards, presets and recent project grid.

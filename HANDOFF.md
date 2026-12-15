@@ -1,8 +1,8 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-15.** Read sections 8h–8o before older
-instructions. Latest release v0.1.330 includes the redesigned Hub and Pattimage previews.
-First-edit fixes are local on fix/first-edit-workflow. No release for EDIT-001.
+**Current checkpoint, 2026-12-15.** Read sections 8h–8p before older
+instructions. Latest release v0.1.335 includes the first edit fixes and grouped
+effects. Approval was used for this release only.
 
 Written 2026-12-11 by the Claude session that held all roles (Lead, UI, Effects)
 from 2026-12-08 to 2026-12-11; sections 8b-8e were added through 2026-12-13. It is for the next AI agent or developer.
@@ -499,8 +499,8 @@ Verified the downloaded 215467398-byte setup against the published SHA-256
 
 ## 8o. EDIT-001 · first edit feedback, 2026-12-15
 
-Review the Studio branch fix/first-edit-workflow. Hub, Pattimage and the installed
-editor were left alone. No new release approval has been given for these changes.
+The first local checkpoint on fix/first-edit-workflow is recorded here.
+For subsequent authorization, Windows tests and release see 8p.
 
 - Drop targeting uses the release location even without a move event. Test Media,
   Explorer and Sound FX over split, scrolled, occupied and locked tracks. Audio-only
@@ -532,6 +532,33 @@ test_basic3d.py including RGBA pose interpolation, test_chroma_key.py,
 test_cut_transitions.py, test_time_remap.py and check_scoreboard_mlt.py with a
 rebuilt checker at 30/60 fps. These are isolated tests. Full Windows CI and live
 editor checks above are pending. Never use the owner's original project for QA.
+
+## 8p. EDIT-001 and EDIT-002 · released v0.1.335, 2026-12-15
+
+Kerem requested release of both edit batches. [PR 17](https://github.com/patti-15/Pattistudio/pull/17)
+passed [Windows CI](https://github.com/patti-15/Pattistudio/actions/runs/49513198850)
+at 888bf3a36a5d491fe59e426f8fd439f9e5077325. The merge commit
+31691e1d7892a532ae026f4bfedc41676d3973b0 was published in
+[run 335](https://github.com/patti-15/Pattistudio/actions/runs/49520748024).
+Installation, upgrade and old-project tests passed. Main release source is public.
+The optional mirror was skipped because RELEASES_TOKEN is not configured.
+Public latest returned v0.1.335. GitHub asset digest and the public .sha256 match
+the build log for the 215509684-byte installer, SHA-256
+b1cb43f60eda0ae22b9ef05a5bfd40e680dd4da807c0347e2021fd02d0aacd4a.
+
+Green Screen Removal uses select0r masks combined by Minimum. Add a color
+with + Color. Select grouped components in the Effect Controls row. New filter
+sets get an instance ID, preserving the original native filter order and indices.
+Do not infer groups from legacy stacks. The bundled engine removed green and
+yellow while preserving red. An offscreen Qt test with a mock model checked
+group display, child selection, toggle and Delete routing.
+
+The icon grid now honors extended selection and viewport offsets. An isolated
+Qt probe exercised six drag starts including Ctrl, Shift, across rows and after
+scrolling. An offscreen DropArea probe accepted single, multi-URL and media
+playlist data on the release track as copies. Verify real proxy projects,
+repeated moves and mixed audio/video sync using copies only. Windows CI does
+not reproduce the owner's original intermittent preview case. No local upgrade.
 
 ## 9. Where approvals and notes are kept
 
