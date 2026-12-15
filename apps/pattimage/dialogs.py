@@ -131,6 +131,10 @@ class Text(Form):
         self.words = self.add("Word colors", QLineEdit(format_word_colors(layer.word_colors)))
         self.words.setPlaceholderText("BUFF=#24ed93, NERF=#ef443a")
         self.words.setToolTip("Words drawn in their own color (case does not matter)")
+        self.perspective = self.add("Perspective %", number(layer.perspective, -80, 80))
+        self.perspective.setToolTip("Shrinks the right edge (negative: the left) so the text leans away")
+        self.tilt = self.add("Tilt %", number(layer.tilt, -80, 80))
+        self.tilt.setToolTip("Narrows the top (negative: the bottom), like text lying on the floor")
         if layer.font not in QFontDatabase.families():
             note = QLabel(
                 f"The font \u201c{layer.font}\u201d is not installed: the text shows in "
@@ -156,6 +160,8 @@ class Text(Form):
             "align": self.align.currentText(),
             "fit_width": self.fit.value(),
             "word_colors": parse_word_colors(self.words.text()),
+            "perspective": self.perspective.value(),
+            "tilt": self.tilt.value(),
             "spacing": self.spacing.value(),
             "leading": self.leading.value(),
         }

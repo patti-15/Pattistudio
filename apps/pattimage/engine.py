@@ -321,6 +321,39 @@ def motion_blur(image, angle, distance):
     return Image.fromarray(np.clip(out, 0, 255).astype("uint8"), "RGBA")
 
 
+def perspective(image, side, top, pixel=False):
+    """The image drawn on a trapezoid of the same size: the right edge `side`%
+    shorter (left edge if negative), the top edge `top`% narrower (bottom if
+    negative). Premultiplied, so the edges get no dark fringe."""
+    w, h = image.size
+    s, t = side / 100, top / 100
+    corners = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
+    q = corners.copy()
+    # Shrink toward the middle of the edge.
+    if s > 0:
+        q[1, 1] += h * s / 2
+        q[2, 1] -= h * s / 2
+    elif s < 0:
+        q[0, 1] -= h * s / 2
+        q[3, 1] += h * s / 2
+    if t > 0:
+        q[0, 0] += w * t / 2
+        q[1, 0] -= w * t / 2
+    elif t < 0:
+        q[3, 0] -= w * t / 2
+        q[2, 0] += w * t / 2
+    m = cv2.getPerspectiveTransform(corners, q)
+    data = np.asarray(image, "f")
+    a = data[..., 3:4] / 255
+    pre = np.dstack([data[..., :3] * a, data[..., 3]])
+    out = cv2.warpPerspective(pre, m, (w, h), flags=cv2.INTER_NEAREST if pixel else cv2.INTER_CUBIC,
+                              borderMode=cv2.BORDER_CONSTANT)
+    out = np.clip(out, 0, None)
+    alpha = np.clip(out[..., 3:4], 0, 255) / 255
+    rgb = out[..., :3] / np.maximum(alpha, 1e-6)
+    return Image.fromarray(np.clip(np.dstack([rgb, alpha * 255]), 0, 255).astype("uint8"), "RGBA")
+
+
 def radial_blur(image, amount, cx, cy, steps=16):
     """Zoom blur: the average of the image scaled up to (1 + amount%) about
     the point (cx, cy), in premultiplied color so edges stay clean."""
@@ -549,6 +582,11 @@ class Layer:
     # Text only: words drawn in their own color ({"BUFF": "#24ed93"}); the
     # match ignores case and the punctuation around the word.
     word_colors: dict = field(default_factory=dict)
+    # Perspective in % (-80..80): `perspective` shrinks the right edge
+    # (negative: the left), `tilt` the top edge (negative: the bottom), so a
+    # title can lean into the distance. 0 = flat (older documents).
+    perspective: int = 0
+    tilt: int = 0
     mask: Image.Image | None = None
     masked: bool = True
     brightness: int = 100
@@ -621,6 +659,8 @@ class Layer:
                 (w, h),
                 Image.Resampling.NEAREST if self.pixel else Image.Resampling.LANCZOS,
             )
+        if self.perspective or self.tilt:
+            image = perspective(image, self.perspective, self.tilt, self.pixel)
         if self.angle:
             # Check the expanded bounds before Pillow allocates a rotated raster.
             a = math.radians(self.angle)
@@ -739,6 +779,8 @@ def validate(layer):
         and 0 <= layer.fill <= 100
         and 0 <= layer.spacing <= 200
         and 0 <= layer.fit_width <= 16384
+        and -80 <= layer.perspective <= 80
+        and -80 <= layer.tilt <= 80
     ):
         raise ValueError("Invalid layer values")
     ImageColor.getrgb(layer.color)

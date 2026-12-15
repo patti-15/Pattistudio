@@ -128,6 +128,31 @@ class Templates(unittest.TestCase):
             Document((400, 200), [tinted]).save(path)
             self.assertEqual(Document.load(path).layers[0].word_colors, colors)
 
+    def test_perspective_text(self):
+        from pattimage.engine import Layer
+
+        flat = Layer("t", text="VICTORY", size=80, color="#ffffff")
+        far = Layer("t", text="VICTORY", size=80, color="#ffffff", perspective=50)
+        validate(far)
+        a = np.asarray(flat.render(False)[0])[..., 3]
+        b = np.asarray(far.render(False)[0])[..., 3]
+        self.assertEqual(a.shape, b.shape)
+
+        def height(col):
+            rows = np.nonzero(col > 128)[0]
+            return rows.max() - rows.min() if len(rows) else 0
+
+        w = b.shape[1]
+        left = max(height(b[:, x]) for x in range(w // 3))
+        right = max(height(b[:, x]) for x in range(2 * w // 3, w))
+        self.assertLess(right, left * 0.8)  # the right side recedes
+        floor = np.asarray(Layer("t", text="VICTORY", size=80, tilt=60).render(False)[0])[..., 3]
+        top, bottom = np.nonzero(floor[floor.shape[0] // 4] > 128)[0], np.nonzero(
+            floor[3 * floor.shape[0] // 4] > 128)[0]
+        self.assertLess(top.max() - top.min(), bottom.max() - bottom.min())
+        with self.assertRaises(ValueError):
+            validate(Layer("t", text="x", perspective=90))
+
     def test_mobile_preview_badge_and_export(self):
         white = Image.new("RGBA", (1280, 720), (255, 255, 255, 255))
         for width, height in ((320, 180), (160, 90)):

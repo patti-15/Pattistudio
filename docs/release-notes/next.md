@@ -9,6 +9,7 @@
 - Pattimage: new Class Rating template (blue panel, yellow title band, score bars and buff/nerf arrows).
 
 - Studio: Light Sweep and Mask Reveal cut transitions. Light Sweep sends a slanted band of light across the cut; Mask Reveal opens the next clip from a growing round window out of black. Both are in the Effects panel's trailer kit and the transition menu.
+- Pattimage text: Perspective and Tilt lean a title into the distance (right or left side smaller, or lying on the floor); the text stays editable.
 
 ## Fixes
 
