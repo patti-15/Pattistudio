@@ -354,6 +354,50 @@ def perspective(image, side, top, pixel=False):
     return Image.fromarray(np.clip(np.dstack([rgb, alpha * 255]), 0, 255).astype("uint8"), "RGBA")
 
 
+def cutout_mask(image, hint=None, iterations=5, feather=1.5):
+    """A mask (L, 255 = keep) that separates a character from its background
+    with OpenCV GrabCut, computed on this computer. `hint` (L, same size) marks
+    where the subject is (a selection); without it the subject is assumed to
+    be inside the picture, away from the edges. Transparent pixels stay out."""
+    rgba = image.convert("RGBA")
+    w, h = rgba.size
+    if w < 8 or h < 8:
+        raise ValueError("The layer is too small to cut out.")
+    k = min(1.0, 640 / max(w, h))
+    small = rgba.resize((max(8, round(w * k)), max(8, round(h * k))), Image.Resampling.LANCZOS)
+    sw, sh = small.size
+    rgb = np.ascontiguousarray(np.asarray(small.convert("RGB"))[..., ::-1])
+    mask = np.full((sh, sw), cv2.GC_PR_BGD, np.uint8)
+    box = hint.resize((sw, sh)).getbbox() if hint is not None else None
+    if box is None:
+        mx, my = max(1, round(sw * 0.04)), max(1, round(sh * 0.04))
+        box = (mx, my, sw - mx, sh - my)
+    x0, y0, x1, y1 = box
+    if x1 - x0 < 4 or y1 - y0 < 4:
+        raise ValueError("Select more of the character to cut it out.")
+    mask[y0:y1, x0:x1] = cv2.GC_PR_FGD
+    if hint is not None:
+        inside = np.asarray(hint.resize((sw, sh)), np.uint8) > 127
+        mask[~inside] = cv2.GC_BGD
+    alpha = np.asarray(small.getchannel("A"))
+    mask[alpha < 16] = cv2.GC_BGD
+    if not (mask == cv2.GC_PR_FGD).any():
+        raise ValueError("Nothing to cut out here.")
+    bgd, fgd = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
+    cv2.grabCut(rgb, mask, None, bgd, fgd, iterations, cv2.GC_INIT_WITH_MASK)
+    keep = np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
+    # Keep the largest parts (drop small specks of background).
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(keep, 8)
+    if count > 2:
+        areas = stats[1:, cv2.CC_STAT_AREA]
+        big = 1 + np.nonzero(areas >= max(areas.max() * 0.05, 4))[0]
+        keep = np.where(np.isin(labels, big), 255, 0).astype(np.uint8)
+    out = Image.fromarray(keep).resize((w, h), Image.Resampling.BILINEAR)
+    if feather:
+        out = out.filter(ImageFilter.GaussianBlur(feather))
+    return ImageChops.multiply(out, rgba.getchannel("A").point(lambda a: 255 if a else 0))
+
+
 def radial_blur(image, amount, cx, cy, steps=16):
     """Zoom blur: the average of the image scaled up to (1 + amount%) about
     the point (cx, cy), in premultiplied color so edges stay clean."""

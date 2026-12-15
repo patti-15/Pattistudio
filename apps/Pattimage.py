@@ -21,6 +21,7 @@ from pattimage.engine import (
     Document,
     Layer,
     check_size,
+    cutout_mask,
     file_signature,
     modify,
     new_effect,
@@ -231,6 +232,7 @@ class Editor(QMainWindow):
                 ("Instant Outline", "", lambda: self.outline()),
                 ("Inner Cutout…", "", self.cutout),
                 ("Mask from selection", "", self.mask),
+                ("Remove background (auto mask)", "", self.remove_background),
                 ("Toggle mask", "", lambda: self.toggle("masked")),
                 ("Invert mask", "", self.invert_mask),
                 ("Apply mask", "", self.apply_mask),
@@ -590,6 +592,29 @@ class Editor(QMainWindow):
                 d.selection if d.selection is not None else Image.new("L", d.size, 255)
             )
             self.change(mask=d.layer.mask_from_canvas(selection), masked=True)
+
+    def remove_background(self):
+        """Cut the character out with an automatic mask (GrabCut, on this
+        computer). Non-destructive: the result is the layer's mask, which the
+        mask brush can fix and Remove mask undoes. A selection around the
+        character helps."""
+        d = self.doc
+        l = d.layer
+        if not l or l.image is None or l.locked:
+            return
+        hint = l.mask_from_canvas(d.selection) if d.selection is not None else None
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            mask = cutout_mask(l.source(), hint)
+        except EDIT_ERRORS as exc:
+            self.error(exc)
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+        self.change(mask=mask, masked=True)
+        self.statusBar().showMessage(
+            "Background removed with a mask: paint the mask to fix edges, Remove mask to undo.",
+            6000)
 
     def invert_mask(self):
         if self.doc.layer and self.doc.layer.mask is not None:

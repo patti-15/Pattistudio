@@ -11,6 +11,7 @@
 - Pattimage: Layer > Add Empatti background puts one of ten drawn backgrounds (Dark Green, Purple Magic, Red Fire, Blue Ice, Golden Legendary, Dark Arena, Dual Color VS, Radial Light, Motion Blur, Fantasy Particles) under the other layers, at the canvas size.
 - Pattimage: five more Empatti templates on the new backgrounds: Strongest Class?, New Update, Equipment Showcase, Grand Final and Best Build.
 - Studio: Empatti Motion Pack presets Buff Arrow Pop, Nerf Arrow Pop, VS Impact and Chapter Title Blur in the Effects panel (the arrows and titles are editable text).
+- Pattimage: Layer > Remove background (auto mask) cuts a character out of its background on this computer and puts the result in the layer's mask, so the picture stays untouched: fix the edges with the mask brush, or Remove mask to undo. A selection around the character helps.
 
 ## Fixes
 
