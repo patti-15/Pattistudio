@@ -11,6 +11,7 @@
 - Pattimage: File > Amplification Counter makes a counter overlay for Patti'studio from your amplification attempts (time, success or failure, gold, signs): level, attempts, successes, failures, gold and signs, with a +10 celebration.
 - Pattimage: new Bevel & Emboss, Radial Blur and Chromatic Aberration layer effects.
 - Pattimage text: Word colors draws chosen words in their own color (for example BUFF green and NERF red), keeping one editable text layer.
+- Pattimage: new Class Rating template (blue panel, yellow title band, score bars and buff/nerf arrows).
 
 ## Fixes
 

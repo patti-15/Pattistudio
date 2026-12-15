@@ -226,6 +226,85 @@ def buff_nerf():
     return layers
 
 
+def blue_panel(w, h, seed=7):
+    """The class rating panel: deep blue, lighter at the top, with a fine
+    grain and faint diagonal lines, rounded corners and a light rim."""
+    y = np.linspace(0, 1, h)[:, None, None]
+    top, bottom = np.array((34, 78, 168), "f"), np.array((10, 26, 74), "f")
+    img = np.broadcast_to(top * (1 - y) + bottom * y, (h, w, 3)).copy()
+    rng = np.random.default_rng(seed)
+    img += rng.normal(0, 5, (h, w, 1))
+    yy, xx = np.mgrid[:h, :w]
+    img += ((xx + yy) % 14 < 2)[..., None] * 6
+    im = Image.fromarray(np.clip(img, 0, 255).astype("uint8")).convert("RGBA")
+    mask = Image.new("L", (w * SS, h * SS))
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * SS - 1, h * SS - 1), 22 * SS, fill=255)
+    im.putalpha(mask.resize((w, h), Image.Resampling.LANCZOS))
+    return im
+
+
+def yellow_band(w, h):
+    """The title band: yellow with a brighter top edge, slanted ends."""
+    y = np.linspace(0, 1, h * SS)[:, None, None]
+    top, bottom = np.array((255, 236, 90), "f"), np.array((246, 182, 20), "f")
+    img = np.broadcast_to(top * (1 - y) + bottom * y, (h * SS, w * SS, 3))
+    im = Image.fromarray(img.astype("uint8")).convert("RGBA")
+    mask = Image.new("L", (w * SS, h * SS))
+    cut = h * SS * 0.45
+    ImageDraw.Draw(mask).polygon([(cut, 0), (w * SS, 0), (w * SS - cut, h * SS), (0, h * SS)],
+                                 fill=255)
+    im.putalpha(mask)
+    return im.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def score_bar(value, w=300, h=26):
+    """A 10-step score bar: filled steps yellow, the rest dark blue."""
+    im = Image.new("RGBA", (w * SS, h * SS))
+    d = ImageDraw.Draw(im)
+    step = w * SS / 10
+    for i in range(10):
+        fill = (255, 214, 40, 255) if i < value else (12, 30, 80, 255)
+        d.rounded_rectangle((i * step + SS * 2, 0, (i + 1) * step - SS * 2, h * SS - 1),
+                            4 * SS, fill=fill)
+    return im.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def class_rating():
+    layers = [image_layer("Background (drop a blurred frame)", background((6, 12, 30), (2, 3, 10), 8), 0, 0)]
+    layers += corner_lights("#2f7bff", "#ffd400")
+    layers.append(image_layer("Rating panel", blue_panel(700, 560), 50, 120, {
+        "Stroke": dict(STYLES["Stroke"], color="#8fc3ff", size=3),
+        "Inner Glow": dict(new_effect("Inner Glow"), color="#5aa8ff", size=18, opacity=60),
+        "Drop Shadow": dict(STYLES["Drop Shadow"], distance=10, size=18),
+    }))
+    layers.append(image_layer("Title band", yellow_band(620, 92), 90, 70, {
+        "Stroke": dict(STYLES["Stroke"], color="#000000", size=4),
+        "Drop Shadow": dict(STYLES["Drop Shadow"], distance=6, size=10),
+    }))
+    layers.append(title("CLASS RATING", 82, 70, color="#0b1a46", x=150, spacing=4, effects={},
+                        fit=500))
+    stats = [("PVP DAMAGE", 9, True), ("SURVIVAL", 6, None), ("MOBILITY", 8, True),
+             ("CONTROL", 5, False), ("SUPPORT", 7, None)]
+    for i, (name, value, up) in enumerate(stats):
+        y = 210 + i * 90
+        layers.append(title(name, y, 40, x=90, font="Arial", spacing=2, fit=250))
+        layers.append(image_layer(f"{name.title()} score", score_bar(value), 350, y + 10,
+                                  {"Stroke": dict(STYLES["Stroke"], color="#000000", size=2)}))
+        layers.append(title(f"{value}/10", y, 40, x=665, color="#ffd400", font="Arial", spacing=0))
+        if up is not None:
+            color = (0, 255, 102, 255) if up else (255, 24, 56, 255)
+            layers.append(image_layer(f"{name.title()} {'buff' if up else 'nerf'} arrows",
+                                      arrows(up, color, 44), 770 - 18, y,
+                                      glow_fx("Buff Green" if up else "Nerf Red")))
+    layers.append(box("Class character (drop, transparent PNG)", 380, 560, W - 440, 120,
+                      glow_fx("Legendary Gold")))
+    layers.append(title("BLADE DANCER", 640, 52, x=W - 430, color="#ffd400", fit=360, effects={
+        "Stroke": dict(STYLES["Stroke"], color="#000000", size=4),
+        "Outer Glow": glow_preset("Legendary Gold"),
+    }))
+    return layers
+
+
 def bookless():
     layers = [image_layer("Background (drop a blurred frame)", background((10, 12, 20), (2, 3, 6), 6), 0, 0)]
     layers += corner_lights("#00e5ff", "#c400ff")
@@ -249,6 +328,7 @@ TEMPLATES = {
     "Amplification": amplification,
     "Buff and Nerf": buff_nerf,
     "Bookless Tournament": bookless,
+    "Class Rating": class_rating,
 }
 
 
