@@ -1,10 +1,12 @@
 ## What's new
 
-- **Keyframes in Properties**. Click a stopwatch, enter Clip time or move the playhead, then edit a value. Use the arrows to visit keys and the diamond to add or remove one.
-- Right-click a filled diamond to move a key or choose Linear, Hold, Ease in, Ease out or Ease in and out. Position, Scale and Opacity share markers. Rotation has separate markers.
-- Includes the Scoreboard template from 0.1.317 in Effects → Templates.
+- Patti Hub and Pattimage have new logos and redesigned Windows interfaces. Open them from the Start menu.
+- Patti Hub adds app launch cards, quick presets and list or grid views for recent projects.
+- Pattimage adds an icon toolbar, color picker, swatches, gradient presets, rulers, a grid and resizable panels. Double-click a channel preview to load its selection.
+- Drag the opacity slider for a live preview. Release to commit one undoable change.
 
 ## Fixes
 
-- Opacity edits now affect rendered alpha. Editing geometry preserves animated opacity.
-- Transform reads the playhead position on trimmed clips. The Keyframes panel ignores invalid marker selections during refresh.
+- Fit now follows window resizing until you choose a manual zoom level. Grid and ruler guides stay out of exported images.
+- Patti’studio keeps its existing timeline and video engine. Finish active exports and save your work before installing.
+- Pattimage still supports one document per window. Paths and pattern libraries are not included in this preview.
