@@ -1,6 +1,7 @@
 from pathlib import Path
+from typing import ClassVar
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -12,15 +13,26 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLineEdit,
     QListWidget,
+    QListWidgetItem,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
-    QStackedWidget,
+    QPushButton,
     QVBoxLayout,
     QWidget,
 )
 from shared import PRESETS, button, choices, color_button, number
 
-from .engine import MODES, STYLES, check_size
+from .engine import (
+    GLOW_PRESETS,
+    MODES,
+    STYLES,
+    check_size,
+    effect_kind,
+    effect_order,
+    glow_preset,
+    new_effect_key,
+)
 
 
 class Form(QDialog):
@@ -125,103 +137,167 @@ class Text(Form):
 
 
 class Styles(Form):
-    def __init__(self, parent, effects, preview):
+    """Layer Style editor. A layer can hold several effects of one kind (for
+    example a tight strong glow and a wide soft one); each can be switched off,
+    duplicated, removed and moved. The list order is the drawing order."""
+
+    MENUS: ClassVar[dict] = {
+        "blend": MODES,
+        "position": ["Outside", "Inside", "Center"],
+        "source": ["Edge", "Center"],
+        "type": ["Linear", "Radial"],
+    }
+    LIMITS: ClassVar[dict] = {
+        "size": (1, 128),
+        "angle": (0, 360),
+        "scale": (1, 300),
+        "midpoint": (1, 99),
+        "distance": (0, 300),
+        "spread": (0, 64),
+        "choke": (0, 64),
+    }
+
+    def __init__(self, parent, effects, preview, ordered=False, canvas_height=720):
         super().__init__(parent, "Layer Style")
         self.preview = preview
+        self.canvas_height = canvas_height
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.show_preview)
-        self.tabs = QStackedWidget()
         self.names = QListWidget()
-        self.names.setFixedWidth(165)
-        self.names.currentRowChanged.connect(self.tabs.setCurrentIndex)
+        self.names.setFixedWidth(185)
+        self.names.currentRowChanged.connect(self.show_page)
+        self.names.itemChanged.connect(self.item_toggled)
+        self.page = QWidget()
+        self.page_form = QFormLayout(self.page)
         row = QHBoxLayout()
         row.addWidget(self.names)
-        row.addWidget(self.tabs)
+        row.addWidget(self.page, 1)
         self.form.addRow(row)
-        self.resize(530, 465)
-        self.controls = {}
-        self.build(effects)
-        self.form.addRow(button("Reset styles", self.reset))
+        add = QPushButton("Add effect")
+        menu = QMenu(add)
+        for kind in STYLES:
+            menu.addAction(kind, lambda k=kind: self.add_effect(k))
+        menu.addSeparator()
+        glow = menu.addMenu("Glow presets")
+        for preset in GLOW_PRESETS:
+            glow.addAction(preset, lambda p=preset: self.add_effect(
+                "Outer Glow", glow_preset(p, self.canvas_height)))
+        add.setMenu(menu)
+        tools = QHBoxLayout()
+        tools.addWidget(add)
+        for label, fn in (
+            ("Duplicate", self.duplicate),
+            ("Delete", self.delete),
+            ("Up", lambda: self.move(-1)),
+            ("Down", lambda: self.move(1)),
+            ("Clear all", self.clear_all),
+        ):
+            tools.addWidget(button(label, fn))
+        self.form.addRow(tools)
+        self.resize(620, 480)
+        self.items = [
+            [key, dict(effects[key])] for key in effect_order(effects, ordered)
+        ]
+        self.rebuild(0)
 
-    def reset(self):
-        self.build({})
-        self.show_preview()
+    # The list ------------------------------------------------------------
+    def rebuild(self, row):
+        self.names.blockSignals(True)
+        self.names.clear()
+        for key, fx in self.items:
+            item = QListWidgetItem(key)
+            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+            item.setCheckState(Qt.Checked if fx.get("on", True) else Qt.Unchecked)
+            self.names.addItem(item)
+        self.names.blockSignals(False)
+        if self.items:
+            self.names.setCurrentRow(max(0, min(row, len(self.items) - 1)))
+        self.show_page(self.names.currentRow())
+
+    def item_toggled(self, item):
+        row = self.names.row(item)
+        if 0 <= row < len(self.items):
+            fx = self.items[row][1]
+            if item.checkState() == Qt.Checked:
+                fx.pop("on", None)
+            else:
+                fx["on"] = False
+            self.timer.start(50)
+
+    def add_effect(self, kind, fx=None):
+        keys = {k: None for k, _ in self.items}
+        self.items.append([new_effect_key(keys, kind), dict(fx or STYLES[kind])])
+        self.rebuild(len(self.items) - 1)
+        self.timer.start(50)
+
+    def duplicate(self):
+        row = self.names.currentRow()
+        if 0 <= row < len(self.items):
+            keys = {k: None for k, _ in self.items}
+            key, fx = self.items[row]
+            self.items.insert(row + 1, [new_effect_key(keys, effect_kind(key)), dict(fx)])
+            self.rebuild(row + 1)
+            self.timer.start(50)
+
+    def delete(self):
+        row = self.names.currentRow()
+        if 0 <= row < len(self.items):
+            del self.items[row]
+            self.rebuild(row)
+            self.timer.start(50)
+
+    def move(self, step):
+        row = self.names.currentRow()
+        to = row + step
+        if 0 <= row < len(self.items) and 0 <= to < len(self.items):
+            self.items[row], self.items[to] = self.items[to], self.items[row]
+            self.rebuild(to)
+            self.timer.start(50)
+
+    def clear_all(self):
+        self.items = []
+        self.rebuild(0)
+        self.timer.start(50)
+
+    # The settings of the selected effect ----------------------------------
+    def show_page(self, row):
+        while self.page_form.rowCount():
+            self.page_form.removeRow(0)
+        if not 0 <= row < len(self.items):
+            return
+        fx = self.items[row][1]
+        for name, value in fx.items():
+            if name == "on":
+                continue
+
+            if name in self.MENUS:
+                widget = choices(self.MENUS[name], value)
+                widget.currentTextChanged.connect(
+                    lambda v, k=name, f=fx: self.set_value(f, k, v))
+            elif name in ("color", "end"):
+                holder = []
+                widget = color_button(
+                    value,
+                    lambda k=name, f=fx, h=holder: self.set_value(f, k, h[0].text()),
+                )
+                holder.append(widget)
+            else:
+                widget = number(value, *self.LIMITS.get(name, (0, 100)))
+                widget.valueChanged.connect(
+                    lambda v, k=name, f=fx: self.set_value(f, k, v))
+            self.page_form.addRow(name.title(), widget)
+
+    def set_value(self, fx, key, value):
+        if fx.get(key) != value:
+            fx[key] = value
+            self.timer.start(50)
 
     def show_preview(self):
         self.preview(self.values())
 
-    def build(self, effects):
-        self.names.clear()
-        while self.tabs.count():
-            self.tabs.widget(0).deleteLater()
-            self.tabs.removeWidget(self.tabs.widget(0))
-        menus = {
-            "blend": MODES,
-            "position": ["Outside", "Inside", "Center"],
-            "source": ["Edge", "Center"],
-            "type": ["Linear", "Radial"],
-        }
-        limits = {
-            "size": (1, 128),
-            "angle": (0, 360),
-            "scale": (1, 300),
-            "midpoint": (1, 99),
-            "distance": (0, 300),
-            "spread": (0, 64),
-            "choke": (0, 64),
-        }
-        for name, defaults in STYLES.items():
-            page = QWidget()
-            self.tabs.addWidget(page)
-            self.names.addItem(name)
-            item = self.names.item(self.names.count() - 1)
-            item.setText(("✓  " if name in effects else "    ") + name)
-            form = QFormLayout(page)
-            enabled = QCheckBox(name)
-            enabled.setChecked(name in effects)
-            form.addRow(enabled)
-            fields = {}
-            self.controls[name] = (enabled, fields)
-            enabled.toggled.connect(lambda: self.timer.start(50))
-            enabled.toggled.connect(
-                lambda on, i=item, n=name: i.setText(("✓  " if on else "    ") + n)
-            )
-            for key, value in effects.get(name, defaults).items():
-
-                def change(*_, box=enabled):
-                    box.setChecked(True)
-                    self.timer.start(50)
-
-                if key in menus:
-                    widget = choices(menus[key], value)
-                    widget.currentTextChanged.connect(change)
-                elif key in ("color", "end"):
-                    widget = color_button(value, change)
-                else:
-                    widget = number(value, *limits.get(key, (0, 100)))
-                    widget.valueChanged.connect(change)
-                form.addRow(key.title(), widget)
-                fields[key] = widget
-        self.names.setCurrentRow(
-            list(STYLES).index(next(iter(effects))) if effects else 0
-        )
-
     def values(self):
-        result = {}
-        for name, (enabled, fields) in self.controls.items():
-            if enabled.isChecked():
-                result[name] = {
-                    k: (
-                        v.value()
-                        if hasattr(v, "value")
-                        else v.currentText()
-                        if hasattr(v, "currentText")
-                        else v.text()
-                    )
-                    for k, v in fields.items()
-                }
-        return result
+        return {key: dict(fx) for key, fx in self.items}
 
     def done(self, result):
         self.timer.stop()

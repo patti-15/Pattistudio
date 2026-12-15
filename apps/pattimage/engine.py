@@ -66,6 +66,49 @@ STYLES = {
 for settings in STYLES.values():
     settings["blend"] = "Normal"
 
+# Glow presets from the Empatti brief, tuned for a 1280 x 720 canvas; other
+# canvas sizes scale the size by height / 720 (`glow_preset`).
+GLOW_PRESETS = {
+    "Empatti Green": ("#39ff14", 22, 85),
+    "Buff Green": ("#00ff66", 14, 95),
+    "Nerf Red": ("#ff1838", 16, 95),
+    "Legendary Gold": ("#ffe600", 20, 85),
+    "Death Knight": ("#c400ff", 25, 90),
+    "Ice Blue": ("#00e5ff", 20, 85),
+    "Fire Orange": ("#ff6600", 24, 90),
+}
+
+
+def effect_kind(key):
+    """A layer may hold several effects of one kind: "Outer Glow", "Outer Glow #2"."""
+    return key.split(" #")[0]
+
+
+def new_effect_key(effects, kind):
+    if kind not in effects:
+        return kind
+    n = 2
+    while f"{kind} #{n}" in effects:
+        n += 1
+    return f"{kind} #{n}"
+
+
+def effect_order(effects, ordered):
+    """Keys in drawing order. Older documents (ordered False) keep the fixed
+    Photoshop-like order of kinds; instances of one kind keep their own order."""
+    keys = list(effects)
+    if ordered:
+        return keys
+    kinds = list(STYLES)
+    return sorted(keys, key=lambda k: kinds.index(effect_kind(k)))
+
+
+def glow_preset(name, canvas_height=720):
+    color, size, opacity = GLOW_PRESETS[name]
+    fx = dict(STYLES["Outer Glow"])
+    fx.update(color=color, opacity=opacity, size=max(1, round(size * canvas_height / 720)))
+    return fx
+
 
 def check_size(w, h):
     if (
@@ -166,16 +209,17 @@ def gradient(size, fx):
     ).convert("RGBA")
 
 
-def style(image, effects, fill):
+def style(image, effects, fill, ordered=False):
     alpha = image.getchannel("A")
     back = Image.new("RGBA", image.size)
     face = rgba("#000000", alpha)
     face.paste(image)
     face.putalpha(alpha.point(lambda a: a * fill / 100))
-    for name in STYLES:
-        if name not in effects:
+    for key in effect_order(effects, ordered):
+        fx = effects[key]
+        if not fx.get("on", True):
             continue
-        fx = effects[name]
+        name = effect_kind(key)
         opacity, mode = fx["opacity"], fx["blend"]
         r = fx.get("size", 0)
         if name == "Stroke":
@@ -245,6 +289,9 @@ class Layer:
     locked: bool = False
     effects: dict = field(default_factory=dict)
     enabled: bool = True
+    # True when the user ordered the effects (Layer Style dialog); older
+    # documents draw the kinds in the fixed order.
+    ordered: bool = False
     mask: Image.Image | None = None
     masked: bool = True
     brightness: int = 100
@@ -334,7 +381,9 @@ class Layer:
                     default=0,
                 )
                 check_size(image.width + pad * 2, image.height + pad * 2)
-                image = style(ImageOps.expand(image, pad), effects, self.fill)
+                image = style(
+                    ImageOps.expand(image, pad), effects, self.fill, self.ordered
+                )
                 x, y = x - pad, y - pad
         return image, (x, y)
 
@@ -392,10 +441,21 @@ def validate(layer):
     ):
         raise ValueError("Invalid layer values")
     ImageColor.getrgb(layer.color)
-    for name, fx in layer.effects.items():
-        if fx.keys() != STYLES[name].keys() or fx["blend"] not in MODES:
+    for full, fx in layer.effects.items():
+        name, _, number = full.partition(" #")
+        if (
+            not isinstance(fx, dict)
+            or name not in STYLES
+            or (number and not (number.isdigit() and 2 <= int(number) <= 99))
+        ):
             raise ValueError("Invalid style")
+        if set(fx) - {"on"} != STYLES[name].keys() or fx["blend"] not in MODES:
+            raise ValueError("Invalid style")
+        if type(fx.get("on", True)) is not bool:
+            raise ValueError("Invalid effect value")
         for key, value in fx.items():
+            if key == "on":
+                continue
             if type(value) is not type(STYLES[name][key]):
                 raise ValueError("Invalid effect value")
             if key in ("color", "end"):

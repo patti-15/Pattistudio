@@ -19,7 +19,7 @@ from pattimage.engine import MODES, STYLES, Document, Layer, modify, wand
 from PIL import Image, ImageDraw
 from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QInputDialog
+from PySide6.QtWidgets import QApplication, QInputDialog, QSpinBox
 
 
 class Thumbnail(unittest.TestCase):
@@ -519,9 +519,18 @@ assert w.close()
         w = self.window()
         w.add(Layer("Test", self.sprite()))
         dialog = Styles(w, {}, lambda fx: None)
-        dialog.controls["Outer Glow"][1]["size"].setValue(10)
+        dialog.add_effect("Outer Glow")
+        spin = dialog.page.findChildren(QSpinBox)
+        size = next(s for s in spin if s.value() == STYLES["Outer Glow"]["size"])
+        size.setValue(10)
         self.assertEqual(dialog.values()["Outer Glow"]["size"], 10)
-        dialog.reset()
+        dialog.duplicate()
+        self.assertEqual(list(dialog.values()), ["Outer Glow", "Outer Glow #2"])
+        dialog.names.item(1).setCheckState(Qt.Unchecked)
+        self.assertIs(dialog.values()["Outer Glow #2"]["on"], False)
+        dialog.move(-1)
+        self.assertEqual(list(dialog.values()), ["Outer Glow #2", "Outer Glow"])
+        dialog.clear_all()
         self.assertFalse(dialog.values())
         dialog.reject()
         self.assertFalse(w.doc.layer.effects)

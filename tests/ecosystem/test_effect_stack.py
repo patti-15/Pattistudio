@@ -1,0 +1,155 @@
+"""Pattimage effect stack and pixel scaling checks from the Empatti brief.
+
+Run python tests/ecosystem/test_effect_stack.py from the repository root.
+Acceptance 1: a 32 x 32 icon scaled 8x with Nearest Neighbor keeps every
+source pixel as a flat 8 x 8 block, while a portrait in the same document
+scales smoothly. Acceptance 2: two glows and a stroke on a transparent
+character follow its alpha edge (not its box), and the PNG keeps alpha and
+the effect order.
+"""
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps"))
+import numpy as np
+from pattimage.engine import (
+    GLOW_PRESETS,
+    STYLES,
+    Document,
+    Layer,
+    effect_order,
+    glow_preset,
+    validate,
+)
+from PIL import Image, ImageDraw
+from PySide6.QtGui import QGuiApplication
+
+
+def icon():
+    rng = np.random.default_rng(7)
+    data = rng.integers(0, 256, (32, 32, 4), dtype=np.uint8)
+    data[..., 3] = 255
+    return Image.fromarray(data, "RGBA")
+
+
+def character():
+    # A transparent "character": a disc with a thin arm, far from its box corners.
+    im = Image.new("RGBA", (200, 200))
+    d = ImageDraw.Draw(im)
+    d.ellipse((50, 50, 150, 150), fill=(220, 180, 140, 255))
+    d.rectangle((140, 95, 190, 105), fill=(220, 180, 140, 255))
+    return im
+
+
+def glow(color, size, opacity=90, spread=0):
+    fx = dict(STYLES["Outer Glow"])
+    fx.update(color=color, size=size, opacity=opacity, spread=spread)
+    return fx
+
+
+class EffectStack(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QGuiApplication.instance() or QGuiApplication([])
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.tmp.name)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_nearest_neighbor_blocks_and_smooth_portrait(self):
+        src = icon()
+        pixel = Layer("Icon", src, width=256, height=256, pixel=True)
+        portrait = Layer("Portrait", src, x=300, width=256, height=256)
+        doc = Document((600, 300), [pixel, portrait])
+        out = np.asarray(doc.render())
+        blocks = out[:256, :256]
+        expected = np.repeat(np.repeat(np.asarray(src), 8, 0), 8, 1)
+        self.assertTrue(np.array_equal(blocks, expected))
+        smooth = out[:256, 300:556]
+        # Smooth scaling creates in-between colors inside the 8 x 8 cells.
+        self.assertFalse(np.array_equal(smooth, expected))
+        path = self.root / "pixels.png"
+        doc.export(path)
+        again = np.asarray(Image.open(path).convert("RGBA"))[:256, :256]
+        self.assertTrue(np.array_equal(again, expected))
+
+    def test_two_glows_and_stroke_follow_alpha(self):
+        effects = {
+            # Later entries draw over earlier ones: the wide soft glow goes
+            # first, the tight strong one on top of it.
+            "Outer Glow #2": glow("#c400ff", 30, 70),  # wide and soft
+            "Outer Glow": glow("#39ff14", 6, 95, 4),  # tight and strong
+            "Stroke": dict(STYLES["Stroke"], size=3),
+        }
+        layer = Layer("Hero", character(), x=100, y=60, effects=effects, ordered=True)
+        validate(layer)
+        doc = Document((400, 320), [layer])
+        out = np.asarray(doc.render()).astype(int)
+        # Layer box corner (far from the disc) stays empty: no boxy glow.
+        self.assertEqual(out[60 + 5, 100 + 5, 3], 0)
+        # Just outside the disc edge (left side): stroke white.
+        self.assertTrue((out[160, 100 + 48, :3] > 200).all())
+        # Further out: tight green glow dominates near, wide purple further.
+        near = out[160, 100 + 44]
+        far = out[160, 100 + 22]
+        self.assertGreater(near[1], near[0])
+        self.assertGreater(far[2], far[1])
+        self.assertGreater(near[3], far[3])
+        # Inside the disc the face is unchanged.
+        self.assertEqual(tuple(out[160, 200, :3]), (220, 180, 140))
+        # Both glows contribute: removing the wide one changes far pixels.
+        single = Document((400, 320), [Layer(
+            "Hero", character(), x=100, y=60, ordered=True,
+            effects={k: v for k, v in effects.items() if k != "Outer Glow #2"})])
+        self.assertLess(np.asarray(single.render())[160, 100 + 22, 3], far[3])
+        # PNG keeps alpha; the project keeps instances and order.
+        png = self.root / "hero.png"
+        doc.export(png)
+        saved = np.asarray(Image.open(png))
+        self.assertEqual(saved.shape[2], 4)
+        self.assertTrue(np.array_equal(saved, out.astype(np.uint8)))
+        project = self.root / "hero.pattimage"
+        doc.save(project)
+        reopened = Document.load(project)
+        self.assertEqual(list(reopened.layers[0].effects), list(effects))
+        self.assertTrue(reopened.layers[0].ordered)
+        self.assertTrue(np.array_equal(np.asarray(reopened.render()), out))
+
+    def test_order_and_switch(self):
+        effects = {
+            "Stroke": dict(STYLES["Stroke"]),
+            "Drop Shadow": dict(STYLES["Drop Shadow"]),
+            "Outer Glow": dict(STYLES["Outer Glow"], on=False),
+        }
+        # Older documents keep the fixed order of kinds.
+        self.assertEqual(
+            effect_order(effects, False), ["Drop Shadow", "Outer Glow", "Stroke"]
+        )
+        self.assertEqual(effect_order(effects, True), list(effects))
+        a = Layer("A", character(), effects=effects)
+        b = Layer("A", character(), effects={
+            k: v for k, v in effects.items() if k != "Outer Glow"})
+        self.assertTrue(np.array_equal(
+            np.asarray(Document((260, 260), [a]).render()),
+            np.asarray(Document((260, 260), [b]).render()),
+        ))
+        for bad in ({"Glow": {}}, {"Outer Glow #1": dict(STYLES["Outer Glow"])},
+                    {"Outer Glow": dict(STYLES["Outer Glow"], on=1)}):
+            with self.assertRaises(ValueError):
+                validate(Layer("x", character(), effects=bad))
+
+    def test_glow_presets_scale(self):
+        self.assertEqual(glow_preset("Empatti Green")["size"], 22)
+        self.assertEqual(glow_preset("Empatti Green", 1080)["size"], 33)
+        self.assertEqual(glow_preset("Death Knight")["color"], "#c400ff")
+        for name in GLOW_PRESETS:
+            validate(Layer("g", character(), effects={"Outer Glow": glow_preset(name)}))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

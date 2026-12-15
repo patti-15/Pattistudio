@@ -203,6 +203,7 @@ class Editor(QMainWindow):
                             for k in ("Outer Glow", "Stroke", "Drop Shadow")
                         },
                         enabled=True,
+                        ordered=False,
                     ),
                 ),
                 ("Instant Outline", "", lambda: self.outline()),
@@ -659,32 +660,37 @@ class Editor(QMainWindow):
 
         def preview(effects):
             try:
-                d.update(effects=effects, enabled=True)
+                d.update(effects=effects, enabled=True, ordered=True)
                 self.canvas.show_image(d.render())
             except EDIT_ERRORS as exc:
                 self.statusBar().showMessage(str(exc))
             finally:
                 d.layers = original
 
-        dialog = Styles(self, d.layer.effects, preview)
+        dialog = Styles(
+            self, d.layer.effects, preview, d.layer.ordered, d.size[1]
+        )
         if dialog.exec():
-            self.change(effects=dialog.values(), enabled=True)
+            self.change(effects=dialog.values(), enabled=True, ordered=True)
         else:
             self.refresh()
 
     def copy_style(self):
         if self.doc.layer:
-            self.clipstyle = self.doc.layer.effects
+            self.clipstyle = (self.doc.layer.effects, self.doc.layer.ordered)
 
     def paste_style(self):
         if self.clipstyle is not None:
-            self.change(effects=self.clipstyle, enabled=True)
+            effects, ordered = self.clipstyle
+            self.change(effects=effects, enabled=True, ordered=ordered)
 
     def save_style(self):
         if self.doc.layer:
             name, ok = QInputDialog.getText(self, "Save style", "Name")
             if ok and name:
                 styles = json.loads(prefs().value("styles", "{}"))
+                # Ordered styles keep their order: the dialog writes keys in
+                # drawing order, and presets are applied as ordered.
                 styles[name] = self.doc.layer.effects
                 prefs().setValue("styles", json.dumps(styles))
 
@@ -695,7 +701,7 @@ class Editor(QMainWindow):
                 self, "Apply style", "Style", list(styles), 0, False
             )
             if ok:
-                self.change(effects=styles[name], enabled=True)
+                self.change(effects=styles[name], enabled=True, ordered=True)
         else:
             QMessageBox.information(self, "Styles", "Save a Layer Style preset first.")
 
