@@ -411,14 +411,29 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
                 r.from->setValue(r.value->value());
             replay();
         });
+        // Patti'studio (Empatti brief): the arrows come from the data. Up when
+        // the new value is higher than where the bar starts, down when lower,
+        // a neutral dot when equal; double arrows like the channel's cards.
+        auto arrows = new QPushButton(tr("Arrows from the change"), this);
+        arrows->setToolTip(tr("Set every stat's badge from Before (bar start) and the value: "
+                              "▲▲ higher, ▼▼ lower, ● unchanged"));
+        connect(arrows, &QPushButton::clicked, this, [this]() {
+            for (auto &r : m_rows) {
+                const int v = StatCard::verdictForChange(r.from->value(), r.value->value());
+                r.verdict->setCurrentIndex(qMax(0, r.verdict->findData(v)));
+            }
+            changed();
+        });
         auto rowButtons = new QWidget(this);
         auto rowButtonsLayout = new QHBoxLayout(rowButtons);
         rowButtonsLayout->setContentsMargins(0, 0, 0, 0);
         rowButtonsLayout->addWidget(m_addRow);
         rowButtonsLayout->addWidget(after);
+        rowButtonsLayout->addWidget(arrows);
         rowButtonsLayout->addStretch(1);
         form->addRow(rowButtons);
         after->setVisible(kind == "stats");
+        arrows->setVisible(kind == "stats");
         statsHeading->setVisible(hasRows);
         header->setVisible(hasRows);
         rowsWidget->setVisible(hasRows);

@@ -34,7 +34,7 @@ Status words: **Working** (in a release, tested), **Partial**, **Missing**.
 | Thumbnail templates (How Good Is It?, VS, Amplification, Buff & Nerf, Bookless) | Partial | Pattimage templates exist; Empatti set missing |
 | Mobile previews 320x180 / 160x90, duration badge, safe areas, A/B | Partial | "Thumbnail preview" exists; check badge / A/B |
 | "Animate the thumbnail" into editable motion layers | Missing | Phase C |
-| Class Rating generator | Partial | Stat Card (`stats` kind); before/after arrows missing |
+| Class Rating generator | Partial | Stat Card (`stats` kind) with Before/After and "Arrows from the change" (EMP-005: ▲▲ / ▼▼ / ● from the data; brief acceptance 4 checked: 4 up, 1 neutral). Blue textured panel + yellow title band look not yet a preset |
 | VS screen generator | Partial | Stat Card `versus` / `match` |
 | Tournament scoreboard with timed events | Working | Scoreboard (BO3/BO5 bracket missing) |
 | Buff & Nerf, Amplification counter, OCR | Missing | Phase C/D |

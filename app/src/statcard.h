@@ -54,6 +54,13 @@ struct Row
 
 enum Verdict { NoVerdict = 99 };
 
+/// The badge for a Before/After change: 2 (double up) when `value` is above
+/// `before`, -2 (double down) when below, 0 (neutral dot) when equal.
+inline int verdictForChange(int before, int value)
+{
+    return value > before ? 2 : value < before ? -2 : 0;
+}
+
 struct TextStyle
 {
     QString font;
