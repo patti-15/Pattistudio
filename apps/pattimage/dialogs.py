@@ -157,7 +157,7 @@ class Styles(Form):
         "distance": (0, 300),
         "spread": (0, 64),
         "choke": (0, 64),
-        "intensity": (0, 400),
+        "intensity": (0, 360),
         "softness": (0, 100),
     }
 

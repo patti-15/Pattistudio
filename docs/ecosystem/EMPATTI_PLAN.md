@@ -28,7 +28,8 @@ Status words: **Working** (in a release, tested), **Partial**, **Missing**.
 | Layer styles: glow, stroke, shadow, inner glow/shadow, color/gradient overlay | Working | Pattimage engine |
 | **Several glows on one layer, per-effect on/off, reorder, duplicate** | Working (new) | EMP-001, this round |
 | Empatti glow presets (Empatti Green, Buff Green, Nerf Red, …) | Working (new) | EMP-001, scaled by canvas height / 720 |
-| Bloom, Light Sweep, Rim Light, Bevel, Directional/Radial Blur, Vignette as layer effects | Missing | Phase A2 |
+| Bloom, Light Sweep, Rim Light, Vignette (colored), Directional Blur as layer effects | Working (new) | EMP-003; Bevel, Radial Blur, Chromatic Aberration still missing |
+| Glow brightness / edge intensity, softness, two-color glow | Working (new) | EMP-002 |
 | Typography: multi stroke/shadow, gradient text, per-word color, perspective | Partial | Text layer + styles; no per-word color |
 | Thumbnail templates (How Good Is It?, VS, Amplification, Buff & Nerf, Bookless) | Partial | Pattimage templates exist; Empatti set missing |
 | Mobile previews 320x180 / 160x90, duration badge, safe areas, A/B | Partial | "Thumbnail preview" exists; check badge / A/B |
@@ -71,3 +72,18 @@ Status words: **Working** (in a release, tested), **Partial**, **Missing**.
 - Tests: `tests/ecosystem/test_effect_stack.py` (acceptance 1 and 2 of the
   brief, order, on/off, validation, presets) and the updated
   `test_editor.py`; both run in `apps/package_preview.py` (Windows CI).
+
+## EMP-002 / EMP-003 (2026-12-15)
+
+- Glow: optional `intensity` (% alpha gain), `softness` (blur radius as % of
+  size) and `end` (far color) on Outer and Inner Glow. Effects without them draw
+  as before; the dialog fills in legacy values. New glows default to intensity
+  160 / softness 45 (stronger edge, tighter falloff). Checked: an old document
+  with every original kind renders byte-identical with the 6da59f8 engine.
+- New kinds appended to `STYLES`: Bloom (Screen), Light Sweep (Screen),
+  Rim Light (Screen; angle 0 = from the right, 90 = from the top), Vignette
+  (color + size + softness, so also the colored vignette), Directional Blur
+  (premultiplied line kernel, blurs alpha too). Sweep, Rim and Vignette draw
+  only inside the layer's own pixels and need no padding (`INSIDE_ONLY`).
+- Still missing from the brief's list: Bevel & Emboss, Radial Blur,
+  Chromatic Aberration, light sweep animation (Motion phase).

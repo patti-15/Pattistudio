@@ -63,8 +63,33 @@ STYLES = {
     },
     "Stroke": {"color": "#ffffff", "size": 4, "opacity": 100, "position": "Outside"},
 }
+# Light and lens effects from the Empatti brief (EMP-003). Appended after the
+# original kinds so older documents keep their drawing order.
+STYLES.update(
+    {
+        "Bloom": {"threshold": 60, "size": 14, "intensity": 160, "opacity": 85},
+        "Light Sweep": {
+            "color": "#ffffff",
+            "angle": 30,
+            "position": 50,
+            "width": 14,
+            "softness": 60,
+            "opacity": 80,
+        },
+        "Rim Light": {"color": "#00e5ff", "angle": 45, "size": 6, "opacity": 90},
+        "Vignette": {"color": "#000000", "size": 45, "softness": 60, "opacity": 75},
+        "Directional Blur": {"angle": 0, "distance": 20, "opacity": 100},
+    }
+)
 for settings in STYLES.values():
     settings["blend"] = "Normal"
+STYLES["Bloom"]["blend"] = "Screen"
+STYLES["Light Sweep"]["blend"] = "Screen"
+STYLES["Rim Light"]["blend"] = "Screen"
+# Effects that draw only inside the layer's own pixels need no padding.
+# (Only new kinds: the older kinds keep their padding so old documents draw
+# exactly as before.)
+INSIDE_ONLY = {"Light Sweep", "Rim Light", "Vignette"}
 
 # Optional effect settings added after project version 1 shipped. An effect
 # without them draws exactly as before (the legacy value); new effects get the
@@ -79,7 +104,7 @@ NEW_DEFAULTS = {
     "Outer Glow": {"intensity": 160, "softness": 45},
     "Inner Glow": {"intensity": 130, "softness": 60},
 }
-OPTIONAL_LIMITS = {"intensity": (0, 400), "softness": (0, 100)}
+OPTIONAL_LIMITS = {"intensity": (0, 360), "softness": (0, 100)}
 
 
 def complete_effect(kind, fx, new=False):
@@ -245,6 +270,80 @@ def gradient(size, fx):
     ).convert("RGBA")
 
 
+def _box_coords(alpha):
+    """Pixel coordinates normalized to the layer's visible box: -0.5..0.5."""
+    w, h = alpha.size
+    x0, y0, x1, y1 = alpha.getbbox() or (0, 0, w, h)
+    y, x = np.mgrid[:h, :w].astype("f")
+    return (x - x0) / max(x1 - x0, 1) - 0.5, (y - y0) / max(y1 - y0, 1) - 0.5
+
+
+def _mask(array, alpha):
+    a = np.asarray(alpha, "f") / 255
+    return Image.fromarray(np.clip(array * a * 255, 0, 255).astype("uint8"))
+
+
+def motion_blur(image, angle, distance):
+    if distance < 1:
+        return image
+    n = int(distance) * 2 + 1
+    kernel = np.zeros((n, n), "f")
+    c = n // 2
+    theta = math.radians(angle)
+    for t in np.linspace(-distance, distance, n * 2):
+        kernel[round(c + t * math.sin(theta)), round(c + t * math.cos(theta))] = 1
+    kernel /= kernel.sum()
+    data = np.asarray(image, "f")
+    a = data[..., 3:4] / 255
+    rgb = cv2.filter2D(data[..., :3] * a, -1, kernel, borderType=cv2.BORDER_CONSTANT)
+    alpha = cv2.filter2D(a[..., 0], -1, kernel, borderType=cv2.BORDER_CONSTANT)
+    out = np.dstack([rgb / np.maximum(alpha, 1e-6)[..., None], alpha * 255])
+    return Image.fromarray(np.clip(out, 0, 255).astype("uint8"), "RGBA")
+
+
+def light_effect(name, fx, face, alpha):
+    """The layer drawn by one light/lens effect, before blending onto `face`."""
+    if name == "Bloom":
+        lum = np.asarray(face.convert("L"), "f")
+        t = fx["threshold"] * 255 / 100
+        bright = np.clip((lum - t) / max(255 - t, 1), 0, 1)
+        bright *= np.asarray(face.getchannel("A"), "f") / 255
+        rgb = np.asarray(face.convert("RGB"), "f") * bright[..., None]
+        sigma = max(fx["size"] / 2, 0.5)
+        rgb = cv2.GaussianBlur(rgb, (0, 0), sigma)
+        a = cv2.GaussianBlur(bright, (0, 0), sigma)
+        rgb = rgb / np.maximum(a, 1e-6)[..., None]
+        a = np.clip(a * fx["intensity"] / 100, 0, 1)
+        out = np.dstack([np.clip(rgb, 0, 255), a * 255])
+        return Image.fromarray(out.astype("uint8"), "RGBA")
+    if name == "Directional Blur":
+        return motion_blur(face, fx["angle"], fx["distance"])
+    x, y = _box_coords(alpha)
+    if name == "Light Sweep":
+        theta = math.radians(fx["angle"])
+        u = x * math.cos(theta) + y * math.sin(theta)
+        center = fx["position"] / 100 - 0.5
+        half = max(fx["width"], 1) / 200
+        soft = half * fx["softness"] / 100
+        d = np.abs(u - center)
+        band = np.clip((half - d) / max(soft, 1e-3), 0, 1) if soft else (d <= half) * 1.0
+        return rgba(fx["color"], _mask(band, alpha))
+    if name == "Rim Light":
+        theta = math.radians(fx["angle"])
+        d = fx["size"]
+        shifted = Image.new("L", alpha.size, 0)
+        shifted.paste(alpha, (round(-d * math.cos(theta)), round(d * math.sin(theta))))
+        rim = ImageChops.subtract(alpha, shifted).filter(
+            ImageFilter.GaussianBlur(max(d / 3, 0.5)))
+        return rgba(fx["color"], ImageChops.multiply(rim, alpha))
+    # Vignette: darkens (or tints) toward the layer's edges.
+    r = np.hypot(x, y) * 2  # 0 at the center, 1 at the middle of the edges
+    start = 1 - fx["size"] / 100
+    soft = max(fx["softness"] / 100, 1e-3)
+    v = np.clip((r - start) / soft, 0, 1)
+    return rgba(fx["color"], _mask(v, alpha))
+
+
 def glow_color(fx, mask):
     """Solid color, or for a two-color glow `color` where the glow is strong
     (near the edge) fading to `end` where it is weak (far out)."""
@@ -270,6 +369,13 @@ def style(image, effects, fill, ordered=False):
             continue
         name = effect_kind(key)
         opacity, mode = fx["opacity"], fx["blend"]
+        if name in ("Bloom", "Light Sweep", "Rim Light", "Vignette"):
+            face = mix(face, light_effect(name, fx, face, alpha), mode, opacity)
+            continue
+        if name == "Directional Blur":
+            blurred = light_effect(name, fx, face, alpha)
+            face = Image.blend(face, blurred, opacity / 100) if opacity < 100 else blurred
+            continue
         r = fx.get("size", 0)
         if name == "Stroke":
             outside = {"Inside": 0, "Center": (r + 1) // 2, "Outside": r}[
@@ -429,7 +535,8 @@ class Layer:
                         + f.get("distance", 0)
                         + f.get("spread", 0)
                         + 2
-                        for f in effects.values()
+                        for k, f in effects.items()
+                        if effect_kind(k) not in INSIDE_ONLY
                     ),
                     default=0,
                 )

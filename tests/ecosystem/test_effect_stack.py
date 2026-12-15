@@ -170,6 +170,32 @@ class EffectStack(unittest.TestCase):
             validate(Layer("x", character(),
                            effects={"Outer Glow": dict(filled, intensity=999)}))
 
+    def test_light_and_lens_effects(self):
+        base = Document((300, 300), [Layer("h", character(), x=50, y=50)])
+        plain = np.asarray(base.render()).astype(int)
+        inside = plain[..., 3] > 0
+        for kind in ("Bloom", "Light Sweep", "Rim Light", "Vignette",
+                     "Directional Blur"):
+            fx = dict(STYLES[kind])
+            layer = Layer("h", character(), x=50, y=50, effects={kind: fx})
+            validate(layer)
+            out = np.asarray(Document((300, 300), [layer]).render()).astype(int)
+            self.assertFalse(np.array_equal(out, plain), kind)
+            if kind in ("Light Sweep", "Rim Light", "Vignette"):
+                # Drawn only on the layer's own pixels.
+                self.assertTrue((out[~inside] == plain[~inside]).all(), kind)
+                self.assertTrue((out[..., 3] == plain[..., 3]).all(), kind)
+            off = dict(fx, on=False)
+            same = Document((300, 300), [Layer("h", character(), x=50, y=50,
+                                               effects={kind: off})]).render()
+            self.assertTrue(np.array_equal(np.asarray(same).astype(int), plain), kind)
+        # Directional blur at 0 degrees smears sideways, not up and down.
+        blur = Layer("h", character(), x=50, y=50,
+                     effects={"Directional Blur": dict(STYLES["Directional Blur"])})
+        out = np.asarray(Document((300, 300), [blur]).render())
+        self.assertGreater(out[150, 95, 3], 0)  # 5 px left of the disc
+        self.assertEqual(out[95, 150, 3], 0)  # 5 px above the disc
+
     def test_glow_presets_scale(self):
         self.assertEqual(glow_preset("Empatti Green")["size"], 22)
         self.assertEqual(glow_preset("Empatti Green", 1080)["size"], 33)
