@@ -14,6 +14,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+import cv2
+import numpy as np
 from PIL import Image
 
 from .engine import STYLES, Document, Layer, glow_preset
@@ -49,6 +51,59 @@ def parse_time(text):
     for p in parts:
         seconds = seconds * 60 + p
     return seconds
+
+
+def format_time(seconds):
+    """65.5 -> '1:05.5' (the dialog's time format)."""
+    m, sec = divmod(max(seconds, 0.0), 60)
+    text = f"{int(m)}:{sec:04.1f}"
+    return text.removesuffix(".0")
+
+
+def suggest_times(path, sample_fps=10.0, min_gap=1.5, region=None, limit=200):
+    """Moments worth checking in a recording: frames where the picture (or
+    `region`, (x, y, w, h) in 0..1) suddenly changes a lot, such as the flash
+    of an amplification result. Only suggestions: the user marks success or
+    failure. Runs locally (OpenCV); nothing leaves the computer."""
+    video = cv2.VideoCapture(str(path))
+    if not video.isOpened():
+        raise ValueError(f"Cannot read the video {Path(path).name}.")
+    fps = video.get(cv2.CAP_PROP_FPS) or 30.0
+    step = max(1, round(fps / sample_fps))
+    diffs, times, previous, index = [], [], None, 0
+    try:
+        while True:
+            ok = video.grab()
+            if not ok:
+                break
+            if index % step == 0:
+                ok, frame = video.retrieve()
+                if not ok:
+                    break
+                if region:
+                    h, w = frame.shape[:2]
+                    x, y, rw, rh = region
+                    frame = frame[int(y * h):int((y + rh) * h), int(x * w):int((x + rw) * w)]
+                small = cv2.resize(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), (160, 90),
+                                   interpolation=cv2.INTER_AREA).astype("f")
+                if previous is not None:
+                    diffs.append(float(np.abs(small - previous).mean()))
+                    times.append(index / fps)
+                previous = small
+            index += 1
+    finally:
+        video.release()
+    if not diffs:
+        return []
+    d = np.array(diffs)
+    threshold = max(float(np.median(d) + 4 * d.std()), 12.0)
+    out = []
+    for t, value in zip(times, d, strict=True):
+        if value >= threshold and (not out or t - out[-1] >= min_gap):
+            out.append(t)
+            if len(out) >= limit:
+                break
+    return out
 
 
 def compute(events, start_level=0, fps=30, goal=10, dedupe_frames=6):

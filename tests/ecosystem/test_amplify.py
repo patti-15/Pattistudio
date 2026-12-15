@@ -7,6 +7,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps"))
 import numpy as np
@@ -67,6 +68,35 @@ class Amplify(unittest.TestCase):
         subprocess.run(cmd, check=True, timeout=120, capture_output=True)
         frame = np.asarray(Image.open(out).convert("RGB"))
         self.assertGreater(frame[30:150, 30:300].std(), 10)  # the panel is drawn
+
+    def test_suggest_from_video(self):
+        import cv2
+        from pattimage.amplify import format_time, suggest_times
+
+        self.assertEqual(format_time(65.5), "1:05.5")
+        self.assertEqual(format_time(2), "0:02")
+        path = self.root / "rec.avi"
+        out = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), 30, (320, 180))
+        rng = np.random.default_rng(3)
+        for i in range(30 * 8):  # 8 s of a dim, slightly noisy scene
+            frame = np.full((180, 320, 3), 40, np.uint8)
+            frame += rng.integers(0, 6, frame.shape, dtype=np.uint8)
+            if 60 <= i < 66 or 150 <= i < 156:  # two result flashes at 2 s and 5 s
+                frame[:] = 235
+            out.write(frame)
+        out.release()
+        times = suggest_times(path)
+        self.assertEqual(len(times), 2, times)
+        self.assertAlmostEqual(times[0], 2.0, delta=0.15)
+        self.assertAlmostEqual(times[1], 5.0, delta=0.15)
+        dlg = Amplification(None)
+        with patch("pattimage.dialogs.QMessageBox.information"):
+            self.assertEqual(dlg.suggest(str(path)), 2)
+            self.assertEqual(dlg.suggest(str(path)), 0)  # not added twice
+        self.assertEqual([e.seconds for e in dlg.events()], [2.0, 5.0])
+        shiboken6.delete(dlg)
+        with self.assertRaises(ValueError):
+            suggest_times(self.root / "missing.mp4")
 
     def test_dialog(self):
         dlg = Amplification(None)

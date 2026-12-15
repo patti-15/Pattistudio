@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 )
 from shared import PRESETS, button, choices, color_button, number
 
-from .amplify import Event, parse_time
+from .amplify import Event, format_time, parse_time, suggest_times
 from .engine import (
     GLOW_PRESETS,
     MODES,
@@ -455,7 +455,35 @@ class Amplification(Form):
         tools = QHBoxLayout()
         tools.addWidget(button("Add event", lambda: self.add_event()))
         tools.addWidget(button("Remove", lambda: self.table.removeRow(self.table.currentRow())))
+        suggest = button("Suggest from video…", self.suggest)
+        suggest.setToolTip("Finds sudden flashes in a recording (on this computer) and adds "
+                           "them as events to check: set Success, Gold and Signs yourself")
+        tools.addWidget(suggest)
         self.form.addRow(tools)
+
+    def suggest(self, path=None):
+        if path is None:
+            path, _ = QFileDialog.getOpenFileName(
+                self, "Recording", "", "Videos (*.mp4 *.mkv *.mov *.avi *.webm)")
+        if not path:
+            return 0
+        try:
+            times = suggest_times(path)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Suggest from video", str(exc))
+            return 0
+        known = {self.table.item(r, 0).text() for r in range(self.table.rowCount())
+                 if self.table.item(r, 0)}
+        added = 0
+        for t in times:
+            text = format_time(t)
+            if text not in known:
+                self.add_event(text)
+                added += 1
+        QMessageBox.information(
+            self, "Suggest from video",
+            f"Added {added} moments to check." if added else "No sudden flashes were found.")
+        return added
 
     def add_event(self, time="0:00", success=True, gold=0, signs=0, level=""):
         r = self.table.rowCount()
