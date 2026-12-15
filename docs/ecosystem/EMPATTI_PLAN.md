@@ -40,6 +40,7 @@ Status words: **Working** (in a release, tested), **Partial**, **Missing**.
 | Buff & Nerf generator | Working (new) | EMP-010: Pattimage File > New Buff & Nerf… (skill rows: old/new, unit, lower is better, icon) -> editable layers; no % from a zero start (shows NEW); arrow shape = value direction, color = good/bad |
 | Amplification counter | Working (new) | EMP-011: Pattimage File > Amplification Counter… (events: time, success, gold, signs, optional level) -> transparent overlay `.mlt` for Patti'studio with a +10 celebration; repeated notices within 6 frames counted once |
 | OCR event suggestions | Partial | EMP-022: Suggest from video finds sudden flashes (OpenCV frame differences, local only) and adds them as events to confirm; no text reading (OCR) yet |
+| Empatti Background Pack (10 drawn backgrounds) | Working (new) | EMP-023: `apps/pattimage/backgrounds.py`, Layer > Add Empatti background |
 | Autosave, crash recovery, relink missing media | Working | DESK-003/004, Shotcut relink |
 
 ## Phases (proposed order)

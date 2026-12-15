@@ -8,6 +8,7 @@
 - Pattimage: File > New VS Screen fills the Tournament VS template from the two players' names, class and books and the episode; centered titles stay centered.
 - Studio: every keyframe type in the Keyframes menu (Ease In, Ease Out, Ease In/Out with Sinusoidal to Bounce, Hold, Linear, Smooth) shows a picture of its curve, so Back, Elastic and Bounce can be told apart before choosing.
 - Pattimage: Amplification Counter > Suggest from video finds the sudden flashes in a recording (on this computer, nothing is uploaded) and adds them as events to check; you set success, gold and signs.
+- Pattimage: Layer > Add Empatti background puts one of ten drawn backgrounds (Dark Green, Purple Magic, Red Fire, Blue Ice, Golden Legendary, Dark Arena, Dual Color VS, Radial Light, Motion Blur, Fantasy Particles) under the other layers, at the canvas size.
 
 ## Fixes
 

@@ -11,6 +11,8 @@ from pathlib import Path
 import shared
 from exchange import SharedImages, folder, send_artwork
 from pattimage.amplify import compute, export_counter
+from pattimage.backgrounds import PACK as BACKGROUNDS
+from pattimage.backgrounds import make as make_background
 from pattimage.canvas import Canvas
 from pattimage.dialogs import Amplification, Bracket, BuffNerf, Form, New, Styles, Text
 from pattimage.engine import (
@@ -198,6 +200,7 @@ class Editor(QMainWindow):
                 ("Edit text…", "", lambda: self.text(self.doc.layer)),
                 ("Duplicate", "", self.duplicate),
                 ("Duplicate linked", "", self.duplicate_linked),
+                ("Add Empatti background…", "", self.add_background),
                 ("Unlink", "", self.unlink),
                 ("Layer via Copy", "Ctrl+J", self.via),
                 ("Layer via Cut", "Ctrl+Shift+J", lambda: self.via(True)),
@@ -457,6 +460,22 @@ class Editor(QMainWindow):
             layers[d.index] = replace(d.layer, link=link)
             d.layers = tuple(layers)
             d.add(replace(d.layer, name=d.layer.name + " linked", locked=False))
+
+        self.run(edit)
+
+    def add_background(self, name=None):
+        """Empatti Background Pack: a drawn background as the bottom layer."""
+        if name is None:
+            name, ok = QInputDialog.getItem(self, "Empatti background", "Background",
+                                            list(BACKGROUNDS), 0, False)
+            if not ok:
+                return
+        d = self.doc
+
+        def edit():
+            layer = Layer(f"Background: {name}", make_background(name, d.size))
+            d.layers = (layer, *d.layers)
+            d.index = 0
 
         self.run(edit)
 

@@ -182,6 +182,34 @@ class Templates(unittest.TestCase):
         w.doc.saved = (w.doc.size, w.doc.layers)
         w.close()
 
+    def test_background_pack(self):
+        from pattimage.backgrounds import PACK, make
+        from pattimage.engine import Layer
+
+        self.assertEqual(len(PACK), 10)
+        means = set()
+        for name in PACK:
+            image = make(name, (320, 180))
+            self.assertEqual((image.size, image.mode), ((320, 180), "RGBA"))
+            a = np.asarray(image).astype(int)
+            self.assertTrue((a[..., 3] == 255).all(), name)
+            self.assertGreater(a[..., :3].std(), 3, name)  # not a flat color
+            means.add(tuple(a[..., :3].mean((0, 1)).round()))
+        self.assertEqual(len(means), 10)  # all different
+        with self.assertRaises(ValueError):
+            make("Pink Unicorn")
+        w = Editor()
+        w.setAttribute(Qt.WA_DontShowOnScreen)
+        w.add(Layer("Title", text="HELLO", size=40))
+        w.add_background("Blue Ice")
+        self.assertEqual(w.doc.layers[0].name, "Background: Blue Ice")
+        self.assertEqual(w.doc.layers[0].image.size, w.doc.size)
+        self.assertEqual(w.doc.layers[1].text, "HELLO")  # stays on top
+        w.history()
+        self.assertEqual(w.doc.layers[0].text, "HELLO")
+        w.doc.saved = (w.doc.size, w.doc.layers)
+        w.close()
+
     def test_linked_copies(self):
         from pattimage.engine import Layer
 
