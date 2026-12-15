@@ -27,6 +27,7 @@ from pattimage.engine import (
     thumbnail_preview,
     validate,
 )
+from pattimage.motion import export_scene
 from pattimage.workspace import mount
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
@@ -149,6 +150,7 @@ class Editor(QMainWindow):
                 ("Recover autosave…", "", self.recover),
                 ("Export…", "Ctrl+Shift+E", self.export),
                 ("Quick export PNG", "Ctrl+Alt+E", lambda: self.export(True)),
+                ("Animate in Studio…", "", self.animate),
                 ("Send Artwork to Studio", "", self.share_artwork),
                 ("Open Patti Hub", "", lambda: launch(self, "PattiHub")),
                 ("Close", "Ctrl+W", self.close),
@@ -944,6 +946,33 @@ class Editor(QMainWindow):
                         )
         except EDIT_ERRORS as exc:
             self.error(exc)
+
+    def animate(self):
+        """Kapağı hareketlendir: every visible layer becomes its own track of a
+        Patti'studio scene with editable keyframes (nothing is flattened)."""
+        if not self.doc.layers:
+            return
+        name = (self.path or self.suggested).stem
+        dlg = Form(self, "Animate in Studio")
+        seconds = dlg.add("Length (s)", number(4, 1, 60))
+        fps = dlg.add("Frame rate", choices(["30", "60"], "30"))
+        if not dlg.exec():
+            return
+        start = str(Path.home() / "Videos" / f"{name} Motion")
+        folder = QFileDialog.getExistingDirectory(self, "Folder for the scene", start)
+        if not folder:
+            return
+        try:
+            path = export_scene(self.doc, folder, name, int(fps.currentText()),
+                                float(seconds.value()))
+        except EDIT_ERRORS as exc:
+            self.error(exc)
+            return
+        self.statusBar().showMessage(f"Wrote {path.name}: each layer is a track.", 6000)
+        if not launch(self, "studio", path):
+            QMessageBox.information(
+                self, "Animate in Studio",
+                f"Open this file in Patti'studio:\n{path}")
 
     def builtin_template(self):
         """Thumbnail templates shipped with Pattimage (Empatti brief): every
