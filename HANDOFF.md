@@ -670,6 +670,16 @@ Downloaded the public 215517831-byte installer without authentication. Its
 SHA-256 matched the build log, release asset digest and published checksum:
 501ecfff58d85a30f30c59870b134d75d97a3e5fc098126b5e3bf08264c4434f.
 
+## 8v. Empatti brief round, 2026-12-15 evening
+
+- Owner brief: `docs/design/EMPATTI_BRIEF.md`; status and plan:
+  `docs/ecosystem/EMPATTI_PLAN.md` (EMP-001..008 done: effect stack, glow
+  strength, light effects, YouTube chapters, Stat Card arrows, thumbnail
+  templates, mobile preview, text max width; DIST-003 updater waits for jobs).
+- **Standing approval (Kerem, 2026-12-15 23:48):** publish a release without
+  asking whenever the full Windows CI run of the head commit is green; keep
+  developing while tests run.
+
 ## 9. Where approvals and notes are kept
 
 - `CHANGELOG.md` and `docs/release-notes/` — what shipped.
