@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 import shared
+from exchange import SharedImages
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QUrl
 from PySide6.QtGui import (
     QBrush,
@@ -310,6 +311,7 @@ class Hub(QMainWindow):
             cards.addWidget(card, 1)
         self.main.addLayout(cards)
         rail.addStretch()
+        rail.addWidget(action_button("image", "Browse Studio frames and artwork", self.shared_images, "  Shared Images"))
         rail.addWidget(
             action_button(
                 "sliders-horizontal", "Hub settings", self.settings, "  Settings"
@@ -622,6 +624,12 @@ class Hub(QMainWindow):
             )
             self.items.addTopLevelItem(item)
         self.switch_view(self.view_index)
+
+    def shared_images(self):
+        dialog = SharedImages(self)
+        if dialog.exec() and dialog.path():
+            args = ["--thumbnail-from"] if dialog.thumbnail.isChecked() else []
+            launch(self, "Pattimage", *args, str(dialog.path()))
 
     def settings(self):
         dialog = QDialog(self)

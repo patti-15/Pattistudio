@@ -1,6 +1,6 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-15.** Read sections 8h–8p before older
+**Current checkpoint, 2026-12-15.** Read sections 8h–8q before older
 instructions. Latest release v0.1.335 includes the first edit fixes and grouped
 effects. Approval was used for this release only.
 
@@ -559,6 +559,24 @@ scrolling. An offscreen DropArea probe accepted single, multi-URL and media
 playlist data on the release track as copies. Verify real proxy projects,
 repeated moves and mixed audio/video sync using copies only. Windows CI does
 not reproduce the owner's original intermittent preview case. No local upgrade.
+
+## 8q. ECO-002 · shared stills, local preview
+
+The downloaded 0.1.335 installer also matched the size and digest recorded in 8p.
+The owner subsequently asked to keep developing the applications. No new release.
+See [image exchange](docs/ecosystem/APP_INTEGRATION.md) for the new workflow.
+Use Frames-Preview/Desktop/PattiCreative beside the checkout for the local Hub
+and Pattimage executables. Keep _internal. The installed Studio is unchanged.
+
+Eleven editor and Hub tests, Ruff and both frozen self-tests passed. Reviewed
+hidden Windows Qt grabs at 1100 × 690 and 780 × 530. A one-frame render test
+using installed melt checked 1920 × 1080 frames 4, 5 and 14 across a red/blue cut
+and PNG pixel equality. MSVC /Zs passed on frameexchange.cpp and uic processed
+mainwindow.ui. A Qt probe exercised the extracted original-media guard and
+ProxyManager rewrite on regular and 5x producers, malformed and missing paths.
+The full Studio build, queue cancellation, actual detached launch, import into
+a copy of an active timeline, undo and project reopen remain for Windows QA.
+Do not substitute proxies or remove shared PNGs referenced by a project.
 
 ## 9. Where approvals and notes are kept
 

@@ -7,6 +7,7 @@ import zipfile
 from dataclasses import replace
 from pathlib import Path
 
+from exchange import SharedImages, folder, send_artwork
 from pattimage.canvas import Canvas
 from pattimage.dialogs import Form, New, Styles, Text
 from pattimage.engine import (
@@ -37,6 +38,7 @@ from PySide6.QtWidgets import (
 )
 from shared import (
     LOCAL,
+    PRESETS,
     choices,
     color_button,
     icon,
@@ -129,6 +131,7 @@ class Editor(QMainWindow):
                 ("New…", "Ctrl+N", self.new),
                 ("Open…", "Ctrl+O", self.open),
                 ("Import layers…", "Ctrl+Alt+I", self.import_images),
+                ("Add Shared Image as Layer…", "", self.import_shared),
                 ("Save", "Ctrl+S", self.save),
                 ("Save As…", "Ctrl+Shift+S", lambda: self.save(True)),
                 ("Save as Template…", "", lambda: self.template(True)),
@@ -136,6 +139,7 @@ class Editor(QMainWindow):
                 ("Recover autosave…", "", self.recover),
                 ("Export…", "Ctrl+Shift+E", self.export),
                 ("Quick export PNG", "Ctrl+Alt+E", lambda: self.export(True)),
+                ("Send Artwork to Studio", "", self.share_artwork),
                 ("Open Patti Hub", "", lambda: launch(self, "PattiHub")),
                 ("Close", "Ctrl+W", self.close),
             ],
@@ -845,6 +849,8 @@ class Editor(QMainWindow):
                 image = read_image(path)
                 if self.confirm():
                     self.suggested = path.with_suffix(".pattimage")
+                    if path.parent in (folder().resolve(), folder(True).resolve()):
+                        self.suggested = Path.home() / "Pictures" / self.suggested.name
                     self.sources.add(path)
                     self.install_doc(Document(image.size, [Layer(path.stem, image)]))
         except EDIT_ERRORS as exc:
@@ -907,7 +913,41 @@ class Editor(QMainWindow):
             self.error(exc)
             return False
 
-    def import_images(self, paths=None):
+    def thumbnail_from(self, filename):
+        try:
+            path = Path(filename).resolve()
+            image = read_image(path)
+            width, height = PRESETS["YouTube Thumbnail"]
+            scale = max(width / image.width, height / image.height)
+            w, h = round(image.width * scale), round(image.height * scale)
+            check_size(w, h)
+            layer = Layer(
+                path.stem, image, width=w, height=h,
+                x=(width - w) // 2, y=(height - h) // 2,
+            )
+            if self.confirm():
+                self.suggested = Path.home() / "Pictures" / (path.stem + "-thumbnail.pattimage")
+                self.sources.add(path)
+                self.install_doc(Document((width, height), [layer]))
+        except EDIT_ERRORS as exc:
+            self.error(exc)
+
+    def share_artwork(self):
+        try:
+            path = send_artwork(self.doc, (self.path or self.suggested).stem)
+            self.statusBar().showMessage(
+                f"Saved {path.name}  ·  In Studio, choose File → Import Pattimage Artwork…"
+            )
+            return path
+        except EDIT_ERRORS as exc:
+            self.error(exc)
+
+    def import_shared(self):
+        dialog = SharedImages(self, importing=True)
+        if dialog.exec() and dialog.path():
+            self.import_images([dialog.path()], fit=True)
+
+    def import_images(self, paths=None, fit=False):
         if paths is None:
             paths, _ = QFileDialog.getOpenFileNames(
                 self,
@@ -921,12 +961,17 @@ class Editor(QMainWindow):
                 for path in paths:
                     im = read_image(path)
                     self.sources.add(Path(path).resolve())
+                    width, height = self.doc.size
+                    scale = min(1, width / im.width, height / im.height) if fit else 1
+                    w, h = max(1, round(im.width * scale)), max(1, round(im.height * scale))
                     self.doc.add(
                         Layer(
                             Path(path).stem,
                             im,
-                            x=(self.doc.size[0] - im.width) // 2,
-                            y=(self.doc.size[1] - im.height) // 2,
+                            width=w if scale < 1 else 0,
+                            height=h if scale < 1 else 0,
+                            x=(width - w) // 2,
+                            y=(height - h) // 2,
                         )
                     )
 
@@ -1036,6 +1081,8 @@ if __name__ == "__main__":
     window.show()
     if len(sys.argv) > 2 and sys.argv[1] == "--preset":
         window.new(sys.argv[2])
+    elif len(sys.argv) > 2 and sys.argv[1] == "--thumbnail-from":
+        window.thumbnail_from(sys.argv[2])
     elif len(sys.argv) > 1:
         window.open(sys.argv[1])
     window.canvas.fit()

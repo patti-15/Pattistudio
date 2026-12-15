@@ -9,12 +9,13 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps"))
 import shared
+from exchange import SharedImages, folder
 from PattiHub import Hub
 from Pattimage import Editor
 from pattimage.dialogs import New, Styles, Text
 from pattimage.engine import MODES, STYLES, Document, Layer, modify, wand
 from PIL import Image, ImageDraw
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QInputDialog
 
@@ -222,6 +223,83 @@ class Thumbnail(unittest.TestCase):
             w.spectrum, Qt.LeftButton, Qt.NoModifier, w.spectrum.rect().center()
         )
         self.assertNotEqual(w.ink.text(), before)
+
+    def test_shared_images(self):
+        editor = self.window()
+        editor.error = self.fail
+        folder().mkdir(parents=True, exist_ok=True)
+        frame = folder() / "Frame-çizim.png"
+        Image.new("RGBA", (1920, 1080), (18, 48, 211, 165)).save(frame)
+        source = frame.read_bytes()
+        editor.open(frame)
+        self.assertEqual(editor.doc.size, (1920, 1080))
+        self.assertEqual(editor.suggested.parent, Path.home() / "Pictures")
+        original = editor.doc.state()
+        artwork = editor.share_artwork()
+        second = editor.share_artwork()
+        self.assertNotEqual(artwork, second)
+        self.assertEqual(artwork.parent, folder(True))
+        self.assertEqual(editor.doc.state(), original)
+        with Image.open(artwork) as out:
+            self.assertEqual(out.size, (1920, 1080))
+            self.assertEqual(out.tobytes(), editor.doc.render().tobytes())
+        gallery = SharedImages(editor, importing=True)
+        gallery.kind.setCurrentIndex(1)
+        gallery.search.setText(artwork.name)
+        gallery.load_one()
+        self.assertEqual(gallery.path(), artwork)
+        self.assertTrue(gallery.open_button.isEnabled())
+        gallery.reject()
+        target = self.window()
+        target.error = self.fail
+        target.import_images([frame], fit=True)
+        self.assertEqual(target.doc.layer.image.size, (1920, 1080))
+        self.assertEqual((target.doc.layer.width, target.doc.layer.height), (1280, 720))
+        target.history()
+        self.assertFalse(target.doc.layers)
+        self.assertEqual(frame.read_bytes(), source)
+
+    def test_shared_thumbnail(self):
+        folder().mkdir(parents=True, exist_ok=True)
+        source = folder() / "Frame-portrait.png"
+        Image.new("RGB", (720, 1280), "orange").save(source)
+        hub = self.window(Hub)
+
+        def choose():
+            dialog = hub.findChild(SharedImages)
+            dialog.search.setText("portrait")
+            dialog.load_one()
+            dialog.thumbnail.setChecked(True)
+            dialog.open_button.click()
+
+        with patch("PattiHub.launch", return_value=True) as start:
+            QTimer.singleShot(0, choose)
+            hub.shared_images()
+            start.assert_called_once_with(hub, "Pattimage", "--thumbnail-from", str(source))
+        editor = self.window()
+        editor.error = self.fail
+        editor.thumbnail_from(source)
+        self.assertEqual(editor.doc.size, (1280, 720))
+        self.assertEqual(editor.doc.layer.image.size, (720, 1280))
+        self.assertLess(editor.doc.layer.y, 0)
+        self.assertEqual(editor.doc.render().getbbox(), (0, 0, 1280, 720))
+        saved = self.root / "Frame-thumb.pattimage"
+        editor.doc.save(saved)
+        self.assertEqual(Document.load(saved).layer.image.size, (720, 1280))
+
+    def test_unavailable_shared_image(self):
+        window = self.window()
+        folder().mkdir(parents=True, exist_ok=True)
+        damaged = folder() / "bad-frame.png"
+        damaged.write_bytes(b"not a png")
+        gallery = SharedImages(window)
+        gallery.search.setText("bad-frame")
+        gallery.load_one()
+        self.assertFalse(gallery.open_button.isEnabled())
+        self.assertIsNone(gallery.path())
+        gallery.search.setText("nothing-matches")
+        self.assertEqual(gallery.grid.count(), 0)
+        gallery.reject()
 
     def test_hub_grid(self):
         hub = self.window(Hub)

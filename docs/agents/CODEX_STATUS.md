@@ -1,5 +1,8 @@
 # Status: CODEX
 
+2026-12-15 · ECO-002 is in review on feature/studio-frames. Local desktop preview
+and isolated engine checks passed. See HANDOFF 8q before packaging Studio.
+
 2026-12-15 · Released EDIT-001 and EDIT-002 in 0.1.335. See HANDOFF 8o–8p for
 engine, interaction and Windows checks and remaining real-project validation.
 
