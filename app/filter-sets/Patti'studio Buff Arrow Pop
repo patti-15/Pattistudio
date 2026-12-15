@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">buff arrow pop up green stronger rating better update warspear gaming</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0.0333333</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">dynamictext</property>
+      <property name="argument">▲▲</property>
+      <property name="geometry">00:00:00.000=64% 34% 6% 6% 0;00:00:00.033w=64% 34% 6% 6% 1;00:00:00.233=64% 20% 30% 30% 1;00:00:00.333=64% 26% 22% 22% 1;00:00:01.400=64% 26% 22% 22% 1;00:00:01.600=64% 26% 22% 22% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">200</property>
+      <property name="weight">7000</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#ff00ff66</property>
+      <property name="bgcolour">#00000000</property>
+      <property name="olcolour">#ff000000</property>
+      <property name="pad">0</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">4</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">150</property>
+      <property name="opacity">00:00:00.000=0;00:00:00.033w=1;00:00:00.233=1;00:00:00.333=1;00:00:01.400=1;00:00:01.600=0</property>
+      <property name="pattistudio:active">0.000 1.600</property>
+    </filter>
+  </producer>
+</mlt>

@@ -10,6 +10,7 @@
 - Pattimage: Amplification Counter > Suggest from video finds the sudden flashes in a recording (on this computer, nothing is uploaded) and adds them as events to check; you set success, gold and signs.
 - Pattimage: Layer > Add Empatti background puts one of ten drawn backgrounds (Dark Green, Purple Magic, Red Fire, Blue Ice, Golden Legendary, Dark Arena, Dual Color VS, Radial Light, Motion Blur, Fantasy Particles) under the other layers, at the canvas size.
 - Pattimage: five more Empatti templates on the new backgrounds: Strongest Class?, New Update, Equipment Showcase, Grand Final and Best Build.
+- Studio: Empatti Motion Pack presets Buff Arrow Pop, Nerf Arrow Pop, VS Impact and Chapter Title Blur in the Effects panel (the arrows and titles are editable text).
 
 ## Fixes
 
