@@ -1,5 +1,8 @@
 # Status: CODEX
 
+2026-12-15 · DESK-003 on fix/desktop-recovery builds on ECO-002 locally.
+See HANDOFF 8r. Do not retry the blocked remote transfer without explicit approval.
+
 2026-12-15 · ECO-002 is in review on feature/studio-frames. Local desktop preview
 and isolated engine checks passed. See HANDOFF 8q before packaging Studio.
 

@@ -301,6 +301,91 @@ class Thumbnail(unittest.TestCase):
         self.assertEqual(gallery.grid.count(), 0)
         gallery.reject()
 
+    def test_recovery_reuse_and_failure(self):
+        w = self.window()
+        w.recovery = self.root / "saved-once.pattimage"
+        w.add(Layer("A", self.sprite()))
+        with patch.object(w.doc, "save", wraps=w.doc.save) as save:
+            w.autosave()
+            w.autosave()
+            w.alpha(0)
+            w.autosave()
+            self.assertEqual(save.call_count, 1)
+            w.change(x=8)
+            w.autosave()
+            self.assertEqual(save.call_count, 2)
+            w.recovery.unlink()
+            w.autosave()
+            self.assertEqual(save.call_count, 3)
+        previous = w.recovery.read_bytes()
+        w.change(x=10)
+        with patch.object(Document, "save", side_effect=OSError("disk full")):
+            w.autosave()
+        self.assertEqual(previous, w.recovery.read_bytes())
+        w.autosave()
+        self.assertEqual(Document.load(w.recovery).layer.x, 10)
+        w.remove()
+        w.autosave()
+        self.assertFalse(w.dirty())
+        self.assertFalse(w.recovery.exists())
+        w.history()
+        w.doc.save(self.root / "nonempty.pattimage")
+        w.remove()
+        w.autosave()
+        self.assertTrue(w.dirty())
+        self.assertFalse(Document.load(w.recovery).layers)
+
+    def test_recover_current_copy(self):
+        w = self.window()
+        w.recovery = self.root / "active-session.pattimage"
+        w.add(Layer("A", self.sprite()))
+        w.autosave()
+        source = w.recovery
+        with patch.object(w, "confirm", return_value=True):
+            w.open(source, True)
+        self.assertIsNone(w.path)
+        self.assertTrue(w.dirty())
+        self.assertNotEqual(w.recovery, source)
+        self.assertTrue(source.is_file())
+        self.assertIn("recovered", w.suggested.name)
+
+    def test_concurrent_save(self):
+        path = self.root / "shared.pattimage"
+        Document((100, 100), [Layer("Start", self.sprite())]).save(path)
+        a, b = self.window(), self.window()
+        a.open(path)
+        b.open(path)
+        a.change(x=12)
+        b.change(x=40)
+        self.assertTrue(a.save())
+        with patch.object(b, "error") as error:
+            self.assertFalse(b.save())
+            self.assertIn("Save As", str(error.call_args.args[0]))
+        self.assertEqual(Document.load(path).layer.x, 12)
+        self.assertTrue(b.dirty())
+        copy = self.root / "separate.pattimage"
+        with patch("Pattimage.QFileDialog.getSaveFileName", return_value=(str(copy), "")):
+            self.assertTrue(b.save(True))
+        self.assertEqual(Document.load(copy).layer.x, 40)
+        self.assertEqual(Document.load(path).layer.x, 12)
+
+    def test_hub_previews_are_reused(self):
+        path = self.root / "Preview-cache.pattimage"
+        doc = Document((120, 80), [Layer("A", self.sprite())])
+        doc.save(path)
+        shared.remember(path)
+        hub = self.window(Hub)
+        hub.select(False)
+        hub.search.setText("Preview-cache")
+        self.assertTrue(hub.items.topLevelItem(0).text(1).endswith("1 layer"))
+        with patch("PattiHub.zipfile.ZipFile", side_effect=AssertionError("preview reopened")):
+            hub.search.setText("Preview-cache.pattimage")
+            hub.refresh()
+        doc.add(Layer("B", self.sprite()))
+        doc.save(path)
+        hub.refresh()
+        self.assertIn("2 layers", hub.items.topLevelItem(0).text(1))
+
     def test_hub_grid(self):
         hub = self.window(Hub)
         hub.select(False)

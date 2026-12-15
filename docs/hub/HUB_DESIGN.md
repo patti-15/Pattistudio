@@ -11,6 +11,9 @@ and search. Video presets stay in the original Studio Home. Image presets prefil
 modifiable dialog. Use the recent row menu to pin, open the folder or hide a path.
 Shared Images opens the local Studio Frames and Pattimage Artwork gallery.
 See [image exchange](../ecosystem/APP_INTEGRATION.md) for the file contract.
+The image project list caches up to 100 thumbnails and details per Hub window.
+The cache invalidates on file identity, size or modification time changes.
+Preview dimensions are bounded before decoding. Video thumbnails stay separate.
 No account, marketplace or automatic update process.
 
 See [architecture](HUB_ARCHITECTURE.md), [apps](APPLICATION_REGISTRY.md)

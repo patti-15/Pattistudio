@@ -1,6 +1,6 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-15.** Read sections 8h–8q before older
+**Current checkpoint, 2026-12-15.** Read sections 8h–8r before older
 instructions. Latest release v0.1.335 includes the first edit fixes and grouped
 effects. Approval was used for this release only.
 
@@ -577,6 +577,30 @@ ProxyManager rewrite on regular and 5x producers, malformed and missing paths.
 The full Studio build, queue cancellation, actual detached launch, import into
 a copy of an active timeline, undo and project reopen remain for Windows QA.
 Do not substitute proxies or remove shared PNGs referenced by a project.
+
+## 8r. DESK-003 · local recovery and preview performance
+
+Branch fix/desktop-recovery includes feature/studio-frames. Public version remains
+0.1.335. Automatic approval review blocked pushing feature/studio-frames to
+patti-15/Pattistudio because the owner had not explicitly authorized this transfer.
+Do not retry that transfer or send the same code through another route without
+explicit approval. Continue safe local development and isolated tests. Do not
+install, publish, change active projects or touch ongoing renders.
+
+Recovery-Preview/Desktop/PattiCreative beside the checkout contains both new
+desktop executables and the shared runtime. Keep them together. Fifteen tests
+passed, plus the three frame boundary cases, Ruff and both frozen self-tests.
+Two-window stale saves now fail before replacement and leave Save As available.
+The metadata comparison cannot guarantee exclusion of simultaneous saves.
+A recovered session no longer deletes its own source on open. Failed autosaves
+retry, unchanged snapshots skip compression and missing snapshots regenerate.
+Hub caches up to 100 validated image previews per window.
+
+Local measurements with 40 synthetic 1280x720 projects and five refreshes per
+condition gave median 73.24 ms empty vs 16.68 ms warm. A single one-layer
+recovery measured 194.82 ms initially and 0.20 ms unchanged. No general speed
+guarantee. Next check the original Studio proxy split issue with synthetic
+media, and test recovery across a fresh process. See 8q for pending Windows QA.
 
 ## 9. Where approvals and notes are kept
 

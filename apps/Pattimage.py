@@ -3,6 +3,7 @@
 import json
 import sys
 import uuid
+import weakref
 import zipfile
 from dataclasses import replace
 from pathlib import Path
@@ -15,6 +16,7 @@ from pattimage.engine import (
     Document,
     Layer,
     check_size,
+    file_signature,
     modify,
     pil,
     qt,
@@ -69,6 +71,8 @@ class Editor(QMainWindow):
         self.doc = Document((1280, 720))
         self.doc.saved = (self.doc.size, ())
         self.path = None
+        self.disk_signature = None
+        self.recovery_state = None
         self.suggested = Path.home() / "Pictures" / "Untitled.pattimage"
         self.recovery = (
             LOCAL / "PattiCreative" / "Recovery" / (uuid.uuid4().hex + ".pattimage")
@@ -771,13 +775,29 @@ class Editor(QMainWindow):
         )
         return response == box.Discard or (response == box.Save and self.save())
 
+    def clear_recovery(self):
+        self.recovery_state = None
+        try:
+            self.recovery.unlink(missing_ok=True)
+        except OSError as exc:
+            self.statusBar().showMessage("Could not clear the recovery copy: " + str(exc))
+
     def autosave(self):
-        if self.dirty() and self.doc.layers:
-            try:
-                self.recovery.parent.mkdir(parents=True, exist_ok=True)
-                self.doc.save(self.recovery, True)
-            except EDIT_ERRORS as exc:
-                self.statusBar().showMessage("Recovery save failed: " + str(exc))
+        if not self.dirty():
+            if self.recovery_state is not None:
+                self.clear_recovery()
+            return
+        # A layer edit replaces its immutable record. Selection and active row
+        # are transient and do not require recompressing the project.
+        state = self.doc.size, tuple(weakref.ref(layer) for layer in self.doc.layers)
+        try:
+            if self.recovery_state == state and self.recovery.is_file():
+                return
+            self.recovery.parent.mkdir(parents=True, exist_ok=True)
+            self.doc.save(self.recovery, True)
+            self.recovery_state = state
+        except EDIT_ERRORS as exc:
+            self.statusBar().showMessage("Recovery save failed: " + str(exc))
 
     def recover(self):
         path, _ = QFileDialog.getOpenFileName(
@@ -795,15 +815,16 @@ class Editor(QMainWindow):
 
     def closeEvent(self, event):
         if self.confirm():
-            self.recovery.unlink(missing_ok=True)
+            self.clear_recovery()
             event.accept()
         else:
             event.ignore()
 
-    def install_doc(self, doc, path=None):
-        self.recovery.unlink(missing_ok=True)
+    def install_doc(self, doc, path=None, signature=None):
+        self.clear_recovery()
         self.doc = doc
         self.path = path
+        self.disk_signature = signature
         self.refresh()
         self.canvas.fit()
 
@@ -837,14 +858,21 @@ class Editor(QMainWindow):
         try:
             path = Path(path).resolve()
             if path.suffix.lower() == ".pattimage":
+                signature = file_signature(path)
                 doc = Document.load(path)
                 doc.render()
+                if file_signature(path) != signature:
+                    raise ValueError("The project changed while opening. Reopen it to load the latest version.")
                 if self.confirm():
                     if recovery:
                         doc.saved = None
+                        self.suggested = Path.home() / "Pictures" / (path.stem + " recovered.pattimage")
+                        if path == self.recovery.resolve():
+                            self.recovery = self.recovery.with_name(uuid.uuid4().hex + ".pattimage")
+                        self.install_doc(doc)
                     else:
                         remember(path)
-                    self.install_doc(doc, None if recovery else path)
+                        self.install_doc(doc, path, signature)
             else:
                 image = read_image(path)
                 if self.confirm():
@@ -903,10 +931,12 @@ class Editor(QMainWindow):
                 self.error("Choose a .pattimage file.")
                 return False
         try:
-            self.doc.save(path)
+            expected = self.disk_signature if path == self.path else None
+            self.doc.save(path, expected=expected)
             self.path = path
+            self.disk_signature = file_signature(path)
             remember(path)
-            self.recovery.unlink(missing_ok=True)
+            self.clear_recovery()
             self.status()
             return True
         except EDIT_ERRORS as exc:

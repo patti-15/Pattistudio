@@ -8,6 +8,7 @@ All roles are currently held by one Claude session.
 
 | ID | Title | Agent | Pri | Depends | Status | Acceptance criteria / tests |
 |---|---|---|---|---|---|---|
+| DESK-003 | Protect recovered projects and reduce repeated preview reads and autosaves | E | P0 | ECO-002 | REVIEW | 15 tests and frozen self-tests passed. See HANDOFF 8r for measured results and remaining limitations |
 | EDIT-002 | Green Screen Removal, composite controls and multi-file dragging | E | P0 | EDIT-001 | DONE | Two-color engine, group routing, media drag probes and Windows release passed. See HANDOFF 8p |
 | EDIT-001 | First real edit feedback on drag, speed, audio, Basic 3D, overlays and clip controls | E | P0 | FX-010 | REVIEW | Released in 0.1.335. Windows checks passed. Confirm original proxy case on a copy per HANDOFF 8o–8p |
 | UI-REF-001 | Apply owner reference layouts and logos to both desktop tools | U | P0 | DIST-002 | REVIEW | Eight tests, two frozen self-tests, icon resources and isolation passed. Check live Windows DPI and taskbar appearance |

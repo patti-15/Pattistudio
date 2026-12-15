@@ -8,6 +8,15 @@ without extracting them and rejects unknown versions and oversized inputs.
 Use trusted local projects during the preview.
 
 Save writes a temporary archive in the destination folder, reopens it and atomically
-replaces the target. Dirty nonempty documents autosave every two minutes to
-LocalAppData/PattiCreative/Recovery. Use File → Recover autosave after a crash.
-Recovery opens as an unsaved copy. Clean close removes that session's recovery file.
+replaces the target. When saving an existing project, Pattimage compares the file
+identity, byte length and modification time with the last open or save. If the
+file changed or disappeared, use Save As to keep a separate copy. Simultaneous saves are
+still possible because the check does not lock the file.
+
+Every two minutes Pattimage checks dirty documents, including a canvas whose
+last layer was removed. It skips recompression when the canvas size and immutable
+layer records match the last successful recovery snapshot and that file exists.
+Failures keep the previous snapshot and the next check retries. Use File →
+Recover autosave to open a snapshot from LocalAppData/PattiCreative/Recovery as
+an unsaved copy. The copy uses a fresh recovery path. Clean close removes that
+session's recovery file.

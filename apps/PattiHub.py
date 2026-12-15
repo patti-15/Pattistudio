@@ -191,6 +191,7 @@ class Hub(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Patti Hub")
+        self.preview_cache = {}
         self.setWindowIcon(QIcon(logo("PattiHub")))
         self.resize(1440, 850)
         self.setMinimumSize(900, 620)
@@ -513,6 +514,40 @@ class Hub(QMainWindow):
         ):
             self.refresh()
 
+    def project_preview(self, path, stat):
+        # Reuse both the thumbnail and manifest while typing in Search.
+        stamp = (stat.st_ino, stat.st_size, stat.st_mtime_ns)
+        cached = self.preview_cache.get(path)
+        if cached and cached[0] == stamp:
+            return cached[1], cached[2]
+        with zipfile.ZipFile(path) as archive:
+            if (
+                archive.getinfo("document.json").file_size > 8 * 1024**2
+                or archive.getinfo("preview.png").file_size > 1024**2
+            ):
+                raise ValueError("Oversized preview")
+            data = json.loads(archive.read("document.json"))
+            width, height = data["size"]
+            count = len(data["layers"])
+            details = f"{width}×{height} · {count} {'layer' if count == 1 else 'layers'}"
+            image = archive.read("preview.png")
+        # Project previews are generated at up to 320 by 180 pixels.
+        if (
+            image[:8] != b"\x89PNG\r\n\x1a\n"
+            or image[12:16] != b"IHDR"
+            or not 0 < int.from_bytes(image[16:20], "big") <= 320
+            or not 0 < int.from_bytes(image[20:24], "big") <= 180
+        ):
+            raise ValueError("Invalid preview size")
+        pix = QPixmap()
+        if not pix.loadFromData(image, "PNG"):
+            raise ValueError("Invalid preview")
+        preview = QIcon(pix)
+        if len(self.preview_cache) >= 100 and path not in self.preview_cache:
+            self.preview_cache.pop(next(iter(self.preview_cache)))
+        self.preview_cache[path] = (stamp, details, preview)
+        return details, preview
+
     def refresh(self):
         if not hasattr(self, "items") or not hasattr(self, "video"):
             return
@@ -579,25 +614,9 @@ class Hub(QMainWindow):
                     pass
             else:
                 try:
-                    with zipfile.ZipFile(path) as archive:
-                        if (
-                            max(
-                                archive.getinfo(k).file_size
-                                for k in ("document.json", "preview.png")
-                            )
-                            > 2**20
-                        ):
-                            raise ValueError()
-                        data = json.loads(archive.read("document.json"))
-                        item.setText(
-                            1,
-                            "{}×{} · {} layers".format(
-                                *data["size"], len(data["layers"])
-                            ),
-                        )
-                        pix = QPixmap()
-                        pix.loadFromData(archive.read("preview.png"), "PNG")
-                        item.setIcon(0, QIcon(pix))
+                    details, preview = self.project_preview(path, stat)
+                    item.setText(1, details)
+                    item.setIcon(0, preview)
                 except (
                     OSError,
                     ValueError,

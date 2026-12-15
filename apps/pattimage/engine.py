@@ -409,12 +409,27 @@ def validate(layer):
     layer.render(False)
 
 
-def atomic(path, writer):
+def file_signature(path):
+    info = Path(path).stat()
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def atomic(path, writer, expected=None):
     path = Path(path)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
         pending = Path(temp.name)
     try:
         writer(pending)
+        if expected is not None:
+            try:
+                unchanged = file_signature(path) == expected
+            except FileNotFoundError:
+                unchanged = False
+            if not unchanged:
+                raise ValueError(
+                    "This project was changed or moved outside this window. "
+                    "Use Save As to preserve your edits in a separate file."
+                )
         os.replace(pending, path)
     finally:
         pending.unlink(missing_ok=True)
@@ -525,7 +540,7 @@ class Document:
         self.cache = current
         return output
 
-    def save(self, path, recovery=False):
+    def save(self, path, recovery=False, expected=None):
         def write(temp):
             with zipfile.ZipFile(temp, "w") as archive:
                 layers = []
@@ -549,7 +564,7 @@ class Document:
                 )
             Document.load(temp)
 
-        atomic(path, write)
+        atomic(path, write, expected)
         if not recovery:
             self.saved = (self.size, self.layers)
 
