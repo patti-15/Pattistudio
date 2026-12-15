@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "apps"))
 
 import numpy as np
+from pattimage.backgrounds import make as pack_background
 from pattimage.engine import STYLES, Document, Layer, glow_preset, new_effect
 from PIL import Image, ImageDraw, ImageFilter
 from PySide6.QtGui import QGuiApplication
@@ -322,6 +323,85 @@ def bookless():
     return layers
 
 
+def pack_bg(name):
+    return image_layer(f"Background: {name} (or drop a blurred frame)", pack_background(name, (W, H)), 0, 0)
+
+
+def strongest_class():
+    layers = [pack_bg("Golden Legendary")]
+    layers.append(title("STRONGEST CLASS?", 18, 84, spacing=6, effects={
+        "Outer Glow": glow_preset("Legendary Gold"),
+        "Stroke": dict(STYLES["Stroke"], color="#000000", size=5),
+    }))
+    layers.append(box("Class character (drop, transparent PNG)", 420, 540, (W - 420) // 2, 150,
+                      glow_fx("Legendary Gold")))
+    layers.append(title("?", 220, 260, x=90, color="#ffd400", spacing=0))
+    layers.append(title("?", 220, 260, x=W - 200, color="#ffd400", spacing=0))
+    layers.append(title("SEASON 1", 660, 34, color="#ffe28a", font="Arial", spacing=8))
+    return layers
+
+
+def new_update():
+    layers = [pack_bg("Blue Ice")]
+    layers.append(title("NEW UPDATE", 20, 96, spacing=8, words={"NEW": "#00e5ff"}, effects={
+        "Outer Glow": glow_preset("Ice Blue"),
+        "Stroke": dict(STYLES["Stroke"], color="#000000", size=5),
+    }))
+    layers.append(title("VERSION 0.0", 132, 36, color="#bff6ff", font="Arial", spacing=6))
+    for i in range(3):
+        layers.append(box(f"Change {i + 1} (drop a screenshot)", 360, 360, 60 + i * 400, 220,
+                          glow_fx("Ice Blue", {"Stroke": dict(STYLES["Stroke"], size=3)})))
+    return layers
+
+
+def equipment_showcase():
+    layers = [pack_bg("Purple Magic")]
+    layers.append(title("EQUIPMENT SHOWCASE", 18, 72, spacing=6, effects={
+        "Outer Glow": glow_preset("Death Knight"),
+        "Stroke": dict(STYLES["Stroke"], color="#000000", size=4),
+    }, fit=1180))
+    layers.append(box("Character (drop, transparent PNG)", 380, 560, 60, 140, glow_fx("Death Knight")))
+    for i in range(6):
+        col, row = i % 3, i // 3
+        layers.append(box(f"Item {i + 1} (drop an icon)", 150, 150, 560 + col * 220, 180 + row * 240,
+                          {"Stroke": dict(STYLES["Stroke"], color="#c400ff", size=3)}))
+    return layers
+
+
+def tournament_final():
+    layers = [pack_bg("Dual Color VS")]
+    layers.append(title("GRAND FINAL", 18, 90, spacing=8, effects={
+        "Outer Glow": glow_preset("Legendary Gold"),
+        "Stroke": dict(STYLES["Stroke"], color="#000000", size=5),
+    }))
+    layers.append(box("Player 1 character (drop, faces right)", 380, 500, 40, 170, glow_fx("Ice Blue")))
+    layers.append(box("Player 2 character (drop, faces left)", 380, 500, W - 420, 170,
+                      glow_fx("Fire Orange")))
+    layers.append(title("VS", 320, 200, spacing=0, effects={
+        "Outer Glow": glow_preset("Legendary Gold"),
+        "Stroke": dict(STYLES["Stroke"], color="#000000", size=6),
+    }))
+    layers.append(title("PLAYER 1", 630, 44, x=60, font="Arial", fit=340))
+    layers.append(title("PLAYER 2", 630, 44, x=W - 360, font="Arial", fit=340))
+    return layers
+
+
+def best_build():
+    layers = [pack_bg("Dark Green")]
+    layers.append(title("BEST BUILD", 18, 96, spacing=8, effects={
+        "Outer Glow": glow_preset("Empatti Green"),
+        "Stroke": dict(STYLES["Stroke"], color="#000000", size=5),
+    }))
+    layers.append(box("Character (drop, transparent PNG)", 400, 540, W - 460, 150,
+                      glow_fx("Empatti Green")))
+    for i, label in enumerate(("WEAPON", "ARMOR", "BOOKS")):
+        y = 170 + i * 170
+        layers.append(box(f"{label.title()} (drop an icon)", 130, 130, 80, y,
+                          {"Stroke": dict(STYLES["Stroke"], color="#24ed93", size=3)}))
+        layers.append(title(label, y + 40, 52, x=240, font="Arial", spacing=4))
+    return layers
+
+
 TEMPLATES = {
     "How Good Is It": how_good,
     "Tournament VS": versus,
@@ -329,6 +409,11 @@ TEMPLATES = {
     "Buff and Nerf": buff_nerf,
     "Bookless Tournament": bookless,
     "Class Rating": class_rating,
+    "Strongest Class": strongest_class,
+    "New Update": new_update,
+    "Equipment Showcase": equipment_showcase,
+    "Tournament Final": tournament_final,
+    "Best Build": best_build,
 }
 
 

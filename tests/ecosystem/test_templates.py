@@ -21,7 +21,8 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog
 
 TEMPLATES = ROOT / "apps" / "templates"
 EXPECTED = {"How Good Is It", "Tournament VS", "Amplification", "Buff and Nerf",
-            "Bookless Tournament", "Class Rating"}
+            "Bookless Tournament", "Class Rating", "Strongest Class", "New Update",
+            "Equipment Showcase", "Tournament Final", "Best Build"}
 
 
 class Templates(unittest.TestCase):
