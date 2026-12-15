@@ -38,6 +38,7 @@ Rectangle {
     property bool isTransition: false
     property bool isAdjustment: false
     property bool isFiltered: false
+    property string cutMarker: ''
     property int fadeIn: 0
     property int fadeOut: 0
     property double gain: 0
@@ -853,16 +854,64 @@ Rectangle {
         height: label.height
         padding: 0
         focusPolicy: Qt.NoFocus
-        enabled: false
-        onClicked: {
-            clipRoot.clicked(clipRoot, null);
-            timeline.filteredClicked();
-        }
+        ToolTip.visible: hovered
+        ToolTip.text: qsTr('Edit clip effects')
+        z: 5
+        onClicked: timeline.editClipEffects(clipRoot.trackIndex, clipRoot.readonlyClipIndex)
         background: Rectangle {
             implicitWidth: 16
             implicitHeight: 16
             color: 'lightgray'
             opacity: 1
+        }
+    }
+
+    // Patti'studio: the incoming half owns the cut marker.
+    Loader {
+        active: clipRoot.cutMarker !== '' && clipRoot.width > 24
+        anchors.left: parent.left
+        anchors.leftMargin: 5
+        anchors.verticalCenter: parent.verticalCenter
+        width: 20
+        height: 20
+        z: 6
+        sourceComponent: ToolButton {
+            padding: 0
+            text: '⋈'
+            background: Rectangle { color: '#bc163a'; radius: 4 }
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr('Edit transition speed or remove both halves')
+            onClicked: timeline.editCutMarker(clipRoot.trackIndex, clipRoot.readonlyClipIndex, clipRoot.cutMarker)
+        }
+    }
+
+    // Patti'studio: edit the score history without splitting the clip.
+    Loader {
+        active: clipRoot.clipName === 'Scoreboard' && clipRoot.height >= 24
+        visible: active && clipRoot.width > width + 24
+        anchors.centerIn: parent
+        z: 5
+        sourceComponent: Row {
+            spacing: 2
+            ToolButton {
+                text: 'L +1'
+                height: 22
+                onClicked: timeline.scoreAtPlayhead(clipRoot.trackIndex, clipRoot.readonlyClipIndex, false)
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr('Left +1 from the playhead. No split needed.')
+            }
+            ToolButton {
+                text: qsTr('Edit')
+                height: 22
+                onClicked: timeline.editStatCard(clipRoot.trackIndex, clipRoot.readonlyClipIndex)
+            }
+            ToolButton {
+                text: 'R +1'
+                height: 22
+                onClicked: timeline.scoreAtPlayhead(clipRoot.trackIndex, clipRoot.readonlyClipIndex, true)
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr('Right +1 from the playhead. No split needed.')
+            }
         }
     }
 

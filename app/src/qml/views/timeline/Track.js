@@ -38,6 +38,7 @@ function snapClip(clip, repeater) {
     } else {
         // Snap to other clips on the same track.
         for (var i = 0; i < repeater.count; i++) {
+            if (!repeater.itemAt(i)) continue
             // Do not snap to self.
             if (i === clip.DelegateModel.itemsIndex && clip.originalTrackIndex === repeater.itemAt(i).originalTrackIndex)
                 continue
@@ -206,11 +207,12 @@ function snapDrop(pos, repeater) {
     var right = left + dropTarget.width
     if (left > -SNAP && left < SNAP) {
         // Snap around origin.
-        dropTarget.x = headerWidth
+        dropTarget.x = headerWidth - tracksFlickable.contentX
         return
     } else {
         // Snap to other clips.
         for (var i = 0; i < repeater.count; i++) {
+            if (!repeater.itemAt(i)) continue
             var itemLeft = repeater.itemAt(i).clipPx
             var itemRight = itemLeft + repeater.itemAt(i).clipPxW
             if (right > itemLeft - SNAP && right < itemLeft + SNAP) {

@@ -312,9 +312,9 @@ void AvformatProducerWidget::reopen(Mlt::Producer *p)
         double speedRatio = oldSpeed / newSpeed;
         int in = m_producer->get_in();
 
-        length = qRound(length * speedRatio);
+        length = qMax(1, qRound(length * speedRatio));
         in = qMin(qRound(in * speedRatio), length - 1);
-        out = qMin(qRound(out * speedRatio), length - 1);
+        out = qBound(in, qRound((out + 1) * speedRatio) - 1, length - 1);
         p->set("length", p->frames_to_time(length, mlt_time_clock));
         p->set_in_and_out(in, out);
         position = qRound(position * speedRatio);
@@ -358,10 +358,10 @@ void AvformatProducerWidget::recreateProducer(bool getFrame)
 {
     Mlt::Producer *p = newProducer(MLT.profile());
     if (!p || !p->is_valid()) {
-        // retry
-        QTimer::singleShot(1000, this, [&]() { p = newProducer(MLT.profile()); });
-    }
-    if (!p || !p->is_valid()) {
+        // Patti'studio: a delayed retry cannot assign to this local pointer.
+        delete p;
+        ui->speedSpinBox->setValue(Util::GetSpeedFromProducer(producer()));
+        MAIN.showStatusMessage(tr("Cannot reopen media. Clip unchanged."));
         LOG_ERROR() << "failed to recreate producer for:"
                            + Util::GetFilenameFromProducer(producer());
         return;
@@ -376,9 +376,9 @@ void AvformatProducerWidget::recreateProducer(bool getFrame)
         double oldSpeed = Util::GetSpeedFromProducer(producer());
         double newSpeed = ui->speedSpinBox->value();
         double speedRatio = oldSpeed / newSpeed;
-        length = qRound(length * speedRatio);
+        length = qMax(1, qRound(length * speedRatio));
         in = qMin(qRound(in * speedRatio), length - 1);
-        out = qMin(qRound(out * speedRatio), length - 1);
+        out = qBound(in, qRound((out + 1) * speedRatio) - 1, length - 1);
         p->set("length", p->frames_to_time(length, mlt_time_clock));
         p->set_in_and_out(in, out);
         if (getFrame) {

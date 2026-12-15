@@ -27,7 +27,7 @@ Item {
     property var defaultParameters: [colorParam, distanceParam]
 
     width: 350
-    height: 50
+    height: 175
     Component.onCompleted: {
         presetItem.parameters = defaultParameters;
         filter.set('threads', 0);
@@ -102,6 +102,12 @@ Item {
             onClicked: distanceSlider.value = distanceDefault
         }
 
+        Label {
+            Layout.columnSpan: 3
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTr('Put the background on V1 and the green clip on V2. Pick the green with the eyedropper, then slowly raise Distance until it disappears. Use one key filter at a time.')
+        }
         Item {
             Layout.fillHeight: true
         }

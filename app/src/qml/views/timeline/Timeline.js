@@ -46,17 +46,18 @@ function scrollIfNeeded(center, continuous) {
 
 function dragging(pos, duration) {
     if (tracksRepeater.count > 0) {
-        let headerHeight = ruler.height + subtitleBar.height
+        let headerHeight = tracksFlickable.mapToItem(root, 0, 0).y
         let i = 0;
         dropTarget.x = pos.x
-        dropTarget.width = duration * multitrack.scaleFactor
+        dropTarget.width = Math.max(0, duration || 0) * multitrack.scaleFactor
 
         for (i = 0; i < tracksRepeater.count; i++) {
-            let trackY = tracksRepeater.itemAt(i).y + headerHeight - tracksFlickable.contentY
+            if (!tracksRepeater.itemAt(i)) continue
+            let trackY = tracksRepeater.itemAt(i).mapToItem(root, 0, 0).y
             let trackH = tracksRepeater.itemAt(i).height
             if (pos.y >= trackY && pos.y < trackY + trackH) {
                 timeline.currentTrack = i
-                if (pos.x > headerWidth) {
+                if (pos.x >= headerWidth) {
                     dropTarget.height = trackH
                     dropTarget.y = trackY
                     if (dropTarget.y < headerHeight) {
@@ -68,8 +69,11 @@ function dragging(pos, duration) {
                 break
             }
         }
-        if (i === tracksRepeater.count || pos.x <= headerWidth)
-            dropTarget.visible = false
+        if (i === tracksRepeater.count || pos.x < headerWidth || pos.y < headerHeight
+                || pos.y >= headerHeight + tracksFlickable.height) {
+            dropped()
+            return false
+        }
 
         // Scroll tracks if at edges.
         if (pos.x > headerWidth + tracksFlickable.width - 50) {
@@ -95,11 +99,13 @@ function dragging(pos, duration) {
         }
         if (settings.timelineSnap) {
             for (i = 0; i < tracksRepeater.count; i++)
-                tracksRepeater.itemAt(i).snapDrop(pos)
+                if (tracksRepeater.itemAt(i)) tracksRepeater.itemAt(i).snapDrop(pos)
         }
     } else {
         timeline.currentTrack = 0
+        dropTarget.x = headerWidth
     }
+    return true
 }
 
 function dropped() {
@@ -109,7 +115,8 @@ function dropped() {
 
 function acceptDrop(xml) {
     let position = Math.round((dropTarget.x + tracksFlickable.contentX - headerWidth) / multitrack.scaleFactor)
-    timeline.handleDrop(timeline.currentTrack, position, xml)
+    if (!tracksRepeater.count || dropTarget.visible)
+        timeline.handleDrop(timeline.currentTrack, tracksRepeater.count ? Math.max(0, position) : 0, xml)
 }
 
 function trackHeight() {

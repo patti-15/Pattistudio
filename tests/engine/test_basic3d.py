@@ -34,13 +34,13 @@ def corners(swivel, tilt, distance, w=W, h=H):
     return out
 
 
-def render(melt, src, out, params):
-    cmd = [melt, "-quiet", "-profile", "atsc_720p_30", src, "in=0", "out=0"]
+def render(melt, src, out, params, fmt="rgb24", last=0):
+    cmd = [melt, "-quiet", "-profile", "atsc_720p_30", src, "in=0", f"out={last}"]
     if params is not None:
         cmd += ["-attach", "frei0r.c0rners"] + [f"{i}={v}" for i, v in enumerate(params)]
-        cmd += ["8=0", "11=0.333333", "12=1", "13=0.01", "14=0"]
-    cmd += ["-consumer", "avformat:" + out, "vcodec=rawvideo", "pix_fmt=rgb24", "f=rawvideo",
-            f"s={W}x{H}", "frames=1"]
+        cmd += ["8=0", "11=0.333333", "12=1", "13=0.01", "14=0.5"]
+    cmd += ["-consumer", "avformat:" + out, "vcodec=rawvideo", f"pix_fmt={fmt}", "f=rawvideo",
+            f"s={W}x{H}", f"frames={last + 1}"]
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
     return open(out, "rb").read()
 
@@ -77,6 +77,21 @@ def main():
     check(d1 > 20.0, f"swivel 30, tilt 15, distance 20 changes the picture (mean diff {d1:.2f})")
     corner = turned[0:3]
     check(max(corner) < 16, f"top-left corner is empty after the turn (rgb {tuple(corner)})")
+    png = os.path.join(d, "alpha.png")
+    blank = bytes(1280 * 4)
+    stripe = bytes(490 * 4) + bytes((255, 0, 0, 180)) * 310 + bytes(480 * 4)
+    subprocess.run([a.ffmpeg, "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba",
+                    "-s", "1280x720", "-i", "-", "-frames:v", "1", png],
+                   input=blank * 130 + stripe * 440 + blank * 150, check=True)
+    keys = [f"0={x};4={y}" for x, y in zip(corners(0, 0, 0), corners(30, 10, 5))]
+    rgba = render(a.melt, png, os.path.join(d, "pose.raw"), keys, "rgba", 4)
+    size = W * H * 4
+    check(len(rgba) == 5 * size, "five animated RGBA frames")
+    first, middle, last = rgba[:size], rgba[2*size:3*size], rgba[-size:]
+    check(first != middle and middle != last, "3D corner animation interpolates")
+    for frame in (first, middle, last):
+        check(frame[(160*W+120)*4+3] == 0 and abs(frame[(180*W+320)*4+3] - 180) < 3,
+              "transparent background and semi-transparent center preserved")
     print(f"\n{len(failures)} failure(s); workdir: {d}")
     return 1 if failures else 0
 

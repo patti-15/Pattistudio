@@ -1,5 +1,8 @@
 # Status: CODEX
 
+2026-12-15 · EDIT-001 is in review on fix/first-edit-workflow. See HANDOFF 8o for
+local checks and the desktop test matrix. Latest public version remains 0.1.330.
+
 2026-12-15 · The video releases through 0.1.321 passed CI. Earlier Windows build items below are historical. The new Hub and Pattimage preview has six local tests. See HANDOFF 8l.
 
 - Role: see `CODEX_EFFECTS.md`

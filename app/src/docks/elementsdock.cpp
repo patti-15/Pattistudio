@@ -843,6 +843,7 @@ QMimeData *ElementsDock::buildMimeData(const QString &sourcePath,
         *destPath = dest;
     auto *mimeData = new QMimeData;
     mimeData->setData(Mlt::XmlMimeType, MLT.XML(producer).toUtf8());
+    mimeData->setText(QString::number(producer->get_playtime()));
     mimeData->setUrls({QUrl::fromLocalFile(dest)});
     delete producer;
     return mimeData;

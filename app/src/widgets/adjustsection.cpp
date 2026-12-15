@@ -18,6 +18,8 @@
 #include "adjustsection.h"
 
 #include "Logger.h"
+#include "docks/timelinedock.h"
+#include "shotcut_mlt_properties.h"
 #include "widgets/scrubbyspinbox.h"
 #include "controllers/filtercontroller.h"
 #include "mainwindow.h"
@@ -110,6 +112,32 @@ AdjustSection::AdjustSection(Kind kind, Mlt::Producer &producer, QWidget *parent
         grid->addWidget(new QLabel(m_rows[i].label), i, 0);
         grid->addWidget(m_rows[i].box, i, 1);
     }
+    // Patti'studio: share the existing Gain / Volume automation curve.
+    if (kind == Audio && m_producer.get(kMultitrackItemProperty)) {
+        auto controls = new QHBoxLayout;
+        auto button = [controls](QString text, QString hint) {
+            auto b = new QToolButton;
+            b->setText(text);
+            b->setToolTip(hint);
+            b->setFocusPolicy(Qt::NoFocus);
+            controls->addWidget(b);
+            return b;
+        };
+        m_previous = button("‹", tr("Previous volume keyframe"));
+        m_key = button("◇", tr("Add or remove volume keyframe at playhead"));
+        m_next = button("›", tr("Next volume keyframe"));
+        controls->addStretch();
+        grid->addLayout(controls, 0, 2);
+        connect(m_key, &QToolButton::clicked, this, [this]() { editVolume(true); });
+        for (auto b : {m_previous, m_next})
+            connect(b, &QToolButton::clicked, this, [b]() {
+                MAIN.timelineDock()->setPosition(b->property("frame").toInt());
+            });
+        connect(MAIN.timelineDock(), &TimelineDock::positionChanged, this, [this]() {
+            if (isVisible() && m_body->isVisible())
+                reload();
+        });
+    }
     grid->addWidget(m_note, m_rows.size(), 0, 1, 3);
     m_body->setVisible(s_open[kind]);
 
@@ -123,6 +151,7 @@ AdjustSection::AdjustSection(Kind kind, Mlt::Producer &producer, QWidget *parent
         s_open[m_kind] = open;
         m_toggle->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
         m_body->setVisible(open);
+        if (open) reload();
     });
     if (auto model = MAIN.filterController()->attachedModel())
         connect(model, &AttachedFiltersModel::changed, this, &AdjustSection::reload);
@@ -172,6 +201,8 @@ Mlt::Filter *AdjustSection::findFilter(const QString &id) const
 
 void AdjustSection::reload()
 {
+    if (m_loading)
+        return;
     m_loading = true;
     bool anyAnimated = false;
     for (auto &row : m_rows) {
@@ -184,6 +215,36 @@ void AdjustSection::reload()
                            || QString::fromUtf8(filter->get(p.toUtf8().constData())).contains('=');
             if (filter->get(row.properties.first().toUtf8().constData()))
                 value = row.read(*filter);
+        }
+        if (m_key) {
+            const int start = m_producer.get_int(kPlaylistStartProperty);
+            const int in = m_producer.get(kFilterInProperty) ? m_producer.get_int(kFilterInProperty)
+                                                            : m_producer.get_in();
+            const int out = m_producer.get(kFilterOutProperty) ? m_producer.get_int(kFilterOutProperty)
+                                                              : m_producer.get_out();
+            const bool bounded = filter && (filter->get_in() || filter->get_out());
+            const int origin = start + (bounded ? filter->get_in() - in : 0);
+            const int length = bounded ? filter->get_out() - filter->get_in() + 1 : out - in + 1;
+            const int now = MAIN.timelineDock()->position();
+            const int frame = now - origin;
+            if (animated)
+                value = filter->anim_get_double("level", qBound(0, frame, qMax(0, length - 1)), length);
+            Mlt::Animation anim(animated ? filter->get_animation("level") : nullptr);
+            const bool valid = anim.is_valid() && anim.key_count() > 0;
+            const bool inside = frame >= 0 && frame < length && now >= start && now <= start + out - in;
+            int prev = -1, next = -1;
+            const bool hasPrev = valid && !anim.previous_key(frame - 1, prev);
+            const bool hasNext = valid && !anim.next_key(frame + 1, next);
+            m_previous->setEnabled(hasPrev && prev < frame && origin + prev >= start);
+            m_next->setEnabled(hasNext && next > frame && origin + next <= start + out - in);
+            m_previous->setProperty("frame", origin + prev);
+            m_next->setProperty("frame", origin + next);
+            m_key->setText(inside && valid && anim.is_key(frame) ? "◆" : "◇");
+            m_key->setEnabled(inside && !Settings.playerGPU());
+            row.box->setEnabled((!animated || inside) && !Settings.playerGPU());
+            row.box->setValue(value);
+            row.box->setProperty("loadedValue", row.box->value());
+            continue;
         }
         row.box->setValue(value);
         row.box->setEnabled(!animated && !Settings.playerGPU());
@@ -202,6 +263,11 @@ void AdjustSection::apply(int index)
         return;
     const Row row = m_rows[index];
     const double value = row.box->value();
+    if (m_key) {
+        if (value != row.box->property("loadedValue").toDouble())
+            editVolume(false);
+        return;
+    }
     const bool existed = !QScopedPointer<Mlt::Filter>(findFilter(row.filterId)).isNull();
     if (!existed && qFuzzyCompare(value + 1000.0, row.defaultValue + 1000.0))
         return; // nothing to change
@@ -230,4 +296,61 @@ void AdjustSection::apply(int index)
         write();
     else
         QTimer::singleShot(700, this, write);
+}
+
+void AdjustSection::editVolume(bool toggle)
+{
+    if (m_loading || Settings.playerGPU())
+        return;
+    auto controller = MAIN.filterController();
+    auto model = controller->attachedModel();
+    if (!model || !model->producer() || model->producer()->get_service() != m_producer.get_service())
+        return;
+    const double value = m_rows.first().box->value();
+    const int in = m_producer.get(kFilterInProperty) ? m_producer.get_int(kFilterInProperty)
+                                                    : m_producer.get_in();
+    const int local = MAIN.timelineDock()->position() - m_producer.get_int(kPlaylistStartProperty);
+    int row = model->rowForId("audioGain");
+    const bool created = row < 0;
+    if (created)
+        row = model->addById("audioGain");
+    if (row < 0)
+        return;
+    controller->setCurrentFilter(row);
+    auto f = controller->currentFilter();
+    QScopedPointer<Mlt::Filter> target(findFilter("audioGain"));
+    if (!f || !target || f->service().get_service() != target->get_service())
+        return;
+    if (f->animateIn() || f->animateOut()) {
+        MAIN.showStatusMessage(tr("Edit the volume fade in Effect Controls."));
+        reload();
+        return;
+    }
+    const int frame = local + in - f->in();
+    if (created)
+        f->setIsNew(false);
+    const bool animated = f->keyframeCount("level") > 0;
+    if ((animated || toggle) && (frame < 0 || frame >= f->duration()))
+        return;
+    {
+        QScopedValueRollback<bool> guard(m_loading, true);
+        f->startUndoParameterCommand(tr("Volume"));
+        Mlt::Animation anim(f->service().get_animation("level"));
+        if (toggle && animated && anim.is_key(frame)) {
+            if (anim.key_count() > 1) {
+                anim.remove(frame);
+                anim.interpolate();
+                f->updateUndoCommand("level");
+                emit f->changed("level");
+            } else {
+                Mlt::Properties number;
+                number.set("value", value);
+                f->set("level", QString::fromUtf8(number.get("value")));
+            }
+        } else {
+            f->set("level", value, animated || toggle ? frame : -1);
+        }
+        f->endUndoCommand();
+    }
+    reload();
 }
