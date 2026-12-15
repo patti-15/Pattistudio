@@ -96,6 +96,38 @@ class Templates(unittest.TestCase):
         short = Layer("n", text="Fext", size=44, fit_width=320)
         self.assertEqual(short.source().size, Layer("n", text="Fext", size=44).source().size)
 
+    def test_word_colors(self):
+        from pattimage.engine import Layer, format_word_colors, parse_word_colors
+
+        colors = parse_word_colors(" buff=#24ed93 , NERF=#ef443a ")
+        self.assertEqual(colors, {"buff": "#24ed93", "NERF": "#ef443a"})
+        self.assertEqual(parse_word_colors(format_word_colors(colors)), colors)
+        for bad in ("BUFF", "BUFF=notacolor", "TWO WORDS=#ffffff"):
+            with self.assertRaises(ValueError):
+                parse_word_colors(bad)
+        plain = Layer("t", text="BUFF and NERF!", size=60, color="#ffffff")
+        tinted = Layer("t", text="BUFF and NERF!", size=60, color="#ffffff",
+                       word_colors=colors)
+        validate(tinted)
+        a = np.asarray(plain.source()).astype(int)
+        b = np.asarray(tinted.source()).astype(int)
+        self.assertEqual(a.shape, b.shape)  # same layout, only colors differ
+        # Hinting may move a glyph edge by a fraction of a pixel on some systems.
+        self.assertLess((np.abs(a[..., 3] - b[..., 3]) > 64).mean(), 0.01)
+        solid = b[..., 3] == 255
+        left, right = b[:, : b.shape[1] // 3], b[:, 2 * b.shape[1] // 3 :]
+        green = (left[..., 1] > 200) & (left[..., 0] < 80) & (left[..., 3] == 255)
+        red = (right[..., 0] > 200) & (right[..., 1] < 100) & (right[..., 3] == 255)
+        self.assertGreater(green.sum(), 50)  # "BUFF" (lower case key matches)
+        self.assertGreater(red.sum(), 50)  # "NERF!" (punctuation ignored)
+        middle = b[:, b.shape[1] // 2][solid[:, b.shape[1] // 2]]
+        self.assertTrue((middle[:, :3] > 240).all())  # "and" stays white
+        # Saved and loaded with the document.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "w.pattimage"
+            Document((400, 200), [tinted]).save(path)
+            self.assertEqual(Document.load(path).layers[0].word_colors, colors)
+
     def test_mobile_preview_badge_and_export(self):
         white = Image.new("RGBA", (1280, 720), (255, 255, 255, 255))
         for width, height in ((320, 180), (160, 90)):

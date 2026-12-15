@@ -36,9 +36,11 @@ from .engine import (
     complete_effect,
     effect_kind,
     effect_order,
+    format_word_colors,
     glow_preset,
     new_effect,
     new_effect_key,
+    parse_word_colors,
 )
 from .generators import Row
 
@@ -126,6 +128,9 @@ class Text(Form):
         self.leading = self.add("Line spacing", number(layer.leading, 0, 200))
         self.fit = self.add("Max width (0 = none)", number(layer.fit_width, 0, 16384))
         self.fit.setToolTip("Long text gets a smaller font instead of being cut")
+        self.words = self.add("Word colors", QLineEdit(format_word_colors(layer.word_colors)))
+        self.words.setPlaceholderText("BUFF=#24ed93, NERF=#ef443a")
+        self.words.setToolTip("Words drawn in their own color (case does not matter)")
         if layer.font not in QFontDatabase.families():
             note = QLabel(
                 f"The font \u201c{layer.font}\u201d is not installed: the text shows in "
@@ -150,6 +155,7 @@ class Text(Form):
             "italic": self.italic.isChecked(),
             "align": self.align.currentText(),
             "fit_width": self.fit.value(),
+            "word_colors": parse_word_colors(self.words.text()),
             "spacing": self.spacing.value(),
             "leading": self.leading.value(),
         }

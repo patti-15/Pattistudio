@@ -118,13 +118,13 @@ def arrow_right(color, w=180, h=110):
 
 
 def title(text, y, size, color="#ffffff", spacing=4, font="Impact", effects=None, x=None,
-          fit=0):
+          fit=0, words=None):
     layer = Layer(text.split("\n")[0].title()[:24] or "Title", text=text, font=font,
                   size=size, spacing=spacing, color=color, y=y,
                   effects=effects if effects is not None else {
                       "Drop Shadow": dict(STYLES["Drop Shadow"], distance=6, size=10),
                       "Stroke": dict(STYLES["Stroke"], color="#000000", size=4),
-                  }, ordered=True, fit_width=fit)
+                  }, ordered=True, fit_width=fit, word_colors=words or {})
     w = layer.render(False)[0].width
     return Layer(**{**vars(layer), "x": (W - w) // 2 if x is None else x})
 
@@ -209,7 +209,8 @@ def amplification():
 def buff_nerf():
     layers = [image_layer("Background (drop a blurred frame)", background((8, 14, 22), (2, 4, 8), 5), 0, 0)]
     layers += corner_lights("#00ff66", "#ff1838")
-    layers.append(title("BUFF & NERF", 18, 84, spacing=6))
+    layers.append(title("BUFF & NERF", 18, 84, spacing=6,
+                        words={"BUFF": "#24ed93", "NERF": "#ff3b3b"}))
     layers.append(title("UPDATE 0.0", 112, 38, color="#ffe600", font="Arial", spacing=6))
     for i in range(6):
         col, row = i % 3, i // 3

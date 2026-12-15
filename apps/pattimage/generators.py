@@ -93,7 +93,8 @@ def buff_nerf(rows, size=(1280, 720), title="BUFF & NERF", subtitle="UPDATE"):
                      fit_width=fit)
 
     head = text("Title", title, 0, 16 * k, 84, font="Impact")
-    head = Layer(**{**vars(head), "x": (W - head.render(False)[0].width) // 2})
+    head = Layer(**{**vars(head), "x": (W - head.render(False)[0].width) // 2,
+                    "word_colors": {"BUFF": GOOD, "NERF": BAD}})
     layers.append(head)
     if subtitle:
         sub = text("Subtitle", subtitle, 0, 112 * k, 36, color="#ffe600")

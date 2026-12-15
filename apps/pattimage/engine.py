@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 import tempfile
 import zipfile
 from dataclasses import dataclass, field, replace
@@ -11,8 +12,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image, ImageChops, ImageColor, ImageEnhance, ImageFilter, ImageOps
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QFontMetricsF, QImage, QPainter
 
 MODES = [
     "Normal",
@@ -545,6 +546,9 @@ class Layer:
     # Text only: the widest the text may be (0 = no limit). Longer text gets
     # a smaller font instead of being cut (long player names).
     fit_width: int = 0
+    # Text only: words drawn in their own color ({"BUFF": "#24ed93"}); the
+    # match ignores case and the punctuation around the word.
+    word_colors: dict = field(default_factory=dict)
     mask: Image.Image | None = None
     masked: bool = True
     brightness: int = 100
@@ -574,6 +578,8 @@ class Layer:
         check_size(w, h)
         buf = QImage(w, h, QImage.Format_RGBA8888)
         buf.fill(Qt.transparent)
+        colors = {k.casefold(): v for k, v in self.word_colors.items()}
+        exact = QFontMetricsF(font)
         with QPainter(buf) as p:
             p.setFont(font)
             p.setPen(QColor(self.color))
@@ -582,7 +588,18 @@ class Layer:
                     (w - size - fm.horizontalAdvance(line))
                     * {"Left": 0, "Center": 0.5, "Right": 1}[self.align]
                 )
-                p.drawText(left, size // 2 + fm.ascent() + step * i, line)
+                base = size // 2 + fm.ascent() + step * i
+                if not colors:
+                    p.drawText(left, base, line)
+                    continue
+                # Word by word; each piece starts where the line's own layout
+                # puts it, so kerning and spacing match the one-color text.
+                for match in re.finditer(r"\S+", line):
+                    word = match.group()
+                    key = word.strip(WORD_PUNCTUATION).casefold()
+                    p.setPen(QColor(colors.get(key, self.color)))
+                    x = left + exact.horizontalAdvance(line[: match.start()])
+                    p.drawText(QPointF(x, base), word)
         out = pil(buf)
         return out.crop(out.getbbox() or (0, 0, 1, 1))
 
@@ -677,6 +694,28 @@ class Layer:
         )
 
 
+WORD_PUNCTUATION = ".,;:!?\"'()[]{}<>«»“”‘’-–—…"
+
+
+def parse_word_colors(text):
+    """'BUFF=#24ed93, NERF=#ef443a' -> {"BUFF": "#24ed93", "NERF": "#ef443a"}."""
+    out = {}
+    for part in text.split(","):
+        if not part.strip():
+            continue
+        word, sep, color = part.rpartition("=")
+        word, color = word.strip(), color.strip()
+        if not sep or not word or " " in word:
+            raise ValueError(f"Write each word as WORD=#color (not \u201c{part.strip()}\u201d).")
+        ImageColor.getrgb(color)
+        out[word] = color
+    return out
+
+
+def format_word_colors(colors):
+    return ", ".join(f"{w}={c}" for w, c in colors.items())
+
+
 def validate(layer):
     if (
         not isinstance(layer.name, str)
@@ -703,6 +742,12 @@ def validate(layer):
     ):
         raise ValueError("Invalid layer values")
     ImageColor.getrgb(layer.color)
+    if len(layer.word_colors) > 100:
+        raise ValueError("Too many word colors")
+    for word, color in layer.word_colors.items():
+        if not (isinstance(word, str) and isinstance(color, str) and 0 < len(word) <= 100):
+            raise ValueError("Invalid word color")
+        ImageColor.getrgb(color)
     for full, fx in layer.effects.items():
         name, _, number = full.partition(" #")
         if (
