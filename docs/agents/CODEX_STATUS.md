@@ -1,5 +1,9 @@
 # Status: CODEX
 
+2026-12-15 · Released ECO-002, DESK-003, EDIT-003 and DESK-004 in 0.1.339.
+See HANDOFF 8u for Windows test and publication evidence. Previous local
+branch and transfer notes below are historical.
+
 2026-12-15 · DESK-004 on fix/recovery-restart protects ordinary opens of
 Pattimage recovery files. Eighteen tests passed locally. See HANDOFF 8t.
 

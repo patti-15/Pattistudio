@@ -1,8 +1,8 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-15.** Read sections 8h–8t before older
-instructions. Latest release v0.1.335 includes the first edit fixes and grouped
-effects. Approval was used for this release only.
+**Current checkpoint, 2026-12-15.** Read section 8u before earlier notes.
+Public version 0.1.339 includes shared images, proxy retiming and recovery.
+The owner authorized this release only. Continue local development separately.
 
 Written 2026-12-11 by the Claude session that held all roles (Lead, UI, Effects)
 from 2026-12-08 to 2026-12-11; sections 8b-8e were added through 2026-12-13. It is for the next AI agent or developer.
@@ -635,6 +635,27 @@ All 18 desktop tests passed with offscreen Qt, including abrupt exit after
 autosave, fresh-process restore and an unchanged source archive. Ruff and
 git diff --check passed. Pending follow-up: improve identification of
 snapshots in the recovery picker without deleting or changing older files.
+
+## 8u. Released 0.1.339 · 2026-12-15
+
+The owner requested checks and publication after the local work in 8q–8t.
+That request authorized the transfer for this release. The earlier block in 8r
+is historical. [PR 18](https://github.com/patti-15/Pattistudio/pull/18)
+passed [Windows run 337](https://github.com/patti-15/Pattistudio/actions/runs/49589405119)
+at d4584ef0621e18266febe2f0cebf6eba99b07014. The merge tree matched that head.
+[Release run 339](https://github.com/patti-15/Pattistudio/actions/runs/49599377030)
+published f0c89fae18cd8135a716b7b6d9b76bcfd588a3d5.
+
+Both runs passed the 18 desktop tests, two frozen self-tests, 10 unit tests
+including proxy_retime, engine tests, startup, isolated process checks and
+installation and upgrade tests. Locally verified frame boundaries, time remap,
+nested cuts and volume. Live end-to-end transfer with an edited timeline and
+the owner's intermittent black preview still need a real project copy.
+No local installation. The public main source serves the latest update.
+The optional mirror skipped publication because RELEASES_TOKEN was absent.
+Downloaded the public 215517831-byte installer without authentication. Its
+SHA-256 matched the build log, release asset digest and published checksum:
+501ecfff58d85a30f30c59870b134d75d97a3e5fc098126b5e3bf08264c4434f.
 
 ## 9. Where approvals and notes are kept
 

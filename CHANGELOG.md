@@ -4,6 +4,23 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+## [v0.1.339](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.339) — 2026-12-15
+
+### What's new
+
+- Studio can send a full-resolution timeline frame to Pattimage from File → Export. Tagged proxies require the original media.
+- Patti Hub now has Shared Images. Open a Studio frame at its native size or start an editable 1280 × 720 thumbnail.
+- Pattimage can add a shared image as a layer or send a transparent PNG back to Studio. Choose File → Import Pattimage Artwork in Studio to add it to Media.
+
+### Fixes
+
+- Fixed cumulative duration changes when a replacement proxy is reused for multiple retimed cuts. Preserved original export paths when refreshing proxies.
+- Hub reuses unchanged project previews while you search.
+- Pattimage skips redundant recovery writes and detects external changes before replacing a saved project.
+- Opening a recovery snapshot creates an unsaved copy. Save As protects the recovery folder.
+
+[Windows release checks](https://github.com/patti-15/Pattistudio/actions/runs/49599377030) passed. GitHub's installer size and SHA-256 match the build.
+
 ## [v0.1.335](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.335) — 2026-12-15
 
 - Green Screen Removal supports multiple sampled colors. Combined presets share one editable row.
