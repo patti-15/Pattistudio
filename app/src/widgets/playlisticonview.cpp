@@ -180,7 +180,7 @@ int PlaylistIconView::horizontalOffset() const
 
 int PlaylistIconView::verticalOffset() const
 {
-    return 0;
+    return verticalScrollBar()->value();
 }
 
 bool PlaylistIconView::isIndexHidden(const QModelIndex &index) const
