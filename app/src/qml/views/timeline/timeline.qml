@@ -278,17 +278,24 @@ Rectangle {
         anchors.fill: parent
         onEntered: drag => {
             if (drag.formats.indexOf('application/vnd.mlt+xml') >= 0 || drag.hasUrls || drag.formats.indexOf('application/x-pattistudio-filter') >= 0 || drag.formats.indexOf('application/x-pattistudio-transition') >= 0)
+            {
                 drag.acceptProposedAction();
+                Logic.dragging(drag, parseInt(drag.text) || 0);
+            }
         }
         onExited: Logic.dropped()
         onPositionChanged: drag => {
             if (drag.formats.indexOf('application/x-pattistudio-filter') >= 0 || drag.formats.indexOf('application/x-pattistudio-transition') >= 0)
                 Logic.dragging(drag, 1);
             else if (drag.formats.indexOf('application/vnd.mlt+xml') >= 0 || drag.hasUrls)
-                Logic.dragging(drag, drag.hasUrls ? 0 : parseInt(drag.text));
+                Logic.dragging(drag, parseInt(drag.text) || 0);
         }
         onDropped: drop => {
-            console.log('timeline drop formats', drop.formats, 'track', timeline.currentTrack);
+            // Patti'studio: enter and release may arrive without a move.
+            if (!Logic.dragging(drop, parseInt(drop.text) || 0)) {
+                Logic.dropped();
+                return;
+            }
             if (drop.formats.indexOf('application/x-pattistudio-filter') >= 0) {
                 // Patti'studio: effect dropped on a clip.
                 if (timeline.currentTrack >= 0) {
@@ -306,11 +313,12 @@ Rectangle {
             } else if (drop.formats.indexOf('application/vnd.mlt+xml') >= 0) {
                 if (timeline.currentTrack >= 0) {
                     Logic.acceptDrop(drop.getDataAsString('application/vnd.mlt+xml'));
-                    drop.acceptProposedAction();
+                    // The media bin owns its files even when the source proposes Move.
+                    drop.accept(Qt.CopyAction);
                 }
             } else if (drop.hasUrls) {
-                Logic.acceptDrop(drop.urls);
-                drop.acceptProposedAction();
+                Logic.acceptDrop(Array.from(drop.urls, url => url.toString()).join(","));
+                drop.accept(Qt.CopyAction);
             }
             Logic.dropped();
         }

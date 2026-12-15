@@ -659,7 +659,7 @@ void FilterController::onQmlFilterChanged(const QString &name)
 void FilterController::removeCurrent()
 {
     if (m_currentFilterIndex > QmlFilter::NoCurrentFilter)
-        m_attachedModel.remove(m_currentFilterIndex);
+        m_attachedModel.removeEffects({m_currentFilterIndex});
 }
 
 void FilterController::onProducerChanged()

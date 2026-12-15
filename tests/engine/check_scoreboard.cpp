@@ -52,7 +52,8 @@ int main(int argc, char **argv)
     QImage sample(900, 394, QImage::Format_RGB32);
     sample.fill(QColor("#222730"));
     QPainter p(&sample);
-    board.insetX = board.insetY = 0;
+    if (board.insetX != 0 || board.insetY != 0)
+        return 7;
     for (int i = 0; i < 3; ++i) {
         auto frame = StatCard::renderFrame(board, QSize(1920, 1080), i == 0 ? 0 : i == 1 ? 61 : 90.14);
         const auto rect = StatCard::panelRect(board, frame.size()).toRect();

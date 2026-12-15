@@ -96,6 +96,7 @@ public:
         FileHashRole,     /// clip only
         SpeedRole,        /// clip only
         IsFilteredRole,
+        CutMarkerRole,
         IsTopVideoRole,    /// track only
         IsBottomVideoRole, /// track only
         IsTopAudioRole,    /// track only

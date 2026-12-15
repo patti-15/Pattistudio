@@ -613,19 +613,19 @@ QMimeData *PlaylistModel::mimeData(const QModelIndexList &indexes) const
 {
     QMimeData *mimeData = new QMimeData;
     int count = 0;
-    foreach (auto index, indexes) {
-        if (index.column())
-            continue;
-        count += m_playlist->clip_length(index.row());
-    }
+    // Patti'studio: a table selection can include every column of a file.
+    // Serialize each source row once and derive the preview from the same cuts.
+    QSet<int> rows;
+    for (const auto &index : indexes)
+        if (index.isValid() && index.row() < m_playlist->count())
+            rows.insert(index.row());
+    auto ordered = rows.values();
+    std::sort(ordered.begin(), ordered.end());
     Mlt::Playlist playlist(MLT.profile());
-    foreach (auto index, indexes) {
-        if (m_mode == Detailed && index.column() != COLUMN_RESOURCE)
-            continue;
-        QScopedPointer<Mlt::ClipInfo> info(m_playlist->clip_info(index.row()));
-        if (info && info->producer) {
-            playlist.append(*info->producer, info->frame_in, info->frame_out);
-        }
+    for (int row : std::as_const(ordered)) {
+        QScopedPointer<Mlt::ClipInfo> info(m_playlist->clip_info(row));
+        if (info && info->producer && !playlist.append(*info->producer, info->frame_in, info->frame_out))
+            count += info->frame_count;
     }
     mimeData->setData(Mlt::XmlMimeType, MLT.XML(&playlist).toUtf8());
     mimeData->setText(QString::number(count));

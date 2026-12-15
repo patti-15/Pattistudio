@@ -54,6 +54,11 @@
 #include "widgets/toneproducerwidget.h"
 
 #include <QAction>
+#include <QInputDialog>
+#include <QFileDialog>
+#include <QKeyEvent>
+#include <QXmlStreamReader>
+#include <MltChain.h>
 #include <QApplication>
 #include <QActionGroup>
 #include <QClipboard>
@@ -384,6 +389,29 @@ TimelineDock::TimelineDock(QWidget *parent)
     m_clipMenu->addAction(Actions["timelineSplitAtMarkersAction"]);
     m_clipMenu->addAction(Actions["timelineDetachAudioAction"]);
     m_clipMenu->addAction(Actions["timelineGroupAction"]);
+    m_clipMenu->addAction(tr("Nest Selected Clips..."), this, &TimelineDock::nestSelectedClips);
+    // Patti'studio: use the same editable filters as the Effects browser.
+    auto animationMenu = m_clipMenu->addMenu(tr("Animation"));
+    auto addPreset = [this](QMenu *menu, QString title, QString id) {
+        menu->addAction(title, this, [this, id]() {
+            if (selection().size() != 1) {
+                emit showStatusMessage(tr("Select one video clip first."));
+                return;
+            }
+            const auto clip = selection().first();
+            auto info = m_model.getClipInfo(clip.y(), clip.x());
+            if (info && !isTrackLocked(clip.y()) && m_model.trackList().at(clip.y()).type == VideoTrackType)
+                applyFilterAt(clip.y(), info->start, id);
+        });
+    };
+    auto intro = animationMenu->addMenu(tr("In"));
+    addPreset(intro, tr("Blur"), "pattistudioBlurIn");
+    addPreset(intro, tr("Flash"), "pattistudioFlashIn");
+    auto outro = animationMenu->addMenu(tr("Out"));
+    addPreset(outro, tr("Blur"), "pattistudioBlurOut");
+    addPreset(outro, tr("Flash"), "pattistudioFlashOut");
+    addPreset(animationMenu->addMenu(tr("Loop")), tr("Beat Zoom"), "pattistudioBeatLoop");
+    addPreset(m_clipMenu, tr("Green Screen Removal"), "pattiGreenRemoval");
     m_clipMenu->addSeparator();
     m_clipMenu->addAction(Actions["timelineEditStatCardAction"]);
     m_scoreLeft = m_clipMenu->addAction(tr("Left +1 at Playhead"), this, [this]() { scorePoint(false); });
@@ -1969,6 +1997,10 @@ void TimelineDock::setupActions()
     action = new QAction(tr("Speed/Duration..."), this);
     action->setToolTip(tr("Change the clip speed in Properties"));
     connect(action, &QAction::triggered, this, [&]() {
+        if (selection().size() > 1) {
+            changeSelectedSpeed();
+            return;
+        }
         openProperties();
         QTimer::singleShot(0, this, []() {
             for (auto box : MAIN.findChildren<QDoubleSpinBox *>("speedSpinBox")) {
@@ -2919,6 +2951,155 @@ int TimelineDock::limitClipOut(
     return out;
 }
 
+// Patti'studio: save an editable sequence and reference it as a virtual clip.
+void TimelineDock::nestSelectedClips()
+{
+    auto clips = selection();
+    if (clips.size() < 2) {
+        emit showStatusMessage(tr("Select adjacent clips on one track."));
+        return;
+    }
+    std::sort(clips.begin(), clips.end(), [](QPoint a, QPoint b) { return a.x() < b.x(); });
+    const int track = clips.first().y();
+    if (isTrackLocked(track))
+        return;
+    Mlt::Playlist sequence(MLT.profile());
+    int start = -1, length = 0;
+    for (int i = 0; i < clips.size(); ++i) {
+        const int index = clips[i].x();
+        if (clips[i].y() != track || index != clips.first().x() + i || isBlank(track, index)
+            || isTransition(track, index) || (index && isTransition(track, index - 1))
+            || (index + 1 < clipCount(track) && isTransition(track, index + 1))) {
+            emit showStatusMessage(tr("Nest requires adjacent clips on one track without transitions."));
+            return;
+        }
+        auto info = m_model.getClipInfo(track, index);
+        if (!info || !info->producer)
+            return;
+        if (!i)
+            start = info->start;
+        // Clone so building the child does not rewire the live project.
+        const auto xml = MLT.XML(info->producer).toUtf8();
+        Mlt::Producer copy(MLT.profile(), "xml-string", xml.constData());
+        if (!copy.is_valid() || sequence.append(copy, info->frame_in, info->frame_out))
+            return;
+        length += info->frame_count;
+    }
+    Mlt::Tractor child(MLT.profile());
+    child.set_track(sequence, 0);
+    const auto xml = MLT.XML(&child, true).toUtf8();
+    if (xml.isEmpty())
+        return;
+    auto path = QFileDialog::getSaveFileName(this, tr("Save nested sequence as a new project"),
+                                             QString(), tr("MLT project (*.mlt)"));
+    if (path.isEmpty())
+        return;
+    if (!path.endsWith(".mlt", Qt::CaseInsensitive))
+        path += ".mlt";
+    QFile output(path);
+    if (!output.open(QIODevice::WriteOnly | QIODevice::NewOnly) || output.write(xml) != xml.size()
+        || !output.flush()) {
+        emit showStatusMessage(tr("Choose a new writable file. Timeline unchanged."));
+        return;
+    }
+    output.close();
+    auto nested = Util::openMltVirtualClip(path);
+    if (!nested.is_valid() || nested.get_playtime() != length || isTrackLocked(track)) {
+        emit showStatusMessage(tr("Could not verify nested duration. Timeline unchanged."));
+        return;
+    }
+    const auto saved = MLT.XML(&nested);
+    Mlt::Producer check(MLT.profile(), "xml-string", saved.toUtf8().constData());
+    if (!check.is_valid() || check.get_playtime() != length)
+        return;
+    setSelection();
+    auto command = new Timeline::OverwriteCommand(m_model, track, start, saved, false);
+    command->setText(tr("Nest selected clips"));
+    MAIN.undoStack()->push(command);
+    emit showStatusMessage(tr("Keep the nested project with your media. Undo restores the original clips."));
+}
+
+// Patti'studio: prepare the entire retime before touching the timeline.
+void TimelineDock::changeSelectedSpeed()
+{
+    auto clips = selection();
+    bool ok = false;
+    const double speed = QInputDialog::getDouble(
+        this, tr("Speed/Duration"),
+        tr("Set speed (1 = normal). Tracks ripple independently and may lose sync.\n"
+           "Locked tracks, stills and clips touching transitions are skipped."),
+        1., 0.05, 32., 3, &ok);
+    if (!ok || clips != selection())
+        return;
+    std::sort(clips.begin(), clips.end(), [](QPoint a, QPoint b) {
+        return a.y() == b.y() ? a.x() > b.x() : a.y() > b.y();
+    });
+    struct Edit { QPoint clip; int start; QString xml; };
+    QList<Edit> edits;
+    for (const auto &clip : clips) {
+        const int t = clip.y(), i = clip.x();
+        if (isTrackLocked(t) || isBlank(t, i) || isTransition(t, i)
+            || (i > 0 && isTransition(t, i - 1))
+            || (i + 1 < clipCount(t) && isTransition(t, i + 1)))
+            continue;
+        auto info = m_model.getClipInfo(t, i);
+        if (!info || !info->producer)
+            continue;
+        auto src = info->producer;
+        const QString service = QString::fromUtf8(src->get("mlt_service"));
+        if (src->get_int(kShotcutVirtualClip) || (service == "timewarp" && src->get_double("warp_speed") <= 0)
+            || (!service.startsWith("avformat") && service != "timewarp"
+                && !(service == "chain" && QString::fromUtf8(src->get(kShotcutProducerProperty)) == "avformat")))
+            continue;
+        const double prior = Util::GetSpeedFromProducer(src);
+        if (prior <= 0 || qFuzzyCompare(prior, speed))
+            continue;
+        const auto path = Util::GetFilenameFromProducer(src, false).toUtf8();
+        Mlt::Properties number;
+        number.set("speed", speed);
+        std::unique_ptr<Mlt::Producer> dst;
+        if (speed == 1.)
+            dst.reset(new Mlt::Chain(MLT.profile(), path.constData()));
+        else {
+            const auto uri = QByteArray("timewarp:") + number.get("speed") + ":" + path;
+            dst.reset(new Mlt::Producer(MLT.profile(), uri.constData()));
+            dst->set(kShotcutProducerProperty, "avformat");
+        }
+        if (path.isEmpty() || !dst->is_valid()) {
+            emit showStatusMessage(tr("Cannot reopen selection. Speed unchanged."));
+            return;
+        }
+        Util::passProducerProperties(src, dst.get());
+        Util::updateCaption(dst.get());
+        Mlt::Controller::copyFilters(*src, *dst, false, MLT.FILTER_INDEX_ALL);
+        const double ratio = prior / speed;
+        const int length = qMax(1, qRound(info->length * ratio));
+        const int in = qMin(length - 1, qRound(info->frame_in * ratio));
+        const int out = qBound(in, qRound((info->frame_out + 1) * ratio) - 1, length - 1);
+        dst->set("length", length);
+        dst->set_in_and_out(in, out);
+        MLT.adjustClipFilters(*dst, info->frame_in, info->frame_out,
+                              in - info->frame_in, info->frame_out - out, 0);
+        const auto xml = MLT.XML(dst.get());
+        if (xml.isEmpty())
+            return;
+        edits.append(Edit{clip, info->start, xml});
+    }
+    if (!edits.isEmpty()) {
+        setSelection();
+        MAIN.undoStack()->beginMacro(tr("Change selected clip speeds"));
+        for (const auto &e : edits) {
+            auto cmd = new Timeline::UpdateCommand(*this, e.clip.y(), e.clip.x(), e.start);
+            cmd->setXmlAfter(e.xml);
+            cmd->setRipple(true);
+            cmd->setRippleAllTracks(false);
+            MAIN.undoStack()->push(cmd);
+        }
+        MAIN.undoStack()->endMacro();
+    }
+    emit showStatusMessage(tr("Speed changed on %1 of %2 clips.").arg(edits.size()).arg(clips.size()));
+}
+
 void TimelineDock::onProducerChanged(Mlt::Producer *after)
 {
     int trackIndex = currentTrack();
@@ -2929,6 +3110,7 @@ void TimelineDock::onProducerChanged(Mlt::Producer *after)
         emit warnTrackLocked(trackIndex);
         return;
     }
+    int previewPosition = -1;
     auto resetRippleAll = true;
     int i = m_model.trackList().at(trackIndex).mlt_index;
     QScopedPointer<Mlt::Producer> track(m_model.tractor()->track(i));
@@ -2948,12 +3130,15 @@ void TimelineDock::onProducerChanged(Mlt::Producer *after)
                 double newSpeed = newServiceName != "timewarp" ? 1.0
                                                                : after->get_double("warp_speed");
                 double speedRatio = oldSpeed / newSpeed;
-                int length = qRound(info->length * speedRatio);
+                int length = qMax(1, qRound(info->length * speedRatio));
                 int in = qMin(qRound(info->frame_in * speedRatio), length - 1);
-                int out = qMin(qRound(info->frame_out * speedRatio), length - 1);
+                int out = qBound(in, qRound((info->frame_out + 1) * speedRatio) - 1, length - 1);
                 int uncappedOut = out;
                 out = limitClipOut(playlist, clipIndex, in, info->frame_count, out);
                 emitClipExtendStatus(out, uncappedOut, info->frame_out);
+                if (m_position >= info->start && m_position < info->start + info->frame_count)
+                    previewPosition = info->start
+                        + qBound(0, qRound((m_position - info->start) * speedRatio), out - in);
                 after->set_in_and_out(in, out);
                 // Adjust filters.
                 MLT.adjustClipFilters(*after,
@@ -3012,6 +3197,10 @@ void TimelineDock::onProducerChanged(Mlt::Producer *after)
         m_updateCommand->setRippleAllTracks(false);
     setSelection(); // clearing selection prevents a crash
     MAIN.undoStack()->push(m_updateCommand.release());
+    if (previewPosition >= 0) {
+        setPosition(previewPosition);
+        MLT.refreshConsumer();
+    }
 }
 
 /*!
@@ -4663,12 +4852,12 @@ void TimelineDock::handleDrop(int trackIndex, int position, QString xmlOrUrls)
 
         // Use QTimer to workaround stupid drag from Windows Explorer bug
         QTimer::singleShot(0, this, [=]() {
-            auto xml = xmlOrUrls;
+            QString xml;
             int i = 0, count = urls.size();
 
             // Handle drop from file manager to empty project.
             if (!MLT.producer() || !MLT.producer()->is_valid()) {
-                QUrl url = xml.split(kFilesUrlDelimiter).first();
+                QUrl url = urls.first();
                 Mlt::Properties properties;
                 properties.set(kShotcutSkipConvertProperty, 1);
                 if (!MAIN.open(Util::removeFileScheme(url), &properties, false /* play */))
@@ -4721,6 +4910,8 @@ void TimelineDock::handleDrop(int trackIndex, int position, QString xmlOrUrls)
                     delete producer;
                 }
             }
+            if (!playlist.count())
+                return;
             xml = MLT.XML(&playlist);
             if (Settings.showConvertClipDialog() && dialog.producerCount() > 1
                 && dialog.hasTroubleClips()) {
@@ -5192,17 +5383,149 @@ bool TimelineDock::applyTransitionStyle(const QString &style, int trackIndex, in
         return false;
     }
     auto command = new Timeline::AddCutEffectsCommand(m_model, name);
-    for (auto f : cutEffects(style, true, leftInfo->frame_count, n)) {
-        limitToActiveRange(f, MLT.profile().fps());
-        command->addFilter(trackIndex, right - 1, f);
-    }
-    for (auto f : cutEffects(style, false, rightInfo->frame_count, n)) {
-        limitToActiveRange(f, MLT.profile().fps());
-        command->addFilter(trackIndex, right, f);
+    const QString id = QUuid::createUuid().toString();
+    for (bool incoming : {false, true}) {
+        const int frames = incoming ? rightInfo->frame_count : leftInfo->frame_count;
+        for (auto f : cutEffects(style, !incoming, frames, n)) {
+            limitToActiveRange(f, MLT.profile().fps());
+            f["shotcut:pattiCut"] = id;
+            f["shotcut:pattiIncoming"] = incoming ? "1" : "0";
+            f["shotcut:pattiStyle"] = style;
+            command->addFilter(trackIndex, incoming ? right : right - 1, f);
+        }
     }
     MAIN.undoStack()->push(command);
     emit showStatusMessage(tr("%1 transition added at the cut").arg(name));
     return true;
+}
+
+// Patti'studio: Delete in an open effect menu must never delete the clip.
+class ClipEffectMenu : public QMenu
+{
+public:
+    using QMenu::QMenu;
+    QAction *removeAction{nullptr};
+    QAction *deleted{nullptr};
+
+    bool event(QEvent *event) override
+    {
+        if ((event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)
+            && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Delete) {
+            event->accept();
+            if (event->type() == QEvent::KeyPress) {
+                deleted = removeAction ? removeAction : activeAction();
+                close();
+            }
+            return true;
+        }
+        return QMenu::event(event);
+    }
+};
+
+void TimelineDock::editClipEffects(int trackIndex, int clipIndex)
+{
+    if (isTrackLocked(trackIndex))
+        return;
+    auto clip = producerForClip(trackIndex, clipIndex);
+    if (!clip.is_valid())
+        return;
+    setCurrentTrack(trackIndex);
+    setSelection({QPoint(clipIndex, trackIndex)});
+    emitSelectedFromSelection();
+    auto controller = MAIN.filterController();
+    auto model = controller->attachedModel();
+    if (!model || !model->producer() || model->producer()->get_service() != clip.get_service())
+        return;
+    ClipEffectMenu menu(this);
+    auto controls = menu.addAction(tr("Effect Controls"));
+    QMap<QAction *, int> rows;
+    for (int row = 0; row < model->rowCount(); ++row) {
+        QScopedPointer<Mlt::Service> service(model->getService(row));
+        if (!service)
+            continue;
+        const auto id = QString::fromUtf8(service->get(kShotcutFilterProperty));
+        if (id != "pattistudioBlurIn" && id != "pattistudioBlurOut" && id != "pattistudioFlashIn"
+            && id != "pattistudioFlashOut" && id != "pattistudioBeatLoop")
+            continue;
+        rows.insert(menu.addAction(tr("%1 — Edit duration (Del to remove)").arg(model->name(row))), row);
+    }
+    if (rows.isEmpty()) {
+        emit filteredClicked();
+        return;
+    }
+    auto chosen = menu.exec(QCursor::pos());
+    if (menu.deleted)
+        chosen = menu.deleted;
+    if (chosen == controls && !menu.deleted)
+        emit filteredClicked();
+    if (!rows.contains(chosen) || !model->producer() || isTrackLocked(trackIndex)
+        || model->producer()->get_service() != clip.get_service())
+        return;
+    const int row = rows.value(chosen);
+    if (menu.deleted)
+        model->remove(row);
+    else {
+        emit filteredClicked();
+        controller->setCurrentFilter(row);
+    }
+}
+
+void TimelineDock::editCutMarker(int trackIndex, int right, const QString &id)
+{
+    if (id.isEmpty() || right < 1 || right >= clipCount(trackIndex) || isTrackLocked(trackIndex))
+        return;
+    auto leftInfo = m_model.getClipInfo(trackIndex, right - 1);
+    auto rightInfo = m_model.getClipInfo(trackIndex, right);
+    if (!leftInfo || !rightInfo)
+        return;
+    auto styleFor = [&id](Mlt::Producer *p, bool incoming) -> QString {
+        for (int i = 0; p && i < p->filter_count(); ++i) {
+            QScopedPointer<Mlt::Filter> f(p->filter(i));
+            if (f && QString::fromUtf8(f->get("shotcut:pattiCut")) == id
+                && bool(f->get_int("shotcut:pattiIncoming")) == incoming)
+                return QString::fromUtf8(f->get("shotcut:pattiStyle"));
+        }
+        return {};
+    };
+    const QString style = styleFor(rightInfo->producer, true);
+    if (style.isEmpty() || styleFor(leftInfo->producer, false) != style) {
+        emit showStatusMessage(tr("The cut has moved. Edit each half in Effect Controls."));
+        return;
+    }
+    ClipEffectMenu menu(this);
+    auto fast = menu.addAction(tr("Fast"));
+    menu.addAction(tr("Normal"));
+    auto slow = menu.addAction(tr("Slow"));
+    auto remove = menu.addAction(tr("Remove transition\tDel"));
+    menu.removeAction = remove;
+    auto chosen = menu.exec(QCursor::pos());
+    if (menu.deleted)
+        chosen = remove;
+    if (!chosen || isTrackLocked(trackIndex))
+        return;
+    const double seconds = chosen == fast ? .16 : chosen == slow ? .6 : .33;
+    const int n = qMin(qMin(leftInfo->frame_count, rightInfo->frame_count) / 2,
+                       qRound(MLT.profile().fps() * seconds * (style == "dip" ? 1.5 : 1.)));
+    if (chosen != remove && n < 2)
+        return;
+    auto command = new Timeline::AddCutEffectsCommand(m_model, style);
+    command->setText(chosen == remove ? tr("Remove transition") : tr("Change transition speed"));
+    for (bool incoming : {false, true}) {
+        const int index = incoming ? right : right - 1;
+        command->addFilter(trackIndex, index, {{"_pattistudio:removeCut", id}});
+        if (chosen != remove) {
+            const int frames = incoming ? rightInfo->frame_count : leftInfo->frame_count;
+            for (auto f : cutEffects(style, !incoming, frames, n)) {
+                limitToActiveRange(f, MLT.profile().fps());
+                f["shotcut:pattiCut"] = id;
+                f["shotcut:pattiIncoming"] = incoming ? "1" : "0";
+                f["shotcut:pattiStyle"] = style;
+                command->addFilter(trackIndex, index, f);
+            }
+        }
+    }
+    setSelection();
+    MAIN.undoStack()->push(command);
 }
 
 bool TimelineDock::applyDefaultTransition(int trackIndex, int position)
@@ -5292,11 +5615,15 @@ void TimelineDock::applyFilterAt(int trackIndex, int position, const QString &fi
     }
     setSelection({QPoint(clipIndex, trackIndex)});
     // The clip's filters load into Effect Controls after the selection change.
-    QTimer::singleShot(150, this, [this, filterId]() {
+    QTimer::singleShot(150, this, [this, filterId, trackIndex, clipIndex]() {
+        if (selection() != QList<QPoint>{QPoint(clipIndex, trackIndex)} || isTrackLocked(trackIndex))
+            return;
         auto model = MAIN.filterController()->attachedModel();
         LOG_INFO() << "applyFilterAt: adding" << filterId << "producer valid"
                    << (model && model->producer() && model->producer()->is_valid());
-        if (model && model->producer() && model->producer()->is_valid()) {
+        auto clip = producerForClip(trackIndex, clipIndex);
+        if (model && model->producer() && clip.is_valid()
+            && model->producer()->get_service() == clip.get_service()) {
             model->addById(filterId);
             if (auto dock = MAIN.findChild<QDockWidget *>("FiltersDock")) {
                 dock->show();
@@ -5327,23 +5654,65 @@ bool TimelineDock::isRangeFree(int trackIndex, int position, int length)
     return true;
 }
 
+// Patti'studio: both the media bin and Explorer can deliver a playlist.
+static bool audioOnlyDrop(const QString &xml)
+{
+    QXmlStreamReader reader(xml);
+    bool found = false;
+    while (!reader.atEnd()) {
+        reader.readNext();
+        if (!reader.isStartElement())
+            continue;
+        if (reader.name() == QStringLiteral("tractor"))
+            return false;
+        if (reader.name() != QStringLiteral("producer") && reader.name() != QStringLiteral("chain"))
+            continue;
+        bool audio = false, audioFile = false;
+        int video = -2;
+        while (reader.readNextStartElement()) {
+            if (reader.name() != QStringLiteral("property")) {
+                reader.skipCurrentElement();
+                continue;
+            }
+            const auto key = reader.attributes().value("name").toString();
+            const auto value = reader.readElementText();
+            if (key == "video_index")
+                video = value.toInt();
+            if (key == "audio_index" && value.toInt() >= 0)
+                audio = true;
+            if (key == "resource" || key == "warp_resource") {
+                static const QStringList extensions{"mp3", "wav", "aac", "m4a", "flac", "ogg", "opus", "aiff"};
+                audioFile = extensions.contains(QFileInfo(value).suffix().toLower());
+            }
+        }
+        if (video >= 0 || !(audioFile || (audio && video == -1)))
+            return false;
+        found = true;
+    }
+    return found && !reader.hasError();
+}
+
 void TimelineDock::insertOrOverwriteDrop(int trackIndex, int position, const QString &xml)
 {
     // Patti'studio (owner report 2026-12-09): a Stickers graphic, text or
     // transition dropped onto a video clip goes above it as an overlay
     // (Premiere: the track above), not into the video's own track; a sound
     // goes to an audio track.
-    if (xml.contains("pattistudio:element") && trackIndex >= 0
+    const bool element = xml.contains("pattistudio:element");
+    const bool sound = element ? xml.contains(">sound</property>") : audioOnlyDrop(xml);
+    if (sound && m_model.trackList().isEmpty())
+        trackIndex = addAudioTrack();
+    if ((element || sound) && trackIndex >= 0
         && trackIndex < m_model.trackList().size()) {
         Mlt::Producer dropped(MLT.profile(), "xml-string", xml.toUtf8().constData());
         const int length = dropped.is_valid() ? dropped.get_playtime() : 1;
-        const bool sound = xml.contains(">sound</property>");
         const bool onAudio = m_model.trackList().at(trackIndex).type == AudioTrackType;
         int target = trackIndex;
-        if (sound && !onAudio) {
+        if (sound && (!onAudio || isTrackLocked(trackIndex) || !isRangeFree(trackIndex, position, length))) {
             target = -1;
             for (int i = 0; i < m_model.trackList().size(); ++i) {
-                if (m_model.trackList().at(i).type == AudioTrackType && isRangeFree(i, position, length)) {
+                if (m_model.trackList().at(i).type == AudioTrackType && !isTrackLocked(i)
+                    && isRangeFree(i, position, length)) {
                     target = i;
                     break;
                 }
@@ -5605,6 +5974,9 @@ bool TimelineDock::moveClipToNewTrack(int fromTrack, int clipIndex, int position
 {
     if (fromTrack < 0 || fromTrack >= m_model.trackList().size() || clipIndex < 0)
         return false;
+    auto moving = selection();
+    if (!moving.contains(QPoint(clipIndex, fromTrack)))
+        moving = {QPoint(clipIndex, fromTrack)};
     MAIN.undoStack()->beginMacro(above ? tr("Move clip to new video track")
                                        : tr("Move clip to new audio track"));
     int toTrack;
@@ -5615,10 +5987,11 @@ bool TimelineDock::moveClipToNewTrack(int fromTrack, int clipIndex, int position
     } else {
         toTrack = addAudioTrack();
     }
-    // The move command is built from the selection: select only this clip at
-    // its index after the new track was added, and build it right away so it
-    // lands inside the macro.
-    setSelection({QPoint(clipIndex, fromTrack)});
+    // Patti'studio: adding the top track shifts every source row by one.
+    if (above)
+        for (auto &point : moving)
+            point.ry()++;
+    setSelection(moving);
     m_moveClipSynchronously = true;
     const bool ok = moveClip(fromTrack, toTrack, clipIndex, position, false);
     m_moveClipSynchronously = false;
@@ -5630,7 +6003,20 @@ bool TimelineDock::moveClipToNewTrack(int fromTrack, int clipIndex, int position
 
 bool TimelineDock::moveClip(int fromTrack, int toTrack, int clipIndex, int position, bool ripple)
 {
-    if (toTrack >= 0 && clipIndex >= 0) {
+    const int tracks = m_model.trackList().size();
+    if (fromTrack < 0 || fromTrack >= tracks || toTrack < 0 || toTrack >= tracks
+        || clipIndex < 0 || clipIndex >= clipCount(fromTrack))
+        return false;
+    if (!selection().contains(QPoint(clipIndex, fromTrack)))
+        setSelection({QPoint(clipIndex, fromTrack)});
+    for (const auto &point : selection()) {
+        const int dest = point.y() + toTrack - fromTrack;
+        if (dest < 0 || dest >= tracks) {
+            emit showStatusMessage(tr("The selection extends beyond the available tracks."));
+            return false;
+        }
+    }
+    {
         int length = 0;
         int i = m_model.trackList().at(fromTrack).mlt_index;
         QScopedPointer<Mlt::Producer> track(m_model.tractor()->track(i));
@@ -5652,7 +6038,7 @@ bool TimelineDock::moveClip(int fromTrack, int toTrack, int clipIndex, int posit
                 int endIdx = playlist.get_clip_index_at(position + length - 1);
                 for (int idx = startIdx; idx <= endIdx; idx++) {
                     if (idx >= 0 && idx < playlist.count() && !playlist.is_blank(idx)) {
-                        if (fromTrack == toTrack && idx == clipIndex)
+                        if (selection().contains(QPoint(idx, toTrack)))
                             continue;
                         return false;
                     }
@@ -6581,7 +6967,11 @@ void TimelineDock::dragEnterEvent(QDragEnterEvent *event)
 
 void TimelineDock::dragMoveEvent(QDragMoveEvent *event)
 {
-    emit dragging(event->position(), event->mimeData()->text().toInt());
+    if (event->mimeData()->hasFormat(Mlt::XmlMimeType)) {
+        emit dragging(m_quickView.mapFromGlobal(mapToGlobal(event->position())),
+                      event->mimeData()->text().toInt());
+        event->acceptProposedAction();
+    }
 }
 
 void TimelineDock::dragLeaveEvent(QDragLeaveEvent *event)
@@ -6593,6 +6983,8 @@ void TimelineDock::dragLeaveEvent(QDragLeaveEvent *event)
 void TimelineDock::dropEvent(QDropEvent *event)
 {
     if (event->mimeData()->hasFormat(Mlt::XmlMimeType)) {
+        emit dragging(m_quickView.mapFromGlobal(mapToGlobal(event->position())),
+                      event->mimeData()->text().toInt());
         int trackIndex = currentTrack();
         if (trackIndex >= 0) {
             emit dropAccepted(QString::fromUtf8(event->mimeData()->data(Mlt::XmlMimeType)));
@@ -7186,6 +7578,8 @@ void TimelineDock::addStatCard(const QString &theme, const QString &kind)
     settings.panelFill = true;
     if (kind == "scoreboard") {
         // A new match inherits the look and icons, never the previous game's kills.
+        settings.insetX = settings.insetY = 0;
+        settings.position = "right";
         settings.scores.clear();
         settings.setScore(0, {0, 0});
         const int remaining = m_model.tractor()->get_length() - m_position;
@@ -7215,6 +7609,14 @@ void TimelineDock::addStatCard(const QString &theme, const QString &kind)
 
 // Patti'studio: keep a kill to one menu action. Use the clip's source time
 // so moving, splitting or trimming its left edge does not move older scores.
+void TimelineDock::scoreAtPlayhead(int trackIndex, int clipIndex, bool right)
+{
+    if (!isStatCard(trackIndex, clipIndex))
+        return;
+    setSelection(QList<QPoint>() << QPoint(clipIndex, trackIndex));
+    scorePoint(right);
+}
+
 void TimelineDock::scorePoint(bool right)
 {
     if (m_selection.selectedClips.isEmpty())

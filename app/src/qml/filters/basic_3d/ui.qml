@@ -26,7 +26,40 @@ Item {
     // vertical axis (swivel) and horizontal axis (tilt), then pushing it away
     // from the camera (distance), and writes them to frei0r.c0rners. That
     // plugin maps a frame coordinate n (0..1) to the parameter (n + 1) / 3.
-    function updateCorners() {
+    property bool busy: true
+    readonly property int frame: producer.position - (filter.in - producer.in)
+    property bool animated: false
+    property bool keyed: false
+    function refresh() {
+        if (busy) return;
+        busy = true;
+        animated = filter.keyframeCount('shotcut:swivel') > 0;
+        keyed = animated && filter.getPrevKeyframePosition('shotcut:swivel', frame + 1) === frame;
+        const pos = animated ? Math.max(0, frame) : -1;
+        swivelSlider.value = filter.getDouble('shotcut:swivel', pos);
+        tiltSlider.value = filter.getDouble('shotcut:tilt', pos);
+        distanceSlider.value = filter.getDouble('shotcut:distance', pos);
+        busy = false;
+    }
+    onFrameChanged: refresh()
+    Connections {
+        target: filter
+        function onChanged() { root.refresh(); }
+    }
+    function edit(addKey) {
+        if (busy) return;
+        busy = true;
+        const pos = animated || addKey ? frame : -1;
+        filter.startUndoParameterCommand(qsTr('3D Pose'));
+        filter.set('shotcut:swivel', swivelSlider.value, pos);
+        filter.set('shotcut:tilt', tiltSlider.value, pos);
+        filter.set('shotcut:distance', distanceSlider.value, pos);
+        updateCorners(pos);
+        filter.endUndoCommand();
+        busy = false;
+        refresh();
+    }
+    function updateCorners(pos) {
         const w = profile.width;
         const h = profile.height;
         const s = swivelSlider.value * Math.PI / 180;
@@ -44,13 +77,13 @@ Item {
             const scale = f / Math.max(f + z2 + dz, 1);
             const nx = x1 * scale / w + 0.5;
             const ny = y2 * scale / h + 0.5;
-            filter.set(String(2 * i), (nx + 1) / 3);
-            filter.set(String(2 * i + 1), (ny + 1) / 3);
+            filter.set(String(2 * i), (nx + 1) / 3, pos);
+            filter.set(String(2 * i + 1), (ny + 1) / 3, pos);
         }
     }
 
     width: 350
-    height: 150
+    height: 195
     Component.onCompleted: {
         if (filter.isNew) {
             filter.set('shotcut:swivel', 0);
@@ -60,13 +93,16 @@ Item {
             filter.set('11', 2 / 6); // bilinear interpolation
             filter.set('12', 1); // transparent background
             filter.set('13', 0.01); // feathering
-            filter.set('14', 0);
-            updateCorners();
+            filter.set('14', 0.5); // minimum of source and projected alpha
+            updateCorners(-1);
             filter.savePreset(preset.parameters);
         }
+        busy = false;
+        refresh();
     }
 
     GridLayout {
+        enabled: !root.animated || (root.frame >= 0 && root.frame < filter.duration)
         columns: 3
         anchors.fill: parent
         anchors.margins: 8
@@ -81,12 +117,8 @@ Item {
 
             Layout.columnSpan: 2
             parameters: ['shotcut:swivel', 'shotcut:tilt', 'shotcut:distance']
-            onPresetSelected: {
-                swivelSlider.value = filter.getDouble('shotcut:swivel');
-                tiltSlider.value = filter.getDouble('shotcut:tilt');
-                distanceSlider.value = filter.getDouble('shotcut:distance');
-                root.updateCorners();
-            }
+            enabled: !root.animated
+            onPresetSelected: { root.refresh(); root.edit(false); }
         }
 
         Label {
@@ -100,11 +132,7 @@ Item {
             minimumValue: -80
             maximumValue: 80
             suffix: ' °'
-            value: filter.getDouble('shotcut:swivel')
-            onValueChanged: {
-                filter.set('shotcut:swivel', value);
-                root.updateCorners();
-            }
+            onValueChanged: root.edit(false)
         }
 
         Shotcut.UndoButton {
@@ -122,11 +150,7 @@ Item {
             minimumValue: -80
             maximumValue: 80
             suffix: ' °'
-            value: filter.getDouble('shotcut:tilt')
-            onValueChanged: {
-                filter.set('shotcut:tilt', value);
-                root.updateCorners();
-            }
+            onValueChanged: root.edit(false)
         }
 
         Shotcut.UndoButton {
@@ -143,17 +167,29 @@ Item {
 
             minimumValue: 0
             maximumValue: 100
-            value: filter.getDouble('shotcut:distance')
-            onValueChanged: {
-                filter.set('shotcut:distance', value);
-                root.updateCorners();
-            }
+            onValueChanged: root.edit(false)
         }
 
         Shotcut.UndoButton {
             onClicked: distanceSlider.value = 0
         }
 
+        Label { text: qsTr('3D Pose') }
+        RowLayout {
+            Layout.columnSpan: 2
+            Button {
+                text: root.keyed ? '◆' : '◇  ' + qsTr('Add key')
+                enabled: root.frame >= 0 && root.frame < filter.duration && !root.keyed
+                onClicked: root.edit(true)
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr('Add a pose, then seek and adjust. Move or delete poses in Keyframes.')
+            }
+            CheckBox {
+                text: qsTr('Keep alpha')
+                checked: filter.getDouble('14') === 0.5
+                onClicked: filter.set('14', checked ? 0.5 : 0)
+            }
+        }
         Item {
             Layout.fillHeight: true
         }

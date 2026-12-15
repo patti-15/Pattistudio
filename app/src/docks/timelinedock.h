@@ -253,6 +253,9 @@ public slots:
     void addStatCard(const QString &theme = QString(), const QString &kind = QString());
     void editStatCard(int trackIndex = -1, int clipIndex = -1);
     bool isStatCard(int trackIndex, int clipIndex);
+    void scoreAtPlayhead(int trackIndex, int clipIndex, bool right);
+    void editCutMarker(int trackIndex, int right, const QString &id);
+    void editClipEffects(int trackIndex, int clipIndex);
     Q_INVOKABLE void toggleClipToLayerBelow(int trackIndex);
     // Patti'studio: the music clip on an audio track under [start, start +
     // length), alone, so game sound does not hide the beat. Returns a copy
@@ -285,6 +288,8 @@ protected:
 private:
     bool canShareCardMask(int trackIndex, int clipIndex, const StatCard::Card &settings);
     void scorePoint(bool right);
+    void changeSelectedSpeed();
+    void nestSelectedClips();
     bool isBlank(int trackIndex, int clipIndex);
     bool clipsAreSelected();
     bool blankIsSelected();

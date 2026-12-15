@@ -53,6 +53,9 @@ public:
     Q_INVOKABLE int addById(const QString &id);
     // Row of the first attached filter with this metadata id, or -1.
     int rowForId(const QString &id) const;
+    Q_INVOKABLE QVariantList effectGroups() const;
+    Q_INVOKABLE void removeEffects(const QVariantList &rows);
+    Q_INVOKABLE void toggleEffect(int row);
     int trackVolumeFilterIndex() const;
 
     // The below are used by QUndoCommands

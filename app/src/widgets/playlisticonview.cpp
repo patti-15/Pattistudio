@@ -73,9 +73,8 @@ QRect PlaylistIconView::_visualRect(const QModelIndex &index) const
 
 QRect PlaylistIconView::visualRect(const QModelIndex &index) const
 {
-    // TODO: this was causing a performance problem
-    // return _visualRect(index);
-    return QRect();
+    // Patti'studio: Qt needs a viewport rect for click selection and drag pixmaps.
+    return _visualRect(index).translated(0, -verticalOffset());
 }
 
 void PlaylistIconView::rowsInserted(const QModelIndex &parent, int start, int end)
@@ -124,7 +123,8 @@ QModelIndex PlaylistIconView::indexAt(const QPoint &point) const
     if (!model())
         return QModelIndex();
 
-    if (point.x() / m_gridSize.width() >= m_itemsPerRow)
+    if (point.x() < 0 || point.y() < 0 || m_gridSize.width() <= 0 || m_gridSize.height() <= 0
+        || point.x() / m_gridSize.width() >= m_itemsPerRow)
         return QModelIndex();
 
     int row = (point.y() + verticalScrollBar()->value()) / m_gridSize.height();
@@ -180,7 +180,7 @@ int PlaylistIconView::horizontalOffset() const
 
 int PlaylistIconView::verticalOffset() const
 {
-    return 0;
+    return verticalScrollBar()->value();
 }
 
 bool PlaylistIconView::isIndexHidden(const QModelIndex &index) const
@@ -191,31 +191,14 @@ bool PlaylistIconView::isIndexHidden(const QModelIndex &index) const
 
 void PlaylistIconView::setSelection(const QRect &rect, QItemSelectionModel::SelectionFlags command)
 {
-    // A null rect comes from keyboard navigation because visualRect() returns QRect().
-    // The force-select in keyPressEvent handles selection after the base class finishes.
-    if (rect.isNull())
+    if (rect.isNull() || !selectionModel())
         return;
-
-    QModelIndex topLeft;
-    if (!selectionModel()->selectedIndexes().isEmpty()) {
-        topLeft = selectionModel()->selectedIndexes().first();
-    } else if (!m_isRangeSelect) {
-        selectionModel()->select(indexAt(rect.topLeft()), command);
-        return;
-    }
-    if (m_isToggleSelect) {
-        command = QItemSelectionModel::Select;
-        selectionModel()->select(indexAt(rect.bottomRight()), command);
-        return;
-    } else if (m_isRangeSelect && topLeft.isValid()) {
-        QModelIndex bottomRight = indexAt(rect.bottomRight());
-        selectionModel()->select(QItemSelection(topLeft, bottomRight), command);
-        return;
-    } else if (topLeft.isValid()) {
-        selectionModel()->select(indexAt(rect.topLeft()), command);
-        return;
-    }
-    m_pendingSelect = indexAt(rect.topLeft());
+    const auto first = indexAt(rect.topLeft());
+    const auto last = indexAt(rect.bottomRight());
+    if (first.isValid() && last.isValid() && first != last)
+        selectionModel()->select(QItemSelection(first, last), command);
+    else if (first.isValid())
+        selectionModel()->select(first, command);
 }
 
 QRegion PlaylistIconView::visualRegionForSelection(const QItemSelection &selection) const
@@ -339,18 +322,6 @@ void PlaylistIconView::paintEvent(QPaintEvent *)
     }
 }
 
-void PlaylistIconView::mouseReleaseEvent(QMouseEvent *event)
-{
-    if (event->button() == Qt::LeftButton) {
-        if (m_draggingOverPos.isNull() && m_pendingSelect.isValid()) {
-            selectionModel()->select(m_pendingSelect, QItemSelectionModel::ClearAndSelect);
-            viewport()->update();
-        }
-        m_pendingSelect = QModelIndex();
-    }
-    QAbstractItemView::mouseReleaseEvent(event);
-}
-
 void PlaylistIconView::dragMoveEvent(QDragMoveEvent *e)
 {
     m_draggingOverPos = e->position().toPoint();
@@ -400,17 +371,7 @@ void PlaylistIconView::setModel(QAbstractItemModel *model)
 
 void PlaylistIconView::keyPressEvent(QKeyEvent *event)
 {
-    m_isToggleSelect = (event->modifiers() & Qt::ControlModifier);
-    m_isRangeSelect = (event->modifiers() & Qt::ShiftModifier);
-
     QAbstractItemView::keyPressEvent(event);
-    // Qt's internal setSelection() cannot work because visualRect() returns QRect().
-    // Force the selection to match the new current index after all internal handling.
-    if (!m_isToggleSelect && !m_isRangeSelect) {
-        const QModelIndex cur = currentIndex();
-        if (cur.isValid())
-            selectionModel()->select(cur, QItemSelectionModel::ClearAndSelect);
-    }
     // Accept navigation keys so the parent scroll area does not also handle them.
     // Other keys (Delete, Escape, etc.) are ignored so dock shortcuts can fire.
     switch (event->key()) {
@@ -434,7 +395,6 @@ void PlaylistIconView::keyReleaseEvent(QKeyEvent *event)
 {
     QAbstractItemView::keyReleaseEvent(event);
     event->ignore();
-    resetMultiSelect();
 }
 
 QAbstractItemView::DropIndicatorPosition PlaylistIconView::position(const QPoint &pos,
@@ -481,12 +441,6 @@ void PlaylistIconView::updateSizes()
                                           / m_itemsPerRow
                                       - height() + m_gridSize.height());
     viewport()->update();
-}
-
-void PlaylistIconView::resetMultiSelect()
-{
-    m_isToggleSelect = false;
-    m_isRangeSelect = false;
 }
 
 void PlaylistIconView::setIconRole(int role)

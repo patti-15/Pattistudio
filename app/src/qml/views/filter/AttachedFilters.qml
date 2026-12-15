@@ -31,6 +31,72 @@ Rectangle {
 
     signal filterClicked(int index)
 
+    // Patti'studio: a composite effect has one visible row. Select its
+    // components without changing the filter indices used by the engine.
+    property var groups: []
+    property int activePart: -1
+    function leader(row) {
+        const group = groups[row];
+        return group ? group.rows[0] : row;
+    }
+    function rebuild() {
+        parts.close();
+        groups = attachedfiltersmodel.effectGroups();
+        if (activePart >= 0 && activePart < groups.length)
+            attachedFiltersView.currentIndex = leader(activePart);
+        attachedFiltersView.updateMobility();
+    }
+    Component.onCompleted: rebuild()
+    Connections {
+        target: attachedfiltersmodel
+        function onModelReset() { attachedFilters.selectedRows = []; Qt.callLater(attachedFilters.rebuild); }
+        function onRowsInserted() { Qt.callLater(attachedFilters.rebuild); }
+        function onRowsRemoved() { Qt.callLater(attachedFilters.rebuild); }
+        function onRowsMoved() { Qt.callLater(attachedFilters.rebuild); }
+    }
+
+    Popup {
+        id: parts
+        property var group: null
+        width: Math.min(310, attachedFilters.width)
+        height: Math.min(235, choices.contentHeight + 2 * padding)
+        padding: 5
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        contentItem: ListView {
+            id: choices
+            clip: true
+            model: parts.group ? parts.group.labels : []
+            ScrollBar.vertical: ScrollBar {}
+            delegate: ItemDelegate {
+                required property int index
+                required property string modelData
+                width: choices.width
+                text: modelData
+                highlighted: parts.group && parts.group.rows[index] === attachedFilters.activePart
+                onClicked: {
+                    const row = parts.group.rows[index];
+                    parts.close();
+                    attachedFilters.filterClicked(row);
+                }
+                ToolButton {
+                    visible: !!parts.group && parts.group.colors
+                    height: parent.height
+                    width: 30
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: '×'
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr('Remove this color')
+                    onClicked: {
+                        const row = parts.group.rows[parent.index];
+                        parts.close();
+                        attachedfiltersmodel.remove(row);
+                    }
+                }
+            }
+        }
+    }
+
     function selectOnly(index) {
         selectedRows = index >= 0 ? [index] : [];
         selectionAnchor = index;
@@ -61,11 +127,11 @@ Rectangle {
         rows = rows.filter(r => r >= 0 && r < attachedFiltersView.count && !attachedfiltersmodel.isTrackVolumeFilter(r));
         rows.sort((a, b) => b - a);
         selectedRows = [];
-        for (let i = 0; i < rows.length; i++)
-            attachedfiltersmodel.remove(rows[i]);
+        attachedfiltersmodel.removeEffects(rows);
     }
 
     function setCurrentFilter(index) {
+        activePart = index;
         indexDelay.index = index;
         indexDelay.running = true;
     }
@@ -80,7 +146,7 @@ Rectangle {
         interval: 1
         onTriggered: {
             // Delay the index setting to allow model updates to complete
-            attachedFiltersView.currentIndex = index;
+            attachedFiltersView.currentIndex = attachedFilters.leader(index);
         }
     }
 
@@ -96,7 +162,10 @@ Rectangle {
             property int _dragTarget: ListView.view ? ListView.view.dragTarget : -1
             property int _currentIndex: ListView.currentIndex ? ListView.currentIndex : -1
 
-            height: filterDelegateText.implicitHeight
+            property var group: attachedFilters.groups[model.index]
+            visible: !group || group.rows[0] === model.index
+            height: visible ? filterDelegateText.implicitHeight + 4 : 0
+            clip: true
             width: parent ? parent.width : undefined
             color: attachedFilters.selectedRows.indexOf(model.index) >= 0 && _currentIndex !== model.index ? Qt.darker(activePalette.highlight, 1.6) : "transparent"
             border.width: 2
@@ -118,7 +187,7 @@ Rectangle {
                     MouseArea {
                         anchors.fill: parent
                         onClicked: {
-                            model.checkState = !model.checkState;
+                            attachedfiltersmodel.toggleEffect(model.index);
                         }
                     }
                 }
@@ -126,7 +195,9 @@ Rectangle {
                 Label {
                     id: filterDelegateText
 
-                    text: model.display
+                    text: background.group ? (background.group.rows.length > 1 ? '▾  ' : '') + background.group.title : model.display
+                    elide: Text.ElideRight
+                    Layout.maximumWidth: Math.max(40, background.width - 35)
                     color: _currentIndex === model.index ? activePalette.highlightedText : activePalette.windowText
                     width: background.ListView.width - 23
                     Layout.alignment: Qt.AlignTop
@@ -136,7 +207,7 @@ Rectangle {
 
                         anchors.fill: parent
                         onDoubleClicked: {
-                            model.checkState = !model.checkState;
+                            attachedfiltersmodel.toggleEffect(model.index);
                         }
                         onClicked: filterClicked(model.index)
                     }
@@ -199,15 +270,16 @@ Rectangle {
             }
 
             function updateMobility() {
-                if (currentIndex >= 0 && count > 1) {
+                if (currentIndex >= 0 && count > 1 && !attachedFilters.groups[currentIndex]
+                        && itemAtIndex(currentIndex)) {
                     let currentSection = attachedFiltersView.itemAtIndex(currentIndex).ListView.section;
-                    if (currentIndex <= 0) {
+                    if (currentIndex <= 0 || !itemAtIndex(currentIndex - 1) || attachedFilters.groups[currentIndex - 1]) {
                         selectedCanMoveUp = false;
                     } else {
                         let prevSection = attachedFiltersView.itemAtIndex(currentIndex - 1).ListView.section;
                         selectedCanMoveUp = currentSection === prevSection;
                     }
-                    if (currentIndex >= attachedFiltersView.count - 1) {
+                    if (currentIndex >= attachedFiltersView.count - 1 || attachedFilters.groups[currentIndex + 1]) {
                         selectedCanMoveDown = false;
                     } else {
                         let item = attachedFiltersView.itemAtIndex(currentIndex + 1);
@@ -233,7 +305,7 @@ Rectangle {
             focus: true
             section.property: "typeDisplay"
             section.delegate: sectionDelegate
-            spacing: 4
+            spacing: 0
             highlightMoveVelocity: 1000
             Component.onCompleted: {
                 model.modelReset.connect(positionViewAtBeginning);
@@ -266,7 +338,7 @@ Rectangle {
 
                 function beginDrag() {
                     const clickedIndex = attachedFiltersView.indexAt(mouseX, mouseY);
-                    if (clickedIndex < 0 || attachedfiltersmodel.isTrackVolumeFilter(clickedIndex))
+                    if (clickedIndex < 0 || attachedFilters.groups[clickedIndex] || attachedfiltersmodel.isTrackVolumeFilter(clickedIndex))
                         return;
                     preventStealing = true;
                     var grabbedItem = attachedFiltersView.itemAt(mouseX, mouseY);
@@ -294,7 +366,7 @@ Rectangle {
 
                 function updateDragTarget() {
                     var mouseItem = attachedFiltersView.itemAt(mouseX, mouseY);
-                    if (mouseItem && mouseItem.viewData.section === grabSection) {
+                    if (mouseItem && !mouseItem.group && mouseItem.viewData.section === grabSection) {
                         dragItem.x = mouseX - grabPos.x;
                         dragItem.y = mouseY - grabPos.y - attachedFiltersView.contentY;
                         attachedFiltersView.dragTarget = attachedFiltersView.indexAt(mouseX, mouseY);
@@ -319,6 +391,13 @@ Rectangle {
                         attachedFilters.selectRange(attachedFilters.selectionAnchor, index);
                     else
                         attachedFilters.selectOnly(index);
+                    const group = attachedFilters.groups[index];
+                    if (group && mouse.x >= 20 && group.rows.length > 1 && !mouse.modifiers) {
+                        parts.group = group;
+                        parts.y = Math.max(0, mouse.y - attachedFiltersView.contentY);
+                        parts.open();
+                        return;
+                    }
                     filterClicked(index);
                     mouse.accepted = false;
                 }

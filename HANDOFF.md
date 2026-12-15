@@ -1,8 +1,8 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-15.** Read sections 8h–8n before older
+**Current checkpoint, 2026-12-15.** Read sections 8h–8o before older
 instructions. Latest release v0.1.330 includes the redesigned Hub and Pattimage previews.
-Await owner feedback from the first real edit.
+First-edit fixes are local on fix/first-edit-workflow. No release for EDIT-001.
 
 Written 2026-12-11 by the Claude session that held all roles (Lead, UI, Effects)
 from 2026-12-08 to 2026-12-11; sections 8b-8e were added through 2026-12-13. It is for the next AI agent or developer.
@@ -496,6 +496,42 @@ Published v0.1.330 from 72a7181da7744f47b4994615902a1538eb42c08a in
 [run 330](https://github.com/patti-15/Pattistudio/actions/runs/49432007046).
 Verified the downloaded 215467398-byte setup against the published SHA-256
 87a4941da0dcc9491427cc0dc82400beeb53e5a3302207e07b5de55283040fc4.
+
+## 8o. EDIT-001 · first edit feedback, 2026-12-15
+
+Review the Studio branch fix/first-edit-workflow. Hub, Pattimage and the installed
+editor were left alone. No new release approval has been given for these changes.
+
+- Drop targeting uses the release location even without a move event. Test Media,
+  Explorer and Sound FX over split, scrolled, occupied and locked tracks. Audio-only
+  media should use a free audio lane. Check both insert and overwrite modes.
+- Single speed changes preserve the playhead inside a shortened cut. Multi-select
+  Ctrl+R uses one undo macro, absolute speed and per-track ripple. This can shift
+  sync between tracks. Stills, locked tracks, reverse, virtual clips and cuts touching
+  transitions are skipped. Test the reported proxy split at 3x, 5x and 6x on a copy.
+  Check Transform scale and source frame after save, reopen and undo. The original
+  intermittent black preview is still unconfirmed in the desktop editor.
+- Volume uses audioGain level keys on the existing filter. Check adding, navigating
+  and removing keys after trims and during playback. Basic 3D uses one pose for
+  swivel, tilt, distance and eight corner values. Enable Keep alpha for old filters.
+- New Scoreboards start flush right and bottom. Seek inside one overlay and use
+  L +1, Edit or R +1. Existing inset settings on saved cards are preserved.
+- Test Animation In, Out and Loop and the filter icon menu. New filter-based
+  transitions share an ID across both sides. Test speed, Delete, undo, save and
+  reopen. Existing transitions have no retroactive pairing. Dissolves and wipes
+  still use native transition clips. Green Screen links to Chroma Key Simple.
+- Nest Selected Clips saves a new external MLT sequence. Keep it beside the media.
+  Adjacent clips on one track only, no transitions. Ctrl+G still toggles grouping.
+  Verify the child file, parent undo and relink before considering multi-track nests.
+
+Local checks passed with Qt 6.10 and the bundled engine. MSVC /Zs on six changed
+translation units, qmlcachegen on eight QML/JS files, extracted audio XML classifier,
+node tests/engine/test_timeline_drop.cjs, tests/engine/test_first_edit.py (48 non-black
+frames across synthetic 3x/5x cuts inside xml-clip and a 0/-20/0 dB envelope),
+test_basic3d.py including RGBA pose interpolation, test_chroma_key.py,
+test_cut_transitions.py, test_time_remap.py and check_scoreboard_mlt.py with a
+rebuilt checker at 30/60 fps. These are isolated tests. Full Windows CI and live
+editor checks above are pending. Never use the owner's original project for QA.
 
 ## 9. Where approvals and notes are kept
 

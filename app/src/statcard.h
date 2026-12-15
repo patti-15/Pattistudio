@@ -188,7 +188,7 @@ struct Card
     QString scoreMotion{"pop"};
     QString separator{"-"};
     double scoreSeconds{0.36};
-    double insetX{2.0}, insetY{3.0};
+    double insetX{0.0}, insetY{0.0};
     double panelOpacity{95.0};
     bool scoreFlash{true};
     Score scoreAt(qint64 us) const;

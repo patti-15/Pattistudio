@@ -432,6 +432,15 @@ QVariant MultitrackModel::data(const QModelIndex &index, int role) const
                 }
                 case IsFilteredRole:
                     return isFiltered(info->producer);
+                case CutMarkerRole:
+                    if (!info->producer || !info->producer->is_valid())
+                        return QString();
+                    for (int j = info->producer->filter_count() - 1; j >= 0; --j) {
+                        QScopedPointer<Mlt::Filter> f(info->producer->filter(j));
+                        if (f && f->get_int("shotcut:pattiIncoming"))
+                            return QString::fromUtf8(f->get("shotcut:pattiCut"));
+                    }
+                    return QString();
                 case AudioIndexRole:
                     return QString::fromLatin1(info->producer->get("audio_index"));
                 case GroupRole:
@@ -617,6 +626,7 @@ QHash<int, QByteArray> MultitrackModel::roleNames() const
     roles[FileHashRole] = "hash";
     roles[SpeedRole] = "speed";
     roles[IsFilteredRole] = "filtered";
+    roles[CutMarkerRole] = "cutMarker";
     roles[IsTopVideoRole] = "isTopVideo";
     roles[IsBottomVideoRole] = "isBottomVideo";
     roles[IsTopAudioRole] = "isTopAudio";
@@ -3239,7 +3249,7 @@ void MultitrackModel::filterAddedOrRemoved(Mlt::Producer *producer)
             QVector<int> roles;
             roles << FadeInRole;
             roles << FadeOutRole;
-            roles << IsFilteredRole;
+            roles << IsFilteredRole << CutMarkerRole;
             emit dataChanged(modelIndex, modelIndex, roles);
         }
     } else

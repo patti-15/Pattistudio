@@ -27,4 +27,14 @@ Metadata {
     objectName: 'basic3d'
     qml: 'ui.qml'
     icon: 'icon.webp'
+    keyframes {
+        parameters: [
+            Parameter {
+                name: qsTr('3D Pose')
+                property: 'shotcut:swivel'
+                gangedProperties: ['shotcut:tilt', 'shotcut:distance', '0', '1', '2', '3', '4', '5', '6', '7']
+                isCurve: false
+            }
+        ]
+    }
 }

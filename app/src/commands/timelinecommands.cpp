@@ -3153,6 +3153,17 @@ void AddCutEffectsCommand::redo()
             LOG_ERROR() << "Unable to find clip" << item.trackIndex << item.clipIndex;
             continue;
         }
+        // Patti'studio: replace only the two halves of this exact cut.
+        if (item.properties.contains("_pattistudio:removeCut")) {
+            const auto id = item.properties.value("_pattistudio:removeCut");
+            for (int j = info->producer->filter_count() - 1; j >= 0; --j) {
+                QScopedPointer<Mlt::Filter> f(info->producer->filter(j));
+                if (f && !id.isEmpty() && QString::fromUtf8(f->get("shotcut:pattiCut")) == id)
+                    info->producer->detach(*f);
+            }
+            infos << info;
+            continue;
+        }
         Mlt::Filter filter(MLT.profile(),
                            item.properties.value("mlt_service").toUtf8().constData());
         if (!filter.is_valid())
@@ -3186,6 +3197,10 @@ void AddCutEffectsCommand::redo()
     }
     for (const auto &info : std::as_const(infos))
         m_model.filterAddedOrRemoved(info->producer);
+    for (const auto &clip : m_prevFilters.keys()) {
+        auto idx = m_model.index(clip.clipIndex, 0, m_model.index(clip.trackIndex));
+        emit m_model.dataChanged(idx, idx);
+    }
     MLT.refreshConsumer();
 }
 
@@ -3209,6 +3224,8 @@ void AddCutEffectsCommand::undo()
         if (previous.is_valid())
             MLT.pasteFilters(clipInfo->producer, &previous);
         m_model.filterAddedOrRemoved(clipInfo->producer);
+        auto idx = m_model.index(clip.clipIndex, 0, m_model.index(clip.trackIndex));
+        emit m_model.dataChanged(idx, idx);
     }
     MLT.refreshConsumer();
 }

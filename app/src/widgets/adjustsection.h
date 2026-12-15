@@ -64,6 +64,8 @@ private:
                 std::function<double(Mlt::Filter &)> read,
                 std::function<void(QObject *filter, double)> write);
     void apply(int index);
+    void editVolume(bool toggle);
+    QToolButton *m_previous{nullptr}, *m_key{nullptr}, *m_next{nullptr};
     Mlt::Filter *findFilter(const QString &id) const;
 
     Kind m_kind;

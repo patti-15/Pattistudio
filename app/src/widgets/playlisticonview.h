@@ -25,7 +25,6 @@ class PlaylistIconView : public QAbstractItemView
     Q_OBJECT
 public:
     PlaylistIconView(QWidget *parent);
-    void resetMultiSelect();
     void setIconRole(int role);
     void setElideMode(Qt::TextElideMode mode) { m_elideMode = mode; }
 
@@ -44,7 +43,6 @@ public:
 
     void paintEvent(QPaintEvent *) Q_DECL_OVERRIDE;
     bool event(QEvent *event) Q_DECL_OVERRIDE;
-    void mouseReleaseEvent(QMouseEvent *event) Q_DECL_OVERRIDE;
     void dragMoveEvent(QDragMoveEvent *e) Q_DECL_OVERRIDE;
     void dragLeaveEvent(QDragLeaveEvent *e) Q_DECL_OVERRIDE;
     void dropEvent(QDropEvent *e) Q_DECL_OVERRIDE;
@@ -76,9 +74,6 @@ private:
     QSize m_gridSize;
     QPoint m_draggingOverPos;
     int m_itemsPerRow;
-    bool m_isToggleSelect{false};
-    bool m_isRangeSelect{false};
-    QModelIndex m_pendingSelect;
     int m_iconRole;
     Qt::TextElideMode m_elideMode{Qt::ElideMiddle};
 };

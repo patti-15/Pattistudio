@@ -36,6 +36,7 @@
 #include <QGuiApplication>
 #include <QMessageBox>
 #include <QTimer>
+#include <QUuid>
 
 static int sortOrder(const QmlMetadata *meta)
 {
@@ -613,6 +614,90 @@ int AttachedFiltersModel::rowForId(const QString &id) const
     return -1;
 }
 
+// Patti'studio: keep MLT row numbers intact for keyframes and undo. The UI
+// presents one row per preset instance and routes edits to its native members.
+QVariantList AttachedFiltersModel::effectGroups() const
+{
+    QVariantList result;
+    QMap<QString, QVariantList> members;
+    QMap<QString, QStringList> labels;
+    QMap<QString, QString> titles;
+    for (int row = 0; row < rowCount(); ++row) {
+        QScopedPointer<Mlt::Service> f(getService(row));
+        QString id, title;
+        if (f && f->is_valid()) {
+            id = QString::fromUtf8(f->get("shotcut:pattiGroup"));
+            title = QString::fromUtf8(f->get("shotcut:pattiTitle"));
+            if (id.isEmpty() && f->get("shotcut:pattiCut")) {
+                id = QString::fromUtf8(f->get("shotcut:pattiCut"));
+                const auto style = QString::fromUtf8(f->get("shotcut:pattiStyle"));
+                title = tr("Transition · %1").arg(style);
+            }
+        }
+        result << id;
+        if (!id.isEmpty()) {
+            members[id] << row;
+            titles[id] = title;
+            labels[id] << (id == "greenRemoval" ? tr("Color %1").arg(members[id].size()) : name(row));
+        }
+    }
+    for (auto &item : result) {
+        const QString id = item.toString();
+        if (id.isEmpty()) {
+            item = QVariant();
+            continue;
+        }
+        item = QVariantMap{{"rows", members[id]}, {"labels", labels[id]}, {"title", titles[id]},
+                           {"colors", id == "greenRemoval"}};
+    }
+    return result;
+}
+
+void AttachedFiltersModel::removeEffects(const QVariantList &rows)
+{
+    const auto groups = effectGroups();
+    QSet<int> selected;
+    for (const auto &item : rows) {
+        const int row = item.toInt();
+        if (row < 0 || row >= groups.size())
+            continue;
+        selected.insert(row);
+        const auto members = groups[row].toMap().value("rows").toList();
+        for (const auto &member : members)
+            selected.insert(member.toInt());
+    }
+    auto order = selected.values();
+    std::sort(order.begin(), order.end(), std::greater<int>());
+    const bool macro = order.size() > 1 && !isSourceClip();
+    if (macro)
+        MAIN.undoStack()->beginMacro(tr("Remove effects"));
+    for (int row : order)
+        if (!isTrackVolumeFilter(row))
+            remove(row);
+    if (macro)
+        MAIN.undoStack()->endMacro();
+}
+
+void AttachedFiltersModel::toggleEffect(int row)
+{
+    if (row < 0 || row >= rowCount())
+        return;
+    auto rows = effectGroups().at(row).toMap().value("rows").toList();
+    if (rows.isEmpty())
+        rows << row;
+    const bool macro = rows.size() > 1 && !isSourceClip();
+    if (macro)
+        MAIN.undoStack()->beginMacro(tr("Toggle effect"));
+    const auto state = data(index(row), Qt::CheckStateRole);
+    for (const auto &member : std::as_const(rows)) {
+        const auto idx = index(member.toInt());
+        if (data(idx, Qt::CheckStateRole) == state)
+            setData(idx, QVariant(), Qt::CheckStateRole);
+    }
+    if (macro)
+        MAIN.undoStack()->endMacro();
+}
+
 int AttachedFiltersModel::addById(const QString &id)
 {
     QString realId = id;
@@ -656,6 +741,10 @@ int AttachedFiltersModel::add(QmlMetadata *meta)
         if (filter.is_valid()) {
             insertRow = findInsertRow(meta);
             filter.set(kNewFilterProperty, 1);
+            if (meta->uniqueId() == "pattiGreenRemoval") {
+                filter.set("shotcut:pattiGroup", "greenRemoval");
+                filter.set("shotcut:pattiTitle", "Green Screen Removal");
+            }
             if (!meta->objectName().isEmpty())
                 filter.set(kShotcutFilterProperty, meta->objectName().toUtf8().constData());
             filter.set_in_and_out(m_producer->get(kFilterInProperty)
@@ -730,6 +819,7 @@ int AttachedFiltersModel::add(QmlMetadata *meta)
             if (!isSourceClip())
                 MAIN.undoStack()->beginMacro(meta->name());
         }
+        const auto groupId = QUuid::createUuid().toByteArray();
         for (int i = 0; i < filterSetProducer.filter_count(); i++) {
             Mlt::Filter *filter = filterSetProducer.filter(i);
             if (anchored && Util::isUserFilter(filter)) {
@@ -750,6 +840,10 @@ int AttachedFiltersModel::add(QmlMetadata *meta)
                     filter->set("pattistudio:comboSound", filterSetProducer.get("pattistudio:sound"));
             }
             if (Util::isUserFilter(filter)) {
+                if (filterSetProducer.filter_count() > 1) {
+                    filter->set("shotcut:pattiGroup", groupId.constData());
+                    filter->set("shotcut:pattiTitle", meta->name().toUtf8().constData());
+                }
                 QmlMetadata *tmpMeta = MAIN.filterController()->metadataForService(filter);
                 insertRow = findInsertRow(tmpMeta);
                 if (!meta->objectName().isEmpty())

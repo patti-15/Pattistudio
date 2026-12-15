@@ -536,7 +536,7 @@ PlaylistDock::PlaylistDock(QWidget *parent)
 
     m_iconsView = new PlaylistIconView(this);
     ui->listView->parentWidget()->layout()->addWidget(m_iconsView);
-    m_iconsView->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_iconsView->setSelectionMode(QAbstractItemView::ExtendedSelection);
     ui->tableView->setModel(m_proxyModel);
     ui->listView->setModel(m_proxyModel);
     m_iconsView->setModel(m_proxyModel);
@@ -1734,7 +1734,6 @@ void PlaylistDock::onOpenActionTriggered()
         bool isNonSequenceImage = MLT.isImageProducer(p) && !p->get_int(kShotcutSequenceProperty);
         emit clipOpened(p, isNonSequenceImage ? false : Settings.playlistAutoplay());
         delete i;
-        m_iconsView->resetMultiSelect();
     }
 }
 
@@ -1774,7 +1773,6 @@ void PlaylistDock::viewDoubleClicked(const QModelIndex &index)
             emit clipOpened(p, isNonSequenceImage ? false : Settings.playlistAutoplay());
         }
         delete i;
-        m_iconsView->resetMultiSelect();
     }
 }
 
@@ -1785,7 +1783,6 @@ void PlaylistDock::onGotoActionTriggered()
     if (i) {
         emit itemActivated(i->start);
         delete i;
-        m_iconsView->resetMultiSelect();
     }
 }
 
@@ -2121,7 +2118,6 @@ void PlaylistDock::onCopyActionTriggered()
         QGuiApplication::clipboard()->setText(MLT.XML(p));
         emit clipOpened(p);
         delete i;
-        m_iconsView->resetMultiSelect();
     }
 }
 

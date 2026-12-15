@@ -5,6 +5,7 @@ Keep this list current; it is the checklist for `git subtree pull`.
 
 | File | Change | Task |
 |---|---|---|
+| TimelineDock, ElementsDock, timelinecommands, multitrackmodel, views/timeline, AdjustSection, AvformatProducerWidget, basic_3d, bluescreen0r, statcard.h | EDIT-001 uses existing audioGain level and ganged corner parameters. Preserve shotcut:pattiCut, shotcut:pattiIncoming and shotcut:pattiStyle on timed filters. Nest uses external xml-clip. See HANDOFF 8o | EDIT-001 |
 | `app/src/widgets/transformsection.{cpp,h}`, qmltypes/qmlfilter.cpp and models/keyframesmodel.cpp | Clip-relative controls for native affine keys. Preserve rectangle alpha in geometry edits and reject invalid parameter selections | FX-010 |
 | `app/src/scoreboard.cpp`, statcard, statcarddialog, timeline and effects docks, mltxmlchecker, src/CMakeLists.txt | Score events in source microseconds, transparent XML overlay with image holds and score-change animations | FX-009 |
 | `app/src/models/multitrackmodel.{cpp,h}`, timeline.qml, mltcontroller.cpp and shotcut_mlt_properties.h | Store track height, track kind and pixel art settings with the XML consumer's shotcut prefix | TIMELINE-005 |

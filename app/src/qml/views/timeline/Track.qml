@@ -139,6 +139,7 @@ Rectangle {
             isTransition: typeof model.isTransition !== 'undefined' ? model.isTransition : false
             isAdjustment: typeof model.isAdjustment !== 'undefined' ? model.isAdjustment : false
             isFiltered: typeof model.filtered !== 'undefined' ? model.filtered : false
+            cutMarker: model.cutMarker || ''
             height: trackRoot.height
             trackIndex: trackRoot.DelegateModel.itemsIndex
             fadeIn: typeof model.fadeIn !== 'undefined' ? model.fadeIn : 0
