@@ -8,6 +8,7 @@ All roles are currently held by one Claude session.
 
 | ID | Title | Agent | Pri | Depends | Status | Acceptance criteria / tests |
 |---|---|---|---|---|---|---|
+| EDIT-002 | Green Screen Removal, composite controls and multi-file dragging | E | P0 | EDIT-001 | REVIEW | Two-color engine and offscreen group checks passed. Verify Windows CI and distribution |
 | EDIT-001 | First real edit feedback on drag, speed, audio, Basic 3D, overlays and clip controls | E | P0 | FX-010 | REVIEW | Isolated tests passed. See HANDOFF 8o for pending Windows, proxy, undo and live drag tests |
 | UI-REF-001 | Apply owner reference layouts and logos to both desktop tools | U | P0 | DIST-002 | REVIEW | Eight tests, two frozen self-tests, icon resources and isolation passed. Check live Windows DPI and taskbar appearance |
 | DIST-002 | Ship the Hub and image editor preview in the Windows update | L | P0 | HUB-001, IMG-001 | DONE | [Run 326](https://github.com/patti-15/Pattistudio/actions/runs/49413646322) passed notices, shortcuts, installed self-tests and upgrade. SHA-256 in HANDOFF 8m |

@@ -609,7 +609,7 @@ void EffectsBrowserDock::refreshList()
         }
         // The keyers go before Chroma Hold (owner report: searching "chroma"
         // and pressing Enter added Chroma Hold, which does not key anything).
-        static const QStringList preferred{"frei0r.bluescreen0r", "frei0r.select0r"};
+        static const QStringList preferred{"pattiGreenRemoval", "frei0r.bluescreen0r", "frei0r.select0r"};
         for (auto &list : found)
             std::stable_sort(list.begin(), list.end(), [](const Entry *x, const Entry *y) {
                 const int px = preferred.indexOf(x->id), py = preferred.indexOf(y->id);

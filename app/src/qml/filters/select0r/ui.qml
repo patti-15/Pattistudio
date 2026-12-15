@@ -20,6 +20,7 @@ import QtQuick.Layouts
 import Shotcut.Controls as Shotcut
 
 Item {
+    readonly property bool removal: filter.get('shotcut:filter') === 'pattiGreenRemoval'
     property string keyColorParam: '0'
     property string keyColorDefault: '#00cc00'
     property string invertParam: '1'
@@ -77,7 +78,7 @@ Item {
     }
 
     width: 200
-    height: 300
+    height: removal ? 395 : 300
     Component.onCompleted: {
         filter.set('threads', 0);
         if (filter.isNew) {
@@ -114,6 +115,29 @@ Item {
             onPresetSelected: setControls()
         }
 
+        Label {
+            visible: removal
+            Layout.columnSpan: 3
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTr('Place this clip above your background. Sample a color with the eyedropper, then adjust the deltas and slope. Select a color from the effect row to edit it.')
+        }
+        RowLayout {
+            visible: removal
+            Layout.columnSpan: 3
+            Button {
+                text: qsTr('Green')
+                onClicked: keyColorPicker.value = '#00ff00'
+            }
+            Button {
+                text: qsTr('Blue')
+                onClicked: keyColorPicker.value = '#0000ff'
+            }
+            Button {
+                text: qsTr('+ Color')
+                onClicked: attachedfiltersmodel.addById('pattiGreenRemoval')
+            }
+        }
         Label {
             text: qsTr('Key color')
             Layout.alignment: Qt.AlignRight

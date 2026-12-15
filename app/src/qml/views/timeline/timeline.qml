@@ -313,11 +313,12 @@ Rectangle {
             } else if (drop.formats.indexOf('application/vnd.mlt+xml') >= 0) {
                 if (timeline.currentTrack >= 0) {
                     Logic.acceptDrop(drop.getDataAsString('application/vnd.mlt+xml'));
-                    drop.acceptProposedAction();
+                    // The media bin owns its files even when the source proposes Move.
+                    drop.accept(Qt.CopyAction);
                 }
             } else if (drop.hasUrls) {
-                Logic.acceptDrop(drop.urls);
-                drop.acceptProposedAction();
+                Logic.acceptDrop(Array.from(drop.urls, url => url.toString()).join(","));
+                drop.accept(Qt.CopyAction);
             }
             Logic.dropped();
         }

@@ -411,7 +411,7 @@ TimelineDock::TimelineDock(QWidget *parent)
     addPreset(outro, tr("Blur"), "pattistudioBlurOut");
     addPreset(outro, tr("Flash"), "pattistudioFlashOut");
     addPreset(animationMenu->addMenu(tr("Loop")), tr("Beat Zoom"), "pattistudioBeatLoop");
-    addPreset(m_clipMenu, tr("Green Screen (Chroma Key)"), "frei0r.bluescreen0r");
+    addPreset(m_clipMenu, tr("Green Screen Removal"), "pattiGreenRemoval");
     m_clipMenu->addSeparator();
     m_clipMenu->addAction(Actions["timelineEditStatCardAction"]);
     m_scoreLeft = m_clipMenu->addAction(tr("Left +1 at Playhead"), this, [this]() { scorePoint(false); });
@@ -4852,12 +4852,12 @@ void TimelineDock::handleDrop(int trackIndex, int position, QString xmlOrUrls)
 
         // Use QTimer to workaround stupid drag from Windows Explorer bug
         QTimer::singleShot(0, this, [=]() {
-            auto xml = xmlOrUrls;
+            QString xml;
             int i = 0, count = urls.size();
 
             // Handle drop from file manager to empty project.
             if (!MLT.producer() || !MLT.producer()->is_valid()) {
-                QUrl url = xml.split(kFilesUrlDelimiter).first();
+                QUrl url = urls.first();
                 Mlt::Properties properties;
                 properties.set(kShotcutSkipConvertProperty, 1);
                 if (!MAIN.open(Util::removeFileScheme(url), &properties, false /* play */))
@@ -4910,6 +4910,8 @@ void TimelineDock::handleDrop(int trackIndex, int position, QString xmlOrUrls)
                     delete producer;
                 }
             }
+            if (!playlist.count())
+                return;
             xml = MLT.XML(&playlist);
             if (Settings.showConvertClipDialog() && dialog.producerCount() > 1
                 && dialog.hasTroubleClips()) {
@@ -5972,6 +5974,9 @@ bool TimelineDock::moveClipToNewTrack(int fromTrack, int clipIndex, int position
 {
     if (fromTrack < 0 || fromTrack >= m_model.trackList().size() || clipIndex < 0)
         return false;
+    auto moving = selection();
+    if (!moving.contains(QPoint(clipIndex, fromTrack)))
+        moving = {QPoint(clipIndex, fromTrack)};
     MAIN.undoStack()->beginMacro(above ? tr("Move clip to new video track")
                                        : tr("Move clip to new audio track"));
     int toTrack;
@@ -5982,10 +5987,11 @@ bool TimelineDock::moveClipToNewTrack(int fromTrack, int clipIndex, int position
     } else {
         toTrack = addAudioTrack();
     }
-    // The move command is built from the selection: select only this clip at
-    // its index after the new track was added, and build it right away so it
-    // lands inside the macro.
-    setSelection({QPoint(clipIndex, fromTrack)});
+    // Patti'studio: adding the top track shifts every source row by one.
+    if (above)
+        for (auto &point : moving)
+            point.ry()++;
+    setSelection(moving);
     m_moveClipSynchronously = true;
     const bool ok = moveClip(fromTrack, toTrack, clipIndex, position, false);
     m_moveClipSynchronously = false;
@@ -5997,7 +6003,20 @@ bool TimelineDock::moveClipToNewTrack(int fromTrack, int clipIndex, int position
 
 bool TimelineDock::moveClip(int fromTrack, int toTrack, int clipIndex, int position, bool ripple)
 {
-    if (toTrack >= 0 && clipIndex >= 0) {
+    const int tracks = m_model.trackList().size();
+    if (fromTrack < 0 || fromTrack >= tracks || toTrack < 0 || toTrack >= tracks
+        || clipIndex < 0 || clipIndex >= clipCount(fromTrack))
+        return false;
+    if (!selection().contains(QPoint(clipIndex, fromTrack)))
+        setSelection({QPoint(clipIndex, fromTrack)});
+    for (const auto &point : selection()) {
+        const int dest = point.y() + toTrack - fromTrack;
+        if (dest < 0 || dest >= tracks) {
+            emit showStatusMessage(tr("The selection extends beyond the available tracks."));
+            return false;
+        }
+    }
+    {
         int length = 0;
         int i = m_model.trackList().at(fromTrack).mlt_index;
         QScopedPointer<Mlt::Producer> track(m_model.tractor()->track(i));
@@ -6019,7 +6038,7 @@ bool TimelineDock::moveClip(int fromTrack, int toTrack, int clipIndex, int posit
                 int endIdx = playlist.get_clip_index_at(position + length - 1);
                 for (int idx = startIdx; idx <= endIdx; idx++) {
                     if (idx >= 0 && idx < playlist.count() && !playlist.is_blank(idx)) {
-                        if (fromTrack == toTrack && idx == clipIndex)
+                        if (selection().contains(QPoint(idx, toTrack)))
                             continue;
                         return false;
                     }

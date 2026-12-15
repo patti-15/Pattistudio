@@ -22,6 +22,10 @@ KEYS = {
     "Chroma Key: Advanced": '<filter><property name="mlt_service">frei0r.select0r</property><property name="0">#00cc00</property><property name="1">1</property><property name="2">0.2</property><property name="3">0.2</property><property name="4">0.2</property><property name="5">0</property><property name="6">0</property><property name="7">0.5</property><property name="8">0.9</property><property name="9">0.5</property><property name="threads">0</property></filter>',
 }
 
+# Green Screen Removal uses select0r in Minimum mode, one mask per sampled color.
+KEYS["Green Screen Removal"] = KEYS["Chroma Key: Advanced"] + KEYS["Chroma Key: Advanced"].replace(
+    "#00cc00", "#ffff00")
+
 XML = """<?xml version="1.0" encoding="utf-8"?>
 <mlt LC_NUMERIC="C">
   <profile width="640" height="360" frame_rate_num="25" frame_rate_den="1" sample_aspect_num="1" sample_aspect_den="1" display_aspect_num="16" display_aspect_den="9" progressive="1" colorspace="709"/>
@@ -53,7 +57,7 @@ def main():
     tmp = tempfile.mkdtemp(prefix="pattistudio-chroma-")
     fg = os.path.join(tmp, "greenscreen.png")
     subprocess.run([args.ffmpeg, "-loglevel", "error", "-y", "-f", "lavfi", "-i",
-                    "color=c=0x00ef00:s=640x360,drawbox=x=270:y=130:w=100:h=100:c=red:t=fill",
+                    "color=c=0x00ef00:s=640x360,drawbox=x=100:y=100:w=80:h=80:c=yellow:t=fill,drawbox=x=270:y=130:w=100:h=100:c=red:t=fill",
                     "-frames:v", "1", fg], check=True)
     failures = 0
     for name, key in KEYS.items():
@@ -74,6 +78,10 @@ def main():
         green_area = pixel(args.ffmpeg, png, 40, 40)
         square = pixel(args.ffmpeg, png, 320, 180)
         keyed = green_area[2] > 150 and green_area[1] < 100
+        if name == "Green Screen Removal":
+            second = pixel(args.ffmpeg, png, 140, 140)
+            keyed = keyed and second[2] > 150 and second[1] < 100
+            print(f"Second sampled color {second} (want blue)")
         kept = square[0] > 150 and square[1] < 100 and square[2] < 100
         print(("PASS" if keyed and kept else "FAIL")
               + f" [{name}] green area {green_area} (want blue), red square {square} (want red)")
