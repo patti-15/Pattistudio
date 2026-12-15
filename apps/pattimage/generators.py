@@ -1,4 +1,4 @@
-"""Data-driven thumbnail generators (Empatti brief): Buff & Nerf.
+"""Data-driven thumbnail generators (Empatti brief): Buff & Nerf, bracket.
 
 `buff_nerf()` turns rows of (skill, old value, new value, unit, lower is
 better, icon) into ordinary, editable Pattimage layers: icon, neon frame,
@@ -124,4 +124,151 @@ def buff_nerf(rows, size=(1280, 720), title="BUFF & NERF", subtitle="UPDATE"):
         afx = {"Outer Glow": glow} if glow else {}
         layers.append(Layer(f"{row.skill} arrows", arrows, x=round(W * 0.85), y=round(y + 10 * k),
                             effects=afx, ordered=True))
+    return layers
+
+
+# Tournament bracket (Empatti brief: BO3 / BO5 scoreboard) ------------------
+
+
+@dataclass
+class Match:
+    a: str
+    b: str
+    score_a: int | None = None
+    score_b: int | None = None
+    best_of: int = 3
+
+    @property
+    def winner(self):
+        """The player who reached the winning score, else None."""
+        need = self.best_of // 2 + 1
+        if self.score_a is not None and self.score_a >= need:
+            return self.a
+        if self.score_b is not None and self.score_b >= need:
+            return self.b
+        return None
+
+
+def parse_score(text, best_of=3):
+    """'2-1' -> (2, 1); '' -> (None, None). Rejects impossible scores."""
+    text = text.strip().replace(":", "-")
+    if not text:
+        return None, None
+    a, sep, b = text.partition("-")
+    if not sep or not a.strip().isdigit() or not b.strip().isdigit():
+        raise ValueError(f"Write scores like 2-1 (not “{text}”).")
+    a, b = int(a), int(b)
+    need = best_of // 2 + 1
+    if a > need or b > need or (a == need and b == need) or a + b > best_of:
+        raise ValueError(f"{a}-{b} is not a possible best-of-{best_of} score.")
+    return a, b
+
+
+def bracket_rounds(players, scores=(), best_of=3):
+    """Single-elimination rounds for 2, 4 or 8 players. `scores` are '2-1'
+    strings in play order (first round top to bottom, then the next round).
+    A match without a winner sends "TBD" on."""
+    players = [p.strip() or "TBD" for p in players]
+    size = 2
+    while size < len(players):
+        size *= 2
+    if not 2 <= len(players) <= 8:
+        raise ValueError("A bracket needs 2 to 8 players.")
+    players += ["BYE"] * (size - len(players))
+    scores = list(scores)
+    rounds, current, k = [], players, 0
+    while len(current) > 1:
+        matches = []
+        for i in range(0, len(current), 2):
+            sa, sb = parse_score(scores[k] if k < len(scores) else "", best_of)
+            k += 1
+            m = Match(current[i], current[i + 1], sa, sb, best_of)
+            if m.winner is None and "BYE" in (m.a, m.b) and m.a != m.b:
+                m = Match(m.a, m.b, *((1, 0) if m.b == "BYE" else (0, 1)), best_of=1)
+            matches.append(m)
+        rounds.append(matches)
+        current = [m.winner or "TBD" for m in matches]
+    return rounds
+
+
+def _panel(w, h, color, radius=10):
+    s = 4
+    im = Image.new("RGBA", (w * s, h * s))
+    ImageDraw.Draw(im).rounded_rectangle((0, 0, w * s - 1, h * s - 1), radius * s, fill=color)
+    return im.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def bracket(players, scores=(), best_of=3, size=(1280, 720), title="TOURNAMENT"):
+    """Editable layers of a single-elimination bracket: one panel, name and
+    score per player slot, the lines between rounds, a gold champion box."""
+    W, H = size
+    k = H / 720
+    rounds = bracket_rounds(players, scores, best_of)
+    layers = [Layer("Background (drop a blurred frame)", Image.new("RGBA", size, (8, 10, 22, 255)))]
+    fx = {"Stroke": dict(STYLES["Stroke"], color="#000000", size=3),
+          "Drop Shadow": dict(STYLES["Drop Shadow"], distance=4, size=6)}
+
+    def text(name, value, x, y, px, color="#ffffff", fit=0, font="Arial"):
+        return Layer(name, text=value, font=font, size=max(8, round(px * k)), color=color,
+                     x=round(x), y=round(y), effects=dict(fx), ordered=True, fit_width=fit)
+
+    head = text("Title", title, 0, 14 * k, 64, font="Impact")
+    layers.append(Layer(**{**vars(head), "x": (W - head.render(False)[0].width) // 2}))
+    sub = text("Format", f"BEST OF {best_of}", 0, 92 * k, 26, color="#ffd400")
+    layers.append(Layer(**{**vars(sub), "x": (W - sub.render(False)[0].width) // 2}))
+    columns = len(rounds) + 1
+    col_w = (W - 80 * k) / columns
+    box_w, box_h = round(col_w * 0.78), round(44 * k)
+    top, bottom = 150 * k, H - 30 * k
+    lines = Image.new("RGBA", size)
+    draw = ImageDraw.Draw(lines)
+    centers = []
+    for r, matches in enumerate(rounds):
+        x = 40 * k + r * col_w
+        slots = len(matches) * 2
+        gap = (bottom - top) / slots
+        row = []
+        for i, m in enumerate(matches):
+            for j, (name, score) in enumerate(((m.a, m.score_a), (m.b, m.score_b))):
+                cy = top + gap * (i * 2 + j + 0.5)
+                won = m.winner == name and name not in ("TBD", "BYE")
+                lost = m.winner is not None and not won
+                color = (40, 120, 60, 235) if won else (34, 40, 66, 235)
+                y = round(cy - box_h / 2)
+                layers.append(Layer(f"R{r + 1} M{i + 1} slot {j + 1}", _panel(box_w, box_h, color),
+                                    x=round(x), y=y,
+                                    effects={"Stroke": dict(STYLES["Stroke"], size=2,
+                                                            color=GOOD if won else "#5a6a9a")},
+                                    ordered=True))
+                layers.append(text(f"R{r + 1} M{i + 1} name {j + 1}", name, x + 12 * k,
+                                   y + 9 * k, 24, color="#8a90a6" if lost else "#ffffff",
+                                   fit=round(box_w - 70 * k)))
+                if score is not None and m.best_of > 1:
+                    layers.append(text(f"R{r + 1} M{i + 1} score {j + 1}", str(score),
+                                       x + box_w - 34 * k, y + 8 * k, 26,
+                                       color="#ffd400" if won else "#cfd6e4"))
+            mid = top + gap * (i * 2 + 1)
+            row.append(mid)
+            # Lines: both slots to the next round's slot.
+            x1, x2 = x + box_w, x + col_w
+            for j in (0, 1):
+                cy = top + gap * (i * 2 + j + 0.5)
+                draw.line((x1, cy, (x1 + x2) / 2, cy), fill=(120, 140, 200, 255), width=max(2, round(2 * k)))
+            draw.line(((x1 + x2) / 2, top + gap * (i * 2 + 0.5), (x1 + x2) / 2,
+                       top + gap * (i * 2 + 1.5)), fill=(120, 140, 200, 255), width=max(2, round(2 * k)))
+            draw.line(((x1 + x2) / 2, mid, x2, mid), fill=(120, 140, 200, 255), width=max(2, round(2 * k)))
+        centers.append(row)
+    layers.insert(1, Layer("Bracket lines", lines))
+    champion = rounds[-1][0].winner or "TBD"
+    x = 40 * k + len(rounds) * col_w
+    cy = (top + bottom) / 2
+    y = round(cy - box_h * 0.75)
+    layers.append(Layer("Champion box", _panel(box_w, round(box_h * 1.5), (60, 46, 8, 240)),
+                        x=round(x), y=y,
+                        effects={"Outer Glow": glow_preset("Legendary Gold", H),
+                                 "Stroke": dict(STYLES["Stroke"], size=3, color="#ffd400")},
+                        ordered=True))
+    layers.append(text("Champion", champion, x + 12 * k, y + 14 * k, 30, color="#ffd400",
+                       fit=round(box_w - 24 * k)))
+    layers.append(text("Champion label", "CHAMPION", x, y - 34 * k, 22, color="#ffd400"))
     return layers

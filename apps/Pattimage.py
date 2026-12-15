@@ -12,7 +12,7 @@ import shared
 from exchange import SharedImages, folder, send_artwork
 from pattimage.amplify import compute, export_counter
 from pattimage.canvas import Canvas
-from pattimage.dialogs import Amplification, BuffNerf, Form, New, Styles, Text
+from pattimage.dialogs import Amplification, Bracket, BuffNerf, Form, New, Styles, Text
 from pattimage.engine import (
     STYLES,
     Document,
@@ -28,7 +28,7 @@ from pattimage.engine import (
     thumbnail_preview,
     validate,
 )
-from pattimage.generators import buff_nerf
+from pattimage.generators import bracket, buff_nerf
 from pattimage.motion import export_scene
 from pattimage.workspace import mount
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
@@ -150,6 +150,7 @@ class Editor(QMainWindow):
                 ("New from Template…", "", self.template),
                 ("New from Empatti template…", "", self.builtin_template),
                 ("New Buff & Nerf…", "", self.buff_nerf),
+                ("New Tournament Bracket…", "", self.new_bracket),
                 ("Amplification Counter…", "", self.amplification),
                 ("Recover autosave…", "", self.recover),
                 ("Export…", "Ctrl+Shift+E", self.export),
@@ -1034,6 +1035,18 @@ class Editor(QMainWindow):
             for path in {r.icon for r in dlg.rows() if r.icon}:
                 self.sources.add(Path(path).resolve())
             self.install_doc(Document((1280, 720), layers))
+        except EDIT_ERRORS as exc:
+            self.error(exc)
+
+    def new_bracket(self):
+        """Tournament bracket (BO3 / BO5) from players and scores."""
+        dlg = Bracket(self)
+        if not dlg.exec():
+            return
+        try:
+            players, scores, best_of, title = dlg.values()
+            self.install_doc(Document((1280, 720), bracket(players, scores, best_of,
+                                                           (1280, 720), title or "TOURNAMENT")))
         except EDIT_ERRORS as exc:
             self.error(exc)
 

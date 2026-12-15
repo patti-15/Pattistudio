@@ -415,6 +415,26 @@ class BuffNerf(Form):
         return out
 
 
+class Bracket(Form):
+    """Players and results for the tournament bracket generator."""
+
+    def __init__(self, parent):
+        super().__init__(parent, "Tournament bracket")
+        self.title = self.add("Title", QLineEdit("TOURNAMENT"))
+        self.best_of = self.add("Best of", choices(["3", "5"], "3"))
+        self.players = self.add("Players (one per line, 2 to 8)", QPlainTextEdit(
+            "PLAYER 1\nPLAYER 2\nPLAYER 3\nPLAYER 4"))
+        self.scores = self.add("Scores (one per match, in play order)", QPlainTextEdit(""))
+        self.scores.setPlaceholderText("2-1\n0-2\n\n(empty = not played yet)")
+        for box in (self.players, self.scores):
+            box.setMaximumHeight(150)
+
+    def values(self):
+        players = [p for p in self.players.toPlainText().splitlines() if p.strip()]
+        scores = self.scores.toPlainText().splitlines()
+        return players, scores, int(self.best_of.currentText()), self.title.text().strip()
+
+
 class Amplification(Form):
     """Events for the Amplification counter overlay."""
 

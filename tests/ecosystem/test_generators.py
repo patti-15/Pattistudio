@@ -6,9 +6,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps"))
 import shiboken6
-from pattimage.dialogs import BuffNerf
+from pattimage.dialogs import Bracket, BuffNerf
 from pattimage.engine import Document, validate
-from pattimage.generators import BAD, GOOD, Row, buff_nerf, change, describe
+from pattimage.generators import (
+    BAD,
+    GOOD,
+    Row,
+    bracket,
+    bracket_rounds,
+    buff_nerf,
+    change,
+    describe,
+    parse_score,
+)
 from PySide6.QtWidgets import QApplication
 
 
@@ -53,6 +63,42 @@ class Generators(unittest.TestCase):
         self.assertTrue(rows[0].lower_is_better)
         self.assertEqual((rows[2].old, rows[2].new, rows[2].unit), (0, 15, "%"))
         shiboken6.delete(dlg)  # while Qt is up; see test_amplify
+
+    def test_bracket(self):
+        self.assertEqual(parse_score("2-1"), (2, 1))
+        self.assertEqual(parse_score(" 3:2 ", 5), (3, 2))
+        self.assertEqual(parse_score(""), (None, None))
+        for bad in ("3-0", "2-2", "two-one", "21"):
+            with self.assertRaises(ValueError):
+                parse_score(bad)
+        players = ["A", "B", "C", "D", "E", "F", "G", "H"]
+        rounds = bracket_rounds(players, ["2-1", "0-2", "2-0", "1-2", "2-1"], 3)
+        self.assertEqual([len(r) for r in rounds], [4, 2, 1])
+        self.assertEqual([m.winner for m in rounds[0]], ["A", "D", "E", "H"])
+        self.assertEqual((rounds[1][0].a, rounds[1][0].b, rounds[1][0].winner), ("A", "D", "A"))
+        self.assertEqual((rounds[1][1].a, rounds[1][1].b), ("E", "H"))
+        self.assertIsNone(rounds[2][0].winner)
+        self.assertEqual(rounds[2][0].b, "TBD")
+        # Three players: the odd one gets a bye and goes through.
+        three = bracket_rounds(["A", "B", "C"], [], 5)
+        self.assertEqual(three[0][1].b, "BYE")
+        self.assertEqual(three[1][0].b, "C")
+        with self.assertRaises(ValueError):
+            bracket_rounds(["A"] * 9)
+        layers = bracket(players, ["2-1"] * 7, 3)
+        names = [layer.name for layer in layers]
+        self.assertIn("Champion", names)
+        champion = next(layer for layer in layers if layer.name == "Champion")
+        self.assertEqual(champion.text, "A")  # 2-1 everywhere: the top player wins
+        doc = Document((1280, 720), layers)
+        for layer in doc.layers:
+            validate(layer)
+        self.assertEqual(doc.render().size, (1280, 720))
+        dlg = Bracket(None)
+        dlg.scores.setPlainText("2-1\n\n0-2")
+        p, scores, best_of, title = dlg.values()
+        self.assertEqual((len(p), scores, best_of, title), (4, ["2-1", "", "0-2"], 3, "TOURNAMENT"))
+        shiboken6.delete(dlg)
 
 
 if __name__ == "__main__":

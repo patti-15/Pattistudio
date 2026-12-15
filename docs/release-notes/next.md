@@ -3,6 +3,7 @@
 - Studio: Light Sweep and Mask Reveal cut transitions. Light Sweep sends a slanted band of light across the cut; Mask Reveal opens the next clip from a growing round window out of black. Both are in the Effects panel's trailer kit and the transition menu.
 - Pattimage text: Perspective and Tilt lean a title into the distance (right or left side smaller, or lying on the floor); the text stays editable.
 - Pattimage: Layer > Duplicate linked makes a copy that follows the original's text and style (change one, all change), while each copy keeps its own place and size. Layer > Unlink makes it independent again; linked layers show 🔗 in the list.
+- Pattimage: File > New Tournament Bracket builds a BO3 or BO5 bracket for 2 to 8 players from their names and the scores so far: winners in green, the champion in a gold box, every name, score and box an editable layer.
 
 ## Fixes
 
