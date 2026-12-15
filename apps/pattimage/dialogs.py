@@ -1,8 +1,16 @@
 from pathlib import Path
 from typing import ClassVar
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QFont, QFontDatabase, QFontInfo
+from PySide6.QtCore import QPoint, QRect, Qt, QTimer
+from PySide6.QtGui import (
+    QFont,
+    QFontDatabase,
+    QFontInfo,
+    QImage,
+    QPainter,
+    QPen,
+    QPixmap,
+)
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -413,6 +421,61 @@ class BuffNerf(Form):
         if not out:
             raise ValueError("Add at least one skill.")
         return out
+
+
+class BoxPicker(Form):
+    """Drag a box around the character on the video's first frame."""
+
+    def __init__(self, parent, frame_bgr):
+        super().__init__(parent, "Cut out a moving character")
+        h, w = frame_bgr.shape[:2]
+        self.scale = min(1.0, 900 / w, 520 / h)
+        rgb = frame_bgr[..., ::-1].copy()
+        image = QImage(rgb.data, w, h, w * 3, QImage.Format_RGB888).copy()
+        self.pixmap = QPixmap.fromImage(image).scaled(
+            round(w * self.scale), round(h * self.scale), Qt.KeepAspectRatio,
+            Qt.SmoothTransformation)
+        self.view = QLabel()
+        self.view.setPixmap(self.pixmap)
+        self.view.setCursor(Qt.CrossCursor)
+        self.form.addRow(QLabel("Drag a box around the character (with its weapon)."))
+        self.form.addRow(self.view)
+        self.start = None
+        self.rect = QRect()
+        self.view.mousePressEvent = self._press
+        self.view.mouseMoveEvent = self._move
+        self.view.mouseReleaseEvent = self._move
+
+    def _point(self, event):
+        p = event.position().toPoint()
+        return QPoint(max(0, min(p.x(), self.pixmap.width() - 1)),
+                      max(0, min(p.y(), self.pixmap.height() - 1)))
+
+    def _press(self, event):
+        self.start = self._point(event)
+        self.rect = QRect(self.start, self.start)
+
+    def _move(self, event):
+        if self.start is None:
+            return
+        self.rect = QRect(self.start, self._point(event)).normalized()
+        shown = self.pixmap.copy()
+        with QPainter(shown) as p:
+            p.setPen(QPen(Qt.green, 2, Qt.DashLine))
+            p.drawRect(self.rect)
+        self.view.setPixmap(shown)
+
+    def set_box(self, x, y, w, h):
+        """Box in video pixels (for tests and keyboard users)."""
+        k = self.scale
+        self.rect = QRect(round(x * k), round(y * k), round(w * k), round(h * k))
+
+    def box(self):
+        if self.rect.width() < 8 or self.rect.height() < 8:
+            raise ValueError("Drag a box around the character first.")
+        k = self.scale
+        r = self.rect
+        return (round(r.x() / k), round(r.y() / k), round(r.width() / k), round(r.height() / k))
 
 
 class Bracket(Form):

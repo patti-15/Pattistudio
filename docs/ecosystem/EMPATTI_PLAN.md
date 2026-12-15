@@ -41,6 +41,7 @@ Status words: **Working** (in a release, tested), **Partial**, **Missing**.
 | Amplification counter | Working (new) | EMP-011: Pattimage File > Amplification Counter… (events: time, success, gold, signs, optional level) -> transparent overlay `.mlt` for Patti'studio with a +10 celebration; repeated notices within 6 frames counted once |
 | OCR event suggestions | Partial | EMP-022: Suggest from video finds sudden flashes (OpenCV frame differences, local only) and adds them as events to confirm; no text reading (OCR) yet |
 | Empatti Background Pack (10 drawn backgrounds) | Working (new) | EMP-023: `apps/pattimage/backgrounds.py`, Layer > Add Empatti background |
+| Moving character cutout (video) | Partial (new) | EMP-026: `apps/pattimage/video_cutout.py` — TrackerMIL follows a box, GrabCut per frame seeded by the shifted previous mask, transparent qtrle .mov or PNG frames; simple scenes only, no hair-level matting |
 | Empatti Motion Pack | Partial | EMP-025: Buff Arrow Pop, Nerf Arrow Pop, VS Impact, Chapter Title Blur (`scripts/elements/make_empatti_motion.py`); Animate in Studio covers Character Slide In; Victory Banner, Damage Number, Score Popup exist |
 | Autosave, crash recovery, relink missing media | Working | DESK-003/004, Shotcut relink |
 

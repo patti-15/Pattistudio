@@ -1,0 +1,105 @@
+"""Cut out a moving character from a video. Run python tests/ecosystem/test_video_cutout.py."""
+
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps"))
+import cv2
+import numpy as np
+import shiboken6
+from Pattimage import Editor
+from pattimage import video_cutout
+from pattimage.dialogs import BoxPicker
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication
+
+W, H, FRAMES = 320, 180, 30
+
+
+def character_at(frame, x, y):
+    cv2.circle(frame, (x + 20, y + 15), 13, (150, 190, 230), -1)  # head
+    cv2.rectangle(frame, (x + 5, y + 28), (x + 35, y + 80), (40, 40, 190), -1)  # body
+
+
+def make_video(path):
+    rng = np.random.default_rng(5)
+    out = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), 30, (W, H))
+    truths = []
+    for i in range(FRAMES):
+        yy = np.linspace(0, 1, H)[:, None, None]
+        bg = np.array([40, 90, 50]) * (1 - yy) + np.array([90, 50, 20]) * yy
+        frame = np.clip(np.broadcast_to(bg, (H, W, 3)) + rng.normal(0, 6, (H, W, 3)), 0, 255)
+        frame = frame.astype(np.uint8)
+        x, y = 40 + i * 6, 50  # walks to the right
+        character_at(frame, x, y)
+        truth = np.zeros((H, W), np.uint8)
+        character_at(truth, x, y)
+        truths.append(truth > 0)
+        out.write(frame)
+    out.release()
+    return truths
+
+
+class VideoCutout(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.tmp.name)
+        cls.video = cls.root / "walk.avi"
+        cls.truths = make_video(cls.video)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def iou(self, alpha, truth):
+        m = alpha > 127
+        return (m & truth).sum() / max((m | truth).sum(), 1)
+
+    def test_follows_the_character(self):
+        frames, fps, count = video_cutout.cut_out(self.video, (36, 46, 48, 92), self.root / "a")
+        self.assertEqual((count, round(fps)), (FRAMES, 30))
+        scores = []
+        for i in (0, FRAMES // 2, FRAMES - 1):
+            rgba = cv2.imread(str(frames / f"{i + 1:05d}.png"), cv2.IMREAD_UNCHANGED)
+            self.assertEqual(rgba.shape, (H, W, 4))
+            scores.append(self.iou(rgba[..., 3], self.truths[i]))
+        self.assertGreater(min(scores), 0.7, scores)
+        # Cancel stops at once.
+        with self.assertRaises(InterruptedError):
+            video_cutout.cut_out(self.video, (36, 46, 48, 92), self.root / "b",
+                                 progress=lambda done, total: False)
+
+    def test_pack_and_editor(self):
+        ffmpeg = shutil.which("ffmpeg")
+        w = Editor()
+        w.setAttribute(Qt.WA_DontShowOnScreen)
+        picker = BoxPicker(w, video_cutout.first_frame(self.video))
+        with self.assertRaises(ValueError):
+            picker.box()
+        picker.set_box(36, 46, 48, 92)
+        box = picker.box()
+        self.assertLessEqual(max(abs(a - b) for a, b in zip(box, (36, 46, 48, 92), strict=True)), 2)
+        shiboken6.delete(picker)
+        out = self.root / "walk cutout.mov"
+        result = w.cut_out_video(str(self.video), box, out)
+        if ffmpeg:
+            self.assertEqual(result, out)
+            self.assertTrue(out.is_file())
+            self.assertFalse((self.root / "walk cutout frames").exists())
+            video = cv2.VideoCapture(str(out))
+            self.assertEqual(int(video.get(cv2.CAP_PROP_FRAME_COUNT)), FRAMES)
+            video.release()
+        else:
+            self.assertTrue(Path(result).is_dir())  # PNG frames when ffmpeg is missing
+        w.doc.saved = (w.doc.size, w.doc.layers)
+        w.close()
+        shiboken6.delete(w)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -684,6 +684,13 @@ SHA-256 matched the build log, release asset digest and published checksum:
   generator (`generators.py`), Amplification counter (`amplify.py`), Bevel /
   Radial Blur / Chromatic Aberration, per-word text colors, Class Rating
   template, `Patti'studio Focus Blur` filter set.
+- Released v0.1.359 (round 3: Light Sweep / Mask Reveal transitions, text
+  perspective, linked copies). Round 4 (EMP-018..026): tournament bracket, motion
+  styles + light sweep, VS screen, keyframe curve icons (`app/src/easingcurve.*`),
+  amplification flash suggestions, Empatti background pack, five templates,
+  Empatti Motion Pack presets, update check in Hub and Pattimage
+  (`apps/updates.py`, reads `version.txt` written by the installer step), auto
+  mask (`engine.cutout_mask`) and moving-character cutout (`video_cutout.py`).
 - CI gotchas: the Windows runner has WiX Toolset's `melt.exe` on PATH; desktop
   render checks use `tests/ecosystem/mlt_melt.find_melt()` (MLT's melt only).
   Delete test dialogs with `shiboken6.delete()` before exit, or Python can

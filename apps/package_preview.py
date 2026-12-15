@@ -64,6 +64,7 @@ def main():
     subprocess.run([sys.executable, "tests/ecosystem/test_amplify.py"], check=True, timeout=180)
     subprocess.run([sys.executable, "tests/ecosystem/test_updates.py"], check=True, timeout=120)
     subprocess.run([sys.executable, "tests/ecosystem/test_cutout.py"], check=True, timeout=180)
+    subprocess.run([sys.executable, "tests/ecosystem/test_video_cutout.py"], check=True, timeout=300)
     subprocess.run([sys.executable, "-m", "PyInstaller", "--distpath", str(out),
                     "--workpath", str(out.parent / "creative-build"),
                     "apps/desktop.spec"], check=True)

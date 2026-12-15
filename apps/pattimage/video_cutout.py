@@ -1,0 +1,146 @@
+"""Cut a moving character out of a video (owner request 2026-12-16: remove
+the background of moving characters in the simplest way, with a mask).
+
+The user draws a box around the character on the first frame. Every frame:
+an OpenCV tracker follows the box, GrabCut separates the character inside it
+(seeded with the previous frame's mask, so the cut stays steady), and the
+result is written as a transparent PNG. ffmpeg then packs the PNGs into a
+QuickTime Animation (.mov with alpha) that Patti'studio opens like any clip.
+Everything runs on this computer.
+"""
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+
+def _grabcut(frame, box, previous=None, scale_to=480, iterations=2):
+    """L mask (uint8 0/255) of the subject in `box` (x, y, w, h) of `frame` (BGR)."""
+    h, w = frame.shape[:2]
+    k = min(1.0, scale_to / max(w, h))
+    small = cv2.resize(frame, (max(8, round(w * k)), max(8, round(h * k))),
+                       interpolation=cv2.INTER_AREA)
+    sh, sw = small.shape[:2]
+    x, y, bw, bh = (round(v * k) for v in box)
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(sw, x + bw), min(sh, y + bh)
+    mask = np.full((sh, sw), cv2.GC_BGD, np.uint8)
+    if x1 - x0 < 4 or y1 - y0 < 4:
+        return np.zeros((h, w), np.uint8)
+    mask[y0:y1, x0:x1] = cv2.GC_PR_FGD
+    if previous is not None:
+        prev = cv2.resize(previous, (sw, sh), interpolation=cv2.INTER_NEAREST) > 127
+        inside = np.zeros_like(prev)
+        inside[y0:y1, x0:x1] = True
+        # Last frame's subject (eroded) is surely subject; well outside it,
+        # probably background.
+        sure = cv2.erode(prev.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+        far = cv2.dilate(prev.astype(np.uint8), np.ones((15, 15), np.uint8)) == 0
+        mask[inside & far] = cv2.GC_PR_BGD
+        mask[inside & sure] = cv2.GC_FGD
+    bgd, fgd = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
+    try:
+        cv2.grabCut(small, mask, None, bgd, fgd, iterations, cv2.GC_INIT_WITH_MASK)
+    except cv2.error:
+        return np.zeros((h, w), np.uint8)
+    keep = np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(keep, 8)
+    if count > 2:
+        areas = stats[1:, cv2.CC_STAT_AREA]
+        big = 1 + np.nonzero(areas >= max(areas.max() * 0.05, 4))[0]
+        keep = np.where(np.isin(labels, big), 255, 0).astype(np.uint8)
+    return cv2.resize(keep, (w, h), interpolation=cv2.INTER_LINEAR)
+
+
+def first_frame(path):
+    video = cv2.VideoCapture(str(path))
+    try:
+        ok, frame = video.read()
+    finally:
+        video.release()
+    if not ok:
+        raise ValueError(f"Cannot read the video {Path(path).name}.")
+    return frame
+
+
+def cut_out(path, box, folder, progress=None, max_frames=None):
+    """Write `folder`/frames/00001.png ... (RGBA) for every frame of `path`,
+    with the subject inside `box` (x, y, w, h on the first frame) kept.
+    `progress(done, total)` may return False to cancel. Returns (frames
+    folder, fps, frame count)."""
+    folder = Path(folder)
+    frames = folder / "frames"
+    frames.mkdir(parents=True, exist_ok=True)
+    for old in frames.glob("*.png"):
+        old.unlink()
+    video = cv2.VideoCapture(str(path))
+    if not video.isOpened():
+        raise ValueError(f"Cannot read the video {Path(path).name}.")
+    fps = video.get(cv2.CAP_PROP_FPS) or 30.0
+    total = int(video.get(cv2.CAP_PROP_FRAME_COUNT)) or 0
+    if max_frames:
+        total = min(total or max_frames, max_frames)
+    tracker = cv2.TrackerMIL_create()
+    previous, count, smooth = None, 0, None
+    box = tuple(int(v) for v in box)
+    last = box
+    try:
+        while True:
+            ok, frame = video.read()
+            if not ok or (max_frames and count >= max_frames):
+                break
+            if count == 0:
+                tracker.init(frame, box)
+            else:
+                found, moved = tracker.update(frame)
+                if found:
+                    box = tuple(int(v) for v in moved)
+            if previous is not None and box != last:
+                # Move last frame's mask (and its smoothing) with the character.
+                shift = np.float32([[1, 0, box[0] - last[0]], [0, 1, box[1] - last[1]]])
+                size = (previous.shape[1], previous.shape[0])
+                previous = cv2.warpAffine(previous, shift, size)
+                smooth = cv2.warpAffine(smooth, shift, size)
+            last = box
+            # A margin around the tracked box: arms and weapons stick out.
+            x, y, w, h = box
+            mx, my = round(w * 0.15), round(h * 0.1)
+            mask = _grabcut(frame, (x - mx, y - my, w + 2 * mx, h + 2 * my), previous)
+            # Steadier edges: a little of the last frame's mask.
+            soft = mask.astype(np.float32)
+            smooth = soft if smooth is None else soft * 0.7 + smooth * 0.3
+            alpha = cv2.GaussianBlur(smooth, (0, 0), 1.2)
+            previous = mask
+            rgba = np.dstack([frame, np.clip(alpha, 0, 255).astype(np.uint8)])
+            count += 1
+            cv2.imwrite(str(frames / f"{count:05d}.png"), rgba)
+            if progress and progress(count, total) is False:
+                raise InterruptedError("Cancelled")
+    finally:
+        video.release()
+    if not count:
+        raise ValueError("The video has no frames.")
+    return frames, fps, count
+
+
+def pack(frames, fps, out, ffmpeg):
+    """PNG frames -> QuickTime Animation .mov with alpha (Patti'studio reads it)."""
+    if not ffmpeg or not Path(ffmpeg).is_file():
+        raise FileNotFoundError("ffmpeg was not found")
+    cmd = [str(ffmpeg), "-y", "-loglevel", "error", "-framerate", f"{fps:g}",
+           "-i", str(Path(frames) / "%05d.png"), "-c:v", "qtrle", "-pix_fmt", "argb", str(out)]
+    subprocess.run(cmd, check=True, timeout=3600, stdin=subprocess.DEVNULL,
+                   capture_output=True)
+    return Path(out)
+
+
+def find_ffmpeg(root):
+    """ffmpeg next to Patti'studio (bin/ffmpeg.exe), else on PATH."""
+    for candidate in (Path(root).parent / "bin" / "ffmpeg.exe", Path(root).parent / "bin" / "ffmpeg"):
+        if candidate.is_file():
+            return candidate
+    found = shutil.which("ffmpeg")
+    return Path(found) if found else None

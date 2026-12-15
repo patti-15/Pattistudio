@@ -1,8 +1,5 @@
 ## What's new
 
-- Studio: Light Sweep and Mask Reveal cut transitions. Light Sweep sends a slanted band of light across the cut; Mask Reveal opens the next clip from a growing round window out of black. Both are in the Effects panel's trailer kit and the transition menu.
-- Pattimage text: Perspective and Tilt lean a title into the distance (right or left side smaller, or lying on the floor); the text stays editable.
-- Pattimage: Layer > Duplicate linked makes a copy that follows the original's text and style (change one, all change), while each copy keeps its own place and size. Layer > Unlink makes it independent again; linked layers show 🔗 in the list.
 - Pattimage: File > New Tournament Bracket builds a BO3 or BO5 bracket for 2 to 8 players from their names and the scores so far: winners in green, the champion in a gold box, every name, score and box an editable layer.
 - Pattimage: Animate in Studio has motion styles (Smooth, Snappy, Bounce, Elastic) and an optional light sweep that crosses the picture after the last layer lands.
 - Pattimage: File > New VS Screen fills the Tournament VS template from the two players' names, class and books and the episode; centered titles stay centered.
@@ -12,6 +9,7 @@
 - Pattimage: five more Empatti templates on the new backgrounds: Strongest Class?, New Update, Equipment Showcase, Grand Final and Best Build.
 - Studio: Empatti Motion Pack presets Buff Arrow Pop, Nerf Arrow Pop, VS Impact and Chapter Title Blur in the Effects panel (the arrows and titles are editable text).
 - Pattimage: Layer > Remove background (auto mask) cuts a character out of its background on this computer and puts the result in the layer's mask, so the picture stays untouched: fix the edges with the mask brush, or Remove mask to undo. A selection around the character helps.
+- Pattimage: File > Cut out a moving character… follows a character you box on the first frame through a short clip and removes the background on every frame, on this computer. The result is a transparent video (or PNG frames) to drop on a track above the gameplay in Patti'studio.
 
 ## Fixes
 

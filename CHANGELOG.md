@@ -4,6 +4,14 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+## [v0.1.359](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.359) — 2026-12-15
+
+### What's new
+
+- Studio: Light Sweep and Mask Reveal cut transitions. Light Sweep sends a slanted band of light across the cut; Mask Reveal opens the next clip from a growing round window out of black. Both are in the Effects panel's trailer kit and the transition menu.
+- Pattimage text: Perspective and Tilt lean a title into the distance (right or left side smaller, or lying on the floor); the text stays editable.
+- Pattimage: Layer > Duplicate linked makes a copy that follows the original's text and style (change one, all change), while each copy keeps its own place and size. Layer > Unlink makes it independent again; linked layers show 🔗 in the list.
+
 ## [v0.1.357](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.357) — 2026-12-15
 
 ### What's new

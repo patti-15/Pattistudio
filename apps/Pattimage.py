@@ -1,6 +1,8 @@
 """Pattimage, offline thumbnail editor."""
 
 import json
+import shutil
+import subprocess
 import sys
 import uuid
 import weakref
@@ -11,11 +13,21 @@ from pathlib import Path
 import shared
 import updates
 from exchange import SharedImages, folder, send_artwork
+from pattimage import video_cutout
 from pattimage.amplify import compute, export_counter
 from pattimage.backgrounds import PACK as BACKGROUNDS
 from pattimage.backgrounds import make as make_background
 from pattimage.canvas import Canvas
-from pattimage.dialogs import Amplification, Bracket, BuffNerf, Form, New, Styles, Text
+from pattimage.dialogs import (
+    Amplification,
+    BoxPicker,
+    Bracket,
+    BuffNerf,
+    Form,
+    New,
+    Styles,
+    Text,
+)
 from pattimage.engine import (
     STYLES,
     Document,
@@ -51,6 +63,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMainWindow,
     QMessageBox,
+    QProgressDialog,
     QPushButton,
 )
 from shared import (
@@ -162,6 +175,7 @@ class Editor(QMainWindow):
                 ("Export…", "Ctrl+Shift+E", self.export),
                 ("Quick export PNG", "Ctrl+Alt+E", lambda: self.export(True)),
                 ("Animate in Studio…", "", self.animate),
+                ("Cut out a moving character…", "", self.cut_out_video),
                 ("Send Artwork to Studio", "", self.share_artwork),
                 ("Open Patti Hub", "", lambda: launch(self, "PattiHub")),
                 ("Close", "Ctrl+W", self.close),
@@ -1052,6 +1066,58 @@ class Editor(QMainWindow):
             QMessageBox.information(
                 self, "Animate in Studio",
                 f"Open this file in Patti'studio:\n{path}")
+
+    def cut_out_video(self, path=None, box=None, out=None):
+        """A moving character without its background, as a clip with
+        transparency for Patti'studio (video_cutout.py, all local)."""
+        if path is None:
+            path, _ = QFileDialog.getOpenFileName(
+                self, "Video with the character", str(Path.home() / "Videos"),
+                "Videos (*.mp4 *.mkv *.mov *.avi *.webm)")
+            if not path:
+                return None
+        try:
+            frame = video_cutout.first_frame(path)
+        except EDIT_ERRORS as exc:
+            self.error(exc)
+            return None
+        if box is None:
+            picker = BoxPicker(self, frame)
+            if not picker.exec():
+                return None
+            try:
+                box = picker.box()
+            except EDIT_ERRORS as exc:
+                self.error(exc)
+                return None
+        source = Path(path)
+        out = Path(out) if out else source.with_name(source.stem + " cutout.mov")
+        work = out.with_name(out.stem + " frames")
+        progress = QProgressDialog("Cutting out the character…", "Cancel", 0, 100, self)
+        progress.setWindowModality(Qt.WindowModal)
+        progress.setMinimumDuration(300)
+
+        def step(done, total):
+            progress.setMaximum(max(total, done))
+            progress.setValue(done)
+            QApplication.processEvents()
+            return not progress.wasCanceled()
+
+        try:
+            frames, fps, _count = video_cutout.cut_out(path, box, work, step)
+            ffmpeg = video_cutout.find_ffmpeg(shared.ROOT)
+            result = video_cutout.pack(frames, fps, out, ffmpeg) if ffmpeg else frames
+        except InterruptedError:
+            return None
+        except (*EDIT_ERRORS, subprocess.CalledProcessError) as exc:
+            self.error(exc)
+            return None
+        finally:
+            progress.close()
+        if result == out:
+            shutil.rmtree(work, ignore_errors=True)
+        self.statusBar().showMessage(f"Wrote {Path(result).name}", 6000)
+        return result
 
     def amplification(self):
         """Counter overlay for Patti'studio from amplification events."""
