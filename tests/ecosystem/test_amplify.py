@@ -1,6 +1,5 @@
 """Amplification counter. Run python tests/ecosystem/test_amplify.py."""
 
-import os
 import shutil
 import subprocess
 import sys
@@ -11,6 +10,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps"))
 import numpy as np
+import shiboken6
+from mlt_melt import find_melt
 from pattimage.amplify import Event, compute, export_counter, parse_time
 from pattimage.dialogs import Amplification
 from PIL import Image
@@ -55,7 +56,7 @@ class Amplify(unittest.TestCase):
         self.assertEqual(lengths[:3], [60, 60, 60])  # 0-2 s, 2-4 s, 4-6 s
         party = root.find("playlist[@id='party']")
         self.assertEqual(int(party.find("blank").get("length")), 8 * 30)
-        melt = os.environ.get("MELT") or shutil.which("melt")
+        melt = find_melt()
         if not melt:
             return
         out = self.root / "amp" / "frame.png"
@@ -75,6 +76,9 @@ class Amplify(unittest.TestCase):
         self.assertEqual([e.seconds for e in events], [2, 4])
         self.assertEqual(events[1].level, 5)
         self.assertEqual(dlg.video_size(), (1920, 1080))
+        # Delete the dialog while Qt is still up (a dialog left for interpreter
+        # shutdown can crash after the tests have passed).
+        shiboken6.delete(dlg)
 
 
 if __name__ == "__main__":

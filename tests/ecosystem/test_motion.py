@@ -5,7 +5,6 @@ PATH (or MELT=<path>) it also renders the scene and compares the last frame
 with Pattimage's own render.
 """
 
-import os
 import shutil
 import subprocess
 import sys
@@ -16,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps"))
 import numpy as np
+from mlt_melt import find_melt
 from pattimage.engine import STYLES, Document, Layer
 from pattimage.motion import export_scene, plan
 from PIL import Image
@@ -77,16 +77,7 @@ class Motion(unittest.TestCase):
         self.assertGreater(card.width, 200)
 
     def test_render_matches_thumbnail(self):
-        melt = os.environ.get("MELT") or shutil.which("melt")
-        if melt and not os.environ.get("MELT"):
-            # Another program can be called melt (WiX Toolset has melt.exe).
-            try:
-                probe = subprocess.run([melt, "-version"], check=False, capture_output=True,
-                                       text=True, timeout=30)
-                if "meltytech" not in (probe.stdout + probe.stderr).lower():
-                    melt = None
-            except (OSError, subprocess.SubprocessError):
-                melt = None
+        melt = find_melt()
         if not melt:
             self.skipTest("MLT melt not found")
         doc = Document((1280, 720), scene_doc().layers[:4])  # no text: fonts differ

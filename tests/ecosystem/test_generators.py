@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps"))
+import shiboken6
 from pattimage.dialogs import BuffNerf
 from pattimage.engine import Document, validate
 from pattimage.generators import BAD, GOOD, Row, buff_nerf, change, describe
@@ -51,6 +52,7 @@ class Generators(unittest.TestCase):
         self.assertEqual([r.skill for r in rows], ["Cooldown", "Damage", "Bleed"])
         self.assertTrue(rows[0].lower_is_better)
         self.assertEqual((rows[2].old, rows[2].new, rows[2].unit), (0, 15, "%"))
+        shiboken6.delete(dlg)  # while Qt is up; see test_amplify
 
 
 if __name__ == "__main__":
