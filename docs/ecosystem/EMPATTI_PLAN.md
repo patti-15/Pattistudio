@@ -15,7 +15,7 @@ Status words: **Working** (in a release, tested), **Partial**, **Missing**.
 |---|---|---|
 | Multi-track timeline, split, ripple delete, link/unlink, markers, frame step, speed, nest, proxies | Working | Shotcut base + EDIT-001/002/003 |
 | Keyframes for position, scale, rotation, opacity, volume | Working | FX-010 Properties keyframes; curves limited to MLT types |
-| Visual Bézier curve editor, Bounce/Elastic/Back | Partial | Shotcut keyframe types exist; no Patti curve editor |
+| Visual Bézier curve editor, Bounce/Elastic/Back | Partial | Shotcut keyframe types exist; EMP-021: every type in the Keyframes menus shows its curve (`src/easingcurve.cpp`, unit test). No free Bézier handle editing yet |
 | Smooth/Punch Zoom, Freeze, Speed Ramp, Hit Flash, Shake, RGB, Glitch, Shockwave | Working | Effects browser, Game / Epic Trailer sections |
 | Spotlight / Focus Blur on a chosen player, motion tracking | Working | OpenCV tracker module built; Focus Blur filter set (oval stays sharp, the rest blurs and darkens; the oval can follow the player with the Motion Tracker) |
 | Transitions (fade, dissolve, zoom, whip, flash, glitch…) | Working | Cut transitions; Light Sweep and Mask Reveal cuts added (EMP-015, alphaspot mask + eq / black) |

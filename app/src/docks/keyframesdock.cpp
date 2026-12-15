@@ -19,6 +19,7 @@
 
 #include "Logger.h"
 #include "actions.h"
+#include "easingcurve.h"
 #include "mainwindow.h"
 #include "qmltypes/qmlproducer.h"
 #include "qmltypes/qmlutilities.h"
@@ -31,6 +32,8 @@
 #include <QDir>
 #include <QIcon>
 #include <QMenu>
+#include <QPainter>
+#include <QPainterPath>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -103,6 +106,51 @@ static QmlFilter m_emptyQmlFilter;
     \brief The horizontal zoom factor of the Keyframes ruler. Settable.
 */
 
+// Patti'studio: each keyframe type's menu entry shows its curve (Empatti
+// brief: see Bounce, Elastic or Back before choosing it). Progress goes up,
+// time to the right; back and elastic curves leave the box a little.
+static QIcon curveIcon(const QString &kind)
+{
+    const int size = 32;
+    QPixmap pm(size * 2, size * 2);
+    pm.setDevicePixelRatio(2.0);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QRectF box(4, 7, size - 8, size - 14);
+    p.setPen(QPen(QColor(128, 128, 128, 140), 1));
+    p.drawRect(box);
+    QPainterPath path;
+    const int steps = 48;
+    for (int i = 0; i <= steps; ++i) {
+        const double t = double(i) / steps;
+        const QPointF point(box.left() + t * box.width(),
+                            box.bottom() - EasingCurve::value(kind, t) * box.height());
+        if (i == 0)
+            path.moveTo(point);
+        else
+            path.lineTo(point);
+    }
+    p.setPen(QPen(QColor("#ffb020"), 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.drawPath(path);
+    p.end();
+    return QIcon(pm);
+}
+
+static void applyCurveIcons()
+{
+    for (const auto &name : Actions.keys()) {
+        if (!name.startsWith("keyframesType") || !name.endsWith("Action"))
+            continue;
+        QString kind = name.mid(13, name.size() - 13 - 6);
+        if (kind.startsWith("Prev"))
+            kind = kind.mid(4);
+        if (kind.startsWith("Ease") || kind == "Hold" || kind == "Linear"
+            || kind == "SmoothNatural")
+            Actions[name]->setIcon(curveIcon(kind));
+    }
+}
+
 KeyframesDock::KeyframesDock(QmlProducer *qmlProducer, QWidget *parent)
     : QDockWidget(tr("Keyframes"), parent)
     , m_qview(QmlUtilities::sharedEngine(), this)
@@ -117,6 +165,7 @@ KeyframesDock::KeyframesDock(QmlProducer *qmlProducer, QWidget *parent)
     setWhatsThis("https://forum.shotcut.org/t/about-keyframes/12957/1");
 
     setupActions();
+    applyCurveIcons();
 
     m_mainMenu = new QMenu(tr("Keyframes"), this);
     m_mainMenu->addAction(Actions["keyframesTrimInAction"]);

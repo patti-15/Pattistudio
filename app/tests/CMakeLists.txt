@@ -99,3 +99,12 @@ add_executable(test_youtube_chapters
 target_include_directories(test_youtube_chapters PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(test_youtube_chapters PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME youtube_chapters COMMAND test_youtube_chapters)
+
+# Patti'studio: keyframe easing curve pictures (Empatti brief).
+add_executable(test_easing_curve
+  test_easing_curve.cpp
+  ${CMAKE_SOURCE_DIR}/src/easingcurve.cpp
+)
+target_include_directories(test_easing_curve PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_easing_curve PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME easing_curve COMMAND test_easing_curve)
