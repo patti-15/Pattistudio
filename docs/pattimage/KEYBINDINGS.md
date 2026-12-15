@@ -1,5 +1,9 @@
 # Defaults
 
+A selects the top visible layer under a point, ignoring fully transparent pixels.
+V moves the active layer. Hover over a tool for its shortcut. Fit tracks window
+resizes until a manual zoom or actual size is selected.
+
 Ctrl+N/O/S for new, open and save. Ctrl+Shift+S saves a copy under a new name.
 Ctrl+Alt+I imports layers. Ctrl+Z and Ctrl+Shift+Z travel history. Ctrl+A/D and
 Ctrl+Shift+I manage selection. Ctrl+J copies selection or duplicates a layer.

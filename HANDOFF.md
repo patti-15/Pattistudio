@@ -478,6 +478,21 @@ isolation, installer upgrades, Start menu links and installed self-tests.
 Continue manual thumbnail and visible video regression testing. No production
 parity or full artwork acceptance is claimed.
 
+## 8n. UI-REF-001 · local redesign, 2026-12-15
+
+The owner supplied references and approved the Hub and Pattimage logo files.
+The feature/creative-reference-ui branch keeps Studio unchanged. Local executables
+are in Reference-Preview/Desktop/PattiCreative beside the checkout. Keep _internal.
+The Hub banner uses painted gradients and the two app badges. Recent projects have
+list and tile views. The editor now has an icon rail, rulers, grid, foreground
+picker, channel selection and resizable panels. One document per window remains.
+No vector path editor or pattern library was added.
+
+Eight editor/Hub tests, Ruff, both packaged self-tests and the isolated launch
+test passed. Verified seven icon resources per Windows executable and the packaged
+logo bytes. Reviewed hidden Qt window grabs including 1100×690. Still check actual
+taskbar pinning and mixed DPI. No installer update or public release for this UI yet.
+
 ## 9. Where approvals and notes are kept
 
 - `CHANGELOG.md` and `docs/release-notes/` — what shipped.

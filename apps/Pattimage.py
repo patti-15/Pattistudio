@@ -7,10 +7,9 @@ import zipfile
 from dataclasses import replace
 from pathlib import Path
 
-from pattimage.canvas import Canvas, Layers
+from pattimage.canvas import Canvas
 from pattimage.dialogs import Form, New, Styles, Text
 from pattimage.engine import (
-    MODES,
     STYLES,
     Document,
     Layer,
@@ -22,27 +21,22 @@ from pattimage.engine import (
     rgba,
     validate,
 )
+from pattimage.workspace import mount
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
-from PySide6.QtCore import QSignalBlocker, QSize, Qt, QTimer
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QFileDialog,
-    QFormLayout,
-    QHBoxLayout,
     QInputDialog,
     QLabel,
     QListWidgetItem,
     QMainWindow,
     QMessageBox,
-    QSplitter,
-    QVBoxLayout,
-    QWidget,
 )
 from shared import (
     LOCAL,
-    button,
     choices,
     color_button,
     icon,
@@ -87,8 +81,8 @@ class Editor(QMainWindow):
         self.canvas = Canvas(self)
         self.tools = {}
         self.make_menus()
-        opts = self.addToolBar("Tool options")
-        opts.setMovable(False)
+        mount(self)
+        opts = self.opts
         self.mode = choices(["New", "Add", "Subtract", "Intersect"])
         self.tolerance = number(28, 0, 255)
         self.tolerance.setPrefix("Tolerance  ")
@@ -101,7 +95,7 @@ class Editor(QMainWindow):
         self.strength = number(100)
         self.strength.setPrefix("Opacity  ")
         self.shapes = choices(["Rectangle", "Ellipse", "Rounded", "Triangle", "Arrow"])
-        self.ink = color_button("#22cf76")
+
         self.options = {}
         for widget, tools in [
             (self.mode, "Rectangle Ellipse Lasso Polygon Wand"),
@@ -113,145 +107,6 @@ class Editor(QMainWindow):
             (self.strength, "Brush Eraser Mask brush"),
         ]:
             self.options[opts.addWidget(widget)] = tools
-        opts.addWidget(self.ink)
-        opts.addSeparator()
-        for label, fn in [
-            ("Import", self.import_images),
-            ("Fit", self.canvas.fit),
-            ("Save", self.save),
-            ("Export…", self.export),
-            ("Quick PNG", lambda: self.export(True)),
-        ]:
-            opts.addWidget(button(label, fn, "primary" if label == "Export…" else ""))
-        split = QSplitter()
-        self.setCentralWidget(split)
-        left = QWidget()
-        bar = QVBoxLayout(left)
-        bar.setSpacing(3)
-        left.setFixedWidth(148)
-        split.addWidget(left)
-        for tool, key in [
-            ("Move", "V"),
-            ("Rectangle", "M"),
-            ("Ellipse", ""),
-            ("Lasso", "L"),
-            ("Polygon", ""),
-            ("Wand", "W"),
-            ("Crop", "C"),
-            ("Brush", "B"),
-            ("Eraser", "E"),
-            ("Mask brush", ""),
-            ("Text", "T"),
-            ("Shape", "U"),
-            ("Picker", "I"),
-            ("Hand", "H"),
-            ("Zoom", "Z"),
-        ]:
-            b = button(tool + ("   " + key if key else ""), lambda t=tool: self.tool(t))
-            symbols = {
-                "Move": "✥",
-                "Rectangle": "▭",
-                "Ellipse": "◯",
-                "Lasso": "∿",
-                "Polygon": "⬡",
-                "Wand": "✧",
-                "Crop": "⌗",
-                "Brush": "✎",
-                "Eraser": "▱",
-                "Mask brush": "◩",
-                "Text": "T",
-                "Shape": "△",
-                "Picker": "⊙",
-                "Hand": "✋",
-                "Zoom": "⊕",
-            }
-            b.setText(symbols[tool] + "   " + tool + ("   " + key if key else ""))
-            b.setStyleSheet("text-align:left")
-            b.setCheckable(True)
-            if key:
-                b.setShortcut(key)
-            self.tools[tool] = b
-            bar.addWidget(b)
-        bar.addStretch()
-        split.addWidget(self.canvas)
-        side = QWidget()
-        side.setMinimumWidth(270)
-        layout = QVBoxLayout(side)
-        layout.addWidget(QLabel("PROPERTIES"))
-        form = QFormLayout()
-        self.fields = {}
-        for a, b in [
-            ("x", "y"),
-            ("width", "height"),
-            ("angle", "opacity"),
-            ("fill", "blur"),
-        ]:
-            row = QHBoxLayout()
-            for key in (a, b):
-                low, high = {
-                    "x": (-32000, 32000),
-                    "y": (-32000, 32000),
-                    "width": (1, 16384),
-                    "height": (1, 16384),
-                    "angle": (-360, 360),
-                    "blur": (0, 128),
-                }.get(key, (0, 100))
-                box = number(1, low, high)
-                box.setPrefix(
-                    {
-                        "width": "W",
-                        "height": "H",
-                        "angle": "°",
-                        "opacity": "Opacity",
-                    }.get(key, key.title())
-                    + "  "
-                )
-                self.fields[key] = box
-                box.valueChanged.connect(lambda v, k=key: self.edit_field(k, v))
-                row.addWidget(box)
-            form.addRow(row)
-        self.link = QCheckBox("Keep ratio")
-        self.link.setChecked(True)
-        self.pixel = QCheckBox("Pixel perfect")
-        self.pixel.clicked.connect(lambda value: self.change(pixel=value))
-        form.addRow(self.link, self.pixel)
-        self.blend = choices(MODES)
-        self.blend.activated.connect(
-            lambda: self.change(blend=self.blend.currentText())
-        )
-        form.addRow("Blend", self.blend)
-        layout.addLayout(form)
-        layout.addWidget(button("ƒx    Layer Style…", self.styles, "primary"))
-        layout.addSpacing(10)
-        layout.addWidget(QLabel("LAYERS     ·     Ctrl-click to select alpha"))
-        self.list = Layers()
-        self.list.setIconSize(QSize(52, 40))
-        self.list.currentRowChanged.connect(self.pick)
-        self.list.itemChanged.connect(self.visibility)
-        self.list.itemDoubleClicked.connect(
-            lambda item: (
-                self.text(self.doc.layer) if self.doc.layer.text else self.styles()
-            )
-        )
-        self.list.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.list.customContextMenuRequested.connect(
-            lambda point: self.layer_menu.exec(self.list.viewport().mapToGlobal(point))
-        )
-        layout.addWidget(self.list, 1)
-        row = QHBoxLayout()
-        for label, fn in [
-            ("+", self.empty),
-            ("↑", lambda: self.reorder(1)),
-            ("↓", lambda: self.reorder(-1)),
-            ("Copy", self.duplicate),
-            ("Mask", self.mask),
-            ("−", self.remove),
-        ]:
-            row.addWidget(button(label, fn))
-        layout.addLayout(row)
-        split.addWidget(side)
-        split.setStretchFactor(1, 1)
-        split.setSizes([114, 880, 315])
         self.tool("Move")
         self.refresh()
         self.timer = QTimer(self)
@@ -379,7 +234,7 @@ class Editor(QMainWindow):
             "View",
             [
                 ("Fit", "Ctrl+0", self.canvas.fit),
-                ("Actual size", "Ctrl+1", self.canvas.resetTransform),
+                ("Actual size", "Ctrl+1", self.canvas.actual),
                 ("Zoom in", "Ctrl++", lambda: self.canvas.zoom(1.2)),
                 ("Zoom out", "Ctrl+-", lambda: self.canvas.zoom(1 / 1.2)),
                 ("Thumbnail preview", "", self.preview),
@@ -409,6 +264,7 @@ class Editor(QMainWindow):
             b.setChecked(key == name)
         for act, names in self.options.items():
             act.setVisible(name in names)
+        self.opts.setVisible(any(name in names for names in self.options.values()))
         self.canvas.setFocus()
         self.canvas.viewport().update()
         self.status()
@@ -419,7 +275,17 @@ class Editor(QMainWindow):
             f"   {w} × {h}     RGB / 8     {self.canvas.transform().m11() * 100:.0f}%"
             f"      {self.canvas.tool}     {len(self.doc.layers)} layers"
         )
+        self.zoom_label.setText(f"{self.canvas.transform().m11() * 100:.0f}%")
+        for ruler in self.rulers:
+            ruler.update()
         dirty = self.doc.saved != (self.doc.size, self.doc.layers)
+        self.tab.setText(
+            self.fontMetrics().elidedText(
+                (self.path or self.suggested).stem + (" *" if dirty else ""),
+                Qt.ElideMiddle,
+                280,
+            )
+        )
         self.setWindowTitle(
             ("* " if dirty else "")
             + (self.path or self.suggested).name
@@ -448,6 +314,7 @@ class Editor(QMainWindow):
             self.list.setCurrentRow(len(self.doc.layers) - 1 - self.doc.index)
         self.thumbnails = thumbs
         self.properties()
+        self.show_channels()
         self.canvas.show_image(self.doc.render())
         self.status()
 
@@ -463,7 +330,16 @@ class Editor(QMainWindow):
 
     def properties(self):
         l = self.doc.layer
-        for control in [*self.fields.values(), self.blend, self.pixel]:
+        self.lock.setEnabled(bool(l))
+        self.lock.setChecked(bool(l and l.locked))
+        with QSignalBlocker(self.opacity_slider):
+            self.opacity_slider.setValue(l.opacity if l else 100)
+        for control in [
+            *self.fields.values(),
+            self.blend,
+            self.pixel,
+            self.opacity_slider,
+        ]:
             control.setEnabled(bool(l and not l.locked))
         if l:
             w, h = l.source().size
@@ -474,6 +350,17 @@ class Editor(QMainWindow):
                     )
             self.blend.setCurrentText(l.blend)
             self.pixel.setChecked(l.pixel)
+        else:
+            for k, control in self.fields.items():
+                with QSignalBlocker(control):
+                    control.setValue(
+                        {
+                            "width": self.doc.size[0],
+                            "height": self.doc.size[1],
+                            "fill": 100,
+                            "opacity": 100,
+                        }.get(k, 0)
+                    )
 
     def edit_field(self, key, value):
         changes = {key: value}
@@ -695,7 +582,17 @@ class Editor(QMainWindow):
 
     def set_color(self, color):
         self.ink.setText(color)
-        self.ink.setStyleSheet(f"border-left:18px solid {color}")
+        from PySide6.QtGui import QColor
+
+        for b in [self.ink, self.chip]:
+            b.setStyleSheet(
+                f"background:{color}; color:transparent; border:1px solid #aaa; border-radius:4px; padding:0;"
+            )
+            b.setToolTip("Foreground " + color)
+        hue = QColor(color).hue()
+        if hue >= 0:
+            self.spectrum.hue = hue
+        self.spectrum.update()
 
     def shape(self, box):
         x, y, u, v = box
@@ -884,6 +781,13 @@ class Editor(QMainWindow):
         )
         if path:
             self.open(path, True)
+
+    def close_document(self):
+        if self.confirm():
+            self.suggested = Path.home() / "Pictures" / "Untitled.pattimage"
+            doc = Document((1280, 720))
+            doc.saved = (doc.size, ())
+            self.install_doc(doc)
 
     def closeEvent(self, event):
         if self.confirm():
@@ -1113,6 +1017,9 @@ class Editor(QMainWindow):
 
 
 if __name__ == "__main__":
+    from shared import desktop_identity
+
+    desktop_identity("Pattimage")
     app = QApplication(sys.argv)
     window = Editor()
     if sys.argv[1:] == ["--self-test"]:
