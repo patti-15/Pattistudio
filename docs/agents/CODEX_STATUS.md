@@ -1,5 +1,8 @@
 # Status: CODEX
 
+2026-12-15 · DESK-004 on fix/recovery-restart protects ordinary opens of
+Pattimage recovery files. Eighteen tests passed locally. See HANDOFF 8t.
+
 2026-12-15 · EDIT-003 on fix/proxy-split-length locally fixes cumulative proxy
 retiming. See HANDOFF 8s. No publication or remote transfer.
 

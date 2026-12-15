@@ -20,3 +20,8 @@ Failures keep the previous snapshot and the next check retries. Use File →
 Recover autosave to open a snapshot from LocalAppData/PattiCreative/Recovery as
 an unsaved copy. The copy uses a fresh recovery path. Clean close removes that
 session's recovery file.
+
+Opening a project directly from the Recovery folder also creates an unsaved
+copy, including when launched from Explorer. Save projects and templates
+outside this folder. A Save prompt before opening the current recovery file
+preserves both the saved work and the snapshot.

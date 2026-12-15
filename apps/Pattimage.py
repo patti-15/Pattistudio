@@ -8,6 +8,7 @@ import zipfile
 from dataclasses import replace
 from pathlib import Path
 
+import shared
 from exchange import SharedImages, folder, send_artwork
 from pattimage.canvas import Canvas
 from pattimage.dialogs import Form, New, Styles, Text
@@ -39,7 +40,6 @@ from PySide6.QtWidgets import (
     QMessageBox,
 )
 from shared import (
-    LOCAL,
     PRESETS,
     choices,
     color_button,
@@ -74,9 +74,8 @@ class Editor(QMainWindow):
         self.disk_signature = None
         self.recovery_state = None
         self.suggested = Path.home() / "Pictures" / "Untitled.pattimage"
-        self.recovery = (
-            LOCAL / "PattiCreative" / "Recovery" / (uuid.uuid4().hex + ".pattimage")
-        )
+        self.recovery_dir = shared.LOCAL / "PattiCreative" / "Recovery"
+        self.recovery = self.recovery_dir / (uuid.uuid4().hex + ".pattimage")
         self.clipstyle = None
         self.sources = set()
         self.thumbnails = {}
@@ -799,6 +798,13 @@ class Editor(QMainWindow):
         except EDIT_ERRORS as exc:
             self.statusBar().showMessage("Recovery save failed: " + str(exc))
 
+    def is_recovery_file(self, path):
+        resolved = Path(path).resolve()
+        return (
+            resolved == self.recovery.resolve()
+            or resolved.parent == self.recovery_dir.resolve()
+        )
+
     def recover(self):
         path, _ = QFileDialog.getOpenFileName(
             self, "Recover project", str(self.recovery.parent), "Recovery (*.pattimage)"
@@ -858,21 +864,30 @@ class Editor(QMainWindow):
         try:
             path = Path(path).resolve()
             if path.suffix.lower() == ".pattimage":
+                # The file picker, drag-and-drop and launcher all reach this path.
+                recovery = recovery or self.is_recovery_file(path)
                 signature = file_signature(path)
                 doc = Document.load(path)
                 doc.render()
                 if file_signature(path) != signature:
                     raise ValueError("The project changed while opening. Reopen it to load the latest version.")
-                if self.confirm():
-                    if recovery:
-                        doc.saved = None
-                        self.suggested = Path.home() / "Pictures" / (path.stem + " recovered.pattimage")
-                        if path == self.recovery.resolve():
-                            self.recovery = self.recovery.with_name(uuid.uuid4().hex + ".pattimage")
-                        self.install_doc(doc)
-                    else:
-                        remember(path)
-                        self.install_doc(doc, path, signature)
+                # Saving the current document in the confirmation dialog clears
+                # its recovery file. Preserve the snapshot being opened.
+                previous = self.recovery
+                if path == previous.resolve():
+                    self.recovery = previous.with_name(uuid.uuid4().hex + ".pattimage")
+                if not self.confirm():
+                    self.recovery = previous
+                    return
+                if recovery:
+                    doc.saved = None
+                    self.suggested = (
+                        Path.home() / "Pictures" / (path.stem + " recovered.pattimage")
+                    )
+                    self.install_doc(doc)
+                else:
+                    remember(path)
+                    self.install_doc(doc, path, signature)
             else:
                 image = read_image(path)
                 if self.confirm():
@@ -885,7 +900,7 @@ class Editor(QMainWindow):
             self.error(exc)
 
     def template(self, save=False):
-        folder = LOCAL / "PattiCreative" / "Templates"
+        folder = shared.LOCAL / "PattiCreative" / "Templates"
         try:
             folder.mkdir(exist_ok=True, parents=True)
             if save:
@@ -899,6 +914,8 @@ class Editor(QMainWindow):
                     path = Path(name).resolve()
                     if path.suffix.lower() != ".pattimage" or path == self.path:
                         raise ValueError("Choose a separate .pattimage file.")
+                    if self.is_recovery_file(path):
+                        raise ValueError("Save templates outside the recovery folder.")
                     self.doc.save(path, recovery=True)
             else:
                 name, _ = QFileDialog.getOpenFileName(
@@ -931,6 +948,8 @@ class Editor(QMainWindow):
                 self.error("Choose a .pattimage file.")
                 return False
         try:
+            if self.is_recovery_file(path):
+                raise ValueError("Choose a project location outside the recovery folder.")
             expected = self.disk_signature if path == self.path else None
             self.doc.save(path, expected=expected)
             self.path = path

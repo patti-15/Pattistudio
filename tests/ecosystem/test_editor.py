@@ -1,5 +1,7 @@
 """Run python tests/ecosystem/test_editor.py from the repository root."""
 
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -348,6 +350,100 @@ class Thumbnail(unittest.TestCase):
         self.assertNotEqual(w.recovery, source)
         self.assertTrue(source.is_file())
         self.assertIn("recovered", w.suggested.name)
+
+    def test_recovery_after_abrupt_exit(self):
+        # Fresh app data and real independent interpreters, including the normal
+        # Open path a user takes when dragging an autosave from Explorer.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = dict(os.environ, LOCALAPPDATA=tmp, APPDATA=tmp, QT_QPA_PLATFORM="offscreen")
+
+            def session(body):
+                script = """
+import os
+from pathlib import Path
+from unittest.mock import patch
+from PIL import Image
+from PySide6.QtWidgets import QApplication
+from Pattimage import Editor, Layer
+app = QApplication([])
+w = Editor()
+def fail(exc):
+    raise AssertionError(str(exc))
+w.error = fail
+""" + body
+                subprocess.run(
+                    [sys.executable, "-c", script],
+                    cwd=Path(__file__).resolve().parents[2] / "apps",
+                    env=env, check=True, timeout=30,
+                )
+
+            session("""
+w.add(Layer("Avatar", Image.new("RGBA", (16, 16), (20, 30, 40, 127)), x=10))
+w.add(Layer("Title", text="Arena"))
+w.autosave()
+assert w.recovery.is_file()
+os._exit(0)
+""")
+            snapshots = root / "PattiCreative" / "Recovery"
+            source, = snapshots.glob("*.pattimage")
+            before = source.read_bytes()
+            session("""
+source, = w.recovery_dir.glob("*.pattimage")
+w.open(source)
+assert w.path is None and w.dirty()
+assert w.recovery != source
+assert w.doc.layers[0].image.getpixel((0, 0)) == (20, 30, 40, 127)
+assert w.doc.layer.text == "Arena"
+w.change(text="Edited")
+w.autosave()
+assert w.recovery.is_file()
+target = Path(os.environ["LOCALAPPDATA"]) / "recovered.pattimage"
+with patch("Pattimage.QFileDialog.getSaveFileName", return_value=(str(target), "")):
+    assert w.save()
+assert w.close()
+""")
+            self.assertEqual(source.read_bytes(), before)
+            self.assertEqual(list(snapshots.glob("*.pattimage")), [source])
+            self.assertEqual(Document.load(root / "recovered.pattimage").layer.text, "Edited")
+            self.assertEqual(Document.load(source).layer.text, "Arena")
+
+    def test_recovery_confirmation_preserves_snapshot(self):
+        w = self.window()
+        w.add(Layer("Before", self.sprite()))
+        w.autosave()
+        source = w.recovery
+        original = source.read_bytes()
+        w.change(name="After")
+        with patch.object(w, "confirm", return_value=False):
+            w.open(source)
+        self.assertEqual(w.recovery, source)
+        self.assertEqual(w.doc.layer.name, "After")
+        target = self.root / "before-recovery.pattimage"
+        with (
+            patch.object(w, "confirm", side_effect=w.save),
+            patch("Pattimage.QFileDialog.getSaveFileName", return_value=(str(target), "")),
+        ):
+            w.open(source)
+        self.assertEqual(source.read_bytes(), original)
+        self.assertEqual(Document.load(target).layer.name, "After")
+        self.assertEqual(w.doc.layer.name, "Before")
+        self.assertNotEqual(source, w.recovery)
+
+    def test_save_as_cannot_replace_snapshot(self):
+        w = self.window()
+        w.add(Layer("Avatar", self.sprite()))
+        w.autosave()
+        before = w.recovery.read_bytes()
+        w.change(x=42)
+        with (
+            patch("Pattimage.QFileDialog.getSaveFileName", return_value=(str(w.recovery), "")),
+            patch.object(w, "error") as error,
+        ):
+            self.assertFalse(w.save(True))
+            self.assertIn("outside the recovery folder", str(error.call_args.args[0]))
+        self.assertEqual(w.recovery.read_bytes(), before)
+        self.assertTrue(w.dirty())
 
     def test_concurrent_save(self):
         path = self.root / "shared.pattimage"

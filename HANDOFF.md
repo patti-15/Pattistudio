@@ -1,6 +1,6 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-15.** Read sections 8h–8s before older
+**Current checkpoint, 2026-12-15.** Read sections 8h–8t before older
 instructions. Latest release v0.1.335 includes the first edit fixes and grouped
 effects. Approval was used for this release only.
 
@@ -620,6 +620,21 @@ establish that all black previews have the same cause. Full Windows editor QA
 still needs proxy generation after retiming, save, reopen, undo and original
 resolution export on a disposable project. No installed app or user project
 was changed. Next local task can verify recovery in a fresh process.
+
+## 8t. DESK-004 · recovery across restarts
+
+Local branch fix/recovery-restart follows fix/proxy-split-length. The 8r
+restriction on remote transfers remains. No new build or release. Recovery
+files now open as unsaved copies via ordinary Open, the launcher and drop.
+Save As and template writes protect the Recovery folder. Saving current work
+during the recovery prompt keeps the selected snapshot. Cancel preserves the
+current session path. Tests use isolated local data, including the editor's
+recovery directory.
+
+All 18 desktop tests passed with offscreen Qt, including abrupt exit after
+autosave, fresh-process restore and an unchanged source archive. Ruff and
+git diff --check passed. Pending follow-up: improve identification of
+snapshots in the recovery picker without deleting or changing older files.
 
 ## 9. Where approvals and notes are kept
 
