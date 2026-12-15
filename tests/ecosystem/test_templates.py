@@ -1,0 +1,87 @@
+"""Empatti thumbnail templates and Replace image.
+
+Run python tests/ecosystem/test_templates.py from the repository root.
+"""
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "apps"))
+import numpy as np
+import shared
+from Pattimage import Editor
+from pattimage.engine import Document, validate
+from PIL import Image
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog
+
+TEMPLATES = ROOT / "apps" / "templates"
+EXPECTED = {"How Good Is It", "Tournament VS", "Amplification", "Buff and Nerf",
+            "Bookless Tournament"}
+
+
+class Templates(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+        if not any(TEMPLATES.glob("*.pattimage")):
+            # Generated at packaging time; build them for a source checkout.
+            import runpy
+
+            runpy.run_path(str(ROOT / "scripts/elements/make_thumbnail_templates.py"),
+                           run_name="__main__")
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.tmp.name)
+        shared.LOCAL = cls.root
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_templates_are_editable_layers(self):
+        names = {p.stem for p in TEMPLATES.glob("*.pattimage")}
+        self.assertEqual(names, EXPECTED)
+        for path in TEMPLATES.glob("*.pattimage"):
+            doc = Document.load(path)
+            self.assertEqual(tuple(doc.size), (1280, 720), path.name)
+            for layer in doc.layers:
+                validate(layer)
+            texts = [lay for lay in doc.layers if lay.image is None]
+            boxes = [lay for lay in doc.layers if "(drop" in lay.name]
+            self.assertTrue(texts, path.name)  # titles stay editable text
+            self.assertTrue(boxes, path.name)  # placeholders to replace
+            out = doc.render()
+            self.assertEqual(out.size, (1280, 720))
+            self.assertGreater(np.asarray(out)[..., :3].std(), 10, path.name)
+
+    def test_open_builtin_and_replace_keeps_box(self):
+        w = Editor()
+        w.setAttribute(Qt.WA_DontShowOnScreen)
+        w.show()
+        with patch.object(QInputDialog, "getItem", return_value=("Tournament VS", True)):
+            w.builtin_template()
+        self.assertIsNone(w.path)
+        index = next(i for i, lay in enumerate(w.doc.layers) if lay.name.startswith("Player 1"))
+        w.doc.index = index
+        before = w.doc.layer
+        self.assertTrue(before.name.startswith("Player 1"))
+        wide = self.root / "wide.png"
+        Image.new("RGBA", (800, 200), (200, 30, 30, 255)).save(wide)
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(wide), "")):
+            w.replace_image()
+        after = w.doc.layer
+        box_w, box_h = before.image.size
+        self.assertEqual((after.width, after.height), (box_w, round(200 * box_w / 800)))
+        self.assertEqual(after.x, before.x)
+        self.assertEqual(after.y, before.y + (box_h - after.height) // 2)
+        self.assertEqual(after.effects, before.effects)  # the glow stays
+        w.doc.saved = (w.doc.size, w.doc.layers)
+        w.close()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

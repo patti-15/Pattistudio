@@ -53,8 +53,12 @@ def notices(folder):
 def main():
     out = Path(sys.argv[1]).resolve()
     os.chdir(ROOT)
+    # Built-in Empatti thumbnail templates are generated, not committed.
+    subprocess.run([sys.executable, "scripts/elements/make_thumbnail_templates.py"],
+                   check=True, timeout=300)
     subprocess.run([sys.executable, "tests/ecosystem/test_editor.py"], check=True, timeout=180)
     subprocess.run([sys.executable, "tests/ecosystem/test_effect_stack.py"], check=True, timeout=180)
+    subprocess.run([sys.executable, "tests/ecosystem/test_templates.py"], check=True, timeout=180)
     subprocess.run([sys.executable, "-m", "PyInstaller", "--distpath", str(out),
                     "--workpath", str(out.parent / "creative-build"),
                     "apps/desktop.spec"], check=True)

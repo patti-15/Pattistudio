@@ -1,0 +1,261 @@
+"""Build the Empatti thumbnail templates for Pattimage (1280 x 720).
+
+Run from the repository root with the Pattimage environment:
+    python scripts/elements/make_thumbnail_templates.py
+Writes apps/templates/*.pattimage. Every part is a separate, editable layer:
+text stays text, effects stay layer styles, and the gray "drop your ..."
+boxes are placeholders for Layer > Replace image (which keeps the box, its
+glow and its mask). All art here is drawn by this script: no game assets.
+"""
+
+import math
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "apps"))
+
+import numpy as np
+from pattimage.engine import STYLES, Document, Layer, glow_preset, new_effect
+from PIL import Image, ImageDraw, ImageFilter
+from PySide6.QtGui import QGuiApplication
+
+W, H = 1280, 720
+SS = 4  # supersampling for smooth shapes
+OUT = ROOT / "apps" / "templates"
+
+
+def background(top, bottom, seed=1):
+    """A dark, blurred 'arena' stand-in: a vertical gradient with soft blobs."""
+    y = np.linspace(0, 1, H)[:, None, None]
+    a, b = np.array(top, "f"), np.array(bottom, "f")
+    img = np.broadcast_to(a * (1 - y) + b * y, (H, W, 3)).copy()
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[:H, :W]
+    for _ in range(9):
+        cx, cy, r = rng.uniform(0, W), rng.uniform(0, H), rng.uniform(80, 260)
+        blob = np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * r * r))[..., None]
+        img += blob * rng.uniform(6, 22)
+    im = Image.fromarray(np.clip(img, 0, 255).astype("uint8")).convert("RGBA")
+    return im.filter(ImageFilter.GaussianBlur(6))
+
+
+def light(color, radius):
+    """A soft colored corner light (used with Screen blend)."""
+    size = radius * 2
+    yy, xx = np.mgrid[:size, :size]
+    d = np.hypot(xx - radius, yy - radius) / radius
+    alpha = np.clip(1 - d, 0, 1) ** 2 * 255
+    im = Image.new("RGBA", (size, size), color)
+    im.putalpha(Image.fromarray(alpha.astype("uint8")))
+    return im
+
+
+def band(color, width, height):
+    """A horizontal light band, bright in the middle row and fading out."""
+    y = np.abs(np.linspace(-1, 1, height))[:, None]
+    x = np.abs(np.linspace(-1, 1, width))[None, :]
+    alpha = np.clip(1 - y, 0, 1) ** 1.6 * np.clip(1 - x**4, 0, 1) * 255
+    im = Image.new("RGBA", (width, height), color)
+    im.putalpha(Image.fromarray(alpha.astype("uint8")))
+    return im
+
+
+def placeholder(w, h, label, radius=18):
+    """A gray box that says what to drop in. Replace image keeps its frame."""
+    im = Image.new("RGBA", (w * SS, h * SS))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, w * SS - 1, h * SS - 1), radius * SS,
+                        fill=(70, 74, 84, 235))
+    dash = 14 * SS
+    for x in range(0, w * SS, dash * 2):
+        d.line((x, 3 * SS, x + dash, 3 * SS), (190, 195, 205, 255), 2 * SS)
+        d.line((x, h * SS - 3 * SS, x + dash, h * SS - 3 * SS), (190, 195, 205, 255), 2 * SS)
+    im = im.resize((w, h), Image.Resampling.LANCZOS)
+    return im, label
+
+
+def arrows(up, color, size=120):
+    """A double arrow (shape, so the direction is not told by color alone)."""
+    im = Image.new("RGBA", (size * SS, size * SS))
+    d = ImageDraw.Draw(im)
+    s = size * SS
+    for k in (0, 1):
+        top = s * (0.08 + 0.42 * k)
+        pts = [(s * 0.5, top), (s * 0.92, top + s * 0.4), (s * 0.08, top + s * 0.4)]
+        if not up:
+            pts = [(x, s - y) for x, y in pts]
+        d.polygon(pts, fill=color)
+    return im.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def ring(ok, size=150):
+    """Allowed (green ring and check) or banned (red ring and slash)."""
+    s = size * SS
+    im = Image.new("RGBA", (s, s))
+    d = ImageDraw.Draw(im)
+    color = (40, 255, 110, 255) if ok else (255, 40, 60, 255)
+    w = int(s * 0.07)
+    d.ellipse((w, w, s - w, s - w), outline=color, width=w)
+    if ok:
+        d.line([(s * 0.62, s * 0.86), (s * 0.78, s * 0.98), (s * 0.99, s * 0.72)],
+               fill=color, width=w, joint="curve")
+    else:
+        a = math.radians(45)
+        c, r = s / 2, s / 2 - w
+        d.line([(c - r * math.cos(a), c - r * math.sin(a)),
+                (c + r * math.cos(a), c + r * math.sin(a))], fill=color, width=w)
+    return im.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def arrow_right(color, w=180, h=110):
+    im = Image.new("RGBA", (w * SS, h * SS))
+    d = ImageDraw.Draw(im)
+    W2, H2 = w * SS, h * SS
+    d.polygon([(0, H2 * 0.32), (W2 * 0.6, H2 * 0.32), (W2 * 0.6, 0), (W2, H2 / 2),
+               (W2 * 0.6, H2), (W2 * 0.6, H2 * 0.68), (0, H2 * 0.68)], fill=color)
+    return im.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def title(text, y, size, color="#ffffff", spacing=4, font="Impact", effects=None, x=None):
+    layer = Layer(text.split("\n")[0].title()[:24] or "Title", text=text, font=font,
+                  size=size, spacing=spacing, color=color, y=y,
+                  effects=effects if effects is not None else {
+                      "Drop Shadow": dict(STYLES["Drop Shadow"], distance=6, size=10),
+                      "Stroke": dict(STYLES["Stroke"], color="#000000", size=4),
+                  }, ordered=True)
+    w = layer.render(False)[0].width
+    return Layer(**{**vars(layer), "x": (W - w) // 2 if x is None else x})
+
+
+def glow_fx(preset, extra=None):
+    fx = {"Outer Glow": glow_preset(preset)}
+    if extra:
+        fx.update(extra)
+    return fx
+
+
+def image_layer(name, im, x, y, effects=None, blend="Normal", opacity=100, locked=False):
+    return Layer(name, im, x=x, y=y, effects=effects or {}, ordered=True,
+                 blend=blend, opacity=opacity, locked=locked)
+
+
+def box(name, w, h, x, y, effects=None):
+    im, _ = placeholder(w, h, name)
+    return image_layer(name, im, x, y, effects)
+
+
+def corner_lights(left, right):
+    return [
+        image_layer("Corner light left", light(left, 360), -260, -260, blend="Screen", opacity=80),
+        image_layer("Corner light right", light(right, 360), W - 460, H - 460, blend="Screen", opacity=80),
+    ]
+
+
+def how_good():
+    layers = [image_layer("Background (drop a blurred frame)", background((10, 18, 14), (2, 6, 4), 2), 0, 0)]
+    layers += corner_lights("#39ff14", "#c400ff")
+    layers.append(image_layer("Light band", band("#39ff14", W, 150), 0, 120, blend="Screen", opacity=85))
+    layers.append(title("HOW GOOD IS IT?", 18, 78, spacing=6))
+    for i in range(3):
+        layers.append(box(f"Icon {i + 1} (drop an icon)", 84, 84, 470 + i * 116, 150,
+                          {"Stroke": dict(STYLES["Stroke"], size=3)}))
+    layers.append(box("Equipment card (drop the card)", 360, 420, 460, 270,
+                      glow_fx("Empatti Green", {"Stroke": dict(STYLES["Stroke"], size=3)})))
+    layers.append(image_layer("Buff arrows", arrows(True, (0, 255, 102, 255)), 250, 380,
+                              glow_fx("Buff Green")))
+    layers.append(image_layer("Nerf arrows", arrows(False, (255, 24, 56, 255)), 910, 380,
+                              glow_fx("Nerf Red")))
+    return layers
+
+
+def versus():
+    layers = [image_layer("Background (drop a blurred frame)", background((14, 10, 24), (4, 2, 8), 3), 0, 0)]
+    layers += corner_lights("#00e5ff", "#ff6600")
+    layers.append(title("TOURNAMENT", 16, 70, spacing=8))
+    layers.append(title("1V1 FINAL", 100, 40, color="#ffe600", font="Arial", spacing=6))
+    layers.append(box("Player 1 character (drop, faces right)", 380, 520, 40, 170,
+                      glow_fx("Ice Blue")))
+    layers.append(box("Player 2 character (drop, faces left)", 380, 520, W - 420, 170,
+                      glow_fx("Fire Orange")))
+    layers.append(title("VS", 300, 220, color="#ffffff", spacing=0, effects={
+        "Outer Glow": glow_preset("Legendary Gold"),
+        "Stroke": dict(STYLES["Stroke"], color="#000000", size=6),
+    }))
+    layers.append(title("PLAYER 1", 600, 44, x=60, font="Arial"))
+    layers.append(title("PLAYER 2", 600, 44, x=W - 330, font="Arial"))
+    layers.append(title("EPISODE 1", 660, 36, color="#cfd6e4", font="Arial", spacing=6))
+    return layers
+
+
+def amplification():
+    layers = [image_layer("Background (drop a blurred frame)", background((12, 10, 26), (3, 3, 10), 4), 0, 0)]
+    layers += corner_lights("#7a3cff", "#2f7bff")
+    layers.append(title("AMPLIFICATION", 20, 84, spacing=6))
+    layers.append(box("Before panel (drop the +0 window)", 420, 480, 70, 170,
+                      glow_fx("Nerf Red", {"Stroke": dict(STYLES["Stroke"], color="#ff1838", size=3)})))
+    layers.append(box("After panel (drop the +10 window)", 420, 480, W - 490, 170,
+                      glow_fx("Buff Green", {"Stroke": dict(STYLES["Stroke"], color="#00ff66", size=3)})))
+    layers.append(image_layer("Arrow", arrow_right((255, 230, 0, 255)), (W - 180) // 2, 360,
+                              glow_fx("Legendary Gold")))
+    return layers
+
+
+def buff_nerf():
+    layers = [image_layer("Background (drop a blurred frame)", background((8, 14, 22), (2, 4, 8), 5), 0, 0)]
+    layers += corner_lights("#00ff66", "#ff1838")
+    layers.append(title("BUFF & NERF", 18, 84, spacing=6))
+    layers.append(title("UPDATE 0.0", 112, 38, color="#ffe600", font="Arial", spacing=6))
+    for i in range(6):
+        col, row = i % 3, i // 3
+        x, y = 70 + col * 150, 210 + row * 220
+        layers.append(box(f"Skill {i + 1} (drop an icon)", 110, 110, x, y,
+                          {"Stroke": dict(STYLES["Stroke"], size=3)}))
+        up = i % 2 == 0
+        layers.append(image_layer(f"Skill {i + 1} {'buff' if up else 'nerf'} arrows",
+                                  arrows(up, (0, 255, 102, 255) if up else (255, 24, 56, 255), 60),
+                                  x + 25, y + 120, glow_fx("Buff Green" if up else "Nerf Red")))
+    layers.append(box("Equipment panel (drop the card)", 420, 500, W - 500, 180,
+                      glow_fx("Death Knight", {"Stroke": dict(STYLES["Stroke"], size=3)})))
+    return layers
+
+
+def bookless():
+    layers = [image_layer("Background (drop a blurred frame)", background((10, 12, 20), (2, 3, 6), 6), 0, 0)]
+    layers += corner_lights("#00e5ff", "#c400ff")
+    layers.append(title("EPISODE 3", 18, 64, spacing=8))
+    for i in range(5):
+        ok = i < 3
+        x = 95 + i * 225
+        layers.append(box(f"{'Allowed' if ok else 'Banned'} icon {i + 1} (drop an icon)", 110, 110, x + 20, 300))
+        layers.append(image_layer(f"{'Allowed' if ok else 'Banned'} ring {i + 1}", ring(ok), x, 280,
+                                  glow_fx("Buff Green" if ok else "Nerf Red")))
+    layers.append(title("NO BOOK TOURNAMENT", 560, 72, color="#ffffff", spacing=6, effects={
+        "Outer Glow": glow_preset("Ice Blue"),
+        "Stroke": dict(STYLES["Stroke"], color="#000000", size=4),
+    }))
+    return layers
+
+
+TEMPLATES = {
+    "How Good Is It": how_good,
+    "Tournament VS": versus,
+    "Amplification": amplification,
+    "Buff and Nerf": buff_nerf,
+    "Bookless Tournament": bookless,
+}
+
+
+def main():
+    app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])  # noqa: F841
+    OUT.mkdir(exist_ok=True, parents=True)
+    for name, build in TEMPLATES.items():
+        doc = Document((W, H), build())
+        path = OUT / f"{name}.pattimage"
+        doc.save(path)
+        print("wrote", path.relative_to(ROOT), len(doc.layers), "layers")
+    _ = new_effect  # (kept for template authors: new_effect(kind) gives defaults)
+
+
+if __name__ == "__main__":
+    main()

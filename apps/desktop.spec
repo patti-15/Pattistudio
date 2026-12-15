@@ -5,6 +5,7 @@ targets = []
 for name in ("PattiHub", "Pattimage"):
     a = Analysis([str(root/(name+".py"))], pathex=[str(root)],
                  datas=[(str(root/"brand"),"brand"),
+                        (str(root/"templates"),"templates"),
                         (str(root.parent/"assets/icons/lucide"),"lucide"),
                         (str(root.parent/"app/icons/pattistudio-logo-256.png"),"brand")],
                  excludes=["tkinter","matplotlib","pandas","IPython","scipy","pytest","torch",

@@ -140,6 +140,7 @@ class Editor(QMainWindow):
                 ("Save As…", "Ctrl+Shift+S", lambda: self.save(True)),
                 ("Save as Template…", "", lambda: self.template(True)),
                 ("New from Template…", "", self.template),
+                ("New from Empatti template…", "", self.builtin_template),
                 ("Recover autosave…", "", self.recover),
                 ("Export…", "Ctrl+Shift+E", self.export),
                 ("Quick export PNG", "Ctrl+Alt+E", lambda: self.export(True)),
@@ -939,6 +940,22 @@ class Editor(QMainWindow):
         except EDIT_ERRORS as exc:
             self.error(exc)
 
+    def builtin_template(self):
+        """Thumbnail templates shipped with Pattimage (Empatti brief): every
+        part is a layer; gray boxes are placeholders for Replace image."""
+        folder = shared.ASSETS / "templates"
+        names = sorted(p.stem for p in folder.glob("*.pattimage"))
+        if not names:
+            QMessageBox.information(self, "Templates", "No built-in templates were found.")
+            return
+        name, ok = QInputDialog.getItem(
+            self, "New from Empatti template", "Template", names, 0, False
+        )
+        if ok and name:
+            self.open(str(folder / f"{name}.pattimage"), True)
+            if self.path is None:
+                self.suggested = Path.home() / "Pictures" / f"{name}.pattimage"
+
     def save(self, as_new=False):
         path = self.path
         if not path or as_new:
@@ -1040,12 +1057,23 @@ class Editor(QMainWindow):
             )
             if name:
                 try:
-                    w, h = self.doc.layer.image.size
+                    layer = self.doc.layer
+                    box_w = layer.width or layer.image.width
+                    box_h = layer.height or layer.image.height
+                    image = read_image(name)
                     self.sources.add(Path(name).resolve())
+                    # Fit the new picture inside the old box without
+                    # stretching it, centered; position, mask, effects and
+                    # the pixel scaling rule stay with the layer.
+                    k = min(box_w / image.width, box_h / image.height)
+                    w = max(1, round(image.width * k))
+                    h = max(1, round(image.height * k))
                     self.change(
-                        image=read_image(name),
-                        width=self.doc.layer.width or w,
-                        height=self.doc.layer.height or h,
+                        image=image,
+                        width=w,
+                        height=h,
+                        x=layer.x + (box_w - w) // 2,
+                        y=layer.y + (box_h - h) // 2,
                     )
                 except EDIT_ERRORS as exc:
                     self.error(exc)
