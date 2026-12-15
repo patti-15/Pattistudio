@@ -679,6 +679,18 @@ SHA-256 matched the build log, release asset digest and published checksum:
 - **Standing approval (Kerem, 2026-12-15 23:48):** publish a release without
   asking whenever the full Windows CI run of the head commit is green; keep
   developing while tests run.
+- Released v0.1.352 (EMP-001..008) from 4c03e62. Round 2 (EMP-009..014 and
+  Focus Blur): Animate in Studio (`apps/pattimage/motion.py`), Buff & Nerf
+  generator (`generators.py`), Amplification counter (`amplify.py`), Bevel /
+  Radial Blur / Chromatic Aberration, per-word text colors, Class Rating
+  template, `Patti'studio Focus Blur` filter set.
+- CI gotchas: the Windows runner has WiX Toolset's `melt.exe` on PATH; desktop
+  render checks use `tests/ecosystem/mlt_melt.find_melt()` (MLT's melt only).
+  Delete test dialogs with `shiboken6.delete()` before exit, or Python can
+  crash at interpreter shutdown after the tests pass.
+- Pushing cancels the running PR CI run (concurrency group per ref), and a
+  second workflow_dispatch cancels a running release. Dispatch only after the
+  previous release run has finished.
 
 ## 9. Where approvals and notes are kept
 

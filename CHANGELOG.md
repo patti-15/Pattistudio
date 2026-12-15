@@ -4,6 +4,22 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+## [v0.1.352](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.352) — 2026-12-15
+
+### What's new
+
+- Timeline > Markers > Copy YouTube Chapters copies the markers as a YouTube chapter list (00:00 Title) for the video description, and says when YouTube would ignore it.
+- Pattimage: several effects of one kind per layer (for example two glows), each can be switched off, duplicated and reordered; Empatti glow presets; stronger glows with Intensity, Softness and a far color; new Bloom, Light Sweep, Rim Light, Vignette and Directional Blur effects.
+- Stat Card: "Arrows from the change" sets every stat's badge from its Before and new value (▲▲ higher, ▼▼ lower, ● same).
+- Pattimage: File > New from Empatti template with five 1280 x 720 thumbnail layouts (How Good Is It?, Tournament VS, Amplification, Buff & Nerf, Bookless Tournament). Every part is a layer; gray boxes are placeholders for Layer > Replace image.
+- Pattimage: Thumbnail preview shows the YouTube list sizes (320 x 180 and 160 x 90) with a duration badge, the safe area and an A/B comparison with another thumbnail. None of it is exported.
+- Pattimage text: Max width makes long names smaller instead of cutting them; the text dialog says when a font is not installed.
+
+### Fixes
+
+- Pattimage: Replace image fits the new picture inside the layer's box instead of stretching it.
+- The update no longer installs while a render, export, proxy job or another Patti'studio, Hub or Pattimage window is running. Choose "Install when finished" and it installs once they are done, or "Later".
+
 ## [v0.1.339](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.339) — 2026-12-15
 
 ### What's new
