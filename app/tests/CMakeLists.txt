@@ -90,3 +90,12 @@ if(WIN32)
   target_link_libraries(test_credentialstore PRIVATE advapi32)
 endif()
 add_test(NAME credentialstore COMMAND test_credentialstore)
+
+# Patti'studio: YouTube chapter text from timeline markers (Empatti brief).
+add_executable(test_youtube_chapters
+  test_youtube_chapters.cpp
+  ${CMAKE_SOURCE_DIR}/src/youtubechapters.cpp
+)
+target_include_directories(test_youtube_chapters PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_youtube_chapters PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME youtube_chapters COMMAND test_youtube_chapters)

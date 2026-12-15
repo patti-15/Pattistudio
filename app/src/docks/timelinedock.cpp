@@ -16,6 +16,7 @@
  */
 
 #include "timelinedock.h"
+#include "youtubechapters.h"
 
 #include "Logger.h"
 #include "abstractproducerwidget.h"
@@ -374,6 +375,7 @@ TimelineDock::TimelineDock(QWidget *parent)
     markerMenu->addAction(Actions["timelineMarkBeatsAction"]);
     markerMenu->addAction(Actions["timelineSplitAtMarkersAction"]);
     markerMenu->addAction(Actions["timelineCycleMarkerColorAction"]);
+    markerMenu->addAction(Actions["timelineCopyYouTubeChaptersAction"]);
     m_mainMenu->addMenu(markerMenu);
     Actions.loadFromMenu(m_mainMenu);
 
@@ -1488,6 +1490,29 @@ void TimelineDock::setupActions()
     action->setToolTip(tr("Find the beat of the music under the selected clip and add a marker on every beat"));
     connect(action, &QAction::triggered, this, [this]() { markBeatsInSelectedClip(); });
     Actions.add("timelineMarkBeatsAction", action);
+
+    // Patti'studio (Empatti brief): the markers as a YouTube description
+    // chapter list, ready to paste.
+    action = new QAction(tr("Copy YouTube Chapters"), this);
+    action->setToolTip(tr("Copy the markers as a YouTube chapter list (00:00 Title) for the video description"));
+    connect(action, &QAction::triggered, this, [this]() {
+        QList<YouTubeChapters::Chapter> chapters;
+        for (const auto &m : m_markersModel.getMarkers())
+            chapters.append({m.start, m.text});
+        if (chapters.isEmpty()) {
+            emit showStatusMessage(tr("Add markers at the start of each chapter first (M)."));
+            return;
+        }
+        QStringList warnings;
+        const int length = m_model.tractor() ? m_model.tractor()->get_length() : 0;
+        const QString text = YouTubeChapters::format(chapters, MLT.profile().fps(), length, &warnings);
+        QGuiApplication::clipboard()->setText(text);
+        LOG_INFO() << "copied YouTube chapters" << chapters.size();
+        emit showStatusMessage(warnings.isEmpty()
+                                   ? tr("Copied %n YouTube chapter(s).", nullptr, text.count('\n'))
+                                   : tr("Copied. Note: %1").arg(warnings.join(' ')));
+    });
+    Actions.add("timelineCopyYouTubeChaptersAction", action);
 
     action = new QAction(tr("Split at Markers"), this);
     action->setToolTip(tr("Cut the selected clip at every marker inside it (for example on the beats)"));
