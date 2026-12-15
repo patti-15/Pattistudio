@@ -44,6 +44,10 @@ Status words: **Working** (in a release, tested), **Partial**, **Missing**.
 - **A. Image effects (priority 10/10).** A1 done: effect stack (EMP-001).
   A2: Bloom, Light Sweep, Rim Light, Vignette / Colored Vignette, Directional
   Blur as layer effects; effect presets that save the whole stack with order.
+  Glow is weak today: the blur radius equals the size, so most of the glow
+  ends up at low alpha (a size 25 glow is ~10-35 % alpha 10-30 px out). Add the
+  brief's controls (brightness / edge intensity, softness separate from size,
+  inner/outer, gradient) and compare against owner thumbnails.
 - **B. Video quick wins.** YouTube chapters from markers (copy text, Ranger
   sample as test data); Spotlight / Focus Blur preset; Light Sweep and Mask
   Reveal transitions.
