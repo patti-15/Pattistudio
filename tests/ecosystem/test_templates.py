@@ -153,6 +153,39 @@ class Templates(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(Layer("t", text="x", perspective=90))
 
+    def test_linked_copies(self):
+        from pattimage.engine import Layer
+
+        w = Editor()
+        w.setAttribute(Qt.WA_DontShowOnScreen)
+        w.show()
+        w.add(Layer("Name", text="PLAYER 1", size=40, x=20, y=30))
+        w.duplicate_linked()
+        copy = w.doc.layer
+        self.assertTrue(copy.link)
+        self.assertEqual(copy.link, w.doc.layers[w.doc.index - 1].link)
+        w.change(x=600)  # place is each copy's own
+        w.change(text="EMPATTI", color="#ffd400")  # text and style are shared
+        first = w.doc.layers[w.doc.index - 1]
+        self.assertEqual((first.text, first.color, first.x), ("EMPATTI", "#ffd400", 20))
+        self.assertEqual(w.doc.layer.x, 600)
+        self.assertEqual(w.doc.linked(first), 1)
+        w.duplicate()  # a plain duplicate is independent
+        self.assertEqual(w.doc.layer.link, "")
+        w.doc.index -= 1
+        w.unlink()
+        w.change(text="SOLO")
+        self.assertEqual(w.doc.layers[w.doc.index - 1].text, "EMPATTI")
+        w.history()
+        w.history()  # undo the edit and the unlink
+        self.assertTrue(w.doc.layer.link)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "l.pattimage"
+            w.doc.save(path)
+            self.assertEqual(sum(1 for lay in Document.load(path).layers if lay.link), 2)
+        w.doc.saved = (w.doc.size, w.doc.layers)
+        w.close()
+
     def test_mobile_preview_badge_and_export(self):
         white = Image.new("RGBA", (1280, 720), (255, 255, 255, 255))
         for width, height in ((320, 180), (160, 90)):

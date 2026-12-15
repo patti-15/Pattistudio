@@ -194,6 +194,8 @@ class Editor(QMainWindow):
                 ("New text…", "", self.text),
                 ("Edit text…", "", lambda: self.text(self.doc.layer)),
                 ("Duplicate", "", self.duplicate),
+                ("Duplicate linked", "", self.duplicate_linked),
+                ("Unlink", "", self.unlink),
                 ("Layer via Copy", "Ctrl+J", self.via),
                 ("Layer via Cut", "Ctrl+Shift+J", lambda: self.via(True)),
                 ("Rename…", "", self.rename),
@@ -328,6 +330,7 @@ class Editor(QMainWindow):
                     ("▣ " if layer.locked else "")
                     + layer.name
                     + ("   fx" if layer.effects else "")
+                    + ("   🔗" if self.doc.linked(layer) else "")
                     + ("   ◩" if layer.mask is not None else ""),
                 )
                 item.setCheckState(Qt.Checked if layer.visible else Qt.Unchecked)
@@ -434,9 +437,29 @@ class Editor(QMainWindow):
         if self.doc.layer:
             self.add(
                 replace(
-                    self.doc.layer, name=self.doc.layer.name + " copy", locked=False
+                    self.doc.layer, name=self.doc.layer.name + " copy", locked=False,
+                    link=""
                 )
             )
+
+    def duplicate_linked(self):
+        """A copy that keeps following the original's text and style."""
+        d = self.doc
+        if not d.layer:
+            return
+        link = d.layer.link or uuid.uuid4().hex[:12]
+
+        def edit():
+            layers = list(d.layers)
+            layers[d.index] = replace(d.layer, link=link)
+            d.layers = tuple(layers)
+            d.add(replace(d.layer, name=d.layer.name + " linked", locked=False))
+
+        self.run(edit)
+
+    def unlink(self):
+        if self.doc.layer and self.doc.layer.link:
+            self.run(lambda: self.doc.update(link=""))
 
     def remove(self):
         d = self.doc

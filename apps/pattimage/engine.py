@@ -587,6 +587,10 @@ class Layer:
     # title can lean into the distance. 0 = flat (older documents).
     perspective: int = 0
     tilt: int = 0
+    # Linked copies share this id ("" = independent): a text or style change
+    # on one is made on all of them; place, size, angle, visibility and lock
+    # stay each layer's own.
+    link: str = ""
     mask: Image.Image | None = None
     masked: bool = True
     brightness: int = 100
@@ -734,6 +738,13 @@ class Layer:
         )
 
 
+# What linked copies share (Document.update).
+LINKED = frozenset({
+    "text", "font", "size", "bold", "italic", "spacing", "leading", "align", "color",
+    "fit_width", "word_colors", "perspective", "tilt", "effects", "enabled", "ordered",
+    "fill", "blend", "opacity", "brightness", "contrast", "saturation", "blur",
+})
+
 WORD_PUNCTUATION = ".,;:!?\"'()[]{}<>«»“”‘’-–—…"
 
 
@@ -784,6 +795,8 @@ def validate(layer):
     ):
         raise ValueError("Invalid layer values")
     ImageColor.getrgb(layer.color)
+    if len(layer.link) > 64:
+        raise ValueError("Invalid link")
     if len(layer.word_colors) > 100:
         raise ValueError("Too many word colors")
     for word, color in layer.word_colors.items():
@@ -905,8 +918,19 @@ class Document:
 
     def update(self, **changes):
         layers = list(self.layers)
-        layers[self.index] = replace(self.layer, **changes)
+        layer = self.layer
+        layers[self.index] = replace(layer, **changes)
+        shared = {k: v for k, v in changes.items() if k in LINKED}
+        if layer.link and shared:
+            for i, other in enumerate(layers):
+                if i != self.index and other.link == layer.link and not other.locked:
+                    layers[i] = replace(other, **shared)
         self.layers = tuple(layers)
+
+    def linked(self, layer):
+        """How many other layers share `layer`'s link."""
+        return sum(1 for other in self.layers if layer.link and other is not layer
+                   and other.link == layer.link)
 
     def add(self, layer):
         self.index += 1
