@@ -176,6 +176,7 @@ class Styles(Form):
         "choke": (0, 64),
         "intensity": (0, 360),
         "softness": (0, 100),
+        "depth": (0, 300),
     }
 
     def __init__(self, parent, effects, preview, ordered=False, canvas_height=720):
@@ -309,7 +310,11 @@ class Styles(Form):
                 widget.valueChanged.connect(
                     lambda v, k=name, f=fx: self.set_value(f, k, v))
             label = {"end": "Far color", "intensity": "Intensity %",
-                     "softness": "Softness %"}.get(name, name.title())
+                     "softness": "Softness %", "amount": "Amount %",
+                     "depth": "Depth %", "center_x": "Center X %",
+                     "center_y": "Center Y %"}.get(name, name.title())
+            if effect_kind(self.items[row][0]) == "Bevel & Emboss":
+                label = {"color": "Highlight", "end": "Shadow"}.get(name, label)
             self.page_form.addRow(label, widget)
 
     def set_value(self, fx, key, value):

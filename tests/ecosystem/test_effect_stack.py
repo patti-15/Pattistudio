@@ -175,13 +175,14 @@ class EffectStack(unittest.TestCase):
         plain = np.asarray(base.render()).astype(int)
         inside = plain[..., 3] > 0
         for kind in ("Bloom", "Light Sweep", "Rim Light", "Vignette",
-                     "Directional Blur"):
+                     "Directional Blur", "Bevel & Emboss", "Radial Blur",
+                     "Chromatic Aberration"):
             fx = dict(STYLES[kind])
             layer = Layer("h", character(), x=50, y=50, effects={kind: fx})
             validate(layer)
             out = np.asarray(Document((300, 300), [layer]).render()).astype(int)
             self.assertFalse(np.array_equal(out, plain), kind)
-            if kind in ("Light Sweep", "Rim Light", "Vignette"):
+            if kind in ("Light Sweep", "Rim Light", "Vignette", "Bevel & Emboss"):
                 # Drawn only on the layer's own pixels.
                 self.assertTrue((out[~inside] == plain[~inside]).all(), kind)
                 self.assertTrue((out[..., 3] == plain[..., 3]).all(), kind)
@@ -195,6 +196,32 @@ class EffectStack(unittest.TestCase):
         out = np.asarray(Document((300, 300), [blur]).render())
         self.assertGreater(out[150, 95, 3], 0)  # 5 px left of the disc
         self.assertEqual(out[95, 150, 3], 0)  # 5 px above the disc
+
+    def test_depth_and_lens_effects(self):
+        def draw(kind, **changes):
+            fx = dict(STYLES[kind], **changes)
+            layer = Layer("h", character(), x=50, y=50, effects={kind: fx})
+            validate(layer)
+            return np.asarray(Document((300, 300), [layer]).render()).astype(int)
+
+        plain = np.asarray(Document((300, 300), [
+            Layer("h", character(), x=50, y=50)]).render()).astype(int)
+        # Bevel lit from the upper left (120 degrees): that rim is brighter
+        # than the plain face, the lower right rim darker.
+        lit = draw("Bevel & Emboss", angle=135)
+        self.assertGreater(lit[118, 118, :3].sum(), plain[118, 118, :3].sum())
+        self.assertLess(lit[182, 182, :3].sum(), plain[182, 182, :3].sum())
+        # Radial blur pushes the layer outward from its center.
+        zoom = draw("Radial Blur", amount=40)
+        self.assertGreater(zoom[150, 80, 3], 0)
+        self.assertEqual(plain[150, 80, 3], 0)
+        self.assertEqual(zoom[2, 2, 3], 0)
+        # Chromatic aberration at 0 degrees: red fringe right, blue left.
+        split = draw("Chromatic Aberration", distance=8)
+        right, left = split[150, 244], split[150, 96]
+        self.assertGreater(right[3], 0)
+        self.assertGreater(right[0], right[2])
+        self.assertGreater(left[2], left[0])
 
     def test_glow_presets_scale(self):
         self.assertEqual(glow_preset("Empatti Green")["size"], 22)

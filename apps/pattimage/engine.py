@@ -81,6 +81,23 @@ STYLES.update(
         "Directional Blur": {"angle": 0, "distance": 20, "opacity": 100},
     }
 )
+# Depth and lens effects (EMP-012). Bevel: `color` lights the side facing the
+# light `angle`, `end` shades the far side. Radial Blur zooms out from a center
+# given in % of the layer. Chromatic Aberration splits red and blue apart.
+STYLES.update(
+    {
+        "Bevel & Emboss": {
+            "color": "#ffffff",
+            "end": "#000000",
+            "angle": 120,
+            "size": 8,
+            "depth": 100,
+            "opacity": 75,
+        },
+        "Radial Blur": {"amount": 20, "center_x": 50, "center_y": 50, "opacity": 100},
+        "Chromatic Aberration": {"angle": 0, "distance": 4, "opacity": 100},
+    }
+)
 for settings in STYLES.values():
     settings["blend"] = "Normal"
 STYLES["Bloom"]["blend"] = "Screen"
@@ -89,7 +106,9 @@ STYLES["Rim Light"]["blend"] = "Screen"
 # Effects that draw only inside the layer's own pixels need no padding.
 # (Only new kinds: the older kinds keep their padding so old documents draw
 # exactly as before.)
-INSIDE_ONLY = {"Light Sweep", "Rim Light", "Vignette"}
+INSIDE_ONLY = {"Light Sweep", "Rim Light", "Vignette", "Bevel & Emboss"}
+LIGHT_KINDS = {"Bloom", "Light Sweep", "Rim Light", "Vignette"}
+LENS_KINDS = {"Directional Blur", "Radial Blur", "Chromatic Aberration"}
 
 # Optional effect settings added after project version 1 shipped. An effect
 # without them draws exactly as before (the legacy value); new effects get the
@@ -301,6 +320,66 @@ def motion_blur(image, angle, distance):
     return Image.fromarray(np.clip(out, 0, 255).astype("uint8"), "RGBA")
 
 
+def radial_blur(image, amount, cx, cy, steps=16):
+    """Zoom blur: the average of the image scaled up to (1 + amount%) about
+    the point (cx, cy), in premultiplied color so edges stay clean."""
+    if amount < 1:
+        return image
+    data = np.asarray(image, "f")
+    a = data[..., 3:4] / 255
+    pre = np.dstack([data[..., :3] * a, a[..., 0] * 255])
+    acc = np.zeros_like(pre)
+    h, w = pre.shape[:2]
+    for i in range(steps):
+        s = 1 + amount / 100 * i / max(steps - 1, 1)
+        m = np.float32([[s, 0, cx * (1 - s)], [0, s, cy * (1 - s)]])
+        acc += cv2.warpAffine(pre, m, (w, h), flags=cv2.INTER_LINEAR,
+                              borderMode=cv2.BORDER_CONSTANT)
+    acc /= steps
+    alpha = acc[..., 3:4] / 255
+    out = np.dstack([acc[..., :3] / np.maximum(alpha, 1e-6), acc[..., 3:4]])
+    return Image.fromarray(np.clip(out, 0, 255).astype("uint8"), "RGBA")
+
+
+def chromatic(image, angle, distance):
+    """Red moved one way, blue the other, green in place; alpha is the union."""
+    if distance < 1:
+        return image
+    theta = math.radians(angle)
+    dx, dy = distance * math.cos(theta), distance * math.sin(theta)
+    data = np.asarray(image, "f")
+    a = data[..., 3] / 255
+    h, w = a.shape
+
+    def moved(channel, sx, sy):
+        m = np.float32([[1, 0, sx], [0, 1, sy]])
+        return cv2.warpAffine(channel, m, (w, h), borderMode=cv2.BORDER_CONSTANT)
+
+    red_a, blue_a = moved(a, dx, dy), moved(a, -dx, -dy)
+    red = moved(data[..., 0] * a, dx, dy)
+    blue = moved(data[..., 2] * a, -dx, -dy)
+    green = data[..., 1] * a
+    alpha = np.maximum(a, np.maximum(red_a, blue_a))
+    safe = np.maximum(alpha, 1e-6)
+    out = np.dstack([red / safe, green / safe, blue / safe, alpha * 255])
+    return Image.fromarray(np.clip(out, 0, 255).astype("uint8"), "RGBA")
+
+
+def bevel(fx, alpha):
+    """Highlight and shadow layers lit from `angle` on a height map made by
+    blurring the layer's alpha (rounded edges, flat middle)."""
+    size = max(fx["size"], 1)
+    height = cv2.GaussianBlur(np.asarray(alpha, "f") / 255, (0, 0), size / 2)
+    gy, gx = np.gradient(height)
+    theta = math.radians(fx["angle"])
+    # Light comes from `angle` (0 = right, 90 = up); a slope facing it is lit.
+    shade = -(gx * math.cos(theta) - gy * math.sin(theta)) * size * fx["depth"] / 100
+    shade = np.clip(shade * 4, -1, 1)
+    light = _mask(np.clip(shade, 0, 1), alpha)
+    dark = _mask(np.clip(-shade, 0, 1), alpha)
+    return rgba(fx["color"], light), rgba(fx["end"], dark)
+
+
 def light_effect(name, fx, face, alpha):
     """The layer drawn by one light/lens effect, before blending onto `face`."""
     if name == "Bloom":
@@ -318,6 +397,13 @@ def light_effect(name, fx, face, alpha):
         return Image.fromarray(out.astype("uint8"), "RGBA")
     if name == "Directional Blur":
         return motion_blur(face, fx["angle"], fx["distance"])
+    if name == "Radial Blur":
+        box = alpha.getbbox() or (0, 0, *alpha.size)
+        cx = box[0] + (box[2] - box[0]) * fx["center_x"] / 100
+        cy = box[1] + (box[3] - box[1]) * fx["center_y"] / 100
+        return radial_blur(face, fx["amount"], cx, cy)
+    if name == "Chromatic Aberration":
+        return chromatic(face, fx["angle"], fx["distance"])
     x, y = _box_coords(alpha)
     if name == "Light Sweep":
         theta = math.radians(fx["angle"])
@@ -369,10 +455,15 @@ def style(image, effects, fill, ordered=False):
             continue
         name = effect_kind(key)
         opacity, mode = fx["opacity"], fx["blend"]
-        if name in ("Bloom", "Light Sweep", "Rim Light", "Vignette"):
+        if name in LIGHT_KINDS:
             face = mix(face, light_effect(name, fx, face, alpha), mode, opacity)
             continue
-        if name == "Directional Blur":
+        if name == "Bevel & Emboss":
+            light, dark = bevel(fx, alpha)
+            face = mix(face, light, "Screen" if mode == "Normal" else mode, opacity)
+            face = mix(face, dark, "Multiply" if mode == "Normal" else mode, opacity)
+            continue
+        if name in LENS_KINDS:
             blurred = light_effect(name, fx, face, alpha)
             face = Image.blend(face, blurred, opacity / 100) if opacity < 100 else blurred
             continue
@@ -542,6 +633,7 @@ class Layer:
                     (
                         f.get("size", 0) * 3
                         + f.get("distance", 0)
+                        + f.get("amount", 0) * max(image.size) // 200
                         + f.get("spread", 0)
                         + 2
                         for k, f in effects.items()
