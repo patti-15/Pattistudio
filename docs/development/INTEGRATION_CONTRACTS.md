@@ -5,6 +5,7 @@ Keep this list current; it is the checklist for `git subtree pull`.
 
 | File | Change | Task |
 |---|---|---|
+| util.cpp, proxyretime.h, docks/timelinedock.cpp, tests/test_proxy_retime.cpp and tests/CMakeLists.txt | Cache replacement media length in frames before any cut changes. Store timewarp resource as speed:path. Preserve original paths on repeated proxy replacement | EDIT-003 |
 | src/frameexchange.cpp, mainwindow.h and .ui, src/CMakeLists.txt | Two File menu actions. Use the existing MeltJob queue and proxy rewrite for stills. Import returned PNGs via PlaylistModel only on request | ECO-002 |
 | AttachedFiltersModel, FilterController, EffectsBrowserDock, select0r, AttachedFilters.qml, playlist model, dock and icon view, timeline | Preserve shotcut:pattiGroup and shotcut:pattiTitle. Native filter row numbers remain stable under composite controls. Multiple color masks use Minimum. Media drags copy unique source rows | EDIT-002 |
 | TimelineDock, ElementsDock, timelinecommands, multitrackmodel, views/timeline, AdjustSection, AvformatProducerWidget, basic_3d, bluescreen0r, statcard.h | EDIT-001 uses existing audioGain level and ganged corner parameters. Preserve shotcut:pattiCut, shotcut:pattiIncoming and shotcut:pattiStyle on timed filters. Nest uses external xml-clip. See HANDOFF 8o | EDIT-001 |

@@ -1,5 +1,8 @@
 # Status: CODEX
 
+2026-12-15 · EDIT-003 on fix/proxy-split-length locally fixes cumulative proxy
+retiming. See HANDOFF 8s. No publication or remote transfer.
+
 2026-12-15 · DESK-003 on fix/desktop-recovery builds on ECO-002 locally.
 See HANDOFF 8r. Do not retry the blocked remote transfer without explicit approval.
 

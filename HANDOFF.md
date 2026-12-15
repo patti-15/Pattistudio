@@ -1,6 +1,6 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-15.** Read sections 8h–8r before older
+**Current checkpoint, 2026-12-15.** Read sections 8h–8s before older
 instructions. Latest release v0.1.335 includes the first edit fixes and grouped
 effects. Approval was used for this release only.
 
@@ -601,6 +601,25 @@ condition gave median 73.24 ms empty vs 16.68 ms warm. A single one-layer
 recovery measured 194.82 ms initially and 0.20 ms unchanged. No general speed
 guarantee. Next check the original Studio proxy split issue with synthetic
 media, and test recovery across a fresh process. See 8q for pending Windows QA.
+
+## 8s. EDIT-003 · local proxy replacement regression
+
+fix/proxy-split-length follows fix/desktop-recovery. Keep 8r's remote transfer
+restriction. With a synthetic 180-frame target and a 30 fps MLT profile, an
+isolated probe of Util::applyCustomProperties reproduced cumulative scaling.
+After 3x, reusing the target for 5x produced 12 frames instead of 36 and the
+requested 18–35 cut collapsed to 11–11. A following 6x cut had only two frames.
+The fix uses the original length every time and writes the resource in MLT XML
+form (speed:path). Timeline proxy replacement keeps the original export path.
+
+The probe then passed both orders, including 3x, 5x, 6x and normal. The new
+Qt test also covers negative speed and clock-form lengths. MSVC syntax checks
+passed for both modified translation units. test_first_edit.py rendered 48
+non-black frames and test_time_remap.py passed. These isolated tests do not
+establish that all black previews have the same cause. Full Windows editor QA
+still needs proxy generation after retiming, save, reopen, undo and original
+resolution export on a disposable project. No installed app or user project
+was changed. Next local task can verify recovery in a fresh process.
 
 ## 9. Where approvals and notes are kept
 
