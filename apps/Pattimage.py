@@ -10,8 +10,9 @@ from pathlib import Path
 
 import shared
 from exchange import SharedImages, folder, send_artwork
+from pattimage.amplify import compute, export_counter
 from pattimage.canvas import Canvas
-from pattimage.dialogs import BuffNerf, Form, New, Styles, Text
+from pattimage.dialogs import Amplification, BuffNerf, Form, New, Styles, Text
 from pattimage.engine import (
     STYLES,
     Document,
@@ -149,6 +150,7 @@ class Editor(QMainWindow):
                 ("New from Template…", "", self.template),
                 ("New from Empatti template…", "", self.builtin_template),
                 ("New Buff & Nerf…", "", self.buff_nerf),
+                ("Amplification Counter…", "", self.amplification),
                 ("Recover autosave…", "", self.recover),
                 ("Export…", "Ctrl+Shift+E", self.export),
                 ("Quick export PNG", "Ctrl+Alt+E", lambda: self.export(True)),
@@ -975,6 +977,28 @@ class Editor(QMainWindow):
             QMessageBox.information(
                 self, "Animate in Studio",
                 f"Open this file in Patti'studio:\n{path}")
+
+    def amplification(self):
+        """Counter overlay for Patti'studio from amplification events."""
+        dlg = Amplification(self)
+        if not dlg.exec():
+            return
+        try:
+            fps = int(dlg.fps.currentText())
+            states = compute(dlg.events(), dlg.start.value(), fps)
+            folder = QFileDialog.getExistingDirectory(
+                self, "Folder for the counter", str(Path.home() / "Videos"))
+            if not folder:
+                return
+            path = export_counter(states, Path(folder) / "Amplification Counter",
+                                  dlg.video_size(), fps, corner=dlg.corner.currentText())
+        except EDIT_ERRORS as exc:
+            self.error(exc)
+            return
+        QMessageBox.information(
+            self, "Amplification Counter",
+            "Put this clip on a track above the gameplay in Patti'studio "
+            f"(drag it in or File > Open):\n{path}")
 
     def buff_nerf(self):
         """Buff & Nerf generator: skill rows -> editable layers."""

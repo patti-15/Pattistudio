@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 from shared import PRESETS, button, choices, color_button, number
 
+from .amplify import Event, parse_time
 from .engine import (
     GLOW_PRESETS,
     MODES,
@@ -395,3 +396,58 @@ class BuffNerf(Form):
         if not out:
             raise ValueError("Add at least one skill.")
         return out
+
+
+class Amplification(Form):
+    """Events for the Amplification counter overlay."""
+
+    COLUMNS = ("Time (m:ss)", "Success", "Gold", "Signs", "Level after (empty = auto)")
+
+    def __init__(self, parent):
+        super().__init__(parent, "Amplification Counter")
+        self.resize(720, 440)
+        self.start = self.add("Start level", number(0, 0, 20))
+        self.video = self.add("Video size", choices(["1920 x 1080", "1280 x 720", "2560 x 1440"]))
+        self.fps = self.add("Frame rate", choices(["30", "60"], "60"))
+        self.corner = self.add("Corner", choices(["top-left", "top-right", "bottom-left",
+                                                  "bottom-right"]))
+        self.table = QTableWidget(0, len(self.COLUMNS))
+        self.table.setHorizontalHeaderLabels(self.COLUMNS)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.form.addRow(self.table)
+        tools = QHBoxLayout()
+        tools.addWidget(button("Add event", lambda: self.add_event()))
+        tools.addWidget(button("Remove", lambda: self.table.removeRow(self.table.currentRow())))
+        self.form.addRow(tools)
+
+    def add_event(self, time="0:00", success=True, gold=0, signs=0, level=""):
+        r = self.table.rowCount()
+        self.table.insertRow(r)
+        self.table.setItem(r, 0, QTableWidgetItem(time))
+        check = QCheckBox()
+        check.setChecked(success)
+        self.table.setCellWidget(r, 1, check)
+        for col, value in ((2, gold), (3, signs)):
+            self.table.setCellWidget(r, col, number(value, 0, 1_000_000_000))
+        self.table.setItem(r, 4, QTableWidgetItem(str(level)))
+
+    def events(self):
+        out = []
+        for r in range(self.table.rowCount()):
+            item = self.table.item(r, 0)
+            level = self.table.item(r, 4)
+            level = level.text().strip() if level else ""
+            out.append(Event(
+                parse_time(item.text() if item else "0"),
+                self.table.cellWidget(r, 1).isChecked(),
+                self.table.cellWidget(r, 2).value(),
+                self.table.cellWidget(r, 3).value(),
+                int(level) if level else None,
+            ))
+        if not out:
+            raise ValueError("Add at least one event.")
+        return out
+
+    def video_size(self):
+        w, h = self.video.currentText().split(" x ")
+        return int(w), int(h)

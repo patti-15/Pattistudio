@@ -8,6 +8,7 @@
 - Pattimage text: Max width makes long names smaller instead of cutting them; the text dialog says when a font is not installed.
 - Pattimage: File > Animate in Studio turns a thumbnail into a Patti'studio scene: every layer is its own track with keyframes (characters slide in, VS grows into place, titles drop in, the background slowly pushes in). Everything stays editable.
 - Pattimage: File > New Buff & Nerf builds a thumbnail from a table of skill changes (old and new value, unit, whether lower is better, icon): percentages, green/red double arrows and neon frames, all editable.
+- Pattimage: File > Amplification Counter makes a counter overlay for Patti'studio from your amplification attempts (time, success or failure, gold, signs): level, attempts, successes, failures, gold and signs, with a +10 celebration.
 
 ## Fixes
 

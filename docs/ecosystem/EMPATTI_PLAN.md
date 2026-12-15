@@ -38,7 +38,8 @@ Status words: **Working** (in a release, tested), **Partial**, **Missing**.
 | VS screen generator | Partial | Tournament VS template (names, class, books, team glow colors) + Animate in Studio; Stat Card `versus` / `match` |
 | Tournament scoreboard with timed events | Working | Scoreboard (BO3/BO5 bracket missing) |
 | Buff & Nerf generator | Working (new) | EMP-010: Pattimage File > New Buff & Nerf… (skill rows: old/new, unit, lower is better, icon) -> editable layers; no % from a zero start (shows NEW); arrow shape = value direction, color = good/bad |
-| Amplification counter, OCR | Missing | Phase E |
+| Amplification counter | Working (new) | EMP-011: Pattimage File > Amplification Counter… (events: time, success, gold, signs, optional level) -> transparent overlay `.mlt` for Patti'studio with a +10 celebration; repeated notices within 6 frames counted once |
+| OCR event suggestions | Missing | Phase E |
 | Autosave, crash recovery, relink missing media | Working | DESK-003/004, Shotcut relink |
 
 ## Phases (proposed order)
