@@ -14,3 +14,5 @@
 
 ## Fixes
 
+- Patti Hub and Pattimage now check for updates when they open. When a newer version is out they offer to open Patti'studio, which downloads, verifies and installs it.
+

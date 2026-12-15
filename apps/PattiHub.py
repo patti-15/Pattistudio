@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 import shared
+import updates
 from exchange import SharedImages
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QUrl
 from PySide6.QtGui import (
@@ -753,4 +754,5 @@ if __name__ == "__main__":
             sys.exit(0 if "Available locally" in window.status.text() else 2)
     window = Hub()
     window.show()
+    updates.check_later(window)
     sys.exit(app.exec())

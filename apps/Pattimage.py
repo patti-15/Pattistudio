@@ -9,6 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import shared
+import updates
 from exchange import SharedImages, folder, send_artwork
 from pattimage.amplify import compute, export_counter
 from pattimage.backgrounds import PACK as BACKGROUNDS
@@ -1369,4 +1370,5 @@ if __name__ == "__main__":
     elif len(sys.argv) > 1:
         window.open(sys.argv[1])
     window.canvas.fit()
+    updates.check_later(window)
     sys.exit(app.exec())

@@ -1226,6 +1226,8 @@ jobs:
             choco install innosetup -y --no-progress | Out-Null
           }
           $version = "0.1.$env:GITHUB_RUN_NUMBER"
+          # Hub and Pattimage read this to check for updates (apps/updates.py).
+          Set-Content -Path "dist\Pattistudio\version.txt" -Value $version -Encoding ascii -NoNewline
           & $iscc /Q /DWithCreative "/DAppVersion=$version" "/DSourceDir=$PWD\dist\Pattistudio" "/DOutputDir=$PWD\installer-out" installer\pattistudio.iss
           if ($LASTEXITCODE -ne 0) { throw "iscc failed: $LASTEXITCODE" }
           $setup = Get-Item "installer-out\Pattistudio-$version-Setup.exe"
