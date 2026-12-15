@@ -272,3 +272,30 @@ def bracket(players, scores=(), best_of=3, size=(1280, 720), title="TOURNAMENT")
                        fit=round(box_w - 24 * k)))
     layers.append(text("Champion label", "CHAMPION", x, y - 34 * k, 22, color="#ffd400"))
     return layers
+
+
+def fill_texts(layers, values, width):
+    """Text layers whose text is a key of `values` get the new text (and name).
+    Titles centered on the canvas stay centered."""
+    out = []
+    for layer in layers:
+        new = values.get(layer.text) if layer.image is None else None
+        if new is None or new == layer.text:
+            out.append(layer)
+            continue
+        w = layer.render(False)[0].width
+        centered = abs(layer.x + w / 2 - width / 2) <= 4
+        changed = Layer(**{**vars(layer), "text": new, "name": new.split("\n")[0][:48] or layer.name})
+        if centered:
+            changed = Layer(**{**vars(changed), "x": (width - changed.render(False)[0].width) // 2})
+        out.append(changed)
+    return out
+
+
+VERSUS_FIELDS = (
+    ("Player 1", "PLAYER 1"),
+    ("Player 1 class · books", "BLADE DANCER · 7 BOOKS"),
+    ("Player 2", "PLAYER 2"),
+    ("Player 2 class · books", "BEASTMASTER · 4 BOOKS"),
+    ("Episode", "EPISODE 1"),
+)

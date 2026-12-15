@@ -153,6 +153,35 @@ class Templates(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(Layer("t", text="x", perspective=90))
 
+    def test_versus_fields(self):
+        from pattimage.dialogs import Form
+        from pattimage.generators import VERSUS_FIELDS, fill_texts
+
+        doc = Document.load(TEMPLATES / "Tournament VS.pattimage")
+        texts = {layer.text for layer in doc.layers if layer.image is None}
+        for _label, old in VERSUS_FIELDS:
+            self.assertIn(old, texts)  # every field still exists in the template
+        values = {"PLAYER 1": "EMPATTI", "EPISODE 1": "GRAND FINAL",
+                  "BLADE DANCER · 7 BOOKS": "RANGER · 9 BOOKS"}
+        layers = fill_texts(doc.layers, values, 1280)
+        by_text = {layer.text: layer for layer in layers if layer.image is None}
+        self.assertIn("EMPATTI", by_text)
+        self.assertIn("RANGER · 9 BOOKS", by_text)
+        old = next(layer for layer in doc.layers if layer.text == "EPISODE 1")
+        new = by_text["GRAND FINAL"]
+        self.assertEqual(old.y, new.y)
+        w = new.render(False)[0].width
+        self.assertLessEqual(abs(new.x + w / 2 - 640), 2)  # still centered
+        p1 = next(layer for layer in doc.layers if layer.text == "PLAYER 1")
+        self.assertEqual(by_text["EMPATTI"].x, p1.x)  # left-aligned names stay put
+        w = Editor()
+        w.setAttribute(Qt.WA_DontShowOnScreen)
+        with patch.object(Form, "exec", return_value=1):
+            w.new_versus()
+        self.assertTrue(any(layer.text == "PLAYER 2" for layer in w.doc.layers))
+        w.doc.saved = (w.doc.size, w.doc.layers)
+        w.close()
+
     def test_linked_copies(self):
         from pattimage.engine import Layer
 

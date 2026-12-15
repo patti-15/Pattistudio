@@ -28,7 +28,7 @@ from pattimage.engine import (
     thumbnail_preview,
     validate,
 )
-from pattimage.generators import bracket, buff_nerf
+from pattimage.generators import VERSUS_FIELDS, bracket, buff_nerf, fill_texts
 from pattimage.motion import STYLES as MOTION_STYLES
 from pattimage.motion import export_scene
 from pattimage.workspace import mount
@@ -152,6 +152,7 @@ class Editor(QMainWindow):
                 ("New from Empatti template…", "", self.builtin_template),
                 ("New Buff & Nerf…", "", self.buff_nerf),
                 ("New Tournament Bracket…", "", self.new_bracket),
+                ("New VS Screen…", "", self.new_versus),
                 ("Amplification Counter…", "", self.amplification),
                 ("Recover autosave…", "", self.recover),
                 ("Export…", "Ctrl+Shift+E", self.export),
@@ -1052,6 +1053,25 @@ class Editor(QMainWindow):
             players, scores, best_of, title = dlg.values()
             self.install_doc(Document((1280, 720), bracket(players, scores, best_of,
                                                            (1280, 720), title or "TOURNAMENT")))
+        except EDIT_ERRORS as exc:
+            self.error(exc)
+
+    def new_versus(self):
+        """Tournament VS template filled from the players' names, classes and
+        books (the template's own texts are the defaults)."""
+        path = shared.ASSETS / "templates" / "Tournament VS.pattimage"
+        if not path.is_file():
+            QMessageBox.information(self, "VS screen", "The Tournament VS template is missing.")
+            return
+        dlg = Form(self, "VS screen")
+        boxes = [(old, dlg.add(label, QLineEdit(old))) for label, old in VERSUS_FIELDS]
+        if not dlg.exec():
+            return
+        try:
+            doc = Document.load(path)
+            values = {old: box.text().strip() or old for old, box in boxes}
+            doc = Document(doc.size, fill_texts(doc.layers, values, doc.size[0]))
+            self.install_doc(doc)
         except EDIT_ERRORS as exc:
             self.error(exc)
 

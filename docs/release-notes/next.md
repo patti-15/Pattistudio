@@ -5,6 +5,7 @@
 - Pattimage: Layer > Duplicate linked makes a copy that follows the original's text and style (change one, all change), while each copy keeps its own place and size. Layer > Unlink makes it independent again; linked layers show 🔗 in the list.
 - Pattimage: File > New Tournament Bracket builds a BO3 or BO5 bracket for 2 to 8 players from their names and the scores so far: winners in green, the champion in a gold box, every name, score and box an editable layer.
 - Pattimage: Animate in Studio has motion styles (Smooth, Snappy, Bounce, Elastic) and an optional light sweep that crosses the picture after the last layer lands.
+- Pattimage: File > New VS Screen fills the Tournament VS template from the two players' names, class and books and the episode; centered titles stay centered.
 
 ## Fixes
 
