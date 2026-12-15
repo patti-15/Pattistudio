@@ -24,6 +24,7 @@ from pattimage.engine import (
     qt,
     read_image,
     rgba,
+    thumbnail_preview,
     validate,
 )
 from pattimage.workspace import mount
@@ -34,11 +35,15 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QFileDialog,
+    QGridLayout,
+    QHBoxLayout,
     QInputDialog,
     QLabel,
+    QLineEdit,
     QListWidgetItem,
     QMainWindow,
     QMessageBox,
+    QPushButton,
 )
 from shared import (
     PRESETS,
@@ -1092,14 +1097,59 @@ class Editor(QMainWindow):
             self.import_images(paths)
 
     def preview(self):
+        """YouTube list sizes (320 x 180 and 160 x 90) with a duration badge,
+        the safe area and an optional B image side by side. Preview only."""
         dlg = Form(self, "Thumbnail preview")
         image = self.doc.render()
-        for w in (320, 168):
-            thumb = image.copy()
-            thumb.thumbnail((w, w))
-            label = QLabel()
-            label.setPixmap(QPixmap.fromImage(qt(thumb)))
-            dlg.form.addRow(label)
+        other = {"image": None}
+        badge = QCheckBox("Duration badge")
+        badge.setChecked(True)
+        duration = QLineEdit("12:34")
+        duration.setMaxLength(8)
+        safe = QCheckBox("Safe area")
+        row = QHBoxLayout()
+        for widget in (badge, duration, safe):
+            row.addWidget(widget)
+        compare = QPushButton("Compare with… (A/B)")
+        row.addWidget(compare)
+        dlg.form.addRow(row)
+        grid = QGridLayout()
+        dlg.form.addRow(grid)
+
+        def draw():
+            while grid.count():
+                grid.takeAt(0).widget().deleteLater()
+            images = [("A", image)] + ([("B", other["image"])] if other["image"] else [])
+            for col, (name, picture) in enumerate(images):
+                if len(images) > 1:
+                    grid.addWidget(QLabel(name), 0, col)
+                for r, w in enumerate((320, 160), start=1):
+                    label = QLabel()
+                    thumb = thumbnail_preview(
+                        picture, w, duration.text() if badge.isChecked() else "",
+                        safe.isChecked())
+                    label.setPixmap(QPixmap.fromImage(qt(thumb)))
+                    grid.addWidget(label, r, col)
+
+        def pick():
+            name, _ = QFileDialog.getOpenFileName(
+                dlg, "Compare with", "",
+                "Thumbnail (*.pattimage *.png *.jpg *.jpeg *.webp)")
+            if name:
+                try:
+                    other["image"] = (
+                        Document.load(name).render()
+                        if name.lower().endswith(".pattimage") else read_image(name))
+                    draw()
+                except EDIT_ERRORS as exc:
+                    self.error(exc)
+
+        for signal in (badge.toggled, safe.toggled):
+            signal.connect(lambda *_: draw())
+        duration.editingFinished.connect(draw)
+        compare.clicked.connect(pick)
+        draw()
+        self.preview_dialog = dlg
         dlg.exec()
 
     def export(self, quick=False):

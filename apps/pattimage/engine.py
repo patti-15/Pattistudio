@@ -851,3 +851,41 @@ class Document:
         atomic(
             path, lambda temp: image.save(temp, kind, quality=quality, subsampling=0)
         )
+
+
+def thumbnail_preview(image, width, badge="12:34", safe=False):
+    """How a 16:9 thumbnail looks in a YouTube list at `width` px: scaled to
+    width x width*9/16, with an optional duration badge bottom right and the
+    title safe area. Preview only: nothing here goes into exports."""
+    from PySide6.QtCore import QRectF
+
+    height = round(width * 9 / 16)
+    thumb = image.convert("RGBA").resize((width, height), Image.Resampling.LANCZOS)
+    base = Image.new("RGBA", thumb.size, (15, 15, 15, 255))
+    base.alpha_composite(thumb)
+    if not badge and not safe:
+        return base
+    buf = qt(base)
+    with QPainter(buf) as p:
+        p.setRenderHint(QPainter.Antialiasing)
+        if safe:
+            # Keep titles inside the middle 90 % and away from the badge.
+            pen = p.pen()
+            pen.setColor(QColor(0, 229, 255, 200))
+            pen.setStyle(Qt.DashLine)
+            p.setPen(pen)
+            p.drawRect(QRectF(width * 0.05, height * 0.05, width * 0.9, height * 0.9))
+        if badge:
+            font = QFont("Arial")
+            font.setPixelSize(max(8, round(height * 0.075)))
+            font.setBold(True)
+            fm = QFontMetrics(font)
+            tw, th = fm.horizontalAdvance(badge) + 8, fm.height() + 2
+            r = QRectF(width - tw - 4, height - th - 4, tw, th)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(0, 0, 0, 205))
+            p.drawRoundedRect(r, 3, 3)
+            p.setFont(font)
+            p.setPen(QColor("#ffffff"))
+            p.drawText(r, Qt.AlignCenter, badge)
+    return pil(buf)

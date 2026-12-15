@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "apps"))
 import numpy as np
 import shared
 from Pattimage import Editor
-from pattimage.engine import Document, validate
+from pattimage.engine import Document, thumbnail_preview, validate
 from PIL import Image
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog
@@ -81,6 +81,23 @@ class Templates(unittest.TestCase):
         self.assertEqual(after.effects, before.effects)  # the glow stays
         w.doc.saved = (w.doc.size, w.doc.layers)
         w.close()
+
+    def test_mobile_preview_badge_and_export(self):
+        white = Image.new("RGBA", (1280, 720), (255, 255, 255, 255))
+        for width, height in ((320, 180), (160, 90)):
+            plain = thumbnail_preview(white, width, "", False)
+            self.assertEqual(plain.size, (width, height))
+            badged = np.asarray(thumbnail_preview(white, width, "12:34", True))
+            # The badge darkens the bottom-right corner, the safe-area line is
+            # drawn 5 % in; the top-left stays white.
+            self.assertLess(badged[height - 6, width - 8, :3].mean(), 120)
+            self.assertEqual(tuple(badged[2, 2, :3]), (255, 255, 255))
+        # Exports never contain the badge or guides.
+        doc = Document((1280, 720), [])
+        path = self.root / "plain.png"
+        doc.export(path, transparent=False)
+        corner = np.asarray(Image.open(path).convert("RGB"))[-20:, -60:]
+        self.assertTrue((corner == 255).all())
 
 
 if __name__ == "__main__":
