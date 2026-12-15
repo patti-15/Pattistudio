@@ -679,7 +679,7 @@ SHA-256 matched the build log, release asset digest and published checksum:
 - **Standing approval (Kerem, 2026-12-15 23:48):** publish a release without
   asking whenever the full Windows CI run of the head commit is green; keep
   developing while tests run.
-- Released v0.1.352 (EMP-001..008) from 4c03e62. Round 2 (EMP-009..014 and
+- Released v0.1.352 (EMP-001..008) and v0.1.357 (round 2). Round 2 (EMP-009..014 and
   Focus Blur): Animate in Studio (`apps/pattimage/motion.py`), Buff & Nerf
   generator (`generators.py`), Amplification counter (`amplify.py`), Bevel /
   Radial Blur / Chromatic Aberration, per-word text colors, Class Rating
