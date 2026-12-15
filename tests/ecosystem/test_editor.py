@@ -193,6 +193,53 @@ class Thumbnail(unittest.TestCase):
             self.assertFalse(shared.launch(None, "studio"))
             warning.assert_called_once()
 
+    def test_workspace(self):
+        w = self.window()
+        w.add(Layer("Avatar", self.sprite(), x=220, y=125))
+        self.assertFalse(w.windowIcon().isNull())
+        self.assertTrue(w.brand.isVisible())
+        self.assertTrue(all(not b.icon().isNull() for b in w.tools.values()))
+        w.canvas.fit()
+        w.resize(1100, 700)
+        # Resize is followed by a queued fit after splitter geometry settles.
+        QTest.qWait(50)
+        self.assertLessEqual(
+            w.doc.size[0] * w.canvas.transform().m11(), w.canvas.viewport().width()
+        )
+        pixels = w.doc.render().tobytes()
+        w.canvas.toggle_grid()
+        w.canvas.zoom(1.2)
+        self.assertEqual(w.doc.render().tobytes(), pixels)
+        w.opacity_slider.setSliderDown(True)
+        w.opacity_slider.setValue(47)
+        self.assertEqual(w.doc.layer.opacity, 100)
+        w.opacity_slider.setSliderDown(False)
+        self.assertEqual(w.doc.layer.opacity, 47)
+        w.history()
+        self.assertEqual(w.doc.layer.opacity, 100)
+        before = w.ink.text()
+        QTest.mouseClick(
+            w.spectrum, Qt.LeftButton, Qt.NoModifier, w.spectrum.rect().center()
+        )
+        self.assertNotEqual(w.ink.text(), before)
+
+    def test_hub_grid(self):
+        hub = self.window(Hub)
+        hub.select(False)
+        path = self.root / "Grid test.pattimage"
+        Document((100, 100), [Layer("Avatar", self.sprite())]).save(path)
+        shared.remember(path)
+        hub.search.setText("Grid test")
+        hub.views[1].click()
+        self.assertEqual(hub.tiles.count(), 1)
+        with patch("PattiHub.launch", return_value=True) as start:
+            hub.tiles.itemActivated.emit(hub.tiles.item(0))
+            start.assert_called_once_with(hub, "Pattimage", str(path.resolve()))
+            hub.preset_buttons[-1].click()
+            start.assert_called_with(hub, "Pattimage", "--preset", "Custom")
+        hub.views[0].click()
+        self.assertEqual(hub.items.topLevelItemCount(), 1)
+
     def test_hub(self):
         hub = self.window(Hub)
         hub.apps[0].click()

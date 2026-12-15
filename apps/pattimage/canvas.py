@@ -1,9 +1,15 @@
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen, QPixmap
-from PySide6.QtWidgets import QGraphicsScene, QGraphicsView, QListWidget
+from PySide6.QtWidgets import (
+    QGraphicsScene,
+    QGraphicsView,
+    QListWidget,
+    QStyledItemDelegate,
+)
+from shared import glyph
 
 from .engine import qt, wand
 
@@ -22,7 +28,25 @@ def mode_for(event, default):
     )
 
 
+class VisibilityDelegate(QStyledItemDelegate):
+    def paint(self, painter, option, index):
+        super().paint(painter, option, index)
+        visible = index.data(Qt.CheckStateRole) == Qt.Checked.value
+        rect = option.rect
+        glyph(
+            "eye" if visible else "eye-off", "#f2f5f4" if visible else "#999fa9"
+        ).paint(painter, rect.left() + 6, rect.center().y() - 8, 17, 17)
+
+
 class Layers(QListWidget):
+    def __init__(self):
+        super().__init__()
+        self.setItemDelegate(VisibilityDelegate(self))
+        self.setStyleSheet(
+            "QListWidget::indicator {width:18px;height:18px;image:none;"
+            "background:transparent;border:none;}"
+        )
+
     def mousePressEvent(self, event):
         item = self.itemAt(event.position().toPoint())
         if (
@@ -41,6 +65,11 @@ class Canvas(QGraphicsView):
     def __init__(self, editor):
         super().__init__(editor)
         self.editor = editor
+        self.grid = False
+        self.auto_fit = True
+        self.fit_timer = QTimer(self)
+        self.fit_timer.setSingleShot(True)
+        self.fit_timer.timeout.connect(self.refit)
         self.setScene(QGraphicsScene(self))
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.setBackgroundBrush(QColor("#101012"))
@@ -82,7 +111,30 @@ class Canvas(QGraphicsView):
                 self.marquee.closeSubpath()
         self.viewport().update()
 
+    def toggle_grid(self):
+        self.grid = not self.grid
+        self.viewport().update()
+
+    def actual(self):
+        self.auto_fit = False
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.resetTransform()
+        self.editor.status()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "fit_timer") and self.auto_fit:
+            self.fit_timer.start(0)
+
+    def refit(self):
+        if self.auto_fit and hasattr(self, "bounds"):
+            self.fit()
+
     def fit(self):
+        self.auto_fit = True
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.fitInView(self.sceneRect(), Qt.KeepAspectRatio)
         self.editor.status()
 
@@ -91,6 +143,9 @@ class Canvas(QGraphicsView):
 
     def zoom(self, factor):
         if 0.02 <= self.transform().m11() * factor <= 40:
+            self.auto_fit = False
+            self.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+            self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
             self.scale(factor, factor)
             self.editor.status()
 
@@ -118,6 +173,19 @@ class Canvas(QGraphicsView):
         return QRectF(layer.x, layer.y, layer.width or w, layer.height or h)
 
     def drawForeground(self, p, rect):
+        if self.grid and hasattr(self, "bounds"):
+            p.save()
+            p.setClipRect(self.bounds)
+            p.setPen(QPen(QColor(255, 255, 255, 68), 0))
+            w, h = self.editor.doc.size
+            step = 64
+            while step * self.transform().m11() < 16:
+                step *= 2
+            for x in range(0, w, step):
+                p.drawLine(x, 0, x, h)
+            for y in range(0, h, step):
+                p.drawLine(0, y, w, y)
+            p.restore()
         p.setPen(QPen(Qt.white, 0))
         p.drawPath(self.marquee)
         p.setPen(QPen(Qt.black, 0, Qt.DashLine))
@@ -157,6 +225,18 @@ class Canvas(QGraphicsView):
         self.mode = mode_for(e, editor.mode.currentText())
         if self.tool == "Polygon":
             self.points.append(pos)
+        elif self.tool == "Select":
+            for row, layer in enumerate(reversed(doc.layers)):
+                if layer.visible and layer.opacity:
+                    image, (left, top) = layer.render(False)
+                    x, y = pos[0] - left, pos[1] - top
+                    if (
+                        0 <= x < image.width
+                        and 0 <= y < image.height
+                        and image.getpixel((x, y))[3]
+                    ):
+                        editor.list.setCurrentRow(row)
+                        break
         elif self.tool == "Move" and doc.layer and not doc.layer.locked:
             self.moving = pos
             self.initial = self.layer_rect()
