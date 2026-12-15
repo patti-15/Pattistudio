@@ -1,7 +1,7 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-15.** Read sections 8h–8m before older
-instructions. Latest release v0.1.326 includes the Hub and Pattimage previews.
+**Current checkpoint, 2026-12-15.** Read sections 8h–8n before older
+instructions. Latest release v0.1.330 includes the redesigned Hub and Pattimage previews.
 Await owner feedback from the first real edit.
 
 Written 2026-12-11 by the Claude session that held all roles (Lead, UI, Effects)
@@ -478,7 +478,7 @@ isolation, installer upgrades, Start menu links and installed self-tests.
 Continue manual thumbnail and visible video regression testing. No production
 parity or full artwork acceptance is claimed.
 
-## 8n. UI-REF-001 · local redesign, 2026-12-15
+## 8n. UI-REF-001 · released redesign, 2026-12-15
 
 The owner supplied references and approved the Hub and Pattimage logo files.
 The feature/creative-reference-ui branch keeps Studio unchanged. Local executables
@@ -491,7 +491,11 @@ No vector path editor or pattern library was added.
 Eight editor/Hub tests, Ruff, both packaged self-tests and the isolated launch
 test passed. Verified seven icon resources per Windows executable and the packaged
 logo bytes. Reviewed hidden Qt window grabs including 1100×690. Still check actual
-taskbar pinning and mixed DPI. No installer update or public release for this UI yet.
+taskbar pinning and mixed DPI. PR #16 merged after run 49426168604 passed.
+Published v0.1.330 from 72a7181da7744f47b4994615902a1538eb42c08a in
+[run 330](https://github.com/patti-15/Pattistudio/actions/runs/49432007046).
+Verified the downloaded 215467398-byte setup against the published SHA-256
+87a4941da0dcc9491427cc0dc82400beeb53e5a3302207e07b5de55283040fc4.
 
 ## 9. Where approvals and notes are kept
 

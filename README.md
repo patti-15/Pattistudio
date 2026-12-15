@@ -6,7 +6,7 @@ Personal use only. No accounts, no subscriptions, no telemetry.
 
 ## Status
 
-[Windows release 0.1.326](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.326) includes the Hub and Pattimage previews.
+[Windows release 0.1.330](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.330) includes the redesigned Hub and Pattimage previews.
 This branch also contains separate [Patti Hub and Pattimage preview build instructions](docs/ecosystem/MASTER_ECOSYSTEM.md).
 See [project status](docs/development/PROJECT_STATUS.md) for verification limits.
 

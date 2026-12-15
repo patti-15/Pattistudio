@@ -4,6 +4,12 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+## [v0.1.330](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.330) — 2026-12-15
+
+- New Patti Hub and Pattimage branding, app cards, presets and recent project grid.
+- Pattimage adds rulers, grid, color and channel controls, live opacity and responsive Fit.
+- [Windows release checks](https://github.com/patti-15/Pattistudio/actions/runs/49432007046) passed. Downloaded installer matched the published size and SHA-256.
+
 ## [v0.1.326](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.326) — 2026-12-15
 
 - Separate Windows development preview of Patti Hub and Pattimage. Includes
