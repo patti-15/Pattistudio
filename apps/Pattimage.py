@@ -19,6 +19,7 @@ from pattimage.engine import (
     check_size,
     file_signature,
     modify,
+    new_effect,
     pil,
     qt,
     read_image,
@@ -199,7 +200,7 @@ class Editor(QMainWindow):
                     "",
                     lambda: self.change(
                         effects={
-                            k: STYLES[k]
+                            k: new_effect(k)
                             for k in ("Outer Glow", "Stroke", "Drop Shadow")
                         },
                         enabled=True,

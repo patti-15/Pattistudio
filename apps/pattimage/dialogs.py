@@ -28,9 +28,11 @@ from .engine import (
     MODES,
     STYLES,
     check_size,
+    complete_effect,
     effect_kind,
     effect_order,
     glow_preset,
+    new_effect,
     new_effect_key,
 )
 
@@ -155,6 +157,8 @@ class Styles(Form):
         "distance": (0, 300),
         "spread": (0, 64),
         "choke": (0, 64),
+        "intensity": (0, 400),
+        "softness": (0, 100),
     }
 
     def __init__(self, parent, effects, preview, ordered=False, canvas_height=720):
@@ -197,7 +201,8 @@ class Styles(Form):
         self.form.addRow(tools)
         self.resize(620, 480)
         self.items = [
-            [key, dict(effects[key])] for key in effect_order(effects, ordered)
+            [key, complete_effect(effect_kind(key), effects[key])]
+            for key in effect_order(effects, ordered)
         ]
         self.rebuild(0)
 
@@ -227,7 +232,7 @@ class Styles(Form):
 
     def add_effect(self, kind, fx=None):
         keys = {k: None for k, _ in self.items}
-        self.items.append([new_effect_key(keys, kind), dict(fx or STYLES[kind])])
+        self.items.append([new_effect_key(keys, kind), dict(fx or new_effect(kind))])
         self.rebuild(len(self.items) - 1)
         self.timer.start(50)
 
@@ -286,7 +291,9 @@ class Styles(Form):
                 widget = number(value, *self.LIMITS.get(name, (0, 100)))
                 widget.valueChanged.connect(
                     lambda v, k=name, f=fx: self.set_value(f, k, v))
-            self.page_form.addRow(name.title(), widget)
+            label = {"end": "Far color", "intensity": "Intensity %",
+                     "softness": "Softness %"}.get(name, name.title())
+            self.page_form.addRow(label, widget)
 
     def set_value(self, fx, key, value):
         if fx.get(key) != value:

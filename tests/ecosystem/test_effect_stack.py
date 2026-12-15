@@ -20,6 +20,7 @@ from pattimage.engine import (
     STYLES,
     Document,
     Layer,
+    complete_effect,
     effect_order,
     glow_preset,
     validate,
@@ -142,6 +143,32 @@ class EffectStack(unittest.TestCase):
                     {"Outer Glow": dict(STYLES["Outer Glow"], on=1)}):
             with self.assertRaises(ValueError):
                 validate(Layer("x", character(), effects=bad))
+
+    def test_glow_strength_and_two_colors(self):
+        legacy = dict(STYLES["Outer Glow"], color="#c400ff", size=20)
+        filled = complete_effect("Outer Glow", legacy)
+        self.assertEqual((filled["intensity"], filled["softness"]), (100, 100))
+        validate(Layer("x", character(), effects={"Outer Glow": filled}))
+
+        def render(fx):
+            doc = Document((300, 300), [Layer("h", character(), x=50, y=50,
+                                              effects={"Outer Glow": fx})])
+            return np.asarray(doc.render()).astype(int)
+
+        old = render(legacy)
+        # An old effect draws exactly as before, also once the dialog filled
+        # in the new settings with their legacy values.
+        self.assertTrue(np.array_equal(old, render(filled)))
+        # More intensity: a brighter glow just outside the edge.
+        strong = render(dict(filled, intensity=250))
+        self.assertGreater(strong[150, 50 + 44, 3], old[150, 50 + 44, 3])
+        # Two colors: near the edge the first color, far out the second.
+        two = render(dict(filled, color="#ff1838", end="#ffe600", intensity=200))
+        near, far = two[150, 50 + 47], two[150, 50 + 30]
+        self.assertGreater(near[0] - near[1], far[0] - far[1])
+        with self.assertRaises(ValueError):
+            validate(Layer("x", character(),
+                           effects={"Outer Glow": dict(filled, intensity=999)}))
 
     def test_glow_presets_scale(self):
         self.assertEqual(glow_preset("Empatti Green")["size"], 22)

@@ -66,6 +66,37 @@ STYLES = {
 for settings in STYLES.values():
     settings["blend"] = "Normal"
 
+# Optional effect settings added after project version 1 shipped. An effect
+# without them draws exactly as before (the legacy value); new effects get the
+# NEW_DEFAULTS. intensity: % gain on the glow's alpha (brightness / edge
+# intensity); softness: blur radius as % of size; end: far color of a two-color
+# glow (equal to color = one color).
+OPTIONAL = {
+    "Outer Glow": {"intensity": 100, "softness": 100, "end": None},
+    "Inner Glow": {"intensity": 100, "softness": 100, "end": None},
+}
+NEW_DEFAULTS = {
+    "Outer Glow": {"intensity": 160, "softness": 45},
+    "Inner Glow": {"intensity": 130, "softness": 60},
+}
+OPTIONAL_LIMITS = {"intensity": (0, 400), "softness": (0, 100)}
+
+
+def complete_effect(kind, fx, new=False):
+    """The effect with every optional setting filled in (legacy values unless
+    `new`), so editors can show them; drawing is unchanged for old effects."""
+    out = dict(fx)
+    for key, legacy in OPTIONAL.get(kind, {}).items():
+        if key not in out:
+            value = NEW_DEFAULTS.get(kind, {}).get(key, legacy) if new else legacy
+            out[key] = out["color"] if key == "end" else value
+    return out
+
+
+def new_effect(kind):
+    return complete_effect(kind, STYLES[kind], new=True)
+
+
 # Glow presets from the Empatti brief, tuned for a 1280 x 720 canvas; other
 # canvas sizes scale the size by height / 720 (`glow_preset`).
 GLOW_PRESETS = {
@@ -105,8 +136,13 @@ def effect_order(effects, ordered):
 
 def glow_preset(name, canvas_height=720):
     color, size, opacity = GLOW_PRESETS[name]
-    fx = dict(STYLES["Outer Glow"])
-    fx.update(color=color, opacity=opacity, size=max(1, round(size * canvas_height / 720)))
+    fx = new_effect("Outer Glow")
+    fx.update(
+        color=color,
+        end=color,
+        opacity=opacity,
+        size=max(1, round(size * canvas_height / 720)),
+    )
     return fx
 
 
@@ -209,6 +245,19 @@ def gradient(size, fx):
     ).convert("RGBA")
 
 
+def glow_color(fx, mask):
+    """Solid color, or for a two-color glow `color` where the glow is strong
+    (near the edge) fading to `end` where it is weak (far out)."""
+    end = fx.get("end")
+    if not end or end.lower() == fx["color"].lower():
+        return rgba(fx["color"], mask)
+    near = Image.new("RGB", mask.size, fx["color"])
+    far = Image.new("RGB", mask.size, end)
+    out = Image.composite(near, far, mask).convert("RGBA")
+    out.putalpha(mask)
+    return out
+
+
 def style(image, effects, fill, ordered=False):
     alpha = image.getchannel("A")
     back = Image.new("RGBA", image.size)
@@ -247,17 +296,21 @@ def style(image, effects, fill, ordered=False):
                     mask, (round(d * math.cos(theta)), round(d * math.sin(theta)))
                 )
                 mask = shifted
-            mask = morph(mask, fx.get("spread", fx.get("choke", 0))).filter(
-                ImageFilter.GaussianBlur(r)
-            )
+            softness = fx.get("softness", 100)
+            mask = morph(mask, fx.get("spread", fx.get("choke", 0)))
+            if softness:
+                mask = mask.filter(ImageFilter.GaussianBlur(r * softness / 100))
+            gain = fx.get("intensity", 100)
+            if gain != 100:
+                mask = mask.point(lambda a, g=gain / 100: min(255, round(a * g)))
             if inner:
                 if fx.get("source") == "Center":
                     mask = ImageOps.invert(mask)
                 mask = ImageChops.multiply(alpha, mask)
             else:
-                back = mix(back, rgba(fx["color"], mask), mode, opacity)
+                back = mix(back, glow_color(fx, mask), mode, opacity)
                 continue
-        face = mix(face, rgba(fx["color"], mask), mode, opacity)
+        face = mix(face, glow_color(fx, mask), mode, opacity)
     return Image.alpha_composite(back, face)
 
 
@@ -449,12 +502,26 @@ def validate(layer):
             or (number and not (number.isdigit() and 2 <= int(number) <= 99))
         ):
             raise ValueError("Invalid style")
-        if set(fx) - {"on"} != STYLES[name].keys() or fx["blend"] not in MODES:
+        optional = OPTIONAL.get(name, {})
+        if (
+            not STYLES[name].keys() <= set(fx) <= {"on", *STYLES[name], *optional}
+            or fx["blend"] not in MODES
+        ):
             raise ValueError("Invalid style")
         if type(fx.get("on", True)) is not bool:
             raise ValueError("Invalid effect value")
         for key, value in fx.items():
             if key == "on":
+                continue
+            if key in optional and key not in STYLES[name]:
+                if key == "end":
+                    if not isinstance(value, str):
+                        raise ValueError("Invalid effect value")
+                    ImageColor.getrgb(value)
+                else:
+                    lo, hi = OPTIONAL_LIMITS[key]
+                    if type(value) is not int or not lo <= value <= hi:
+                        raise ValueError("Invalid effect range")
                 continue
             if type(value) is not type(STYLES[name][key]):
                 raise ValueError("Invalid effect value")
