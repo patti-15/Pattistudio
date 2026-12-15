@@ -19,10 +19,23 @@ from dataclasses import dataclass
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
+import numpy as np
+from PIL import Image
+
 # MLT keyframe easing marks (mlt_animation): '' linear, 'h' cubic out,
 # 'w' back out, '$' smooth natural.
 EASE_OUT = "h"
 BACK_OUT = "w"
+
+# Motion styles: the easing of each kind of move ('q' exponential out, 'z'
+# elastic out, 'C' bounce out). Smooth is the original look.
+STYLES = {
+    "Smooth": {"slide": EASE_OUT, "pop": BACK_OUT, "text": EASE_OUT, "center": EASE_OUT},
+    "Snappy": {"slide": "q", "pop": BACK_OUT, "text": "q", "center": "q"},
+    "Bounce": {"slide": "C", "pop": "z", "text": "C", "center": BACK_OUT},
+    "Elastic": {"slide": "z", "pop": "z", "text": "z", "center": "z"},
+}
+SWEEP = "Light sweep"
 
 
 @dataclass
@@ -86,9 +99,10 @@ def _rect(x, y, w, h, o):
     return f"{x:.1f} {y:.1f} {w:.1f} {h:.1f} {o:.3f}"
 
 
-def keyframes(move, size, total):
+def keyframes(move, size, total, style="Smooth"):
     """MLT transition.rect keyframes for one move."""
     W, _H = size
+    ease = STYLES[style]
     x, y, w, h = move.rect
     o = move.opacity
     s, e = move.start, move.start + move.length
@@ -101,26 +115,49 @@ def keyframes(move, size, total):
     if move.kind in ("left", "right"):
         off = -(x + w) - 20 if move.kind == "left" else W - x + 20
         first = _rect(x + off, y, w, h, o)
-        return f"0={first};{s}{EASE_OUT}={first};{e}={end}"
+        return f"0={first};{s}{ease['slide']}={first};{e}={end}"
     if move.kind == "pop":
         # Grows from small, overshoots a little and settles (back out).
         k = 0.25
         small = _rect(x + w * (1 - k) / 2, y + h * (1 - k) / 2, w * k, h * k, 0)
-        return f"0={small};{s}{BACK_OUT}={small};{e}={end}"
+        return f"0={small};{s}{ease['pop']}={small};{e}={end}"
     if move.kind == "text":
         first = _rect(x, y - 30, w, h, 0)
-        return f"0={first};{s}{EASE_OUT}={first};{e}={end}"
+        return f"0={first};{s}{ease['text']}={first};{e}={end}"
     if move.kind == "center":
         k = 0.7
         small = _rect(x + w * (1 - k) / 2, y + h * (1 - k) / 2, w * k, h * k, 0)
-        return f"0={small};{s}{EASE_OUT}={small};{e}={end}"
+        return f"0={small};{s}{ease['center']}={small};{e}={end}"
+    if move.kind == "sweep":
+        # A band of light crosses the whole picture once, left to right.
+        before = _rect(-w - 10, y, w, h, o)
+        after = _rect(W + 10, y, w, h, o)
+        return f"0={before};{s}={before};{e}={after}"
     # light: fade in
     hidden = _rect(x, y, w, h, 0)
     return f"0={hidden};{s}={hidden};{e}={end}"
 
 
-def export_scene(doc, folder, title="Thumbnail", fps=30, seconds=4.0):
-    """Write the layer PNGs and '<title> Motion.mlt' into `folder`; return the .mlt path."""
+def sweep_band(height, width=None):
+    """A slanted, soft white band (drawn, no assets) for the light sweep."""
+    width = width or max(8, height // 2)
+    yy, xx = np.mgrid[:height, :width]
+    # 20 degree slant: the band's center moves right going up.
+    center = width / 2 + (height / 2 - yy) * 0.36 * width / height * 1.2
+    d = np.abs(xx - center) / (width * 0.22)
+    alpha = np.clip(1 - d, 0, 1) ** 1.5 * 150
+    im = Image.new("RGBA", (width, height), (255, 255, 255, 0))
+    im.putalpha(Image.fromarray(alpha.astype("uint8")))
+    return im
+
+
+def export_scene(doc, folder, title="Thumbnail", fps=30, seconds=4.0, style="Smooth",
+                 sweep=False):
+    """Write the layer PNGs and '<title> Motion.mlt' into `folder`; return the
+    .mlt path. `style` picks the easing (STYLES); `sweep` adds a light band
+    that crosses the picture after the last layer has landed."""
+    if style not in STYLES:
+        raise ValueError(f"Unknown motion style {style}")
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     W, H = doc.size
@@ -130,6 +167,14 @@ def export_scene(doc, folder, title="Thumbnail", fps=30, seconds=4.0):
     moves = plan(doc, fps, seconds)
     if not moves:
         raise ValueError("Add a visible layer before animating.")
+    if sweep:
+        band = sweep_band(H)
+        start = min(max(m.start + m.length for m in moves if m.kind != "background"),
+                    max(total - round(0.7 * fps), 0)) if len(moves) > 1 else 0
+        move = Move(SWEEP, "sweep", start, max(1, min(round(0.6 * fps), total - start - 1)),
+                    (0, 0, band.width, H), 1.0, "")
+        move.image = band
+        moves.append(move)
     for i, move in enumerate(moves):
         move.png = f"{i:02d} {_safe(move.name)}.png"
         move.image.save(folder / move.png)
@@ -154,7 +199,7 @@ def export_scene(doc, folder, title="Thumbnail", fps=30, seconds=4.0):
         '  </playlist>',
     ]
     for i, move in enumerate(moves):
-        rect = keyframes(move, (W, H), total)
+        rect = keyframes(move, (W, H), total, style)
         out += [
             f'  <producer id="producer{i}" in="0" out="{total - 1}">',
             f'    <property name="length">{total}</property>',

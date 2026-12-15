@@ -29,6 +29,7 @@ from pattimage.engine import (
     validate,
 )
 from pattimage.generators import bracket, buff_nerf
+from pattimage.motion import STYLES as MOTION_STYLES
 from pattimage.motion import export_scene
 from pattimage.workspace import mount
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
@@ -984,6 +985,9 @@ class Editor(QMainWindow):
         dlg = Form(self, "Animate in Studio")
         seconds = dlg.add("Length (s)", number(4, 1, 60))
         fps = dlg.add("Frame rate", choices(["30", "60"], "30"))
+        style = dlg.add("Motion", choices(list(MOTION_STYLES), "Smooth"))
+        style.setToolTip("Smooth, Snappy (fast stop), Bounce or Elastic landings")
+        sweep = dlg.add("Light sweep at the end", QCheckBox())
         if not dlg.exec():
             return
         start = str(Path.home() / "Videos" / f"{name} Motion")
@@ -992,7 +996,8 @@ class Editor(QMainWindow):
             return
         try:
             path = export_scene(self.doc, folder, name, int(fps.currentText()),
-                                float(seconds.value()))
+                                float(seconds.value()), style.currentText(),
+                                sweep.isChecked())
         except EDIT_ERRORS as exc:
             self.error(exc)
             return

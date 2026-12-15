@@ -90,7 +90,7 @@ Status words: **Working** (in a release, tested), **Partial**, **Missing**.
 - EMP-012 adds Bevel & Emboss (highlight and shadow colors, light angle,
   size, depth), Radial Blur (zoom from a center in % of the layer) and
   Chromatic Aberration (red and blue split along an angle).
-- Still missing from the brief's list: light sweep animation (Motion phase).
+- EMP-019: Animate in Studio motion styles (Smooth, Snappy, Bounce, Elastic) and a light sweep track; the brief's light list is complete.
 
 ## EMP-009 — Animate in Studio (2026-12-15)
 

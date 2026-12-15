@@ -76,6 +76,30 @@ class Motion(unittest.TestCase):
         card = Image.open(path.parent / "03 Card.png")
         self.assertGreater(card.width, 200)
 
+    def test_styles_and_light_sweep(self):
+        doc = scene_doc()
+        path = export_scene(doc, self.root / "bounce", "B", fps=30, seconds=3,
+                            style="Bounce", sweep=True)
+        root = ET.parse(path).getroot()
+        rects = {}
+        for producer in root.findall("producer")[1:]:
+            f = producer.find("filter")
+            props = {p.get("name"): p.text for p in f.findall("property")}
+            rects[props["pattistudio:motion"]] = props["transition.rect"]
+        self.assertIn("C=", rects["left"])  # bounce out
+        self.assertIn("z=", rects["pop"])  # elastic out
+        # The sweep is the top track and crosses the frame left to right.
+        self.assertEqual(len(root.find("tractor").findall("track")), 1 + 7)
+        keys = rects["sweep"].split(";")
+        x0, x1 = float(keys[1].split("=")[1].split()[0]), float(keys[2].split("=")[1].split()[0])
+        self.assertLess(x0, 0)
+        self.assertGreater(x1, 1280)
+        band = Image.open(path.parent / "06 Light sweep.png")
+        self.assertEqual(band.height, 720)
+        self.assertGreater(np.asarray(band)[..., 3].max(), 100)
+        with self.assertRaises(ValueError):
+            export_scene(doc, self.root / "x", "X", style="Wobbly")
+
     def test_render_matches_thumbnail(self):
         melt = find_melt()
         if not melt:
