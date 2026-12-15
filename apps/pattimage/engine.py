@@ -451,6 +451,9 @@ class Layer:
     # True when the user ordered the effects (Layer Style dialog); older
     # documents draw the kinds in the fixed order.
     ordered: bool = False
+    # Text only: the widest the text may be (0 = no limit). Longer text gets
+    # a smaller font instead of being cut (long player names).
+    fit_width: int = 0
     mask: Image.Image | None = None
     masked: bool = True
     brightness: int = 100
@@ -461,16 +464,22 @@ class Layer:
     def source(self):
         if self.image is not None:
             return self.image
-        font = QFont(self.font)
-        font.setPixelSize(self.size)
-        font.setBold(self.bold)
-        font.setItalic(self.italic)
-        font.setLetterSpacing(QFont.AbsoluteSpacing, self.spacing)
-        fm = QFontMetrics(font)
         lines = self.text.split("\n")
+        size = self.size
+        while True:
+            font = QFont(self.font)
+            font.setPixelSize(size)
+            font.setBold(self.bold)
+            font.setItalic(self.italic)
+            font.setLetterSpacing(QFont.AbsoluteSpacing, self.spacing)
+            fm = QFontMetrics(font)
+            widest = max(fm.horizontalAdvance(s) for s in lines)
+            if not self.fit_width or widest <= self.fit_width or size <= 6:
+                break
+            size = max(6, min(size - 1, int(size * self.fit_width / widest)))
         step = fm.height() + self.leading
-        w = max(fm.horizontalAdvance(s) for s in lines) + self.size
-        h = step * len(lines) + self.size
+        w = widest + size
+        h = step * len(lines) + size
         check_size(w, h)
         buf = QImage(w, h, QImage.Format_RGBA8888)
         buf.fill(Qt.transparent)
@@ -478,11 +487,11 @@ class Layer:
             p.setFont(font)
             p.setPen(QColor(self.color))
             for i, line in enumerate(lines):
-                left = self.size // 2 + round(
-                    (w - self.size - fm.horizontalAdvance(line))
+                left = size // 2 + round(
+                    (w - size - fm.horizontalAdvance(line))
                     * {"Left": 0, "Center": 0.5, "Right": 1}[self.align]
                 )
-                p.drawText(left, self.size // 2 + fm.ascent() + step * i, line)
+                p.drawText(left, size // 2 + fm.ascent() + step * i, line)
         out = pil(buf)
         return out.crop(out.getbbox() or (0, 0, 1, 1))
 
@@ -598,6 +607,7 @@ def validate(layer):
         and 0 <= layer.opacity <= 100
         and 0 <= layer.fill <= 100
         and 0 <= layer.spacing <= 200
+        and 0 <= layer.fit_width <= 16384
     ):
         raise ValueError("Invalid layer values")
     ImageColor.getrgb(layer.color)

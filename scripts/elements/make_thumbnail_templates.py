@@ -117,13 +117,14 @@ def arrow_right(color, w=180, h=110):
     return im.resize((w, h), Image.Resampling.LANCZOS)
 
 
-def title(text, y, size, color="#ffffff", spacing=4, font="Impact", effects=None, x=None):
+def title(text, y, size, color="#ffffff", spacing=4, font="Impact", effects=None, x=None,
+          fit=0):
     layer = Layer(text.split("\n")[0].title()[:24] or "Title", text=text, font=font,
                   size=size, spacing=spacing, color=color, y=y,
                   effects=effects if effects is not None else {
                       "Drop Shadow": dict(STYLES["Drop Shadow"], distance=6, size=10),
                       "Stroke": dict(STYLES["Stroke"], color="#000000", size=4),
-                  }, ordered=True)
+                  }, ordered=True, fit_width=fit)
     w = layer.render(False)[0].width
     return Layer(**{**vars(layer), "x": (W - w) // 2 if x is None else x})
 
@@ -182,8 +183,8 @@ def versus():
         "Outer Glow": glow_preset("Legendary Gold"),
         "Stroke": dict(STYLES["Stroke"], color="#000000", size=6),
     }))
-    layers.append(title("PLAYER 1", 600, 44, x=60, font="Arial"))
-    layers.append(title("PLAYER 2", 600, 44, x=W - 330, font="Arial"))
+    layers.append(title("PLAYER 1", 600, 44, x=60, font="Arial", fit=320))
+    layers.append(title("PLAYER 2", 600, 44, x=W - 330, font="Arial", fit=320))
     layers.append(title("EPISODE 1", 660, 36, color="#cfd6e4", font="Arial", spacing=6))
     return layers
 

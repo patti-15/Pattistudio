@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QFontDatabase, QFontInfo
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QFontComboBox,
     QFormLayout,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
@@ -118,6 +119,16 @@ class Text(Form):
         )
         self.spacing = self.add("Letter spacing", number(layer.spacing, 0, 200))
         self.leading = self.add("Line spacing", number(layer.leading, 0, 200))
+        self.fit = self.add("Max width (0 = none)", number(layer.fit_width, 0, 16384))
+        self.fit.setToolTip("Long text gets a smaller font instead of being cut")
+        if layer.font not in QFontDatabase.families():
+            note = QLabel(
+                f"The font \u201c{layer.font}\u201d is not installed: the text shows in "
+                f"{QFontInfo(QFont(layer.font)).family()}. Install it or pick another family."
+            )
+            note.setWordWrap(True)
+            note.setStyleSheet("color:#ffc047")
+            self.form.insertRow(0, note)
         self.body.selectAll()
 
     def values(self):
@@ -133,6 +144,7 @@ class Text(Form):
             "bold": self.bold.isChecked(),
             "italic": self.italic.isChecked(),
             "align": self.align.currentText(),
+            "fit_width": self.fit.value(),
             "spacing": self.spacing.value(),
             "leading": self.leading.value(),
         }

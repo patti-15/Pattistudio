@@ -5,6 +5,7 @@
 - Stat Card: "Arrows from the change" sets every stat's badge from its Before and new value (▲▲ higher, ▼▼ lower, ● same).
 - Pattimage: File > New from Empatti template with five 1280 x 720 thumbnail layouts (How Good Is It?, Tournament VS, Amplification, Buff & Nerf, Bookless Tournament). Every part is a layer; gray boxes are placeholders for Layer > Replace image.
 - Pattimage: Thumbnail preview shows the YouTube list sizes (320 x 180 and 160 x 90) with a duration badge, the safe area and an A/B comparison with another thumbnail. None of it is exported.
+- Pattimage text: Max width makes long names smaller instead of cutting them; the text dialog says when a font is not installed.
 
 ## Fixes
 

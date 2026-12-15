@@ -82,6 +82,20 @@ class Templates(unittest.TestCase):
         w.doc.saved = (w.doc.size, w.doc.layers)
         w.close()
 
+    def test_long_turkish_names_fit(self):
+        from pattimage.engine import Layer
+
+        name = "İĞŞÜÖÇ ığşüöç Çılgın Şövalye Empatti Warspear"
+        free = Layer("n", text=name, size=44)
+        fitted = Layer("n", text=name, size=44, fit_width=320)
+        validate(fitted)
+        self.assertGreater(free.source().width, 320)
+        image = fitted.source()
+        self.assertLessEqual(image.width, 320 + 44)  # text + the layer margin
+        self.assertGreater(np.asarray(image)[..., 3].max(), 0)
+        short = Layer("n", text="Fext", size=44, fit_width=320)
+        self.assertEqual(short.source().size, Layer("n", text="Fext", size=44).source().size)
+
     def test_mobile_preview_badge_and_export(self):
         white = Image.new("RGBA", (1280, 720), (255, 255, 255, 255))
         for width, height in ((320, 180), (160, 90)):
