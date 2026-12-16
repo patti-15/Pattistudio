@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import ClassVar
 
-from PySide6.QtCore import QPoint, QRect, Qt, QTimer
+from PySide6.QtCore import QPoint, QRect, QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import (
     QFont,
     QFontDatabase,
@@ -36,6 +36,14 @@ from PySide6.QtWidgets import (
 from shared import PRESETS, button, choices, color_button, number
 
 from .amplify import Event, format_time, parse_time, suggest_times
+from .animated_fx import (
+    FIRE_PALETTES,
+    FRAME_COLORS,
+    STINGER_STYLES,
+    electric_frames,
+    fire_frames,
+    logo_stinger,
+)
 from .engine import (
     GLOW_PRESETS,
     MODES,
@@ -579,3 +587,132 @@ class Amplification(Form):
     def video_size(self):
         w, h = self.video.currentText().split(" x ")
         return int(w), int(h)
+
+
+def _preview_pixmap(image, box=(420, 236), background=(34, 36, 46)):
+    """A frame with transparency shown on a dark card, scaled to fit `box`."""
+    from PIL import Image
+
+    image = image.copy()
+    image.thumbnail(box)
+    card = Image.new("RGBA", image.size, (*background, 255))
+    card.alpha_composite(image)
+    data = card.convert("RGB").tobytes()
+    qimage = QImage(data, card.width, card.height, card.width * 3, QImage.Format_RGB888).copy()
+    return QPixmap.fromImage(qimage)
+
+
+class AnimatedFrame(Form):
+    """Electric or fire frame around a picture, as a looping clip."""
+
+    EFFECTS = ("Electric", "Fire")
+
+    def __init__(self, parent, picture):
+        super().__init__(parent, "Animated frame")
+        self.picture = picture
+        self.effect = self.add("Effect", choices(self.EFFECTS))
+        self.color = self.add("Color", choices(FRAME_COLORS))
+        self.strength = self.add("Strength", QDoubleSpinBox())
+        self.strength.setRange(0.5, 2.0)
+        self.strength.setSingleStep(0.1)
+        self.strength.setValue(1.0)
+        self.seconds = self.add("Loop length (seconds)", number(2, 1, 6))
+        self.fps = self.add("Frame rate", choices(["25", "30", "60"], "30"))
+        self.view = QLabel()
+        self.view.setMinimumHeight(240)
+        self.view.setAlignment(Qt.AlignCenter)
+        self.form.addRow(self.view)
+        self.form.addRow(button("Preview", self.preview))
+        self.effect.currentTextChanged.connect(self._colors)
+        self.form.addRow(QLabel("The clip loops and keeps transparency: put it on a track "
+                                "above your video in Patti'studio."))
+        self.preview()
+
+    def _colors(self, effect):
+        names = FIRE_PALETTES if effect == "Fire" else FRAME_COLORS
+        with QSignalBlocker(self.color):
+            self.color.clear()
+            self.color.addItems(list(names))
+        self.preview()
+
+    def frames(self, picture=None, frames=None):
+        picture = picture or self.picture
+        total = frames or int(self.seconds.value() * int(self.fps.currentText()))
+        if self.effect.currentText() == "Fire":
+            return fire_frames(picture, total, self.color.currentText(), self.strength.value()), total
+        return electric_frames(picture, total, self.color.currentText(), self.strength.value()), total
+
+    def preview(self):
+        small = self.picture.copy()
+        small.thumbnail((300, 300))
+        frames, _ = self.frames(small, 8)
+        for i, frame in enumerate(frames):
+            if i == 3:
+                self.view.setPixmap(_preview_pixmap(frame))
+                break
+
+
+class LogoAnimation(Form):
+    """Logo stinger for cuts, or a corner watermark."""
+
+    SIZES: ClassVar[dict] = {"1920 x 1080": (1920, 1080), "1280 x 720": (1280, 720),
+                            "2560 x 1440": (2560, 1440), "1080 x 1920 (vertical)": (1080, 1920)}
+
+    def __init__(self, parent, logo_path=""):
+        super().__init__(parent, "Logo animation")
+        row = QHBoxLayout()
+        self.path = QLineEdit(str(logo_path or ""))
+        row.addWidget(self.path)
+        row.addWidget(button("Browse…", self.browse))
+        self.form.addRow("Logo", row)
+        self.style = self.add("Style", choices(STINGER_STYLES))
+        self.cover = self.add("", QCheckBox("Cover the cut (a panel fills the picture in the middle)"))
+        self.cover.setChecked(True)
+        self.color = self.add("Accent", choices(FRAME_COLORS, "Empatti Green"))
+        self.size = self.add("Video size", choices(self.SIZES))
+        self.fps = self.add("Frame rate", choices(["25", "30", "60"], "30"))
+        self.seconds = self.add("Length (seconds)", QDoubleSpinBox())
+        self.seconds.setRange(0.6, 4.0)
+        self.seconds.setSingleStep(0.1)
+        self.seconds.setValue(1.4)
+        self.view = QLabel()
+        self.view.setMinimumHeight(240)
+        self.view.setAlignment(Qt.AlignCenter)
+        self.form.addRow(self.view)
+        self.form.addRow(button("Preview", self.preview))
+        self.form.addRow(QLabel("Put the clip on a track above the cut in Patti'studio: the "
+                                "panel hides the cut while the logo passes."))
+        if self.path.text():
+            self.preview()
+
+    def browse(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Logo", self.path.text() or str(Path.home()),
+                                              "Images (*.png *.jpg *.jpeg *.webp)")
+        if path:
+            self.path.setText(path)
+            self.preview()
+
+    def logo(self):
+        from PIL import Image
+
+        path = Path(self.path.text().strip())
+        if not path.is_file():
+            raise ValueError("Choose your logo first (PNG works best).")
+        return Image.open(path)
+
+    def frames(self, size=None, fps=None):
+        size = size or self.SIZES[self.size.currentText()]
+        fps = fps or int(self.fps.currentText())
+        total = max(2, round(self.seconds.value() * fps))
+        return logo_stinger(self.logo(), self.style.currentText(), size, fps, self.seconds.value(),
+                            self.cover.isChecked(), self.color.currentText()), total
+
+    def preview(self):
+        try:
+            w, h = self.SIZES[self.size.currentText()]
+            k = 420 / max(w, h)
+            frames, _total = self.frames((round(w * k), round(h * k)), 10)
+        except (OSError, ValueError):
+            return
+        frames = list(frames)
+        self.view.setPixmap(_preview_pixmap(frames[len(frames) // 2]))

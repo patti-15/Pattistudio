@@ -42,6 +42,7 @@ Status words: **Working** (in a release, tested), **Partial**, **Missing**.
 | OCR event suggestions | Partial | EMP-022: Suggest from video finds sudden flashes (OpenCV frame differences, local only) and adds them as events to confirm; no text reading (OCR) yet |
 | Empatti Background Pack (10 drawn backgrounds) | Working (new) | EMP-023: `apps/pattimage/backgrounds.py`, Layer > Add Empatti background |
 | Moving character cutout (video) | Partial (new) | EMP-026: `apps/pattimage/video_cutout.py` — TrackerMIL follows a box, GrabCut per frame seeded by the shifted previous mask, transparent qtrle .mov or PNG frames; simple scenes only, no hair-level matting |
+| Animated frames (electric, fire) and logo animation | Working (new) | EMP-028: `apps/pattimage/animated_fx.py` — outline lightning with forks and layered glow, periodic-noise flames with embers (loops), logo stingers Slide Through / Punch In / Glitch / Corner Watermark with a cover panel for cuts; brand logo remembered in `PattiCreative/brand.json` (never bundled) |
 | Empatti Motion Pack | Partial | EMP-025: Buff Arrow Pop, Nerf Arrow Pop, VS Impact, Chapter Title Blur (`scripts/elements/make_empatti_motion.py`); Animate in Studio covers Character Slide In; Victory Banner, Damage Number, Score Popup exist |
 | Autosave, crash recovery, relink missing media | Working | DESK-003/004, Shotcut relink |
 

@@ -15,15 +15,18 @@ import updates
 from exchange import SharedImages, folder, send_artwork
 from pattimage import video_cutout
 from pattimage.amplify import compute, export_counter
+from pattimage.animated_fx import prepare_logo, write_frames
 from pattimage.backgrounds import PACK as BACKGROUNDS
 from pattimage.backgrounds import make as make_background
 from pattimage.canvas import Canvas
 from pattimage.dialogs import (
     Amplification,
+    AnimatedFrame,
     BoxPicker,
     Bracket,
     BuffNerf,
     Form,
+    LogoAnimation,
     New,
     Styles,
     Text,
@@ -176,6 +179,8 @@ class Editor(QMainWindow):
                 ("Quick export PNG", "Ctrl+Alt+E", lambda: self.export(True)),
                 ("Animate in Studio…", "", self.animate),
                 ("Cut out a moving character…", "", self.cut_out_video),
+                ("Animated frame (electric, fire)…", "", self.animated_frame),
+                ("Logo animation…", "", self.logo_animation),
                 ("Send Artwork to Studio", "", self.share_artwork),
                 ("Open Patti Hub", "", lambda: launch(self, "PattiHub")),
                 ("Close", "Ctrl+W", self.close),
@@ -217,6 +222,7 @@ class Editor(QMainWindow):
                 ("Duplicate", "", self.duplicate),
                 ("Duplicate linked", "", self.duplicate_linked),
                 ("Add Empatti background…", "", self.add_background),
+                ("Add my logo", "", self.add_logo),
                 ("Unlink", "", self.unlink),
                 ("Layer via Copy", "Ctrl+J", self.via),
                 ("Layer via Cut", "Ctrl+Shift+J", lambda: self.via(True)),
@@ -495,6 +501,131 @@ class Editor(QMainWindow):
             d.index = 0
 
         self.run(edit)
+
+    BRAND = "brand.json"
+
+    def brand_logo(self):
+        """The logo the owner chose once (Logo animation remembers it)."""
+        try:
+            data = json.loads((shared.LOCAL / "PattiCreative" / self.BRAND).read_text("utf-8"))
+            path = Path(data.get("logo", ""))
+            return path if path.is_file() else None
+        except (OSError, ValueError):
+            return None
+
+    def set_brand_logo(self, path):
+        folder = shared.LOCAL / "PattiCreative"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / self.BRAND).write_text(json.dumps({"logo": str(path)}), "utf-8")
+
+    def add_logo(self, path=None):
+        """Your logo (dark background removed) in the top-right corner."""
+        path = Path(path) if path else self.brand_logo()
+        if path is None:
+            path, _ = QFileDialog.getOpenFileName(self, "Your logo", str(Path.home()),
+                                                  "Images (*.png *.jpg *.jpeg *.webp)")
+            if not path:
+                return
+            path = Path(path)
+            self.set_brand_logo(path)
+        try:
+            logo = prepare_logo(Image.open(path))
+        except EDIT_ERRORS as exc:
+            self.error(exc)
+            return
+        d = self.doc
+        width = max(16, round(d.size[0] * 0.18))
+        logo = logo.resize((width, max(1, round(logo.height * width / logo.width))),
+                           Image.Resampling.LANCZOS)
+        margin = round(d.size[0] * 0.025)
+
+        def edit():
+            layer = Layer("Logo", logo, x=d.size[0] - logo.width - margin, y=margin)
+            d.layers = (*d.layers, layer)
+            d.index = len(d.layers) - 1
+
+        self.run(edit)
+
+    def _render_clip(self, frames, total, out, fps, label):
+        """Frames -> transparent .mov next to `out` (PNG frames without ffmpeg)."""
+        out = Path(out)
+        work = out.with_name(out.stem + " frames")
+        progress = QProgressDialog(label, "Cancel", 0, total, self)
+        progress.setWindowModality(Qt.WindowModal)
+        progress.setMinimumDuration(300)
+
+        def step(done, count):
+            progress.setMaximum(max(count, done))
+            progress.setValue(done)
+            QApplication.processEvents()
+            return not progress.wasCanceled()
+
+        try:
+            write_frames(frames, work, step, total)
+            ffmpeg = video_cutout.find_ffmpeg(shared.ROOT)
+            result = video_cutout.pack(work, fps, out, ffmpeg) if ffmpeg else work
+        except InterruptedError:
+            shutil.rmtree(work, ignore_errors=True)
+            return None
+        except (*EDIT_ERRORS, subprocess.CalledProcessError) as exc:
+            self.error(exc)
+            return None
+        finally:
+            progress.close()
+        if result == out:
+            shutil.rmtree(work, ignore_errors=True)
+        self.statusBar().showMessage(f"Wrote {Path(result).name}", 6000)
+        return result
+
+    def animated_frame(self, effect=None, out=None, picture=None):
+        """Electric or fire frame around the selected layer, as a looping clip."""
+        if picture is None:
+            layer = self.doc.layer
+            if layer is None:
+                self.error(ValueError("Select the layer to put a frame around."))
+                return None
+            picture = layer.render(False)[0]
+        dlg = AnimatedFrame(self, picture)
+        if effect:
+            dlg.effect.setCurrentText(effect)
+        if out is None:
+            if not dlg.exec():
+                return None
+            base = self.doc.layer.name if self.doc.layer else "Picture"
+            name = f"{base} {dlg.effect.currentText().lower()} frame"
+            out, _ = QFileDialog.getSaveFileName(self, "Save animated frame",
+                                                 str(Path.home() / "Videos" / f"{name}.mov"),
+                                                 "Video with transparency (*.mov)")
+            if not out:
+                return None
+        frames, total = dlg.frames()
+        fps = int(dlg.fps.currentText())
+        dlg.deleteLater()
+        return self._render_clip(frames, total, out, fps, "Drawing the animated frame…")
+
+    def logo_animation(self, out=None, logo=None, style=None):
+        """Logo stinger for cuts or a corner watermark, as a transparent clip."""
+        dlg = LogoAnimation(self, logo or self.brand_logo() or "")
+        if style:
+            dlg.style.setCurrentText(style)
+        if out is None:
+            if not dlg.exec():
+                return None
+            out, _ = QFileDialog.getSaveFileName(
+                self, "Save logo animation",
+                str(Path.home() / "Videos" / f"Logo {dlg.style.currentText().lower()}.mov"),
+                "Video with transparency (*.mov)")
+            if not out:
+                return None
+        try:
+            frames, total = dlg.frames()
+        except EDIT_ERRORS as exc:
+            self.error(exc)
+            return None
+        self.set_brand_logo(Path(dlg.path.text().strip()))
+        fps = int(dlg.fps.currentText())
+        dlg.deleteLater()
+        return self._render_clip(frames, total, out, fps, "Animating the logo…")
 
     def unlink(self):
         if self.doc.layer and self.doc.layer.link:
