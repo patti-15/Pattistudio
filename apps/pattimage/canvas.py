@@ -2,8 +2,9 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
+    QGraphicsPixmapItem,
     QGraphicsScene,
     QGraphicsView,
     QListWidget,
@@ -11,7 +12,10 @@ from PySide6.QtWidgets import (
 )
 from shared import glyph
 
+from .brush import Stroke
 from .engine import qt, wand
+
+PAINT_TOOLS = ("Brush", "Eraser", "Mask brush")
 
 
 def mode_for(event, default):
@@ -88,12 +92,25 @@ class Canvas(QGraphicsView):
             painter.fillRect(12, 12, 12, 12, QColor("#333338"))
         self.checker = QBrush(tile)
         self.marquee = QPainterPath()
+        # Photoshop-style painting: the stroke shows while the mouse moves.
+        self.stroke = None
+        self.stroke_item = None
+        self.last_paint = None
+        self.cursor_at = None
+        self.paint_timer = QTimer(self)
+        self.paint_timer.setSingleShot(True)
+        self.paint_timer.timeout.connect(self.show_stroke)
 
     def show_image(self, image):
         self.points = []
         self.scene().clear()
         self.bounds = QRectF(0, 0, *image.size)
-        self.scene().setSceneRect(self.bounds.adjusted(-25, -25, 25, 25))
+        self.stroke = None
+        self.stroke_item = None
+        # A wide pasteboard round the image, as in Photoshop, so zooming can
+        # keep the point under the mouse in place.
+        m = max(image.size)
+        self.scene().setSceneRect(self.bounds.adjusted(-m, -m, m, m))
         self.scene().addRect(self.bounds, QPen(Qt.NoPen), self.checker)
         self.scene().addPixmap(QPixmap.fromImage(qt(image)))
         mask = self.editor.doc.selection
@@ -135,22 +152,50 @@ class Canvas(QGraphicsView):
         self.auto_fit = True
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.fitInView(self.sceneRect(), Qt.KeepAspectRatio)
+        self.fitInView(self.bounds.adjusted(-25, -25, 25, 25), Qt.KeepAspectRatio)
+        self.centerOn(self.bounds.center())
         self.editor.status()
 
     def wheelEvent(self, event):
-        self.zoom(1.15 if event.angleDelta().y() > 0 else 1 / 1.15)
+        self.zoom(1.15 if event.angleDelta().y() > 0 else 1 / 1.15,
+                  event.position().toPoint())
 
-    def zoom(self, factor):
-        if 0.02 <= self.transform().m11() * factor <= 40:
-            self.auto_fit = False
-            self.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-            self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-            self.scale(factor, factor)
-            self.editor.status()
+    def zoom(self, factor, at=None):
+        """Zoom by factor, keeping the image point under `at` (a viewport
+        position, the mouse for the wheel) where it is."""
+        if not 0.02 <= self.transform().m11() * factor <= 40:
+            return
+        if at is None:
+            at = self.viewport().rect().center()
+        before = self.mapToScene(at)
+        self.auto_fit = False
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        anchor = self.transformationAnchor()
+        self.setTransformationAnchor(QGraphicsView.NoAnchor)
+        self.scale(factor, factor)
+        self.setTransformationAnchor(anchor)
+        moved = self.mapToScene(at) - before
+        h, v = self.horizontalScrollBar(), self.verticalScrollBar()
+        scale = self.transform().m11()
+        h.setValue(h.value() - round(moved.x() * scale))
+        v.setValue(v.value() - round(moved.y() * scale))
+        self.editor.status()
 
     def keyPressEvent(self, e):
-        if e.key() == Qt.Key_Space:
+        if e.key() in (Qt.Key_BracketLeft, Qt.Key_BracketRight) and self.tool in PAINT_TOOLS:
+            # Photoshop: [ and ] change the size, with Shift the hardness.
+            up = e.key() == Qt.Key_BracketRight
+            if e.modifiers() & Qt.ShiftModifier:
+                box = self.editor.soft
+                box.setValue(box.value() + (25 if up else -25))
+            else:
+                box = self.editor.brush
+                v = box.value()
+                step = 1 if v < 10 else 5 if v < 50 else 10 if v < 100 else 25 if v < 300 else 50
+                box.setValue(v + (step if up else -step))
+            self.viewport().update()
+        elif e.key() == Qt.Key_Space:
             self.space = True
         elif e.key() == Qt.Key_Escape:
             self.points = []
@@ -198,11 +243,19 @@ class Canvas(QGraphicsView):
             p.drawRect(bounds)
             r = 5 / self.transform().m11()
             p.drawEllipse(bounds.bottomRight(), r, r)
-        if self.points:
+        if self.tool in PAINT_TOOLS and self.cursor_at is not None and not self.space:
+            r = self.editor.brush.value() / 2
+            for color, width in ((QColor(0, 0, 0, 160), 3), (QColor(255, 255, 255, 230), 1)):
+                pen = QPen(color, width)
+                pen.setCosmetic(True)
+                p.setPen(pen)
+                p.drawEllipse(self.cursor_at, r, r)
+            p.setPen(QPen(QColor("#20c76a"), 0))
+        if self.points and self.tool not in PAINT_TOOLS:
             a = QPointF(*self.points[0])
             b = QPointF(*self.points[-1])
             box = QRectF(a, b).normalized()
-            if self.tool in ("Lasso", "Polygon", "Brush", "Eraser", "Mask brush"):
+            if self.tool in ("Lasso", "Polygon"):
                 path = QPainterPath(a)
                 for pt in self.points[1:]:
                     path.lineTo(*pt)
@@ -263,11 +316,73 @@ class Canvas(QGraphicsView):
                         ),
                         self.mode,
                     )
+        elif self.tool in PAINT_TOOLS:
+            self.begin_stroke(self.scene_xy(e), e.modifiers() & Qt.ShiftModifier)
         elif self.tool != "Move":
             self.points = [pos]
         self.viewport().update()
 
+    def scene_xy(self, event):
+        p = self.mapToScene(event.position().toPoint())
+        return p.x(), p.y()
+
+    def begin_stroke(self, pos, straight=False):
+        ed = self.editor
+        self.stroke = Stroke(ed.doc.size, ed.brush.value(), ed.soft.value(), ed.strength.value())
+        if straight and self.last_paint is not None:
+            # Shift-click: a straight line from the end of the last stroke.
+            self.stroke.to(*self.last_paint)
+        self.stroke.to(*pos)
+        self.paint_timer.start(0)
+
+    def show_stroke(self):
+        """Shows the stroke so far over the image, in the paint colour (the
+        eraser shows the see-through checkerboard, the mask brush red)."""
+        stroke = self.stroke
+        if stroke is None or stroke.box is None:
+            return
+        left, top, right, bottom = stroke.box
+        alpha = stroke.mask[top:bottom, left:right] * (255 * stroke.opacity)
+        h, w = alpha.shape
+        if self.tool == "Eraser":
+            color = (58, 58, 63)
+        elif self.tool == "Mask brush":
+            color = (255, 40, 60)
+            alpha = alpha * 0.55
+        else:
+            c = QColor(self.editor.ink.text())
+            color = (c.red(), c.green(), c.blue())
+        rgba = np.empty((h, w, 4), "uint8")
+        rgba[..., :3] = color
+        rgba[..., 3] = np.round(alpha).astype("uint8")
+        image = QImage(rgba.data, w, h, 4 * w, QImage.Format_RGBA8888).copy()
+        if self.stroke_item is None:
+            self.stroke_item = QGraphicsPixmapItem()
+            self.stroke_item.setZValue(10)
+            self.scene().addItem(self.stroke_item)
+        self.stroke_item.setPixmap(QPixmap.fromImage(image))
+        self.stroke_item.setPos(left, top)
+
+    def end_stroke(self):
+        stroke = self.stroke
+        self.stroke = None
+        self.paint_timer.stop()
+        if self.stroke_item is not None:
+            self.scene().removeItem(self.stroke_item)
+            self.stroke_item = None
+        if stroke is None or stroke.box is None:
+            return
+        self.last_paint = stroke.last
+        self.editor.paint(stroke.image(), self.tool, ready=True)
+
+    def leaveEvent(self, e):
+        self.cursor_at = None
+        self.viewport().update()
+        super().leaveEvent(e)
+
     def mouseMoveEvent(self, e):
+        if self.tool in PAINT_TOOLS:
+            self.cursor_at = self.mapToScene(e.position().toPoint())
         if self.pan is not None:
             delta = e.position().toPoint() - self.pan
             self.pan = e.position().toPoint()
@@ -292,6 +407,10 @@ class Canvas(QGraphicsView):
                 self.handle.setHeight(max(1, height))
             else:
                 self.handle.translate(dx, dy)
+        elif self.stroke is not None:
+            self.stroke.to(*self.scene_xy(e))
+            if not self.paint_timer.isActive():
+                self.paint_timer.start(0)
         elif self.points and self.tool != "Polygon":
             self.points.append(self.xy(e))
         self.viewport().update()
@@ -319,6 +438,9 @@ class Canvas(QGraphicsView):
                     width=max(1, round(box.width())),
                     height=max(1, round(box.height())),
                 )
+        elif self.stroke is not None:
+            self.stroke.to(*self.scene_xy(e))
+            self.end_stroke()
         elif self.points and self.tool != "Polygon":
             self.points.append(self.xy(e))
             self.finish()
@@ -345,14 +467,6 @@ class Canvas(QGraphicsView):
             return
         mask = Image.new("L", doc.size)
         draw = ImageDraw.Draw(mask)
-        if self.tool in ("Brush", "Eraser", "Mask brush"):
-            width = self.editor.brush.value()
-            draw.line(pts, fill=255, width=width, joint="curve")
-            for a, b in (pts[0], pts[-1]):
-                r = width // 2
-                draw.ellipse((a - r, b - r, a + r, b + r), fill=255)
-            self.editor.paint(mask, self.tool)
-            return
         if self.tool in ("Lasso", "Polygon"):
             if len(pts) < 3:
                 return

@@ -1,5 +1,10 @@
 ## What's new
 
+- Pattimage paints like Photoshop: the round brush paints as you drag, with Size, Hardness (soft edges) and Opacity, and a circle shows the brush size. [ and ] change the size (with Shift, the hardness), and Shift-click draws a straight line from the last stroke.
+- Pattimage filters ask for their strength with a live preview, and only change the selection when there is one. New: Gaussian Blur and Motion Blur.
+- Pattimage zooms in and out at the mouse pointer.
+- Pattimage Cut (Ctrl+X) keeps the selected area on the layer and makes everything around it transparent (it is also copied). Image menu: "Crop canvas to selection" (as before, as in Photoshop) and "Crop layer to selection (keep canvas)".
+
 - Your logo keeps its look in logo animations: only the plain background around it is removed. Dark parts inside the logo stay solid, and glows keep their colour over any video. A logo on a white background works too, a dark spotlight behind the logo is removed, and the empty space around the logo is trimmed so the animations size the logo itself.
 
 ## Fixes

@@ -13,7 +13,7 @@ from pathlib import Path
 import shared
 import updates
 from exchange import SharedImages, folder, send_artwork
-from pattimage import video_cutout
+from pattimage import filters, video_cutout
 from pattimage.amplify import compute, export_counter
 from pattimage.animated_fx import prepare_logo, write_frames
 from pattimage.backgrounds import PACK as BACKGROUNDS
@@ -63,7 +63,7 @@ from pattimage.generators import (
 from pattimage.motion import STYLES as MOTION_STYLES
 from pattimage.motion import export_scene
 from pattimage.workspace import mount
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageOps
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (
@@ -80,6 +80,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressDialog,
     QPushButton,
+    QSlider,
 )
 from shared import (
     PRESETS,
@@ -119,6 +120,7 @@ class Editor(QMainWindow):
         self.recovery_dir = shared.LOCAL / "PattiCreative" / "Recovery"
         self.recovery = self.recovery_dir / (uuid.uuid4().hex + ".pattimage")
         self.clipstyle = None
+        self.filter_amounts = {}
         self.sources = set()
         self.thumbnails = {}
         self.setStyleSheet(theme())
@@ -208,6 +210,7 @@ class Editor(QMainWindow):
                 ("Cut", "Ctrl+X", lambda: self.copy(True)),
                 ("Paste", "Ctrl+V", self.paste),
                 ("Delete selected pixels", "Delete", self.delete),
+                ("Clear outside selection", "Ctrl+Shift+X", self.clear_outside),
                 (
                     "Fill selection",
                     "G",
@@ -219,7 +222,8 @@ class Editor(QMainWindow):
         menu(
             "Image",
             [
-                ("Crop to selection", "", self.crop),
+                ("Crop canvas to selection", "", self.crop),
+                ("Crop layer to selection (keep canvas)", "", self.clear_outside),
                 ("Flip horizontal", "", lambda: self.toggle("flip_x")),
                 ("Flip vertical", "", lambda: self.toggle("flip_y")),
                 ("Center layer", "", self.center),
@@ -291,10 +295,7 @@ class Editor(QMainWindow):
             sub.addAction(kind + "…", lambda checked=False, k=kind: self.modify(k))
         menu(
             "Filter",
-            [
-                (k, "", lambda t=k: self.filter(t))
-                for k in ["Sharpen", "Grayscale", "Invert", "Pixelate", "Noise"]
-            ],
+            [(k + "…", "", lambda t=k: self.filter(t)) for k in filters.FILTERS],
         )
         menu(
             "View",
@@ -763,12 +764,28 @@ class Editor(QMainWindow):
             self.run(edit)
 
     def copy(self, cut=False):
+        """Copy the selected pixels. Cut (owner request 2026-12-16) also keeps
+        only the selected area on the layer: everything outside it becomes
+        transparent, so the cut-out stays where it was."""
         if self.doc.layer:
             image = self.selected_pixels()
             if image.getbbox():
                 QApplication.clipboard().setImage(qt(image.crop(image.getbbox())))
                 if cut:
-                    self.delete()
+                    self.clear_outside()
+
+    def clear_outside(self):
+        d = self.doc
+        if d.selection is None or not d.layer or d.layer.locked:
+            return
+
+        def edit():
+            old = d.selection
+            d.selection = ImageOps.invert(old)
+            d.delete_pixels()
+            d.selection = old
+
+        self.run(edit)
 
     def paste(self):
         image = QApplication.clipboard().image()
@@ -819,19 +836,17 @@ class Editor(QMainWindow):
             )
             self.change(image=image, mask=None)
 
-    def paint(self, mask, tool):
+    def paint(self, mask, tool, ready=False):
+        """Paints `mask` (canvas sized) with the tool. A brush stroke comes
+        `ready`, with hardness and opacity already in it; a fill gets the
+        opacity here."""
         d = self.doc
         if mask is None:
             mask = Image.new("L", d.size, 255)
         if d.selection is not None and mask is not d.selection:
             mask = ImageChops.multiply(mask, d.selection)
-        if self.soft.value() < 100:
-            mask = mask.filter(
-                ImageFilter.GaussianBlur(
-                    (100 - self.soft.value()) * self.brush.value() / 400
-                )
-            )
-        mask = mask.point(lambda a: a * self.strength.value() / 100)
+        if not ready:
+            mask = mask.point(lambda a: a * self.strength.value() / 100)
         if tool == "Mask brush" and d.layer:
             l = d.layer
             size = l.source().size
@@ -1016,27 +1031,65 @@ class Editor(QMainWindow):
             if diag.exec():
                 self.change(**{k: w.value() for k, w in fields.items()})
 
-    def filter(self, kind):
+    def filter(self, kind, amount=None, angle=0):
+        """Photoshop-style filter: a dialog with the filter's amount and a live
+        preview on the canvas; only the selection is changed when there is
+        one. `amount` given (tests, scripts) applies it without the dialog."""
         l = self.doc.layer
-        if not l or l.image is None:
+        if not l or l.image is None or l.locked:
             return
-        image = l.image.convert("RGB")
-        if kind == "Sharpen":
-            image = image.filter(ImageFilter.SHARPEN)
-        elif kind == "Grayscale":
-            image = image.convert("L").convert("RGB")
-        elif kind == "Invert":
-            image = ImageOps.invert(image)
-        elif kind == "Pixelate":
-            image = image.resize(tuple(max(1, n // 8) for n in image.size)).resize(
-                image.size, Image.Resampling.NEAREST
-            )
-        else:
-            image = Image.blend(
-                image, Image.effect_noise(image.size, 60).convert("RGB"), 0.15
-            )
-        image.putalpha(l.image.getchannel("A"))
-        self.change(image=image)
+        d = self.doc
+        mask = l.mask_from_canvas(d.selection) if d.selection is not None else None
+
+        def result(value, turn):
+            return filters.within(l.image, filters.apply(l.image, kind, value, turn), mask)
+
+        if amount is None:
+            setting, unit, low, high, default = filters.FILTERS[kind]
+            diag = Form(self, kind)
+            value = diag.add(setting, number(self.filter_amounts.get(kind, default), low, high))
+            value.setSuffix(unit)
+            value.setKeyboardTracking(True)
+            slider = QSlider(Qt.Horizontal)
+            slider.setRange(low, high)
+            slider.setValue(value.value())
+            diag.form.addRow("", slider)
+            slider.valueChanged.connect(value.setValue)
+            value.valueChanged.connect(slider.setValue)
+            direction = None
+            if kind == "Motion Blur":
+                direction = diag.add("Angle", number(0, -180, 180))
+                direction.setSuffix("°")
+            preview = diag.add("", QCheckBox("Preview"))
+            preview.setChecked(True)
+            timer = QTimer(diag)
+            timer.setSingleShot(True)
+
+            def show():
+                if not preview.isChecked():
+                    self.canvas.show_image(d.render())
+                    return
+                layers = d.layers
+                try:
+                    d.update(image=result(value.value(), direction.value() if direction else 0))
+                    self.canvas.show_image(d.render())
+                finally:
+                    d.layers = layers
+
+            timer.timeout.connect(show)
+            for w in (value, preview) + ((direction,) if direction else ()):
+                signal = w.toggled if w is preview else w.valueChanged
+                signal.connect(lambda *_: timer.start(120))
+            timer.start(0)
+            accepted = diag.exec()
+            timer.stop()
+            if not accepted:
+                self.canvas.show_image(d.render())
+                return
+            amount = value.value()
+            angle = direction.value() if direction else 0
+            self.filter_amounts[kind] = amount
+        self.change(image=result(amount, angle))
 
     def dirty(self):
         return self.doc.saved != (self.doc.size, self.doc.layers)

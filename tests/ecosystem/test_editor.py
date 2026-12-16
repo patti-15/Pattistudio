@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps"))
+import numpy as np
 import shared
 from exchange import SharedImages, folder
 from PattiHub import Hub
@@ -225,6 +226,79 @@ class Thumbnail(unittest.TestCase):
             w.spectrum, Qt.LeftButton, Qt.NoModifier, w.spectrum.rect().center()
         )
         self.assertNotEqual(w.ink.text(), before)
+
+    def test_photoshop_tools(self):
+        """Owner request 2026-12-16: Photoshop-like brush, filters with an
+        amount (Gaussian Blur), zoom at the mouse, Cut keeps the selection."""
+        from pattimage import filters
+        from pattimage.brush import Stroke, dab
+
+        # Hardness: a hard dab is solid to its rim, a soft one fades.
+        hard, soft = dab(41, 100), dab(41, 0)
+        self.assertGreater(hard[20, 4], 0.99)
+        self.assertLess(soft[20, 4], 0.2)
+        self.assertGreater(soft[20, 20], 0.99)
+        # A stroke is even (dabs every 10 %), and opacity does not build up.
+        stroke = Stroke((300, 100), 20, 100, 50)
+        stroke.to(20, 50)
+        stroke.to(280, 50)
+        line = np.asarray(stroke.image())[50, 20:281]
+        self.assertTrue((line == 128).all(), line)
+
+        w = self.window()
+        w.error = self.fail
+        w.install_doc(Document((400, 300)))
+        w.add(Layer("Base", Image.new("RGBA", (400, 300), "#ffffff")))
+        w.set_color("#ff0000")
+        w.tool("Brush")
+        w.brush.setValue(30)
+        w.soft.setValue(100)
+        w.strength.setValue(100)
+        w.canvas.fit()
+        self.app.processEvents()
+        view = w.canvas
+        a = view.mapFromScene(QPointF(50, 150))
+        b = view.mapFromScene(QPointF(350, 150))
+        QTest.mousePress(view.viewport(), Qt.LeftButton, Qt.NoModifier, a)
+        for i in range(1, 11):
+            QTest.mouseMove(view.viewport(), a + (b - a) * i / 10)
+        self.app.processEvents()
+        self.assertIsNotNone(view.stroke_item)  # shown while painting
+        QTest.mouseRelease(view.viewport(), Qt.LeftButton, Qt.NoModifier, b)
+        out = w.doc.render()
+        self.assertEqual(out.getpixel((200, 150))[:3], (255, 0, 0))
+        self.assertEqual(out.getpixel((200, 100))[:3], (255, 255, 255))
+        self.assertIsNone(view.stroke_item)
+        # [ and ] change the brush size.
+        QTest.keyClick(view, Qt.Key_BracketRight)
+        self.assertEqual(w.brush.value(), 35)
+
+        # Zoom keeps the point under the mouse in place.
+        at = view.mapFromScene(QPointF(300, 80))
+        view.zoom(2, at)
+        here = view.mapToScene(at)
+        self.assertAlmostEqual(here.x(), 300, delta=2)
+        self.assertAlmostEqual(here.y(), 80, delta=2)
+
+        # Filters: Gaussian Blur with an amount, only inside the selection.
+        self.assertIn("Gaussian Blur", filters.FILTERS)
+        mask = Image.new("L", (400, 300))
+        ImageDraw.Draw(mask).rectangle((0, 0, 199, 299), fill=255)
+        w.select(mask)
+        w.filter("Gaussian Blur", 20)
+        out = w.doc.render()
+        self.assertNotEqual(out.getpixel((150, 140))[:3], (255, 0, 0))  # blurred edge
+        self.assertEqual(out.getpixel((300, 150))[:3], (255, 0, 0))  # outside: sharp
+        w.history()
+
+        # Cut keeps the selected area; outside it the layer becomes clear.
+        box = Image.new("L", (400, 300))
+        ImageDraw.Draw(box).rectangle((100, 100, 199, 199), fill=255)
+        w.select(box)
+        w.copy(True)
+        layer = w.doc.layer.on_canvas(w.doc.size)
+        self.assertEqual(layer.getpixel((150, 150))[3], 255)
+        self.assertEqual(layer.getpixel((20, 20))[3], 0)
 
     def test_shared_images(self):
         editor = self.window()
