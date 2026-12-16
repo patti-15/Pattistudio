@@ -35,11 +35,15 @@ def mix(c1, c2, t):
 class Particle:
     """A particle is a function frame -> state (or None when not visible)."""
 
-    def __init__(self, kind, fn, start, end):
-        self.kind = kind  # 'soft' (radial gradient blob), 'dot', 'rect'
+    def __init__(self, kind, fn, start, end, path=None, width=0.0):
+        self.kind = kind  # 'soft' (radial gradient blob), 'dot', 'rect', 'bolt'
         self.fn = fn
         self.start = start
         self.end = end
+        # a 'bolt' is one stroked polyline (canvas points) `width` wide; its
+        # state only animates the opacity
+        self.path = path
+        self.width = width
 
 
 # --------------------------------------------------------------------------
@@ -300,15 +304,20 @@ def _tube(color, thickness, opacity, frames, inset=26, flicker=None):
     return parts
 
 
-def _halo(color, count, size, opacity, frames, inset=26, flicker=None):
-    """Overlapping soft blobs along the border: a continuous soft glow."""
+def _halo(color, size, opacity, frames, inset=26, flicker=None):
+    """A soft glow along the border: stacked strokes round the frame, widest
+    first, adding up to `opacity` on the line and fading out in small steps.
+    (It was over a hundred overlapping soft blobs, most of what a border
+    cost to play.)"""
+    path = [(inset, inset), (W - inset, inset), (W - inset, H - inset), (inset, H - inset), (inset, inset)]
+    steps = 7
+    layer = 1 - (1 - opacity) ** (1 / steps)  # the layers add up to `opacity`
     parts = []
-    for i in range(count):
-        x, y, _ = _border(i / count, inset)
-        def fn(f, x=x, y=y, i=i):
-            k = flicker(f, i) if flicker else 1.0
-            return dict(x=x, y=y, size=size, opacity=opacity * k, color=color, rot=0)
-        parts.append(Particle('soft', fn, 0, frames))
+    for width in (size * (1 - 0.85 * i / (steps - 1)) for i in range(steps)):
+        def fn(f):
+            k = flicker(f) if flicker else 1.0
+            return {'x': 0, 'y': 0, 'size': 100, 'opacity': layer * k, 'color': color, 'rot': 0}
+        parts.append(Particle('bolt', fn, 0, frames, path=path, width=width))
     return parts
 
 
@@ -317,7 +326,7 @@ def neon_border(rng):
     chasing along it (gaming frame)."""
     frames = 75
     color = (0.25, 1.0, 0.12)
-    parts = _halo(color, 150, 64, 0.16, frames)
+    parts = _halo(color, 64, 0.22, frames)
     parts += _tube(color, 7, 0.75, frames)
     parts += _tube((0.85, 1.0, 0.8), 2.5, 0.9, frames)
     for comet in range(2):
@@ -343,7 +352,7 @@ def electric_border(rng):
     def flick(f, i=0):
         return 0.75 + 0.25 * math.sin(f * 2.1 + i * 0.7) * math.sin(f * 0.9 + i * 0.3)
 
-    parts = _halo(blue, 110, 80, 0.13, frames, inset, flick)
+    parts = _halo(blue, 80, 0.16, frames, inset, flick)
     parts += _tube(blue, 4, 0.55, frames, inset, flick)
     for i in range(75):
         born = (i * frames / 75 + rng.uniform(0, 2)) % frames
@@ -360,16 +369,14 @@ def electric_border(rng):
         cx, cy = pts[n // 2]
         parts.append(Particle('soft', _looped(frames, born, life, lambda t, cx=cx, cy=cy: dict(
             x=cx, y=cy, size=300, opacity=0.42 * (1 - t), color=blue, rot=0)), 0, frames))
-        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-            length = math.hypot(x1 - x0, y1 - y0) + 3
-            rot = math.degrees(math.atan2(y1 - y0, x1 - x0)) - 90
-            mx, my = (x0 + x1) / 2, (y0 + y1) / 2
-            for col, thick, op in ((blue, 13, 0.45), (core, 3.5, 1.0)):
-                def fn(t, mx=mx, my=my, length=length, rot=rot, col=col, thick=thick, op=op):
-                    k = 1.0 if t < 0.5 else 0.55 + 0.45 * math.cos(t * 9)
-                    return dict(x=mx, y=my, size=length, opacity=op * k, color=col, rot=rot,
-                                aspect=thick / length)
-                parts.append(Particle('rect', _looped(frames, born, life, fn), 0, frames))
+        # One stroked path per colour (it was one bar per segment and
+        # colour: 16 layers a bolt, 1389 in all, the slowest overlay to play)
+        for col, thick, op in ((blue, 13, 0.45), (core, 3.5, 1.0)):
+            def fn(t, col=col, op=op):
+                k = 1.0 if t < 0.5 else 0.55 + 0.45 * math.cos(t * 9)
+                return {'x': 0, 'y': 0, 'size': 100, 'opacity': op * k, 'color': col, 'rot': 0}
+            parts.append(Particle('bolt', _looped(frames, born, life, fn), 0, frames,
+                                  path=pts, width=thick))
     return frames, parts
 
 
@@ -497,9 +504,15 @@ def r3(v):
     return round(v, 3)
 
 
-def shape_for(kind, color):
+def shape_for(kind, color, part=None):
     r, g, b = (r3(c) for c in color)
-    if kind == 'heart':
+    if kind == 'bolt':
+        n = len(part.path)
+        geo = {'ty': 'sh', 'ks': {'a': 0, 'k': {'c': False, 'v': [[r3(x), r3(y)] for x, y in part.path],
+                                                'i': [[0, 0]] * n, 'o': [[0, 0]] * n}}, 'nm': 'Bolt'}
+        fill = {'ty': 'st', 'c': {'a': 0, 'k': [r, g, b, 1]}, 'o': {'a': 0, 'k': 100},
+                'w': {'a': 0, 'k': part.width}, 'lc': 2, 'lj': 2, 'nm': 'Stroke'}
+    elif kind == 'heart':
         # A heart from two cubic halves, 100 units wide, centred on (0, 0).
         v = [[0, 40], [-50, -10], [-25, -40], [0, -20], [25, -40], [50, -10]]
         i = [[25, -25], [0, 25], [-15, 0], [0, -12], [-15, 0], [0, -20]]
@@ -567,7 +580,7 @@ def lottie(name, frames, parts):
         def layer(col, opac_anim, suffix):
             return {'ddd': 0, 'ind': len(layers) + 1, 'ty': 4, 'nm': f'p{idx}{suffix}', 'sr': 1,
                     'ks': {'o': opac_anim, 'r': rot, 'p': pos, 'a': {'a': 0, 'k': [0, 0, 0]}, 's': scale},
-                    'ao': 0, 'shapes': shape_for(p.kind, col), 'ip': ip, 'op': op, 'st': 0,
+                    'ao': 0, 'shapes': shape_for(p.kind, col, p), 'ip': ip, 'op': op, 'st': 0,
                     'bm': 0}
         if start_col == end_col:
             layers.append(layer(mid['color'], opac, ''))
@@ -624,6 +637,13 @@ def thumbnail(frames, parts, path):
             if st is None or st['opacity'] <= 0.01:
                 continue
             d = st['size'] * sx
+            if p.kind == 'bolt':
+                layer = Image.new('RGBA', (TW, TH), (0, 0, 0, 0))
+                ImageDraw.Draw(layer).line([(x * sx, y * sx) for x, y in p.path], width=max(1, round(p.width * sx)),
+                                           fill=tuple(int(255 * c) for c in st['color'])
+                                           + (int(255 * min(1, st['opacity'])),), joint='curve')
+                bg = Image.alpha_composite(bg, layer)
+                continue
             if p.kind == 'heart':
                 d2 = max(4, int(d))
                 im = Image.new('RGBA', (d2, d2), (0, 0, 0, 0))
