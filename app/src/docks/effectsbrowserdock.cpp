@@ -89,7 +89,8 @@ static QStringList sections()
             QObject::tr("Looks"),      QObject::tr("Sound FX"),  QObject::tr("Particles"),
             QObject::tr("Game"),       QObject::tr("Epic Trailer"), QObject::tr("All effects"),
             // Patti'studio: added last so the chips above keep their places.
-            QObject::tr("Recent"),     QObject::tr("Favorites"),   QObject::tr("Templates")};
+            QObject::tr("Recent"),     QObject::tr("Favorites"),   QObject::tr("Templates"),
+            QObject::tr("Empatti")};
 }
 
 // Patti'studio: Recent and Favorites remember picks by a short key, so a
@@ -869,6 +870,20 @@ static const QStringList kTrailerOverlays{"Speed Lines", "Energy Ring", "Hit Mar
                                           "Explosion",   "Dust Motes"};
 static const QStringList kTrailerSounds{"Trailer Boom", "Riser", "Impact Hit", "Hit Marker",
                                         "Woosh"};
+// Patti'studio: the Empatti Motion Pack (Empatti brief, section 8) in one place.
+static const QStringList kEmpattiEffects{"Patti'studio VS Impact",
+                                         "Patti'studio Buff Arrow Pop",
+                                         "Patti'studio Nerf Arrow Pop",
+                                         "Patti'studio Damage Zoom",
+                                         "Patti'studio Equipment Reveal",
+                                         "Patti'studio Skill Spotlight",
+                                         "Patti'studio Focus Blur",
+                                         "Patti'studio Score Update",
+                                         "Patti'studio Victory Screen",
+                                         "Patti'studio Chapter Title Blur"};
+static const QStringList kEmpattiTransitions{"lightsweep", "maskreveal"};
+static const QStringList kEmpattiSounds{"Critical Ding", "Trailer Boom", "Impact Hit", "Woosh",
+                                        "Riser", "Game Entry Happy"};
 
 
 // Ready-made preview clips, rendered once by scripts/elements/make_previews.py
@@ -1384,6 +1399,15 @@ void EffectsBrowserDock::refreshGrid()
             themed.name = tr("Stat Card: %1").arg(theme.second);
             picks << themed;
         }
+    } else if (m_section == tr("Empatti")) {
+        for (const auto &id : kEmpattiEffects)
+            picks << effectPick(id);
+        for (const auto &style : styles)
+            if (kEmpattiTransitions.contains(style.first))
+                picks << Pick{{}, {}, style.first, {}, style.second};
+        for (const auto &path : std::as_const(m_sounds))
+            if (kEmpattiSounds.contains(QFileInfo(path).completeBaseName()))
+                picks << soundPick(path);
     } else if (m_section == tr("Epic Trailer")) {
         for (const auto &id : kTrailerEffects)
             picks << effectPick(id);
