@@ -1822,6 +1822,9 @@ void Controller::setPreviewScale(int scale)
     if (m_consumer) {
         m_consumer->set("width", width);
         m_consumer->set("height", height);
+        // Patti'studio: the video widget sets this when it makes the
+        // consumer; keep it in step with the new preview size.
+        m_consumer->set("scale", double(height) / m_profile.height());
     }
 }
 

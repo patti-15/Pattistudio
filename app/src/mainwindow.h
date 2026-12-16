@@ -229,6 +229,7 @@ private:
     QAction *m_pixelArtAction{nullptr};
     QActionGroup *m_layoutGroup;
     QActionGroup *m_previewScaleGroup;
+    int m_appliedPreviewScale{-1}; // Patti'studio
     FiltersDock *m_filtersDock;
     FilterController *m_filterController;
     ScopeController *m_scopeController;

@@ -23,6 +23,36 @@ private slots:
         QVERIFY(qGreen(keyed.pixel(100, 50)) > 200);
     }
 
+    void keepsDarkPartsInsideTheLogo()
+    {
+        QImage logo(200, 200, QImage::Format_RGB32);
+        logo.fill(QColor(12, 12, 16));
+        QPainter p(&logo);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(240, 200, 40));
+        p.drawRect(40, 40, 120, 120);  // a gold badge
+        p.setBrush(QColor(12, 12, 16)); // with a dark letter inside
+        p.drawRect(80, 80, 40, 40);
+        p.end();
+        const QImage keyed = BrandLogo::keyed(logo);
+        QCOMPARE(qAlpha(keyed.pixel(3, 3)), 0);
+        QCOMPARE(qAlpha(keyed.pixel(100, 100)), 255); // dark inside stays
+        QCOMPARE(qAlpha(keyed.pixel(50, 50)), 255);
+        QCOMPARE(qRed(keyed.pixel(50, 50)), 240);     // colours unchanged
+    }
+
+    void keysAWhiteBackground()
+    {
+        QImage logo(120, 80, QImage::Format_RGB32);
+        logo.fill(Qt::white);
+        QPainter p(&logo);
+        p.fillRect(30, 20, 60, 40, QColor(200, 30, 30));
+        p.end();
+        const QImage keyed = BrandLogo::keyed(logo);
+        QCOMPARE(qAlpha(keyed.pixel(2, 2)), 0);
+        QCOMPARE(qAlpha(keyed.pixel(60, 40)), 255);
+    }
+
     void leavesTransparentAndLightLogosAlone()
     {
         QImage clear(50, 50, QImage::Format_ARGB32);

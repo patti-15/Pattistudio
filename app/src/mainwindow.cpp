@@ -2726,7 +2726,12 @@ void MainWindow::setPreviewScale(int scale)
             checked->setChecked(false);
     }
     m_player->setPreviewScaleLabel(scale);
-    const auto changed = scale != Settings.playerPreviewScale();
+    // Patti'studio: compare with the scale last applied, not with Settings:
+    // every caller saves the new scale in Settings before calling this, so
+    // that comparison was never true and the preview kept its old size
+    // until restart (owner report 2026-12-16: 240p and 480p looked the same).
+    const auto changed = m_appliedPreviewScale >= 0 && scale != m_appliedPreviewScale;
+    m_appliedPreviewScale = scale;
     MLT.setPreviewScale(scale);
     if (!m_externalGroup->checkedAction()->data().toString().isEmpty()) {
         // DeckLink external monitor

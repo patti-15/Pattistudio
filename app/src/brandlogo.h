@@ -29,8 +29,9 @@ namespace BrandLogo {
 QString path();               ///< the chosen logo, or empty
 void setPath(const QString &path);
 
-/// A logo on a dark, plain background gets that background keyed out
-/// (bright parts and glows stay); a logo with transparency is unchanged.
+/// A logo on a plain background gets the background around it keyed out
+/// (parts inside the logo and glows stay); a logo with transparency is
+/// unchanged.
 QImage keyed(const QImage &logo);
 
 /// The file to put on the timeline: the logo itself, or a keyed copy next
