@@ -746,6 +746,19 @@ SHA-256 matched the build log, release asset digest and published checksum:
   `forEachInstalledProcess` skips this process's whole ancestor chain, names
   compare case-insensitively, the wait dialog has "Close them and install
   now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
+- Released v0.1.411 (round 10, through 365d089): `BrandLogo::keyed` keys only
+  the border-connected background (colour-to-alpha for glows, dark grey
+  vignettes removed) and `preparedFile` trims to content (cache name -k3).
+  V1 now composites over the black background (clip opacity on V1 works).
+  Preview scale change compares with `m_appliedPreviewScale`. Animated Frame
+  goes before placing filters (`FrameEffect::movesPicture`), pictures get a
+  full-frame Size/Position after it, and clip frames use a <=640 px Lottie
+  canvas (watermark cost follows the canvas). Pattimage: live dab brush
+  (`pattimage/brush.py`), Filter menu with amounts + Gaussian/Motion Blur
+  (`pattimage/filters.py`), zoom at the mouse, Cut keeps the selection.
+  Studio timeline clip menu "Cut Out Moving Character..."
+  (`src/charactercutout.cpp`) runs `Pattimage.exe --cut-out-job`; untested on
+  Windows.
 - CI gotchas: the Windows runner has WiX Toolset's `melt.exe` on PATH; desktop
   render checks use `tests/ecosystem/mlt_melt.find_melt()` (MLT's melt only).
   Delete test dialogs with `shiboken6.delete()` before exit, or Python can
