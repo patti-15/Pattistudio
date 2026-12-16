@@ -90,7 +90,7 @@ static QStringList sections()
             QObject::tr("Game"),       QObject::tr("Epic Trailer"), QObject::tr("All effects"),
             // Patti'studio: added last so the chips above keep their places.
             QObject::tr("Recent"),     QObject::tr("Favorites"),   QObject::tr("Templates"),
-            QObject::tr("Empatti")};
+            QObject::tr("Empatti"),    QObject::tr("Logo")};
 }
 
 // Patti'studio: Recent and Favorites remember picks by a short key, so a
@@ -886,6 +886,13 @@ static const QStringList kEmpattiEffects{"Patti'studio VS Impact",
 static const QStringList kEmpattiTransitions{"lightsweep", "maskreveal"};
 static const QStringList kEmpattiSounds{"Critical Ding", "Trailer Boom", "Impact Hit", "Woosh",
                                         "Riser", "Game Entry Happy"};
+// Logo animations: add one to your logo (a PNG on a track above the video).
+static const QStringList kLogoEffects{"Patti'studio Logo Slide Through",
+                                      "Patti'studio Logo Slam",
+                                      "Patti'studio Logo Glitch",
+                                      "Patti'studio Logo Neon Flicker",
+                                      "Patti'studio Logo Spin Reveal",
+                                      "Patti'studio Logo Corner Watermark"};
 static const QStringList kEmpattiOverlays{"Neon Border", "Electric Border", "Energy Ring"};
 
 
@@ -1414,6 +1421,17 @@ void EffectsBrowserDock::refreshGrid()
         for (const auto &path : std::as_const(m_sounds))
             if (kEmpattiSounds.contains(QFileInfo(path).completeBaseName()))
                 picks << soundPick(path);
+    } else if (m_section == tr("Logo")) {
+        for (const auto &id : kLogoEffects)
+            picks << effectPick(id);
+        for (const auto &style : styles)
+            if (kEmpattiTransitions.contains(style.first))
+                picks << Pick{{}, {}, style.first, {}, style.second};
+        for (const auto &path : std::as_const(m_overlays))
+            if (kEmpattiOverlays.contains(QFileInfo(path).completeBaseName()))
+                picks << overlayPick(path);
+        emit statusMessage(tr("Put your logo (a PNG) on a track above the video, select it and "
+                              "add a logo animation. It starts at the playhead."));
     } else if (m_section == tr("Epic Trailer")) {
         for (const auto &id : kTrailerEffects)
             picks << effectPick(id);
