@@ -184,6 +184,48 @@ def electric_frames(image, frames=48, color="Electric Blue", strength=1.0, bolts
         yield _to_image(rgb, a)
 
 
+# ---------------------------------------------------------------- neon
+
+
+def neon_frames(image, frames=48, color="Empatti Green", strength=1.0, comets=2, seed=3):
+    """A neon line around the outline with bright comets chasing round it (a loop)."""
+    rgb_color = np.array(FRAME_COLORS.get(color, color), np.float32)
+    size = max(image.size)
+    pad = int(np.clip(size * 0.1, 20, 140))
+    px, alpha = _subject(image, pad)
+    h, w = alpha.shape
+    pts, normal = outline(cv2.dilate(alpha, np.ones((5, 5), np.uint8)), 900)
+    pts = pts + normal * max(2.0, size * 0.012)
+    n = len(pts)
+    width = max(2, round(size / 260 * strength))
+    base_rgb = px[..., :3] * px[..., 3:4]
+    segs = np.round(np.stack([pts, np.roll(pts, -1, axis=0)], axis=1) * 16).astype(np.int32)
+    base = np.zeros((h, w), np.float32)
+    cv2.polylines(base, [np.round(pts * 16).astype(np.int32)], True, 1.0, width, cv2.LINE_AA, shift=4)
+    tail = max(8, n // 5)
+    for f in range(frames):
+        t = f / frames
+        pulse = 0.22 + 0.05 * math.sin(2 * np.pi * 2 * t)
+        line = base * pulse
+        core = np.zeros_like(line)
+        heads = [int((t + c / comets) * n) % n for c in range(comets)]
+        for head in heads:
+            for k in range(tail):
+                i = (head - k) % n
+                level = (1 - k / tail) ** 1.6
+                cv2.line(line, tuple(segs[i, 0]), tuple(segs[i, 1]), 0.3 + 2.2 * level,
+                         width + round(3 * level), cv2.LINE_AA, shift=4)
+                if k < tail // 3:
+                    cv2.line(core, tuple(segs[i, 0]), tuple(segs[i, 1]), level, width,
+                             cv2.LINE_AA, shift=4)
+        halo = _glow(line, size * 0.07 * strength)
+        light = _tonemap(halo[..., None] * rgb_color * 1.6 + _blur(line, 0.7)[..., None] * rgb_color * 0.8
+                         + core[..., None] * 1.5)
+        effect_alpha = np.clip(light.max(axis=2), 0, 1)
+        rgb, a = _over(light, effect_alpha, base_rgb, px[..., 3])
+        yield _to_image(rgb, a)
+
+
 # ---------------------------------------------------------------- fire
 
 

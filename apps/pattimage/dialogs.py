@@ -43,6 +43,7 @@ from .animated_fx import (
     electric_frames,
     fire_frames,
     logo_stinger,
+    neon_frames,
 )
 from .engine import (
     GLOW_PRESETS,
@@ -605,7 +606,7 @@ def _preview_pixmap(image, box=(420, 236), background=(34, 36, 46)):
 class AnimatedFrame(Form):
     """Electric or fire frame around a picture, as a looping clip."""
 
-    EFFECTS = ("Electric", "Fire")
+    EFFECTS = ("Electric", "Fire", "Neon chase")
 
     def __init__(self, parent, picture):
         super().__init__(parent, "Animated frame")
@@ -640,6 +641,8 @@ class AnimatedFrame(Form):
         total = frames or int(self.seconds.value() * int(self.fps.currentText()))
         if self.effect.currentText() == "Fire":
             return fire_frames(picture, total, self.color.currentText(), self.strength.value()), total
+        if self.effect.currentText() == "Neon chase":
+            return neon_frames(picture, total, self.color.currentText(), self.strength.value()), total
         return electric_frames(picture, total, self.color.currentText(), self.strength.value()), total
 
     def preview(self):

@@ -46,7 +46,7 @@ class Frames(unittest.TestCase):
         # Something visible outside the picture, but not everywhere.
         self.assertGreater((ring > 0.3).mean(), 0.08)
         self.assertLess((ring > 0.3).mean(), 0.9)
-        moving = np.abs(np.asarray(frames[0], np.float32) - np.asarray(frames[3], np.float32)).mean()
+        moving = np.abs(np.asarray(frames[0], np.float32) - np.asarray(frames[1], np.float32)).mean()
         self.assertGreater(moving, 1.0)
 
     def test_electric(self):
@@ -54,6 +54,13 @@ class Frames(unittest.TestCase):
         self.check_frame_effect(frames, 120)
         for color in fx.FRAME_COLORS:
             next(fx.electric_frames(subject(60), frames=2, color=color))
+
+    def test_neon_chase(self):
+        frames = list(fx.neon_frames(subject(), frames=6))
+        self.check_frame_effect(frames, 120)
+        # The bright comet moves round the outline.
+        a0, a3 = (np.asarray(f, np.float32)[..., :3].sum(axis=2) for f in (frames[0], frames[1]))
+        self.assertNotEqual(np.unravel_index(a0.argmax(), a0.shape), np.unravel_index(a3.argmax(), a3.shape))
 
     def test_fire_rises_and_wraps(self):
         frames = list(fx.fire_frames(subject(), frames=6))
