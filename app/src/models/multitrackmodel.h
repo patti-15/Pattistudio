@@ -99,6 +99,8 @@ public:
         SpeedRole,        /// clip only
         IsFilteredRole,
         CutMarkerRole,
+        CutFramesRole,
+        CutOutRole,
         IsTopVideoRole,    /// track only
         IsBottomVideoRole, /// track only
         IsTopAudioRole,    /// track only

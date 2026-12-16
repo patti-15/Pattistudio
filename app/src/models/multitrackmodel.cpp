@@ -443,6 +443,42 @@ QVariant MultitrackModel::data(const QModelIndex &index, int role) const
                             return QString::fromUtf8(f->get("shotcut:pattiCut"));
                     }
                     return QString();
+                case CutFramesRole: {
+                    // Patti'studio: frames a cut effect covers on each side,
+                    // so the timeline can draw one box centred on the cut.
+                    if (!info->producer || !info->producer->is_valid())
+                        return 0;
+                    int frames = 0;
+                    for (int j = info->producer->filter_count() - 1; j >= 0; --j) {
+                        QScopedPointer<Mlt::Filter> f(info->producer->filter(j));
+                        if (!f || !f->get_int("shotcut:pattiIncoming"))
+                            continue;
+                        if (f->property_exists("shotcut:pattiFrames"))
+                            return f->get_int("shotcut:pattiFrames");
+                        frames = qMax(frames, f->get_out() - f->get_in() + 1);
+                    }
+                    return frames;
+                }
+                case CutOutRole: {
+                    // Patti'studio: "id|frames" of the cut effect at this
+                    // clip's end (its outgoing half), or empty.
+                    if (!info->producer || !info->producer->is_valid())
+                        return QString();
+                    QString id;
+                    int frames = 0;
+                    for (int j = info->producer->filter_count() - 1; j >= 0; --j) {
+                        QScopedPointer<Mlt::Filter> f(info->producer->filter(j));
+                        if (!f || !f->get("shotcut:pattiCut") || f->get_int("shotcut:pattiIncoming"))
+                            continue;
+                        id = QString::fromUtf8(f->get("shotcut:pattiCut"));
+                        if (f->property_exists("shotcut:pattiFrames")) {
+                            frames = f->get_int("shotcut:pattiFrames");
+                            break;
+                        }
+                        frames = qMax(frames, f->get_out() - f->get_in() + 1);
+                    }
+                    return id.isEmpty() ? QString() : QStringLiteral("%1|%2").arg(id).arg(frames);
+                }
                 case AudioIndexRole:
                     return QString::fromLatin1(info->producer->get("audio_index"));
                 case GroupRole:
@@ -629,6 +665,8 @@ QHash<int, QByteArray> MultitrackModel::roleNames() const
     roles[SpeedRole] = "speed";
     roles[IsFilteredRole] = "filtered";
     roles[CutMarkerRole] = "cutMarker";
+    roles[CutFramesRole] = "cutFrames";
+    roles[CutOutRole] = "cutOut";
     roles[IsTopVideoRole] = "isTopVideo";
     roles[IsBottomVideoRole] = "isBottomVideo";
     roles[IsTopAudioRole] = "isTopAudio";
@@ -3251,7 +3289,7 @@ void MultitrackModel::filterAddedOrRemoved(Mlt::Producer *producer)
             QVector<int> roles;
             roles << FadeInRole;
             roles << FadeOutRole;
-            roles << IsFilteredRole << CutMarkerRole;
+            roles << IsFilteredRole << CutMarkerRole << CutFramesRole << CutOutRole;
             emit dataChanged(modelIndex, modelIndex, roles);
         }
     } else

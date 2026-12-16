@@ -140,6 +140,8 @@ Rectangle {
             isAdjustment: typeof model.isAdjustment !== 'undefined' ? model.isAdjustment : false
             isFiltered: typeof model.filtered !== 'undefined' ? model.filtered : false
             cutMarker: model.cutMarker || ''
+            cutFrames: model.cutFrames || 0
+            cutOut: model.cutOut || ''
             height: trackRoot.height
             trackIndex: trackRoot.DelegateModel.itemsIndex
             fadeIn: typeof model.fadeIn !== 'undefined' ? model.fadeIn : 0

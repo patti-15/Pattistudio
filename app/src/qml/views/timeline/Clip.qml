@@ -39,6 +39,8 @@ Rectangle {
     property bool isAdjustment: false
     property bool isFiltered: false
     property string cutMarker: ''
+    property int cutFrames: 0
+    property string cutOut: ''
     property int fadeIn: 0
     property int fadeOut: 0
     property double gain: 0
@@ -92,7 +94,7 @@ Rectangle {
         const last = Math.min(Math.ceil(clipPxW / waveformMaxWidth), Math.ceil(Math.max(localRight, 0) / waveformMaxWidth));
         return Math.min(8, Math.max(0, last - waveformFirstTile));
     }
-    property color clipColor: isBlank ? 'transparent' : isTransition ? '#6e6e78' : isAudio ? '#3a161c' : isAdjustment ? root.adjustmentClipColor : root.videoClipColor
+    property color clipColor: isBlank ? 'transparent' : isTransition ? Qt.rgba(1, 1, 1, 0.14) : isAudio ? '#3a161c' : isAdjustment ? root.adjustmentClipColor : root.videoClipColor
     readonly property real _cornerRadius: settings.timelineRoundedCorners ? 6 : 0
     property real _roundLeft: {
         if (isBlank || !trackRoot || trackRoot.clipCount === 0)
@@ -210,7 +212,7 @@ Rectangle {
         }
     }
 
-    border.color: (selected || Drag.active || trackIndex != originalTrackIndex) ? group < 0 ? application.playheadColor : 'white' : Qt.darker(clipColor, 1.6)
+    border.color: (selected || Drag.active || trackIndex != originalTrackIndex) ? group < 0 ? application.playheadColor : 'white' : isTransition ? '#ccffffff' : Qt.darker(clipColor, 1.6)
     border.width: (isBlank && !selected) ? 0 : (selected && !isBlank) ? 2 : 1
     clip: !offScreen && clipPxW < 4096
     color: clipColor
@@ -647,6 +649,8 @@ Rectangle {
 
             anchors.fill: parent
             anchors.margins: selected ? parent.border.width : 0
+            // Patti'studio: a see-through box over where the two clips meet.
+            opacity: 0.35
             colorA: color
             colorB: clipRoot.selected ? Qt.darker(color) : Qt.lighter(color)
         }
@@ -866,22 +870,95 @@ Rectangle {
         }
     }
 
-    // Patti'studio: the incoming half owns the cut marker.
-    Loader {
-        active: clipRoot.cutMarker !== '' && clipRoot.width > 24
-        anchors.left: parent.left
-        anchors.leftMargin: 5
-        anchors.verticalCenter: parent.verticalCenter
-        width: 20
-        height: 20
+    // Patti'studio: a cut transition is one see-through box centred on the
+    // cut, over the end of the outgoing clip and the start of the incoming
+    // one. Each clip draws its half (clips clip their children), so the two
+    // halves meet exactly on the cut. Click either half to edit or remove.
+    component CutHalf: Rectangle {
+        id: half
+        property bool incoming: true
+        property int frames: 0
+        property string cutId: ''
+        property real pxPerFrame: 1
+        property int trackIdx: 0
+        property int rightClip: 0
+        width: Math.max(6, frames * pxPerFrame)
+        height: parent.height - 6
+        y: 3
+        color: halfMouse.containsMouse ? '#55ffffff' : '#33ffffff'
+        border.color: '#ccffffff'
+        border.width: 1
+        radius: 3
         z: 6
-        sourceComponent: ToolButton {
-            padding: 0
+        // Square off the side that touches the cut.
+        Rectangle {
+            width: half.radius + 1
+            height: parent.height
+            x: half.incoming ? 0 : parent.width - width
+            color: 'transparent'
+            Rectangle { width: parent.width; height: 1; y: 0; color: half.border.color }
+            Rectangle { width: parent.width; height: 1; y: parent.height - 1; color: half.border.color }
+        }
+        // Dashed line on the cut itself.
+        Column {
+            x: half.incoming ? 0 : parent.width - 1
+            spacing: 3
+            Repeater {
+                model: Math.floor(half.height / 7)
+                Rectangle { width: 1; height: 4; color: 'white' }
+            }
+        }
+        Text {
+            visible: half.width > 30 && half.height > 18
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: half.incoming ? parent.left : undefined
+            anchors.right: half.incoming ? undefined : parent.right
+            anchors.leftMargin: 5
+            anchors.rightMargin: 5
             text: '⋈'
-            background: Rectangle { color: '#bc163a'; radius: 4 }
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr('Edit transition speed or remove both halves')
-            onClicked: timeline.editCutMarker(clipRoot.trackIndex, clipRoot.readonlyClipIndex, clipRoot.cutMarker)
+            color: 'white'
+            font.pixelSize: 13
+            style: Text.Outline
+            styleColor: '#80000000'
+        }
+        MouseArea {
+            id: halfMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            ToolTip.visible: containsMouse
+            ToolTip.text: qsTr('Transition: click to change its speed or remove it')
+            onClicked: timeline.editCutMarker(half.trackIdx, half.rightClip, half.cutId)
+        }
+    }
+
+    Loader {
+        active: clipRoot.cutMarker !== '' && !clipRoot.elided
+        x: 0
+        height: parent.height
+        z: 6
+        sourceComponent: CutHalf {
+            incoming: true
+            pxPerFrame: timeScale
+            trackIdx: clipRoot.trackIndex
+            rightClip: clipRoot.readonlyClipIndex
+            frames: clipRoot.cutFrames
+            cutId: clipRoot.cutMarker
+        }
+    }
+
+    Loader {
+        active: clipRoot.cutOut !== '' && !clipRoot.elided
+        anchors.right: parent.right
+        height: parent.height
+        z: 6
+        sourceComponent: CutHalf {
+            incoming: false
+            pxPerFrame: timeScale
+            trackIdx: clipRoot.trackIndex
+            rightClip: clipRoot.readonlyClipIndex + 1
+            frames: parseInt(clipRoot.cutOut.split('|')[1] || '0')
+            cutId: clipRoot.cutOut.split('|')[0]
         }
     }
 

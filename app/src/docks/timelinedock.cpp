@@ -75,6 +75,10 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QSettings>
+#include <QStandardPaths>
+#include <QDir>
+#include <QFile>
+#include <cmath>
 #include <QUndoStack>
 #include <memory>
 #include <QMessageBox>
@@ -5307,23 +5311,28 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
         // Patti'studio: a slanted band of light crosses the picture: from
         // the left edge to the middle on A, from the middle off the right
         // edge on B, brightening what it passes (Empatti brief: Light Sweep).
+        // The band widens and brightens into a white-out on the cut, so the
+        // switch from A to B happens under the light (a narrow band showed A
+        // again behind it, then jumped to B).
         const int f1 = sideA ? a0 : 0, f2 = sideA ? a1 : n;
-        const QString x = sideA ? keys(a0, "", "-0.15", a1, "0.5") : keys(0, "", "0.5", n, "1.15");
+        const QString x = sideA ? keys(a0, "", "-0.2", a1, "0.5") : keys(0, "", "0.5", n, "1.2");
+        const QString width = sideA ? keys(a0, "g", "0.08", a1, "0.9") : keys(0, "q", "0.9", n, "0.08");
+        const QString light = sideA ? keys(a0, "g", "0.25", a1, "1") : keys(0, "q", "1", n, "0.25");
         list << masked(f1, f2,
                        {{"filter.0", "0"},
                         {"filter.1", x},
                         {"filter.2", "0.5"},
-                        {"filter.3", "0.1"},
+                        {"filter.3", width},
                         {"filter.4", "0.9"},
                         {"filter.5", "0.5556"},
-                        {"filter.6", "0.25"},
+                        {"filter.6", "0.35"},
                         {"filter.7", "0"},
                         {"filter.8", "1"}},
                        // eq adds light (brightness only scales it, which
                        // hardly shows on dark scenes) and washes out color.
                        {QMap<QString, QString>{{"mlt_service", "avfilter.eq"},
-                                               {"av.brightness", keys(f1, "", "0.5", f2, "0.5")},
-                                               {"av.saturation", keys(f1, "", "0.5", f2, "0.5")}}});
+                                               {"av.brightness", light},
+                                               {"av.saturation", keys(f1, "", "0.4", f2, "0.4")}}});
     } else if (style == "maskreveal") {
         // Patti'studio: B opens from a small rounded window in the middle
         // that grows past the frame; outside it is black (A dips to black).
@@ -5405,6 +5414,43 @@ void limitToActiveRange(QMap<QString, QString> &filter, double fps)
     filter.insert(QStringLiteral("_pattistudio:activeOut"), QString::number(last));
 }
 
+// Patti'studio: the wipe pattern of Mask Reveal: a rounded box that opens
+// from the middle of the frame (a superellipse, darkest in the middle, so
+// the luma transition shows B there first). Written once as a 16-bit PGM.
+QString maskRevealLuma()
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
+                        + QStringLiteral("/lumas");
+    const QString path = dir + QStringLiteral("/rounded-box-v1.pgm");
+    if (QFileInfo::exists(path))
+        return path;
+    QDir().mkpath(dir);
+    const int w = 1280, h = 720;
+    const double p = 4.0, corner = std::pow(2.0, 1.0 / p);
+    QByteArray data = QStringLiteral("P5\n%1 %2\n65535\n").arg(w).arg(h).toLatin1();
+    const int header = data.size();
+    data.resize(header + w * h * 2);
+    auto *out = reinterpret_cast<uchar *>(data.data() + header);
+    for (int y = 0; y < h; ++y) {
+        const double ny = std::abs((y + 0.5) / h * 2.0 - 1.0);
+        for (int x = 0; x < w; ++x) {
+            const double nx = std::abs((x + 0.5) / w * 2.0 - 1.0);
+            const double d = std::pow(std::pow(nx, p) + std::pow(ny, p), 1.0 / p) / corner;
+            const int v = qBound(0, int(d * 65535.0), 65535);
+            *out++ = uchar(v >> 8);
+            *out++ = uchar(v & 0xff);
+        }
+    }
+    QFile file(path + QStringLiteral(".part"));
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size())
+        return QString();
+    file.close();
+    QFile::remove(path);
+    if (!file.rename(path))
+        return QString();
+    return path;
+}
+
 } // namespace
 
 bool TimelineDock::applyTransitionStyle(const QString &style, int trackIndex, int position)
@@ -5420,12 +5466,15 @@ bool TimelineDock::applyTransitionStyle(const QString &style, int trackIndex, in
         if (pair.first == style)
             name = pair.second;
     LOG_INFO() << "transition style" << style;
-    if (style == "dissolve" || lumas.contains(style)) {
+    // Mask Reveal overlaps the clips like Dissolve: B opens over A in a
+    // rounded box from the middle (as a cut effect it went through black).
+    const QString lumaFile = style == "maskreveal" ? maskRevealLuma() : QString();
+    if (style == "dissolve" || lumas.contains(style) || !lumaFile.isEmpty()) {
         if (trackIndex < 0)
             trackIndex = currentTrack();
         if (!applyDefaultTransition(trackIndex, position))
             return false;
-        if (lumas.contains(style)) {
+        if (lumas.contains(style) || !lumaFile.isEmpty()) {
             const auto sel = selection();
             if (sel.size() == 1 && isTransition(sel.first().y(), sel.first().x())) {
                 auto info = m_model.getClipInfo(sel.first().y(), sel.first().x());
@@ -5438,11 +5487,13 @@ bool TimelineDock::applyTransitionStyle(const QString &style, int trackIndex, in
                             const QString kind = transition.get("mlt_service");
                             if (kind == "luma" || kind == "movit.luma_mix") {
                                 transition.set("resource",
-                                               QStringLiteral("%luma%1.pgm")
-                                                   .arg(lumas.value(style), 2, 10, QChar('0'))
-                                                   .toLatin1()
-                                                   .constData());
-                                transition.set("softness", 0.1);
+                                               !lumaFile.isEmpty()
+                                                   ? lumaFile.toUtf8().constData()
+                                                   : QStringLiteral("%luma%1.pgm")
+                                                         .arg(lumas.value(style), 2, 10, QChar('0'))
+                                                         .toLatin1()
+                                                         .constData());
+                                transition.set("softness", !lumaFile.isEmpty() ? 0.05 : 0.1);
                                 transition.set("progressive", 1);
                             }
                         }
@@ -5492,6 +5543,7 @@ bool TimelineDock::applyTransitionStyle(const QString &style, int trackIndex, in
             f["shotcut:pattiCut"] = id;
             f["shotcut:pattiIncoming"] = incoming ? "1" : "0";
             f["shotcut:pattiStyle"] = style;
+            f["shotcut:pattiFrames"] = QString::number(n);
             command->addFilter(trackIndex, incoming ? right : right - 1, f);
         }
     }
@@ -5621,6 +5673,7 @@ void TimelineDock::editCutMarker(int trackIndex, int right, const QString &id)
                 f["shotcut:pattiCut"] = id;
                 f["shotcut:pattiIncoming"] = incoming ? "1" : "0";
                 f["shotcut:pattiStyle"] = style;
+                f["shotcut:pattiFrames"] = QString::number(n);
                 command->addFilter(trackIndex, index, f);
             }
         }
