@@ -23,6 +23,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QImageReader>
 
 #include <MltFilter.h>
 #include <MltProducer.h>
@@ -63,14 +64,20 @@ QString lottieForClip(const QString &key, Mlt::Producer &clip, QString *error)
         Mlt::Producer parent(clip.parent());
         resource = QString::fromUtf8(parent.get("resource"));
     }
-    const QSize frame(MLT.profile().width(), MLT.profile().height());
+    // Patti'studio: the frame is drawn on the picture at its own size (a
+    // Size, Position & Rotate filter after it places both), so outline the
+    // picture in its own pixels.
+    QSize frame(MLT.profile().width(), MLT.profile().height());
+    const QSize imageSize = QImageReader(resource).size();
+    if (imageSize.isValid())
+        frame = imageSize;
     QString path = AnimatedOutline::write(resource, styleOf(key), frame, error);
     if (path.isEmpty()) // a video or a colour: round the edge of the picture
         path = AnimatedOutline::writeFrameEdge(styleOf(key), frame, error);
     return path;
 }
 
-QString filterXml(const QString &lottiePath, const QString &name)
+QString filterXml(const QString &lottiePath, const QString &name, bool withTransform)
 {
     Mlt::Producer holder(MLT.profile(), "color:black");
     Mlt::Filter filter(MLT.profile(), "watermark");
@@ -81,8 +88,31 @@ QString filterXml(const QString &lottiePath, const QString &name)
     filter.set("shotcut:filter", kFilterId);
     filter.set("pattistudio:frameName", name.toUtf8().constData());
     holder.attach(filter);
+    if (withTransform) {
+        // Without it the picture is letterboxed to the screen first and the
+        // frame goes round the whole screen.
+        Mlt::Filter transform(MLT.profile(), "affine");
+        transform.set("shotcut:filter", "affineSizePosition");
+        transform.set("background", "color:#00000000");
+        transform.set("transition.fill", 1);
+        transform.set("transition.distort", 0);
+        transform.set("transition.valign", "middle");
+        transform.set("transition.halign", "center");
+        transform.set("transition.threads", 0);
+        transform.set("transition.b_alpha", 0);
+        transform.set("transition.rect", 0., 0., double(MLT.profile().width()),
+                      double(MLT.profile().height()), 1.);
+        holder.attach(transform);
+    }
     holder.set("shotcut:filtersClipboard", 1);
     return MLT.XML(&holder);
+}
+
+bool movesPicture(Mlt::Service &filter)
+{
+    const QByteArray service(filter.get("mlt_service"));
+    return service == "affine" || service == "qtblend" || service == "frei0r.c0rners"
+           || service == "frei0r.scale0tilt" || service == "dance";
 }
 
 } // namespace FrameEffect

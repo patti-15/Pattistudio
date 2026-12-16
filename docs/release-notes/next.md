@@ -4,6 +4,7 @@
 
 ## Fixes
 
+- Animated frames (Neon Border, Electric Border, outlines) added to a picture now go round the picture itself, also when it is scaled or moved, instead of round the whole screen.
 - Opacity now works on clips on the bottom video track (V1). Before, a clip there stayed fully visible at any opacity.
 - Changing the preview scale (for example from 240p to 480p) now takes effect right away. Before, the preview kept its old size until a restart.
 - Logo Neon Flicker: when the logo flickers off it now disappears instead of turning black.

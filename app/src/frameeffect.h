@@ -22,6 +22,7 @@
 
 namespace Mlt {
 class Producer;
+class Service;
 }
 
 // Patti'studio: animated frames (Neon / Electric Border, Electric / Neon
@@ -43,7 +44,14 @@ QString lottieForClip(const QString &key, Mlt::Producer &clip, QString *error);
 QString lottieForLayer(const QString &key);
 
 /// Filter clipboard XML that adds the frame `lottiePath` to a clip.
-QString filterXml(const QString &lottiePath, const QString &name);
+/// With `withTransform`, a Size, Position & Rotate filter follows the frame,
+/// so the clip's own picture (not the screen) is what the frame goes round
+/// and the frame moves and scales with the picture.
+QString filterXml(const QString &lottiePath, const QString &name, bool withTransform = false);
+
+/// Whether this filter places or reshapes the picture (Size, Position &
+/// Rotate, motion presets, Basic 3D); a frame goes before these.
+bool movesPicture(Mlt::Service &filter);
 
 /// The display name of `key`.
 QString nameOf(const QString &key);

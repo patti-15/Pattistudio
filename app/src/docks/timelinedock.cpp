@@ -5840,20 +5840,35 @@ bool TimelineDock::applyFrameToClip(int trackIndex, int clipIndex, const QString
                                                : error);
         return false;
     }
-    const QString xml = FrameEffect::filterXml(path, FrameEffect::nameOf(key));
     const QString name = FrameEffect::nameOf(key);
+    Mlt::Producer parent(clip.is_cut() ? clip.parent() : clip);
+    const QString service = QString::fromLatin1(parent.get("mlt_service"));
+    const bool picture = service == QLatin1String("qimage") || service == QLatin1String("pixbuf");
     setSelection({QPoint(clipIndex, trackIndex)});
     // The clip's filters load into Effect Controls after the selection change.
-    QTimer::singleShot(150, this, [this, xml, name, trackIndex, clipIndex]() {
+    QTimer::singleShot(150, this, [this, path, name, picture, trackIndex, clipIndex]() {
         if (selection() != QList<QPoint>{QPoint(clipIndex, trackIndex)})
             return;
         auto model = MAIN.filterController()->attachedModel();
         auto clip = producerForClip(trackIndex, clipIndex);
-        if (model && model->producer() && clip.is_valid()
-            && model->producer()->get_service() == clip.get_service()) {
-            MAIN.undoStack()->push(new Filter::PasteCommand(*model, xml));
-            emit showStatusMessage(tr("%1 added round this clip").arg(name));
+        if (!model || !model->producer() || !clip.is_valid()
+            || model->producer()->get_service() != clip.get_service())
+            return;
+        // Patti'studio: the frame goes round the picture, so it must come
+        // before anything that places the picture on the screen (owner
+        // report 2026-12-16: a frame on a scaled PNG went round the screen).
+        int placeRow = -1;
+        for (int row = 0; row < model->rowCount() && placeRow < 0; ++row) {
+            QScopedPointer<Mlt::Service> filter(model->getService(row));
+            if (filter && filter->is_valid() && FrameEffect::movesPicture(*filter))
+                placeRow = row;
         }
+        const QString xml = FrameEffect::filterXml(path, name, picture && placeRow < 0);
+        const int before = model->rowCount();
+        MAIN.undoStack()->push(new Filter::PasteCommand(*model, xml));
+        if (placeRow >= 0 && model->rowCount() > before)
+            model->move(model->rowCount() - 1, placeRow);
+        emit showStatusMessage(tr("%1 added round this clip").arg(name));
     });
     return true;
 }
