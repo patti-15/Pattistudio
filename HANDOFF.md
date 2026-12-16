@@ -714,6 +714,15 @@ SHA-256 matched the build log, release asset digest and published checksum:
   "glaxnimate:<json>" out=12 -consumer avformat:/tmp/f%03d.png vcodec=png
   pix_fmt=rgba mlt_image_format=rgba` (without pix_fmt=rgba the alpha is
   dropped and soft particles look like hard discs; in= does not seek).
+- Released v0.1.387 (round 7, through 3f15270). The owner wants the animations
+  in Patti'studio (Pattimage keeps its own too, owner's choice 2026-12-16):
+  `scripts/elements/make_logo_motion.py` (Logo Slide Through / Slam / Glitch /
+  Neon Flicker / Spin Reveal / Corner Watermark filter sets, for a logo PNG on a
+  track above the video), `app/src/animatedoutline.*` (traces the selected
+  picture's outline, writes a looping Lottie with electric bolts or a neon
+  line with trim-path comets; `addOutline` in `effectsbrowserdock.cpp`; unit
+  test `app/tests/test_animated_outline.cpp`), Effects panel "Logo" chip.
+  The outline lines up only while the picture fills the frame unmoved.
 - CI gotchas: the Windows runner has WiX Toolset's `melt.exe` on PATH; desktop
   render checks use `tests/ecosystem/mlt_melt.find_melt()` (MLT's melt only).
   Delete test dialogs with `shiboken6.delete()` before exit, or Python can
