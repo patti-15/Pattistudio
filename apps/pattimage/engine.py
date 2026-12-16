@@ -99,6 +99,16 @@ STYLES.update(
         "Chromatic Aberration": {"angle": 0, "distance": 4, "opacity": 100},
     }
 )
+# Energy effects (owner request 2026-12-16): lightning crackling round the
+# layer's outline and flames rising from it, drawn behind the layer. `seed`
+# picks another shape of the same effect.
+STYLES.update(
+    {
+        "Lightning": {"color": "#40c0ff", "size": 18, "seed": 1, "opacity": 100},
+        "Flames": {"color": "#ff6a00", "size": 60, "seed": 1, "opacity": 100},
+    }
+)
+ENERGY_KINDS = {"Lightning", "Flames"}
 for settings in STYLES.values():
     settings["blend"] = "Normal"
 STYLES["Bloom"]["blend"] = "Screen"
@@ -508,6 +518,26 @@ def light_effect(name, fx, face, alpha):
     return rgba(fx["color"], _mask(v, alpha))
 
 
+def energy(name, fx, image):
+    """Lightning or flames round the layer's outline (one still frame)."""
+    from .animated_fx import electric_frames, fire_frames, palette_from_color
+
+    if image.getchannel("A").getbbox() is None:
+        return Image.new("RGBA", image.size)
+    try:
+        if name == "Lightning":
+            rgb = ImageColor.getrgb(fx["color"])[:3]
+            color = tuple(c / 255 for c in rgb)
+            frames = electric_frames(image, 1, color, max(fx["size"], 2) / 18, seed=fx["seed"],
+                                     pad=0, start=fx["seed"] * 7, picture=False)
+        else:
+            frames = fire_frames(image, 1, palette_from_color(fx["color"]), seed=fx["seed"],
+                                 margins=max(fx["size"] // 2, 4), height=1.0, picture=False)
+        return next(frames)
+    except ValueError:
+        return Image.new("RGBA", image.size)
+
+
 def glow_color(fx, mask):
     """Solid color, or for a two-color glow `color` where the glow is strong
     (near the edge) fading to `end` where it is weak (far out)."""
@@ -544,6 +574,9 @@ def style(image, effects, fill, ordered=False):
         if name in LENS_KINDS:
             blurred = light_effect(name, fx, face, alpha)
             face = Image.blend(face, blurred, opacity / 100) if opacity < 100 else blurred
+            continue
+        if name in ENERGY_KINDS:
+            back = mix(back, energy(name, fx, image), mode, opacity)
             continue
         r = fx.get("size", 0)
         if name == "Stroke":

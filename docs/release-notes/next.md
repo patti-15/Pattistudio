@@ -16,6 +16,7 @@
 - Studio: Empatti Motion Pack presets Damage Zoom (punch-in with shake and a floating damage number), Victory Screen (darkens, VICTORY slams down, GG follows), Skill Spotlight (dims and greys everything outside an oval you move onto the skill, with the skill name), Score Update (the tournament score pops in at the top) and Equipment Reveal (the item comes out of the dark, flashes and pops while NEW ITEM drops in). The texts are editable.
 - Studio: the Sounds page in Elements has groups (Whoosh, Impact, Bass Hit, Magic, Level Up, Failure, UI Click, Rising Sound, Victory, Glitch, Other) so the right sound is quicker to find.
 - Studio: a new Empatti chip in the Effects panel gathers the Empatti Motion Pack (VS Impact, arrows, Damage Zoom, Equipment Reveal, Skill Spotlight, Focus Blur, Score Update, Victory Screen, Chapter Title Blur), the Light Sweep and Mask Reveal cuts and the matching sounds.
+- Pattimage: new Lightning and Flames layer styles draw crackling lightning or rising flames round a character or a title, behind it, in any colour; Seed gives another shape. They sit with the other effects in Layer Style and save with the document.
 
 ## Fixes
 

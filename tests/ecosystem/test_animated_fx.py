@@ -85,6 +85,31 @@ class Frames(unittest.TestCase):
             fx.outline(np.zeros((10, 10), np.float32))
 
 
+class LayerEffects(unittest.TestCase):
+    def test_lightning_and_flames_behind_the_layer(self):
+        from pattimage.engine import Document, Layer, new_effect, validate
+
+        for kind in ("Lightning", "Flames"):
+            layer = Layer("Hero", subject(), x=100, y=100, effects={kind: new_effect(kind)})
+            validate(layer)
+            image, (x, y) = layer.render(True)
+            a = alpha(image)
+            self.assertLess(x, 100)
+            self.assertGreater((a > 0.3).sum(), (alpha(subject()) > 0.3).sum() * 1.15, kind)
+            # The picture itself stays on top, unchanged in the middle.
+            mid = np.asarray(image)[100 - y + 60, 100 - x + 60]
+            self.assertEqual(tuple(mid[:3]), (200, 60, 60), kind)
+            other = Layer("Hero", subject(), effects={kind: dict(new_effect(kind), seed=5)})
+            self.assertNotEqual(np.asarray(other.render(True)[0]).tobytes(),
+                                np.asarray(Layer("Hero", subject(), effects={kind: new_effect(kind)})
+                                           .render(True)[0]).tobytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = Document((320, 240), (Layer("Hero", subject(), effects={"Flames": new_effect("Flames")}),))
+            doc.save(Path(tmp) / "x.pattimage")
+            again = Document.load(Path(tmp) / "x.pattimage")
+            self.assertEqual(again.layers[0].effects["Flames"]["size"], 60)
+
+
 class Logo(unittest.TestCase):
     def test_prepare_removes_dark_background_only(self):
         keyed = fx.prepare_logo(logo_on_black())

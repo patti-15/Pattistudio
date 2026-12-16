@@ -131,11 +131,12 @@ def _subject(image, pad):
 # ---------------------------------------------------------------- electric
 
 
-def electric_frames(image, frames=48, color="Electric Blue", strength=1.0, bolts=3, seed=7):
+def electric_frames(image, frames=48, color="Electric Blue", strength=1.0, bolts=3, seed=7,
+                    pad=None, start=0, picture=True):
     """Crackling lightning that runs around the picture's outline (a loop)."""
     rgb_color = np.array(FRAME_COLORS.get(color, color), np.float32)
     size = max(image.size)
-    pad = int(np.clip(size * 0.12, 24, 160))
+    pad = int(np.clip(size * 0.12, 24, 160)) if pad is None else pad
     px, alpha = _subject(image, pad)
     h, w = alpha.shape
     pts, normal = outline(alpha)
@@ -148,8 +149,8 @@ def electric_frames(image, frames=48, color="Electric Blue", strength=1.0, bolts
                for _ in range(bolts)]
     base_rgb = px[..., :3] * px[..., 3:4]
     width = max(1, round(size / 350 * strength))
-    for f in range(frames):
-        t = f / frames
+    for f in range(start, start + frames):
+        t = f / max(frames, 1)
         core = np.zeros((h, w), np.float32)
         rng_f = np.random.default_rng(seed * 7919 + f)
         for s in strands:
@@ -180,6 +181,9 @@ def electric_frames(image, frames=48, color="Electric Blue", strength=1.0, bolts
         light = halo[..., None] * rgb_color * 2.6 + _blur(core, 0.8)[..., None] * 1.6
         light = _tonemap(light)
         effect_alpha = np.clip(light.max(axis=2), 0, 1)
+        if not picture:
+            yield _to_image(light, effect_alpha)
+            continue
         rgb, a = _over(light, effect_alpha, base_rgb, px[..., 3])
         yield _to_image(rgb, a)
 
@@ -247,13 +251,30 @@ def _palette_lut(stops):
     return np.stack([np.interp(xs, pos, cols[:, c]) for c in range(3)], axis=1).astype(np.float32)
 
 
-def fire_frames(image, frames=48, palette="Fire", height=1.0, seed=11):
+def palette_from_color(color):
+    """A fire palette in one colour: dark, the colour, then white-hot."""
+    from PIL import ImageColor
+
+    r, g, b = ImageColor.getrgb(color)[:3]
+    return [(0.0, (0, 0, 0)), (0.2, (r // 3, g // 3, b // 3)), (0.45, (r, g, b)),
+            (0.7, ((r + 255) // 2, (g + 255) // 2, (b + 255) // 2)), (1.0, (255, 255, 245))]
+
+
+def fire_frames(image, frames=48, palette="Fire", height=1.0, seed=11, margins=None,
+                picture=True):
     """Flames that rise from the picture's outline, with embers (a loop)."""
-    lut = _palette_lut(FIRE_PALETTES.get(palette, FIRE_PALETTES["Fire"]))
+    stops = palette if isinstance(palette, list) else FIRE_PALETTES.get(palette, FIRE_PALETTES["Fire"])
+    lut = _palette_lut(stops)
     size = max(image.size)
     side = int(np.clip(size * 0.1, 20, 140))
     top = int(np.clip(size * 0.32 * height, 40, 420))
-    px = _padded(image, side, top, side, side // 2)
+    if margins is None:
+        px = _padded(image, side, top, side, side // 2)
+    else:
+        # Drawing inside a picture that already has room around the subject.
+        px = _rgba(image)
+        side = max(4, margins)
+        top = max(8, round(margins * 2.2 * height))
     alpha = px[..., 3]
     h, w = alpha.shape
     mask = (alpha > 0.5).astype(np.float32)
@@ -313,6 +334,9 @@ def fire_frames(image, frames=48, palette="Fire", height=1.0, seed=11):
         light = flame + _blur(flame, side * 0.25) * 0.5 + spark_rgb
         light = np.clip(light, 0, 1)
         effect_alpha = np.clip(np.maximum(flame_a, light.max(axis=2)), 0, 1)
+        if not picture:
+            yield _to_image(light, effect_alpha)
+            continue
         rgb, a = _over(light, effect_alpha, base_rgb, px[..., 3])
         yield _to_image(rgb, a)
 
