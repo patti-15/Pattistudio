@@ -23,7 +23,13 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QCryptographicHash>
+#include <QFile>
 #include <QImageReader>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QStandardPaths>
 
 #include <MltFilter.h>
 #include <MltProducer.h>
@@ -55,10 +61,75 @@ QString lottieForLayer(const QString &key)
         .filePath(neon ? QStringLiteral("Neon Border.json") : QStringLiteral("Electric Border.json"));
 }
 
+// Patti'studio: a frame drawn on a clip goes through MLT's watermark
+// filter, whose cost follows the size of the animation's canvas, not of the
+// picture (owner report 2026-12-16: a frame made the preview stutter). On
+// a canvas at most this wide a soft neon or lightning line looks nearly the
+// same and a frame costs about a third of the time (measured with melt).
+static const int kClipCanvas = 640;
+
+static QSize clipCanvas(QSize size)
+{
+    if (size.width() > kClipCanvas || size.height() > kClipCanvas)
+        size.scale(kClipCanvas, kClipCanvas, Qt::KeepAspectRatio);
+    return size;
+}
+
+// The same animation on a smaller canvas: the original layers become one
+// scaled precomposition.
+static QString smallCanvas(const QString &lottiePath)
+{
+    QFile file(lottiePath);
+    if (!file.open(QIODevice::ReadOnly))
+        return lottiePath;
+    const QByteArray data = file.readAll();
+    QJsonObject root = QJsonDocument::fromJson(data).object();
+    const int w = root.value(QLatin1String("w")).toInt(), h = root.value(QLatin1String("h")).toInt();
+    const QSize small = clipCanvas(QSize(w, h));
+    if (w <= 0 || h <= 0 || small == QSize(w, h))
+        return lottiePath;
+    const double scale = 100.0 * small.width() / w;
+    const double end = root.value(QLatin1String("op")).toDouble();
+    QJsonArray assets = root.value(QLatin1String("assets")).toArray();
+    assets.append(QJsonObject{{"id", "pattistudio-full"},
+                              {"w", w},
+                              {"h", h},
+                              {"layers", root.value(QLatin1String("layers"))}});
+    auto still = [](const QJsonValue &v) { return QJsonObject{{"a", 0}, {"k", v}}; };
+    const QJsonObject transform{{"o", still(100)},
+                                {"r", still(0)},
+                                {"p", still(QJsonArray{0, 0, 0})},
+                                {"a", still(QJsonArray{0, 0, 0})},
+                                {"s", still(QJsonArray{scale, scale, 100})}};
+    const QJsonObject layer{{"ddd", 0}, {"ind", 1}, {"ty", 0}, {"nm", "frame"},
+                            {"refId", "pattistudio-full"}, {"sr", 1}, {"ks", transform},
+                            {"ao", 0}, {"w", w}, {"h", h}, {"ip", 0}, {"op", end},
+                            {"st", 0}, {"bm", 0}};
+    root.insert(QLatin1String("w"), small.width());
+    root.insert(QLatin1String("h"), small.height());
+    root.insert(QLatin1String("assets"), assets);
+    root.insert(QLatin1String("layers"), QJsonArray{layer});
+    const QByteArray json = QJsonDocument(root).toJson(QJsonDocument::Compact);
+
+    QCryptographicHash hash(QCryptographicHash::Sha1);
+    hash.addData(json);
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
+                        + QStringLiteral("/outlines");
+    QDir().mkpath(dir);
+    const QString out = QDir(dir).filePath(
+        QStringLiteral("%1 %2.json")
+            .arg(QFileInfo(lottiePath).completeBaseName(),
+                 QString::fromLatin1(hash.result().toHex().left(8))));
+    QFile save(out);
+    if (!save.open(QIODevice::WriteOnly) || save.write(json) != json.size())
+        return lottiePath;
+    return out;
+}
+
 QString lottieForClip(const QString &key, Mlt::Producer &clip, QString *error)
 {
     if (key.startsWith(QLatin1String("overlay:")))
-        return key.mid(8);
+        return smallCanvas(key.mid(8));
     QString resource = QString::fromUtf8(clip.get("resource"));
     if (clip.is_cut()) {
         Mlt::Producer parent(clip.parent());
@@ -66,11 +137,12 @@ QString lottieForClip(const QString &key, Mlt::Producer &clip, QString *error)
     }
     // Patti'studio: the frame is drawn on the picture at its own size (a
     // Size, Position & Rotate filter after it places both), so outline the
-    // picture in its own pixels.
+    // picture in its own proportions.
     QSize frame(MLT.profile().width(), MLT.profile().height());
     const QSize imageSize = QImageReader(resource).size();
     if (imageSize.isValid())
         frame = imageSize;
+    frame = clipCanvas(frame);
     QString path = AnimatedOutline::write(resource, styleOf(key), frame, error);
     if (path.isEmpty()) // a video or a colour: round the edge of the picture
         path = AnimatedOutline::writeFrameEdge(styleOf(key), frame, error);
