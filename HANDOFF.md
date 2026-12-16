@@ -706,7 +706,7 @@ SHA-256 matched the build log, release asset digest and published checksum:
   The owner's logo lives on their PC only (Desktop\video\logo); never commit
   it: the repository is public. Pattimage remembers the chosen logo in
   `PattiCreative/brand.json`.
-- Round 6 (after b4ebad0): fire aura and Fire Burst logo style, cutout
+- Released v0.1.383 (round 6, through 2e1f42c): fire aura and Fire Burst logo style, cutout
   "Check the cut", Studio overlays Neon Border / Electric Border
   (`make_overlays.py` `_tube`, `_halo`, `_looped`; also in the Empatti chip),
   Motion Pack Before After Transition and Rating Bars. To check a Lottie
