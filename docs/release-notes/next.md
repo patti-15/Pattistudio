@@ -16,6 +16,7 @@
 - Pattimage: the Export window shows how big the file will be as PNG, JPEG and WebP, and updates while you change the size or quality.
 - Pattimage: the moving-character cutout can also add a fire aura (fire, blue, green or purple flames) that follows the character.
 - Pattimage: Logo animation has a Fire Burst style: the logo rises out of flames in the accent's colour (gold and red give classic fire, blue, green and purple give magic fire), then both burn out.
+- Pattimage: Cut out a moving character has a "Check the cut on this frame" button that shows what will be kept before the whole clip is processed.
 
 ## Fixes
 

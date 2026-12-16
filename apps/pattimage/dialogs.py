@@ -452,6 +452,8 @@ class BoxPicker(Form):
         from .video_cutout import AURAS
 
         self.aura = self.add("Aura", choices(AURAS))
+        self.frame = frame_bgr
+        self.form.addRow(button("Check the cut on this frame", self.check_cut))
         self.start = None
         self.rect = QRect()
         self.view.mousePressEvent = self._press
@@ -476,6 +478,31 @@ class BoxPicker(Form):
             p.setPen(QPen(Qt.green, 2, Qt.DashLine))
             p.drawRect(self.rect)
         self.view.setPixmap(shown)
+
+    def check_cut(self):
+        """Shows what will be kept on the first frame (the rest goes dark and
+        checkered), before the whole clip is processed."""
+        import numpy as np
+
+        from .video_cutout import _grabcut
+
+        try:
+            x, y, w, h = self.box()
+        except ValueError as exc:
+            QMessageBox.information(self, "Cut out", str(exc))
+            return None
+        mx, my = round(w * 0.15), round(h * 0.1)
+        mask = _grabcut(self.frame, (x - mx, y - my, w + 2 * mx, h + 2 * my))
+        fh, fw = mask.shape
+        yy, xx = np.mgrid[0:fh, 0:fw]
+        checker = np.where(((yy // 12 + xx // 12) % 2)[..., None] == 0, 70, 40).astype(np.float32)
+        keep = (mask.astype(np.float32) / 255)[..., None]
+        shown = (self.frame.astype(np.float32) * keep + checker * (1 - keep)).astype(np.uint8)
+        rgb = shown[..., ::-1].copy()
+        image = QImage(rgb.data, fw, fh, fw * 3, QImage.Format_RGB888).copy()
+        self.view.setPixmap(QPixmap.fromImage(image).scaled(
+            self.pixmap.width(), self.pixmap.height(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        return mask
 
     def set_box(self, x, y, w, h):
         """Box in video pixels (for tests and keyboard users)."""

@@ -109,6 +109,8 @@ class VideoCutout(unittest.TestCase):
             picker.box()
         picker.set_box(36, 46, 48, 92)
         box = picker.box()
+        mask = picker.check_cut()
+        self.assertGreater((mask > 127).sum(), 1000)
         self.assertLessEqual(max(abs(a - b) for a, b in zip(box, (36, 46, 48, 92), strict=True)), 2)
         shiboken6.delete(picker)
         out = self.root / "walk cutout.mov"
