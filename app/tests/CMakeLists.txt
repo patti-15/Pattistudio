@@ -1,4 +1,4 @@
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Test)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Test)
 
 add_executable(test_gpuinfo
   test_gpuinfo.cpp
@@ -108,3 +108,12 @@ add_executable(test_easing_curve
 target_include_directories(test_easing_curve PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(test_easing_curve PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME easing_curve COMMAND test_easing_curve)
+
+# Patti'studio: electric / neon frames round a logo's outline (Lottie).
+add_executable(test_animated_outline
+  test_animated_outline.cpp
+  ${CMAKE_SOURCE_DIR}/src/animatedoutline.cpp
+)
+target_include_directories(test_animated_outline PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_animated_outline PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
+add_test(NAME animated_outline COMMAND test_animated_outline)

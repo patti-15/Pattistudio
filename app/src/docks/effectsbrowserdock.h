@@ -98,6 +98,7 @@ private:
     void refreshList();
     void applyItem(QTreeWidgetItem *item);
     void applyPick(const Pick &pick);
+    void addOutline(const Pick &pick);
     void dragPick(const Pick &pick, QWidget *source);
     static QString pickKey(const Pick &pick);
     Pick pickFromKey(const QString &key) const;

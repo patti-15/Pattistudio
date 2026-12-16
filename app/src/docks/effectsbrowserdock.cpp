@@ -31,6 +31,7 @@
 #include "docks/timelinedock.h"
 #include "models/multitrackmodel.h"
 #include "commands/filtercommands.h"
+#include "animatedoutline.h"
 #include "statcard.h"
 
 #include <QElapsedTimer>
@@ -57,6 +58,7 @@
 
 #include <QApplication>
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <QDrag>
 #include <QLabel>
@@ -1007,6 +1009,40 @@ QPixmap EffectsBrowserDock::cardIcon(const Pick &pick)
 
 QPixmap EffectsBrowserDock::cardArt(const Pick &pick)
 {
+    if (pick.templ.startsWith(QLatin1String("outline:"))) {
+        // A round badge with the frame drawn round it.
+        const auto style = AnimatedOutline::styleFor(pick.templ.mid(8));
+        QPixmap pixmap(kCardIcon * devicePixelRatioF());
+        pixmap.setDevicePixelRatio(devicePixelRatioF());
+        pixmap.fill(QColor("#141418"));
+        QPainter p(&pixmap);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QPointF c(kCardIcon.width() / 2.0, kCardIcon.height() / 2.0);
+        const double r = kCardIcon.height() * 0.3;
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor("#3a3f47"));
+        p.drawEllipse(c, r, r);
+        QPainterPath ring;
+        const bool electric = style.id == QLatin1String("electric");
+        for (int i = 0; i <= 48; ++i) {
+            const double a = i * 6.283185307179586 / 48;
+            const double rr = r + 2 + (electric ? ((i % 2) ? 3.5 : -1.0) : 0.0);
+            const QPointF pt(c.x() + rr * std::cos(a), c.y() + rr * std::sin(a));
+            if (i == 0)
+                ring.moveTo(pt);
+            else
+                ring.lineTo(pt);
+        }
+        for (const auto &pass : {std::pair<double, int>{9, 50}, {5, 110}, {2, 255}}) {
+            QColor col = pass.second == 255 ? style.color.lighter(160) : style.color;
+            col.setAlpha(pass.second);
+            p.setPen(QPen(col, pass.first, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setBrush(Qt::NoBrush);
+            p.drawPath(ring);
+        }
+        p.end();
+        return pixmap;
+    }
     if (pick.templ.startsWith(QLatin1String("statcard"))) {
         QPixmap pixmap(kCardIcon * devicePixelRatioF());
         pixmap.fill(QColor("#141418"));
@@ -1424,6 +1460,12 @@ void EffectsBrowserDock::refreshGrid()
     } else if (m_section == tr("Logo")) {
         for (const auto &id : kLogoEffects)
             picks << effectPick(id);
+        for (const auto &preset : AnimatedOutline::presets()) {
+            Pick outline;
+            outline.templ = QStringLiteral("outline:") + preset.first;
+            outline.name = preset.second;
+            picks << outline;
+        }
         for (const auto &style : styles)
             if (kEmpattiTransitions.contains(style.first))
                 picks << Pick{{}, {}, style.first, {}, style.second};
@@ -1733,6 +1775,10 @@ void EffectsBrowserDock::applyPick(const Pick &pick)
     }
     endTrial(false);
     rememberPick(pick);
+    if (pick.templ.startsWith(QLatin1String("outline:"))) {
+        addOutline(pick);
+        return;
+    }
     if (pick.templ.startsWith(QLatin1String("statcard"))) {
         if (MLT.isMultitrack())
             MAIN.timelineDock()->addStatCard(pick.templ.section(':', 1).section('#', 0, 0),
@@ -1777,6 +1823,46 @@ void EffectsBrowserDock::applyPick(const Pick &pick)
     }
     if (attached->addById(pick.effect) >= 0)
         emit statusMessage(tr("%1 added").arg(pick.name));
+}
+
+void EffectsBrowserDock::addOutline(const Pick &pick)
+{
+    // Patti'studio: an electric or neon frame that follows the outline of
+    // the selected picture, on a track above it at the playhead.
+    auto attached = m_filters->attachedModel();
+    Mlt::Producer *producer = attached->isProducerSelected() ? attached->producer() : nullptr;
+    QString resource;
+    if (producer && producer->is_valid()) {
+        resource = QString::fromUtf8(producer->get("resource"));
+        if (producer->is_cut()) {
+            Mlt::Producer parent(producer->parent());
+            resource = QString::fromUtf8(parent.get("resource"));
+        }
+    }
+    if (!MLT.isMultitrack() || resource.isEmpty()) {
+        emit statusMessage(tr("Select your logo or picture clip on the timeline first, then add %1.")
+                               .arg(pick.name));
+        return;
+    }
+    QString error;
+    const QString path = AnimatedOutline::write(resource,
+                                                pick.templ.mid(8),
+                                                QSize(MLT.profile().width(), MLT.profile().height()),
+                                                &error);
+    if (path.isEmpty()) {
+        emit statusMessage(error);
+        return;
+    }
+    auto elements = qobject_cast<ElementsDock *>(m_stickers);
+    std::unique_ptr<QMimeData> mime(elements ? elements->overlayMimeData(path) : nullptr);
+    if (mime && MAIN.timelineDock()->addOverlayAt(QString::fromUtf8(mime->data(Mlt::XmlMimeType)),
+                                                  MAIN.timelineDock()->position())) {
+        emit statusMessage(tr("%1 added above your video at the playhead. It lines up with the "
+                              "picture where the picture fills the frame unmoved.")
+                               .arg(pick.name));
+    } else {
+        emit statusMessage(tr("Could not add %1 to the timeline.").arg(pick.name));
+    }
 }
 
 void EffectsBrowserDock::dragPick(const Pick &pick, QWidget *source)
@@ -1826,7 +1912,10 @@ EffectsBrowserDock::Pick EffectsBrowserDock::pickFromKey(const QString &key) con
 {
     Pick pick;
     const QString value = key.mid(2);
-    if (key.startsWith(QLatin1String("x:statcard"))) {
+    if (key.startsWith(QLatin1String("x:outline:"))) {
+        pick.templ = value;
+        pick.name = AnimatedOutline::styleFor(value.mid(8)).name;
+    } else if (key.startsWith(QLatin1String("x:statcard"))) {
         pick.templ = value;
         pick.name = tr("Stat Card (How Good Is It)");
         for (const auto &theme : StatCard::themes())
