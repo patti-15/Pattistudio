@@ -59,8 +59,10 @@ public:
     // The installer replaces their files, so it must wait for them.
     static QStringList busyProcesses();
     // Ends copies of this program from the same installation that have no
-    // visible window (a window closed but its process hung, so the update
-    // waited forever: owner report 2026-12-16). Returns how many were ended.
+    // visible window (a window closed but its process hung). The watchdog
+    // parent of this window is never counted: it showed as "other running
+    // programs: pattistudio.exe" and held every update (owner report
+    // 2026-12-16). Returns how many were ended.
     static int endStuckInstances();
     static bool isReleaseVersion();
 

@@ -339,8 +339,19 @@ void forEachInstalledProcess(Visit visit)
         return;
     PROCESSENTRY32W entry;
     entry.dwSize = sizeof(entry);
+    // This window is started by a watchdog copy of the same program (it
+    // restarts it if it crashes on startup: main.cpp). That parent has no
+    // window and closes with us, so it never holds the update.
+    DWORD parent = 0;
     for (BOOL ok = Process32FirstW(snapshot, &entry); ok; ok = Process32NextW(snapshot, &entry)) {
-        if (entry.th32ProcessID == self || entry.th32ProcessID == 0)
+        if (entry.th32ProcessID == self) {
+            parent = entry.th32ParentProcessID;
+            break;
+        }
+    }
+    entry.dwSize = sizeof(entry);
+    for (BOOL ok = Process32FirstW(snapshot, &entry); ok; ok = Process32NextW(snapshot, &entry)) {
+        if (entry.th32ProcessID == self || entry.th32ProcessID == parent || entry.th32ProcessID == 0)
             continue;
         HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID);
         if (!process)
