@@ -1255,10 +1255,12 @@ class Editor(QMainWindow):
         except EDIT_ERRORS as exc:
             self.error(exc)
             return None
+        aura = "None"
         if box is None:
             picker = BoxPicker(self, frame)
             if not picker.exec():
                 return None
+            aura = picker.aura.currentText()
             try:
                 box = picker.box()
             except EDIT_ERRORS as exc:
@@ -1278,7 +1280,7 @@ class Editor(QMainWindow):
             return not progress.wasCanceled()
 
         try:
-            frames, fps, _count = video_cutout.cut_out(path, box, work, step)
+            frames, fps, _count = video_cutout.cut_out(path, box, work, step, aura=aura)
             ffmpeg = video_cutout.find_ffmpeg(shared.ROOT)
             result = video_cutout.pack(frames, fps, out, ffmpeg) if ffmpeg else frames
         except InterruptedError:

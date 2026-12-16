@@ -74,6 +74,18 @@ class VideoCutout(unittest.TestCase):
             video_cutout.cut_out(self.video, (36, 46, 48, 92), self.root / "b",
                                  progress=lambda done, total: False)
 
+    def test_lightning_aura(self):
+        plain, _fps, _n = video_cutout.cut_out(self.video, (36, 46, 48, 92), self.root / "p",
+                                               max_frames=2)
+        aura, _fps, _n = video_cutout.cut_out(self.video, (36, 46, 48, 92), self.root / "a",
+                                              max_frames=2, aura="Electric Blue")
+
+        def visible(folder):
+            data = np.frombuffer((folder / "00002.png").read_bytes(), np.uint8)
+            return (cv2.imdecode(data, cv2.IMREAD_UNCHANGED)[..., 3] > 60).sum()
+
+        self.assertGreater(visible(aura), visible(plain) * 1.1)
+
     def test_turkish_folder(self):
         folder = self.root / "video müzikleri ğüşiöç"
         folder.mkdir()

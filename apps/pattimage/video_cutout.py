@@ -111,7 +111,29 @@ def first_frame(path):
     return frame
 
 
-def cut_out(path, box, folder, progress=None, max_frames=None):
+AURAS = ("None", "Electric Blue", "Empatti Green", "Death Knight Purple", "Legendary Gold")
+
+
+def _aura(rgba, color, index):
+    """Lightning round the cut-out character (it moves with them)."""
+    from PIL import Image
+
+    from .animated_fx import electric_frames
+
+    image = Image.fromarray(cv2.cvtColor(rgba, cv2.COLOR_BGRA2RGBA))
+    box = image.getchannel("A").getbbox()
+    if box is None:
+        return rgba
+    size = max(box[2] - box[0], box[3] - box[1])
+    try:
+        out = next(electric_frames(image, 24, color, 1.0, seed=5, pad=0, start=index % 24,
+                                   scale=size))
+    except ValueError:
+        return rgba
+    return cv2.cvtColor(np.asarray(out), cv2.COLOR_RGBA2BGRA)
+
+
+def cut_out(path, box, folder, progress=None, max_frames=None, aura="None"):
     """Write `folder`/frames/00001.png ... (RGBA) for every frame of `path`,
     with the subject inside `box` (x, y, w, h on the first frame) kept.
     `progress(done, total)` may return False to cancel. Returns (frames
@@ -160,6 +182,8 @@ def cut_out(path, box, folder, progress=None, max_frames=None):
             alpha = cv2.GaussianBlur(smooth, (0, 0), 1.2)
             previous = mask
             rgba = np.dstack([frame, np.clip(alpha, 0, 255).astype(np.uint8)])
+            if aura and aura != "None":
+                rgba = _aura(rgba, aura, count)
             count += 1
             write_png(frames / f"{count:05d}.png", rgba)
             if progress and progress(count, total) is False:

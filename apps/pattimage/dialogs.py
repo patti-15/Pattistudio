@@ -449,6 +449,9 @@ class BoxPicker(Form):
         self.view.setCursor(Qt.CrossCursor)
         self.form.addRow(QLabel("Drag a box around the character (with its weapon)."))
         self.form.addRow(self.view)
+        from .video_cutout import AURAS
+
+        self.aura = self.add("Lightning aura", choices(AURAS))
         self.start = None
         self.rect = QRect()
         self.view.mousePressEvent = self._press
