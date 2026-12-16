@@ -59,8 +59,8 @@ from pattimage.motion import STYLES as MOTION_STYLES
 from pattimage.motion import export_scene
 from pattimage.workspace import mount
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
-from PySide6.QtCore import QSignalBlocker, Qt, QTimer
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -554,6 +554,18 @@ class Editor(QMainWindow):
 
         self.run(edit)
 
+    def _announce_clip(self, result):
+        """Where the clip went, and how to use it in Patti'studio."""
+        box = QMessageBox(self)
+        box.setWindowTitle("Clip ready")
+        box.setText(f"Saved {Path(result).name}.\n\nIn Patti'studio, drag it onto a video track "
+                    "above your footage: the transparent parts show the video under it.")
+        show = box.addButton("Show in folder", QMessageBox.ActionRole)
+        box.addButton(QMessageBox.Ok)
+        box.exec()
+        if box.clickedButton() is show:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(result).parent)))
+
     def _render_clip(self, frames, total, out, fps, label):
         """Frames -> transparent .mov next to `out` (PNG frames without ffmpeg)."""
         out = Path(out)
@@ -596,6 +608,7 @@ class Editor(QMainWindow):
         dlg = AnimatedFrame(self, picture)
         if effect:
             dlg.effect.setCurrentText(effect)
+        interactive = out is None
         if out is None:
             if not dlg.exec():
                 return None
@@ -609,13 +622,17 @@ class Editor(QMainWindow):
         frames, total = dlg.frames()
         fps = int(dlg.fps.currentText())
         dlg.deleteLater()
-        return self._render_clip(frames, total, out, fps, "Drawing the animated frame…")
+        result = self._render_clip(frames, total, out, fps, "Drawing the animated frame…")
+        if result and interactive:
+            self._announce_clip(result)
+        return result
 
     def logo_animation(self, out=None, logo=None, style=None):
         """Logo stinger for cuts or a corner watermark, as a transparent clip."""
         dlg = LogoAnimation(self, logo or self.brand_logo() or "")
         if style:
             dlg.style.setCurrentText(style)
+        interactive = out is None
         if out is None:
             if not dlg.exec():
                 return None
@@ -633,7 +650,10 @@ class Editor(QMainWindow):
         self.set_brand_logo(Path(dlg.path.text().strip()))
         fps = int(dlg.fps.currentText())
         dlg.deleteLater()
-        return self._render_clip(frames, total, out, fps, "Animating the logo…")
+        result = self._render_clip(frames, total, out, fps, "Animating the logo…")
+        if result and interactive:
+            self._announce_clip(result)
+        return result
 
     def unlink(self):
         if self.doc.layer and self.doc.layer.link:
