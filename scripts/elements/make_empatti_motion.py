@@ -17,6 +17,10 @@ Patti'studio presets (filter sets) into app/filter-sets:
   - Score Update: the tournament score pops in at the top and holds.
   - Equipment Reveal: the item comes out of the dark as a silhouette, lights
     up with a flash and pops while NEW ITEM drops in.
+  - Before After Transition: grey with BEFORE until the playhead, then a
+    flash and a small punch into full colour with AFTER.
+  - Rating Bars: a stat name, ten bar slots and a score; eight bars pop in
+    one after another (delete bars for a lower score).
 
     python3 scripts/elements/make_empatti_motion.py
 """
@@ -78,6 +82,52 @@ def main():
     skill_spotlight()
     score_update()
     equipment_reveal()
+    before_after()
+    rating_bars()
+
+
+def before_after():
+    hit = int(1.5 * FPS)
+    end = hit + int(2.5 * FPS)
+    label, label_from = '4% 6% 30% 11%', '-30% 6% 30% 11%'
+    keys = ';'.join(['%s=%s' % (t(0), rect(1.0)), '%s=%s' % (t(hit - 1), rect(1.0)),
+                     '%s=%s' % (t(hit), rect(1.07)), '%s=%s' % (t(hit + 7), rect(1.0))])
+    write('Before After Transition', [
+        ('avfilter.eq', {'av.saturation': '%s=0.3;%s|=0.3;%s=1' % (t(0), t(hit - 1), t(hit))}),
+        ('brightness', {'level': '%s=0.8;%s|=0.8;%s=2.2;%s=1' % (t(0), t(hit - 1), t(hit), t(hit + 6))}),
+        affine({'transition.rect': keys}),
+        title('BEFORE', [(0, '', label, 1), (hit - 1, '', label, 1), (hit, '', label, 0)],
+              size=90, fg='#ffd9d9d9', outline=4),
+        title('AFTER', [(0, '', label_from, 0), (hit, '', label_from, 0), (hit + 6, 'h', label, 1),
+                        (end - 6, '', label, 1), (end, '', label, 0)],
+              size=90, fg='#ff24ed93', outline=4),
+    ], 'before after transition compare comparison old new update buff nerf flash warspear gaming',
+        anchor=True, lead=hit / FPS, sound='sounds/Woosh.flac')
+
+
+def rating_bars(filled=8, slots=10):
+    step = 2  # frames between bars
+    first = 6
+    end = first + slots * step + int(2.5 * FPS)
+    parts = [title('DAMAGE', [(0, '', '14% 27% 36% 14%', 0), (first, 'h', '14% 27% 36% 14%', 1),
+                              (end - 6, '', '14% 27% 36% 14%', 1), (end, '', '14% 27% 36% 14%', 0)],
+                   size=100, fg='#ffffffff', outline=5)]
+    for i in range(slots):
+        x = 14 + i * 6.2
+        final, small, big = '%g%% 42%% 5%% 12%%' % x, '%g%% 46%% 5%% 4%%' % x, '%g%% 39%% 5%% 18%%' % x
+        on = i < filled
+        at = first + i * step
+        parts.append(title('■', [(0, '', small, 0), (at, '', small, 0), (at + 2, '', big, 1),
+                                 (at + 4, '', final, 1), (end - 6, '', final, 1), (end, '', final, 0)],
+                           size=120, fg='#ff24ed93' if on else '#ff3a3f47', outline=3))
+    score = '78% 41% 12% 14%'
+    at = first + slots * step
+    parts.append(title('%d/%d' % (filled, slots), [(0, '', score, 0), (at, '', score, 0), (at + 4, 'h', score, 1),
+                                                  (end - 6, '', score, 1), (end, '', score, 0)],
+                       size=110, fg='#ffffd54f', outline=5))
+    write('Rating Bars', parts,
+          'rating bars score stat class rating bar chart points 8/10 damage tier warspear gaming',
+          anchor=True, lead=0, sound='sounds/Critical Ding.flac')
 
 
 def damage_zoom():

@@ -691,7 +691,7 @@ SHA-256 matched the build log, release asset digest and published checksum:
   Empatti Motion Pack presets, update check in Hub and Pattimage
   (`apps/updates.py`, reads `version.txt` written by the installer step), auto
   mask (`engine.cutout_mask`) and moving-character cutout (`video_cutout.py`).
-- Round 5 (after 5ddc29c, release pending): six + one Empatti templates,
+- Released v0.1.377 (round 5, through b4ebad0): six + one Empatti templates,
   `apps/pattimage/animated_fx.py` (electric / fire / neon chase looping frames,
   logo stingers Slide Through / Punch In / Glitch / Neon Reveal / Corner
   Watermark, `prepare_logo` keys a dark logo background), Lightning and Flames
@@ -706,6 +706,14 @@ SHA-256 matched the build log, release asset digest and published checksum:
   The owner's logo lives on their PC only (Desktop\video\logo); never commit
   it: the repository is public. Pattimage remembers the chosen logo in
   `PattiCreative/brand.json`.
+- Round 6 (after b4ebad0): fire aura and Fire Burst logo style, cutout
+  "Check the cut", Studio overlays Neon Border / Electric Border
+  (`make_overlays.py` `_tube`, `_halo`, `_looped`; also in the Empatti chip),
+  Motion Pack Before After Transition and Rating Bars. To check a Lottie
+  overlay frame with alpha: `xvfb-run -a melt -profile atsc_720p_25
+  "glaxnimate:<json>" out=12 -consumer avformat:/tmp/f%03d.png vcodec=png
+  pix_fmt=rgba mlt_image_format=rgba` (without pix_fmt=rgba the alpha is
+  dropped and soft particles look like hard discs; in= does not seek).
 - CI gotchas: the Windows runner has WiX Toolset's `melt.exe` on PATH; desktop
   render checks use `tests/ecosystem/mlt_melt.find_melt()` (MLT's melt only).
   Delete test dialogs with `shiboken6.delete()` before exit, or Python can
