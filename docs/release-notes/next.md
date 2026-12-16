@@ -21,6 +21,7 @@
 - Pattimage: File > Make another format turns the open design into a YouTube Shorts / TikTok cover (1080 x 1920) or a square post: every layer is scaled and centred and stays editable, and the empty space gets a blurred, darker copy of the picture.
 - Pattimage: Layer > Quick style gives a title or a character a whole Empatti look in one click: Legendary Gold, Empatti Neon, Ice, Fire (with flames), Electric and Death Knight (with lightning). Everything stays editable in Layer Style; lightning now runs round every letter of a title.
 - Pattimage: Cut out a moving character can add a lightning aura (blue, green, purple or gold) that follows the character.
+- Pattimage: New from Empatti template opens a gallery with a picture of every template; double-click one to start.
 
 ## Fixes
 

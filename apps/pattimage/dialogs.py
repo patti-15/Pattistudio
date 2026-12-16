@@ -757,3 +757,37 @@ class LogoAnimation(Form):
         if not hasattr(self, "player"):
             self.player = _Player(self.view, round(1000 / 10))
         self.player.play(_preview_pixmap(frame) for frame in frames)
+
+
+class TemplateGallery(Form):
+    """Pick a template by its picture."""
+
+    def __init__(self, parent, folder):
+        super().__init__(parent, "New from Empatti template")
+        from PySide6.QtCore import QSize
+        from PySide6.QtGui import QIcon
+        from PySide6.QtWidgets import QListView
+
+        self.resize(900, 620)
+        self.list = QListWidget()
+        self.list.setViewMode(QListView.IconMode)
+        self.list.setIconSize(QSize(256, 144))
+        self.list.setGridSize(QSize(276, 184))
+        self.list.setResizeMode(QListView.Adjust)
+        self.list.setMovement(QListView.Static)
+        self.list.setWordWrap(True)
+        for path in sorted(Path(folder).glob("*.pattimage")):
+            item = QListWidgetItem(path.stem)
+            item.setData(Qt.UserRole, str(path))
+            picture = path.with_suffix(".jpg")
+            if picture.is_file():
+                item.setIcon(QIcon(str(picture)))
+            self.list.addItem(item)
+        if self.list.count():
+            self.list.setCurrentRow(0)
+        self.list.itemDoubleClicked.connect(lambda _item: self.accept())
+        self.form.addRow(self.list)
+
+    def path(self):
+        item = self.list.currentItem()
+        return Path(item.data(Qt.UserRole)) if item else None

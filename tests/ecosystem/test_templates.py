@@ -13,11 +13,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "apps"))
 import numpy as np
 import shared
+import shiboken6
 from Pattimage import Editor
+from pattimage.dialogs import TemplateGallery
 from pattimage.engine import Document, thumbnail_preview, validate
 from PIL import Image
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog
+from PySide6.QtWidgets import QApplication, QFileDialog
 
 TEMPLATES = ROOT / "apps" / "templates"
 EXPECTED = {"How Good Is It", "Tournament VS", "Amplification", "Buff and Nerf",
@@ -65,8 +67,11 @@ class Templates(unittest.TestCase):
         w = Editor()
         w.setAttribute(Qt.WA_DontShowOnScreen)
         w.show()
-        with patch.object(QInputDialog, "getItem", return_value=("Tournament VS", True)):
-            w.builtin_template()
+        w.builtin_template("Tournament VS")
+        gallery = TemplateGallery(w, TEMPLATES)
+        self.assertEqual(gallery.list.count(), len(EXPECTED))
+        self.assertTrue(gallery.path().is_file())
+        shiboken6.delete(gallery)
         self.assertIsNone(w.path)
         index = next(i for i, lay in enumerate(w.doc.layers) if lay.name.startswith("Player 1"))
         w.doc.index = index

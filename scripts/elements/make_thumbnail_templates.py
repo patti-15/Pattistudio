@@ -526,6 +526,10 @@ def main():
         doc = Document((W, H), build())
         path = OUT / f"{name}.pattimage"
         doc.save(path)
+        # A small picture for the template gallery.
+        preview = doc.render().convert("RGB")
+        preview.thumbnail((320, 180))
+        preview.save(OUT / f"{name}.jpg", quality=88)
         print("wrote", path.relative_to(ROOT), len(doc.layers), "layers")
     _ = new_effect  # (kept for template authors: new_effect(kind) gives defaults)
 

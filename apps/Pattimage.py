@@ -29,6 +29,7 @@ from pattimage.dialogs import (
     LogoAnimation,
     New,
     Styles,
+    TemplateGallery,
     Text,
 )
 from pattimage.engine import (
@@ -1381,18 +1382,19 @@ class Editor(QMainWindow):
         except EDIT_ERRORS as exc:
             self.error(exc)
 
-    def builtin_template(self):
+    def builtin_template(self, name=None):
         """Thumbnail templates shipped with Pattimage (Empatti brief): every
         part is a layer; gray boxes are placeholders for Replace image."""
         folder = shared.ASSETS / "templates"
-        names = sorted(p.stem for p in folder.glob("*.pattimage"))
-        if not names:
+        if not any(folder.glob("*.pattimage")):
             QMessageBox.information(self, "Templates", "No built-in templates were found.")
             return
-        name, ok = QInputDialog.getItem(
-            self, "New from Empatti template", "Template", names, 0, False
-        )
-        if ok and name:
+        if name is None:
+            gallery = TemplateGallery(self, folder)
+            chosen = gallery.path() if gallery.exec() else None
+            gallery.deleteLater()
+            name = chosen.stem if chosen else None
+        if name:
             self.open(str(folder / f"{name}.pattimage"), True)
             if self.path is None:
                 self.suggested = Path.home() / "Pictures" / f"{name}.pattimage"
