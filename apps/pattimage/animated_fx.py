@@ -35,7 +35,8 @@ FIRE_PALETTES = {
                     (0.62, (210, 80, 255)), (0.82, (240, 180, 255)), (1.0, (255, 245, 255))],
 }
 
-STINGER_STYLES = ("Slide Through", "Punch In", "Glitch", "Neon Reveal", "Corner Watermark")
+STINGER_STYLES = ("Slide Through", "Punch In", "Glitch", "Neon Reveal", "Fire Burst",
+                  "Corner Watermark")
 
 
 # ---------------------------------------------------------------- helpers
@@ -374,7 +375,8 @@ def fire_frames(image, frames=48, palette="Fire", height=1.0, seed=11, margins=N
         light = np.clip(light, 0, 1)
         effect_alpha = np.clip(np.maximum(flame_a, light.max(axis=2)), 0, 1)
         if not picture:
-            yield _to_image(light, effect_alpha)
+            # On its own the fire is light: dark smoke would show as a shadow.
+            yield _to_image(light, np.clip(light.max(axis=2) * 1.25, 0, 1))
             continue
         rgb, a = _over(light, effect_alpha, base_rgb, px[..., 3])
         yield _to_image(rgb, a)
@@ -472,6 +474,21 @@ def logo_stinger(logo, style="Slide Through", size=(1920, 1080), fps=30, seconds
     accent = np.array(FRAME_COLORS.get(color, color), np.float32)
     total = max(2, round(seconds * fps))
     cx, cy = W / 2, H / 2
+    flames = None
+    if style == "Fire Burst":
+        # Flames round the logo, looping twice over the clip, at half size
+        # (they are soft; upscaling them costs nothing you can see).
+        half = logo.resize((max(1, int(logo.width * scale / 2)), max(1, int(logo.height * scale / 2))),
+                           Image.Resampling.LANCZOS)
+        margin = max(8, half.width // 8)
+        loop = max(2, total // 2)
+        burst = []
+        for frame in fire_frames(_padded_image(half, margin), loop, _fire_palette(color),
+                                 seed=4, margins=margin, picture=False):
+            fire = _premult(frame)
+            burst.append(cv2.resize(fire, (fire.shape[1] * 2, fire.shape[0] * 2),
+                                    interpolation=cv2.INTER_LINEAR))
+        flames = burst
     trace = None
     if style == "Neon Reveal":
         pts, _ = outline(sprite[..., 3], 900)
@@ -491,6 +508,8 @@ def logo_stinger(logo, style="Slide Through", size=(1920, 1080), fps=30, seconds
             _punch(rgb, a, sprite, t, cx, cy, accent)
         elif trace is not None:
             _neon(rgb, a, sprite, trace, t, cx, cy, accent)
+        elif flames is not None:
+            _burst(rgb, a, sprite, flames[f % len(flames)], t, cx, cy, 2 * margin)
         elif style == "Glitch":
             _glitch(rgb, a, sprite, t, cx, cy, f)
         else:
@@ -596,6 +615,31 @@ def _neon(rgb, a, sprite, trace, t, cx, cy, accent):
     light = _tonemap(_glow(line, W * 0.02)[..., None] * accent * 2.2 + line[..., None] * 0.8) * strength
     rgb[:] = light + rgb * (1 - light.max(axis=2, keepdims=True))
     np.maximum(a, light.max(axis=2), out=a)
+
+
+def _padded_image(image, margin):
+    out = Image.new("RGBA", (image.width + 2 * margin, image.height + 3 * margin))
+    out.paste(image, (margin, 2 * margin))
+    return out
+
+
+def _fire_palette(color):
+    """Fire in the accent's family: the Fire palette for warm accents."""
+    name = {"Electric Blue": "Blue Fire", "Empatti Green": "Green Fire",
+            "Death Knight Purple": "Purple Fire"}.get(color, "Fire")
+    return FIRE_PALETTES[name]
+
+
+def _burst(rgb, a, sprite, fire, t, cx, cy, margin):
+    """Flames flare up, the logo rises out of them, both burn out at the end."""
+    flare = min(1.0, t / 0.16) * (1 - max(0.0, (t - 0.8) / 0.2))
+    # The fire picture is the logo's box with `margin` round it and twice
+    # that above, so its centre sits `margin` above the logo's.
+    _place(rgb, a, fire, cx, cy - margin, opacity=flare)
+    show = np.clip(t / 0.16, 0, 1) * (1 - max(0.0, (t - 0.82) / 0.18))
+    if show > 0:
+        _place(rgb, a, _sheen(sprite, (t - 0.3) / 0.45), cx, cy, scale=0.94 + 0.06 * show,
+               opacity=show)
 
 
 def _glitch(rgb, a, sprite, t, cx, cy, frame):
