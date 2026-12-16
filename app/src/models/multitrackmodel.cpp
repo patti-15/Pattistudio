@@ -3778,11 +3778,9 @@ void MultitrackModel::refreshVideoBlendTransitions()
                 if (transition->get_a_track() != 0) {
                     transition->set("a_track", a_track);
                 }
-                if (t.number) {
-                    transition->clear("disable");
-                } else {
-                    transition->set("disable", 1);
-                }
+                // Patti'studio: V1 composites over the black background too,
+                // so clip opacity on V1 fades instead of being dropped.
+                transition->clear("disable");
             }
         }
     }
@@ -4091,13 +4089,8 @@ int MultitrackModel::addVideoTrack()
     if (warnIfInvalid(composite)) {
         return -1;
     }
-    composite.set("disable", 1);
-    foreach (Track t, m_trackList) {
-        if (t.type == VideoTrackType) {
-            composite.set("disable", 0);
-            break;
-        }
-    }
+    // Patti'studio: every video track composites, V1 included (opacity).
+    composite.set("disable", 0);
 
     // Get the new, logical video-only index.
     int v = 0;
@@ -4169,11 +4162,11 @@ void MultitrackModel::removeTrack(int trackIndex)
                 --m_trackList[row].number;
                 QModelIndex modelIndex = index(row, 0);
 
-                // Disable compositing on the bottom video track.
+                // Patti'studio: the bottom video track composites too.
                 if (m_trackList[row].number == 0 && t.type == VideoTrackType) {
                     QScopedPointer<Mlt::Transition> transition(getVideoBlendTransition(1));
                     if (transition && transition->is_valid())
-                        transition->set("disable", 1);
+                        transition->set("disable", 0);
                     emit dataChanged(modelIndex,
                                      modelIndex,
                                      QVector<int>() << IsBottomVideoRole << IsCompositeRole);
@@ -4537,7 +4530,7 @@ void MultitrackModel::moveTrack(int fromTrackIndex, int toTrackIndex)
             Mlt::Transition vTransition(MLT.profile(), videoTransitions[bTrack].get("mlt_service"));
             vTransition.set("1", videoTransitions[bTrack].get("1"));
             if (bTrack == 1) {
-                vTransition.set("disable", 1);
+                vTransition.set("disable", 0); // Patti'studio: V1 opacity
             } else {
                 // video transitions mix with track 1
                 // (except track 1 which mixes with track 0)
@@ -4883,11 +4876,12 @@ void MultitrackModel::refreshTrackList()
                 track->set(kTrackNameProperty, trackName.toUtf8().constData());
                 m_trackList.prepend(t);
 
-                // Always disable compositing on V1.
+                // Patti'studio: V1 composites over the black background, so
+                // clip opacity on V1 fades (upstream disables it here).
                 if (v == 1) {
                     QScopedPointer<Mlt::Transition> transition(getVideoBlendTransition(1));
                     if (transition && transition->is_valid())
-                        transition->set("disable", 1);
+                        transition->set("disable", 0);
                 }
             }
         }

@@ -24,6 +24,7 @@
 #include <QImageReader>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRect>
 
 #include <algorithm>
 #include <cmath>
@@ -157,9 +158,20 @@ QImage keyed(const QImage &source)
     if (queue.size() > size_t(w) * h * 0.97)
         return image; // all background: nothing to key
 
+    const bool darkPlain = std::max({br, bg, bb}) <= 40
+                           && std::max({br, bg, bb}) - std::min({br, bg, bb}) <= 10;
     for (const int i : queue) {
         QRgb &p = reinterpret_cast<QRgb *>(image.scanLine(i / w))[i % w];
-        const double alpha = opacity(p) * std::clamp((distance(p) - 8) / 12.0, 0.0, 1.0); // noise stays out
+        double alpha = opacity(p) * std::clamp((distance(p) - 8) / 12.0, 0.0, 1.0); // noise stays out
+        if (darkPlain) {
+            // A dark grey vignette or spotlight behind the logo is background
+            // too; coloured glows are not.
+            const int chroma = std::max({qRed(p), qGreen(p), qBlue(p)})
+                               - std::min({qRed(p), qGreen(p), qBlue(p)});
+            const int value = std::max({qRed(p), qGreen(p), qBlue(p)});
+            if (chroma <= 14 && value <= 90)
+                alpha *= std::clamp((value - 70) / 20.0, 0.0, 1.0);
+        }
         if (alpha <= 0.02) {
             p = qRgba(0, 0, 0, 0);
             continue;
@@ -181,16 +193,36 @@ QString preparedFile(const QString &logoPath)
     const QImage logo = reader.read();
     if (logo.isNull())
         return {};
-    const QImage result = keyed(logo);
+    QImage result = keyed(logo);
     if (result == logo.convertToFormat(QImage::Format_ARGB32))
         return logoPath; // nothing keyed
+    // Trim the empty space the background left, so the animations size the
+    // logo itself and not the old canvas around it.
+    int left = result.width(), top = result.height(), right = -1, bottom = -1;
+    for (int y = 0; y < result.height(); ++y) {
+        const QRgb *line = reinterpret_cast<const QRgb *>(result.constScanLine(y));
+        for (int x = 0; x < result.width(); ++x) {
+            if (qAlpha(line[x]) > 8) {
+                left = std::min(left, x);
+                right = std::max(right, x);
+                top = std::min(top, y);
+                bottom = std::max(bottom, y);
+            }
+        }
+    }
+    if (right >= left && bottom >= top) {
+        const int pad = std::max(right - left, bottom - top) / 40;
+        result = result.copy(QRect(QPoint(left, top), QPoint(right, bottom))
+                                 .adjusted(-pad, -pad, pad, pad)
+                                 .intersected(result.rect()));
+    }
 
     QFile source(logoPath);
     QCryptographicHash hash(QCryptographicHash::Sha1);
     if (source.open(QIODevice::ReadOnly))
         hash.addData(&source);
     const QString out = QDir(folder()).filePath(
-        QStringLiteral("logo-%1-k2.png").arg(QString::fromLatin1(hash.result().toHex().left(10))));
+        QStringLiteral("logo-%1-k3.png").arg(QString::fromLatin1(hash.result().toHex().left(10))));
     QDir().mkpath(folder());
     if (!QFileInfo::exists(out) && !result.save(out, "PNG"))
         return logoPath;
