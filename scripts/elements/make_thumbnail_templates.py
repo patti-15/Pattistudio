@@ -483,6 +483,20 @@ def one_v_one():
     return layers
 
 
+def amplification_before_after():
+    layers = [pack_bg("Purple Magic")]
+    layers.append(bold_title("AMPLIFICATION", 18, 84, "Legendary Gold", fit=1180))
+    layers.append(box("Before (drop the item)", 360, 360, 90, 170, glow_fx("Ice Blue")))
+    layers.append(box("After (drop the item)", 360, 360, W - 450, 170, glow_fx("Legendary Gold")))
+    layers.append(image_layer("Arrow", arrow_right("#ffd400", 220, 130), (W - 220) // 2, 285,
+                              glow_fx("Legendary Gold")))
+    layers.append(bold_title("+0", 545, 80, "Ice Blue", spacing=2, x=230))
+    layers.append(bold_title("+10", 545, 80, "Legendary Gold", spacing=2, x=W - 340))
+    layers.append(title("ATTACK 120", 650, 36, x=150, font="Arial", fit=240))
+    layers.append(title("ATTACK 185", 650, 36, x=W - 390, color="#ffe28a", font="Arial", fit=240))
+    return layers
+
+
 TEMPLATES = {
     "How Good Is It": how_good,
     "Tournament VS": versus,
@@ -501,6 +515,7 @@ TEMPLATES = {
     "Arena Highlights": arena_highlights,
     "Worst Class": worst_class,
     "1v1 Tournament": one_v_one,
+    "Amplification Before After": amplification_before_after,
 }
 
 

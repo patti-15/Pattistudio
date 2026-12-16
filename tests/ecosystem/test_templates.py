@@ -24,7 +24,7 @@ EXPECTED = {"How Good Is It", "Tournament VS", "Amplification", "Buff and Nerf",
             "Bookless Tournament", "Class Rating", "Strongest Class", "New Update",
             "Equipment Showcase", "Tournament Final", "Best Build",
             "Class Comparison", "Book Showcase", "Solo Dungeon", "Arena Highlights",
-            "Worst Class", "1v1 Tournament"}
+            "Worst Class", "1v1 Tournament", "Amplification Before After"}
 
 
 class Templates(unittest.TestCase):

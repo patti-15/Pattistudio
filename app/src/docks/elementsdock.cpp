@@ -40,6 +40,7 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QComboBox>
+#include <QRegularExpression>
 #include <QConcatenateTablesProxyModel>
 #include <QDir>
 #include <QDrag>
@@ -296,6 +297,43 @@ ElementsDock::~ElementsDock()
 // Setup helpers
 // ---------------------------------------------------------------------------
 
+// Patti'studio: the bundled sounds grouped the way gaming editors look for
+// them (Empatti brief, section 7). A sound may be in several groups; sounds
+// the user adds show under All and Other.
+static const QList<QPair<QString, QStringList>> &soundCategories()
+{
+    static const QList<QPair<QString, QStringList>> list{
+        {QT_TRANSLATE_NOOP("ElementsDock", "Whoosh"), {"Woosh", "Rewind", "Slow Down", "Velcro Rip"}},
+        {QT_TRANSLATE_NOOP("ElementsDock", "Impact"), {"Impact Hit", "Hit Marker", "Arrow", "Car Door"}},
+        {QT_TRANSLATE_NOOP("ElementsDock", "Bass Hit"), {"Trailer Boom", "Impact Hit"}},
+        {QT_TRANSLATE_NOOP("ElementsDock", "Magic"), {"Fire", "Music Box Ting", "Kalimba", "Cartoon Bubbles"}},
+        {QT_TRANSLATE_NOOP("ElementsDock", "Level Up"),
+         {"Game Entry Happy", "Critical Ding", "Ding", "Xylophone"}},
+        {QT_TRANSLATE_NOOP("ElementsDock", "Failure"), {"Interface Deny", "Toilet Flush", "Laugh"}},
+        {QT_TRANSLATE_NOOP("ElementsDock", "UI Click"), {"Interface Accept", "Page Turn"}},
+        {QT_TRANSLATE_NOOP("ElementsDock", "Rising Sound"), {"Riser"}},
+        {QT_TRANSLATE_NOOP("ElementsDock", "Victory"), {"Game Entry Happy", "Whistle", "Critical Ding"}},
+        {QT_TRANSLATE_NOOP("ElementsDock", "Glitch"), {"Cracking", "Rattle"}},
+    };
+    return list;
+}
+
+static QString soundFilter(const QString &category)
+{
+    QStringList all;
+    for (const auto &cat : soundCategories()) {
+        QStringList names;
+        for (const auto &n : cat.second)
+            names << QRegularExpression::escape(n);
+        if (cat.first == category)
+            return QStringLiteral("^(%1)$").arg(names.join('|'));
+        all << names;
+    }
+    if (category == QLatin1String("Other"))
+        return QStringLiteral("^(?!(%1)$).*$").arg(all.join('|'));
+    return QString();
+}
+
 void ElementsDock::setupCategoryPage(
     Page page, const QString &name, const QIcon &icon, bool autoFilter, const QDir &dir)
 {
@@ -368,6 +406,27 @@ void ElementsDock::setupCategoryPage(
                 this,
                 [folderProxy, combo](int index) {
                     folderProxy->setFolderName(combo->itemData(index).toString());
+                });
+    }
+
+    if (page == Page::Sounds) {
+        auto *combo = new QComboBox(pageWidget);
+        combo->addItem(tr("All sounds"), QString());
+        for (const auto &cat : soundCategories())
+            combo->addItem(tr(cat.first.toUtf8().constData()), cat.first);
+        combo->addItem(tr("Other"), QStringLiteral("Other"));
+        auto *comboRow = new QWidget(pageWidget);
+        auto *comboLayout = new QHBoxLayout(comboRow);
+        comboLayout->setContentsMargins(4, 0, 4, 0);
+        comboLayout->addWidget(combo);
+        pageLayout->addWidget(comboRow);
+        connect(combo,
+                qOverload<int>(&QComboBox::currentIndexChanged),
+                this,
+                [proxyModel, combo](int index) {
+                    proxyModel->setFilterRegularExpression(
+                        QRegularExpression(soundFilter(combo->itemData(index).toString()),
+                                           QRegularExpression::CaseInsensitiveOption));
                 });
     }
 
