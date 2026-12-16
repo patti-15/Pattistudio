@@ -1,5 +1,7 @@
 ## What's new
 
+- Cut Out Moving Character is now in Patti'studio: right-click a video clip on the timeline, draw a box round the character, and the character without its background (optionally with an aura) goes on the track above, at the same place. It runs on this computer.
+
 - Pattimage paints like Photoshop: the round brush paints as you drag, with Size, Hardness (soft edges) and Opacity, and a circle shows the brush size. [ and ] change the size (with Shift, the hardness), and Shift-click draws a straight line from the last stroke.
 - Pattimage filters ask for their strength with a live preview, and only change the selection when there is one. New: Gaussian Blur and Motion Blur.
 - Pattimage zooms in and out at the mouse pointer.

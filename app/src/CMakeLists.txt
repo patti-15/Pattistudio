@@ -128,6 +128,7 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   animatedoutline.cpp animatedoutline.h
   frameeffect.cpp frameeffect.h
   brandlogo.cpp brandlogo.h
+  charactercutout.cpp charactercutout.h
   models/metadatamodel.cpp models/metadatamodel.h
   models/mixtransitionorder.cpp models/mixtransitionorder.h
   models/motiontrackermodel.h models/motiontrackermodel.cpp

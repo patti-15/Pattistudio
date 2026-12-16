@@ -89,6 +89,22 @@ class VideoCutout(unittest.TestCase):
                                               max_frames=2, aura="Fire")
         self.assertGreater(visible(fire), visible(plain) * 1.05)
 
+    def test_studio_job(self):
+        """Patti'studio runs the cut-out in Pattimage.exe without a window,
+        from the clip's in-point, and reads the progress file."""
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg is needed to pack the clip")
+        out = self.root / "job" / "walk cutout.mov"
+        out.parent.mkdir()
+        code = video_cutout.run_job(
+            [str(self.video), "66,46,48,92", "0.1667", "0.5", str(out), "None"])
+        lines = (out.parent / "walk cutout.mov.progress").read_text().splitlines()
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(lines[-1], f"done {out}")
+        self.assertEqual(lines[0], "progress 1 15")
+        self.assertTrue(out.is_file())
+        self.assertEqual(video_cutout.run_job(["too", "few"]), 2)
+
     def test_turkish_folder(self):
         folder = self.root / "video müzikleri ğüşiöç"
         folder.mkdir()

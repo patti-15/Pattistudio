@@ -138,9 +138,10 @@ def _aura(rgba, color, index):
     return cv2.cvtColor(np.asarray(out), cv2.COLOR_RGBA2BGRA)
 
 
-def cut_out(path, box, folder, progress=None, max_frames=None, aura="None"):
-    """Write `folder`/frames/00001.png ... (RGBA) for every frame of `path`,
-    with the subject inside `box` (x, y, w, h on the first frame) kept.
+def cut_out(path, box, folder, progress=None, max_frames=None, aura="None", start=0.0):
+    """Write `folder`/frames/00001.png ... (RGBA) for every frame of `path`
+    from `start` seconds, with the subject inside `box` (x, y, w, h on that
+    first frame) kept.
     `progress(done, total)` may return False to cancel. Returns (frames
     folder, fps, frame count)."""
     folder = Path(folder)
@@ -153,6 +154,9 @@ def cut_out(path, box, folder, progress=None, max_frames=None, aura="None"):
         raise ValueError(f"Cannot read the video {Path(path).name}.")
     fps = video.get(cv2.CAP_PROP_FPS) or 30.0
     total = int(video.get(cv2.CAP_PROP_FRAME_COUNT)) or 0
+    if start > 0:
+        video.set(cv2.CAP_PROP_POS_MSEC, start * 1000)
+        total = max(0, total - round(start * fps))
     if max_frames:
         total = min(total or max_frames, max_frames)
     tracker = cv2.TrackerMIL_create()
@@ -218,3 +222,57 @@ def find_ffmpeg(root):
             return candidate
     found = shutil.which("ffmpeg")
     return Path(found) if found else None
+
+
+def run_job(argv, out=None):
+    """Patti'studio's "Cut out moving character" runs this in Pattimage.exe
+    without a window: video x,y,w,h start_seconds seconds out.mov aura.
+    Writes "progress done total" lines and then "done <path>" or
+    "error <message>" to <out.mov>.progress (a windowed app has no reliable
+    console) and returns the exit code."""
+    if len(argv) != 6:
+        return 2
+    target = Path(argv[4])
+    if out is not None:
+        return _job(argv, out)
+    with open(target.with_name(target.name + ".progress"), "w", encoding="utf-8") as log:
+        return _job(argv, log)
+
+
+def _job(argv, log):
+    path, box, start, seconds, target, aura = argv
+    target = Path(target)
+
+    def say(line):
+        log.write(line + "\n")
+        log.flush()
+
+    work = target.with_name(target.stem + " frames")
+    try:
+        box = tuple(int(float(v)) for v in box.split(","))
+        start, seconds = float(start), float(seconds)
+        video = open_video(path)
+        fps = video.get(cv2.CAP_PROP_FPS) or 30.0
+        video.release()
+        wanted = max(1, round(seconds * fps)) if seconds > 0 else None
+
+        def step(done, total):
+            say(f"progress {done} {wanted or total}")
+
+        frames, fps, _count = cut_out(path, box, work, step, wanted, aura, start)
+        ffmpeg = find_ffmpeg(_root())
+        if not ffmpeg:
+            raise FileNotFoundError("ffmpeg was not found next to Patti'studio")
+        result = pack(frames, fps, target, ffmpeg)
+        shutil.rmtree(work, ignore_errors=True)
+    except (OSError, ValueError, RuntimeError, cv2.error, subprocess.SubprocessError) as exc:
+        say(f"error {exc}")
+        return 1
+    say(f"done {result}")
+    return 0
+
+
+def _root():
+    import shared
+
+    return shared.ROOT

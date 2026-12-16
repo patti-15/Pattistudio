@@ -1711,6 +1711,9 @@ class Editor(QMainWindow):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--cut-out-job":
+        # Patti'studio's "Cut out moving character": no window.
+        sys.exit(video_cutout.run_job(sys.argv[2:]))
     from shared import desktop_identity
 
     desktop_identity("Pattimage")

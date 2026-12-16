@@ -19,6 +19,7 @@
 #include <QMimeData>
 #include "commands/filtercommands.h"
 #include "docks/elementsdock.h"
+#include "charactercutout.h"
 #include "frameeffect.h"
 #include "youtubechapters.h"
 
@@ -400,6 +401,19 @@ TimelineDock::TimelineDock(QWidget *parent)
     m_clipMenu->addAction(Actions["timelineDetachAudioAction"]);
     m_clipMenu->addAction(Actions["timelineGroupAction"]);
     m_clipMenu->addAction(tr("Nest Selected Clips..."), this, &TimelineDock::nestSelectedClips);
+    // Patti'studio: owner request 2026-12-16, moved here from Pattimage.
+    m_clipMenu->addAction(tr("Cut Out Moving Character..."), this, [this]() {
+        if (selection().size() != 1) {
+            emit showStatusMessage(tr("Select one video clip first."));
+            return;
+        }
+        const auto clip = selection().first();
+        if (isTrackLocked(clip.y()) || m_model.trackList().at(clip.y()).type != VideoTrackType) {
+            emit showStatusMessage(tr("Select one video clip first."));
+            return;
+        }
+        CharacterCutout::start(this, clip.y(), clip.x());
+    });
     // Patti'studio: use the same editable filters as the Effects browser.
     auto animationMenu = m_clipMenu->addMenu(tr("Animation"));
     auto addPreset = [this](QMenu *menu, QString title, QString id) {
