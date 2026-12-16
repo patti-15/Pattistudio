@@ -691,6 +691,18 @@ SHA-256 matched the build log, release asset digest and published checksum:
   Empatti Motion Pack presets, update check in Hub and Pattimage
   (`apps/updates.py`, reads `version.txt` written by the installer step), auto
   mask (`engine.cutout_mask`) and moving-character cutout (`video_cutout.py`).
+- Round 5 (after 5ddc29c, release pending): six + one Empatti templates,
+  `apps/pattimage/animated_fx.py` (electric / fire / neon chase looping frames,
+  logo stingers Slide Through / Punch In / Glitch / Neon Reveal / Corner
+  Watermark, `prepare_logo` keys a dark logo background), Lightning and Flames
+  layer styles (`engine.energy`), Make another format (`generators.reframe`),
+  Motion Pack presets Damage Zoom / Victory Screen / Skill Spotlight / Score
+  Update / Equipment Reveal, Effects panel "Empatti" chip, sound groups in
+  Elements > Sounds, Stat Card themes empatti / deathknight / inferno, OpenCV
+  paths with Turkish letters (`video_cutout.open_video`, `write_png`).
+  The owner's logo lives on their PC only (Desktop\video\logo); never commit
+  it: the repository is public. Pattimage remembers the chosen logo in
+  `PattiCreative/brand.json`.
 - CI gotchas: the Windows runner has WiX Toolset's `melt.exe` on PATH; desktop
   render checks use `tests/ecosystem/mlt_melt.find_melt()` (MLT's melt only).
   Delete test dialogs with `shiboken6.delete()` before exit, or Python can
