@@ -699,7 +699,10 @@ SHA-256 matched the build log, release asset digest and published checksum:
   Motion Pack presets Damage Zoom / Victory Screen / Skill Spotlight / Score
   Update / Equipment Reveal, Effects panel "Empatti" chip, sound groups in
   Elements > Sounds, Stat Card themes empatti / deathknight / inferno, OpenCV
-  paths with Turkish letters (`video_cutout.open_video`, `write_png`).
+  paths with Turkish letters (`video_cutout.open_video`, `write_png`), Quick
+  style (`engine.quick_style`), lightning aura on the moving cutout, template
+  gallery (`TemplateGallery`, JPEG previews made with the templates), Patti Hub
+  quick links (`Pattimage --tool template|logo|cutout`).
   The owner's logo lives on their PC only (Desktop\video\logo); never commit
   it: the repository is public. Pattimage remembers the chosen logo in
   `PattiCreative/brand.json`.
