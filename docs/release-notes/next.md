@@ -22,4 +22,4 @@
 ## Fixes
 
 - Patti Hub and Pattimage now check for updates when they open. When a newer version is out they offer to open Patti'studio, which downloads, verifies and installs it.
-
+- Pattimage: Suggest from video and Cut out a moving character open videos in folders with Turkish letters (ü, ş, ğ…) on Windows, and the cut-out frames are saved there too (OpenCV alone cannot use such paths).

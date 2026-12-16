@@ -74,6 +74,17 @@ class VideoCutout(unittest.TestCase):
             video_cutout.cut_out(self.video, (36, 46, 48, 92), self.root / "b",
                                  progress=lambda done, total: False)
 
+    def test_turkish_folder(self):
+        folder = self.root / "video müzikleri ğüşiöç"
+        folder.mkdir()
+        video = folder / "yürüyüş.avi"
+        shutil.copy(self.video, video)
+        frames, _fps, count = video_cutout.cut_out(video, (36, 46, 48, 92), folder / "kesim",
+                                                   max_frames=3)
+        self.assertEqual(count, 3)
+        data = np.frombuffer((frames / "00001.png").read_bytes(), np.uint8)
+        self.assertEqual(cv2.imdecode(data, cv2.IMREAD_UNCHANGED).shape[2], 4)
+
     def test_pack_and_editor(self):
         ffmpeg = shutil.which("ffmpeg")
         w = Editor()

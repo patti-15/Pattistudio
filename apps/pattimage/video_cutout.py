@@ -11,6 +11,7 @@ Everything runs on this computer.
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import cv2
@@ -70,8 +71,37 @@ def _grabcut(frame, box, previous=None, scale_to=360, iterations=2):
     return out
 
 
-def first_frame(path):
+def _short_path(path):
+    """Windows: the 8.3 short name of a path with non-ASCII letters (OpenCV's
+    file functions take ANSI paths, so "müzik" folders fail otherwise)."""
+    import ctypes
+
+    buffer = ctypes.create_unicode_buffer(1024)
+    if ctypes.windll.kernel32.GetShortPathNameW(str(path), buffer, 1024):  # type: ignore[attr-defined]
+        return buffer.value
+    return None
+
+
+def open_video(path):
+    """cv2.VideoCapture that also opens paths with Turkish (non-ASCII) letters."""
     video = cv2.VideoCapture(str(path))
+    if video.isOpened() or str(path).isascii() or sys.platform != "win32":
+        return video
+    short = _short_path(path)
+    return cv2.VideoCapture(short) if short else video
+
+
+def write_png(path, image):
+    """cv2.imwrite that works in any folder (it fails silently on non-ASCII
+    paths on Windows): encode in memory, write with Python."""
+    ok, data = cv2.imencode(".png", image)
+    if not ok:
+        raise OSError(f"Cannot encode {Path(path).name}")
+    Path(path).write_bytes(data.tobytes())
+
+
+def first_frame(path):
+    video = open_video(path)
     try:
         ok, frame = video.read()
     finally:
@@ -91,7 +121,7 @@ def cut_out(path, box, folder, progress=None, max_frames=None):
     frames.mkdir(parents=True, exist_ok=True)
     for old in frames.glob("*.png"):
         old.unlink()
-    video = cv2.VideoCapture(str(path))
+    video = open_video(path)
     if not video.isOpened():
         raise ValueError(f"Cannot read the video {Path(path).name}.")
     fps = video.get(cv2.CAP_PROP_FPS) or 30.0
@@ -131,7 +161,7 @@ def cut_out(path, box, folder, progress=None, max_frames=None):
             previous = mask
             rgba = np.dstack([frame, np.clip(alpha, 0, 255).astype(np.uint8)])
             count += 1
-            cv2.imwrite(str(frames / f"{count:05d}.png"), rgba)
+            write_png(frames / f"{count:05d}.png", rgba)
             if progress and progress(count, total) is False:
                 raise InterruptedError("Cancelled")
     finally:

@@ -65,7 +65,9 @@ def suggest_times(path, sample_fps=10.0, min_gap=1.5, region=None, limit=200):
     `region`, (x, y, w, h) in 0..1) suddenly changes a lot, such as the flash
     of an amplification result. Only suggestions: the user marks success or
     failure. Runs locally (OpenCV); nothing leaves the computer."""
-    video = cv2.VideoCapture(str(path))
+    from .video_cutout import open_video
+
+    video = open_video(path)
     if not video.isOpened():
         raise ValueError(f"Cannot read the video {Path(path).name}.")
     fps = video.get(cv2.CAP_PROP_FPS) or 30.0
