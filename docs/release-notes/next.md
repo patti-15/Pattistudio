@@ -23,6 +23,7 @@
 - Pattimage: Cut out a moving character can add a lightning aura (blue, green, purple or gold) that follows the character.
 - Pattimage: New from Empatti template opens a gallery with a picture of every template; double-click one to start.
 - Patti Hub: Quick Create opens an Empatti template, the logo animation or the moving-character cutout in Pattimage in one click.
+- Pattimage: the Export window shows how big the file will be as PNG, JPEG and WebP, and updates while you change the size or quality.
 
 ## Fixes
 

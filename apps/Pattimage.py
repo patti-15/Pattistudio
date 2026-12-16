@@ -39,7 +39,9 @@ from pattimage.engine import (
     Layer,
     check_size,
     cutout_mask,
+    export_sizes,
     file_signature,
+    human_size,
     modify,
     new_effect,
     pil,
@@ -1600,6 +1602,28 @@ class Editor(QMainWindow):
             trans = dlg.add("Keep transparency", QCheckBox())
             trans.setChecked(True)
             bg = dlg.add("Flatten onto", color_button("#ffffff"))
+            estimate = dlg.add("File size", QLabel("…"))
+            estimate.setWordWrap(True)
+            picture = self.doc.render()
+            timer = QTimer(dlg)
+            timer.setSingleShot(True)
+            timer.setInterval(250)
+
+            def update_estimate():
+                try:
+                    sizes = export_sizes(picture, (w.value(), h.value()), quality.value(),
+                                         bg.text(), trans.isChecked())
+                except EDIT_ERRORS:
+                    estimate.setText("—")
+                    return
+                text = "  ·  ".join(f"{k.replace('WEBP', 'WebP')} {human_size(v)}" for k, v in sizes.items())
+                estimate.setText(text)
+
+            timer.timeout.connect(update_estimate)
+            for box in (w, h, quality):
+                box.valueChanged.connect(lambda _v: timer.start())
+            trans.toggled.connect(lambda _on: timer.start())
+            update_estimate()
             if not dlg.exec():
                 return
             kwargs = {

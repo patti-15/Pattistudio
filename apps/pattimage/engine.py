@@ -1207,6 +1207,28 @@ class Document:
         )
 
 
+def export_sizes(image, size=None, quality=95, background="#ffffff", transparent=True):
+    """Bytes each format would take (PNG, JPEG, WebP), by encoding in memory
+    exactly as `Document.export` does."""
+    import io
+
+    if size and tuple(size) != image.size:
+        image = image.resize(tuple(size), Image.Resampling.LANCZOS)
+    flat = Image.new("RGB", image.size, background)
+    flat.paste(image, mask=image.getchannel("A"))
+    out = {}
+    for kind in ("PNG", "JPEG", "WEBP"):
+        buffer = io.BytesIO()
+        source = flat if kind == "JPEG" or not transparent else image
+        source.save(buffer, kind, quality=quality, subsampling=0)
+        out[kind] = buffer.tell()
+    return out
+
+
+def human_size(n):
+    return f"{n / 1024:.0f} KB" if n < 1024 * 1024 else f"{n / 1024 / 1024:.1f} MB"
+
+
 def thumbnail_preview(image, width, badge="12:34", safe=False):
     """How a 16:9 thumbnail looks in a YouTube list at `width` px: scaled to
     width x width*9/16, with an optional duration badge bottom right and the

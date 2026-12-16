@@ -231,5 +231,23 @@ class EffectStack(unittest.TestCase):
             validate(Layer("g", character(), effects={"Outer Glow": glow_preset(name)}))
 
 
+
+class ExportSizes(unittest.TestCase):
+    def test_estimate_matches_the_real_file(self):
+        import tempfile
+
+        from pattimage.engine import Document, Layer, export_sizes
+
+        rng = np.random.default_rng(1)
+        noise = Image.fromarray(rng.integers(0, 255, (180, 320, 4), dtype=np.uint8))
+        doc = Document((320, 180), (Layer("Noise", noise),))
+        sizes = export_sizes(doc.render(), quality=80)
+        with tempfile.TemporaryDirectory() as tmp:
+            for kind, ext in (("PNG", ".png"), ("JPEG", ".jpg"), ("WEBP", ".webp")):
+                path = Path(tmp) / ("x" + ext)
+                doc.export(path, quality=80)
+                self.assertEqual(path.stat().st_size, sizes[kind], kind)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
