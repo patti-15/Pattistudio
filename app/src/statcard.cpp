@@ -540,7 +540,11 @@ QList<QPair<QString, QString>> themes()
             {"blood", tr("Blood red")},
             {"dark", tr("Dark")},
             {"toxic", tr("Toxic green")},
-            {"royal", tr("Royal purple")}};
+            {"royal", tr("Royal purple")},
+            // Patti'studio: Empatti channel looks (Empatti brief, section 1).
+            {"empatti", tr("Empatti green")},
+            {"deathknight", tr("Death Knight purple")},
+            {"inferno", tr("Inferno")}};
 }
 
 void applyTheme(Card &c, const QString &theme)
@@ -636,6 +640,46 @@ void applyTheme(Card &c, const QString &theme)
         c.titleStyle.effect = QStringLiteral("gradient");
         c.titleStyle.color = QColor("#fff1c2");
         c.titleStyle.effectColor = QColor("#e7c86e");
+    } else if (theme == "empatti") {
+        c.panelColor = QColor("#07140c");
+        c.borderColor = QColor("#39ff14");
+        c.titleBoxColor = QColor("#0e2a14");
+        c.iconBoxColor = QColor("#0e2a14");
+        c.barTrackColor = QColor(4, 20, 8, 220);
+        c.barFillColor = QColor("#39ff14");
+        c.panelEffect = QStringLiteral("shadow");
+        c.titleStyle.effect = QStringLiteral("glow");
+        c.titleStyle.effectColor = QColor("#39ff14");
+        c.titleStyle.outlineWidth = 2;
+        c.titleStyle.outline = QColor("#000000");
+        c.labelStyle.outlineWidth = 1.5;
+        c.labelStyle.outline = QColor("#000000");
+        c.upColor = QColor("#00ff66");
+        c.downColor = QColor("#ff1838");
+    } else if (theme == "deathknight") {
+        c.panelColor = QColor("#12061e");
+        c.borderColor = QColor("#c400ff");
+        c.titleBoxColor = QColor("#2a0a44");
+        c.iconBoxColor = QColor("#2a0a44");
+        c.barTrackColor = QColor(10, 2, 18, 220);
+        c.barFillColor = QColor("#c400ff");
+        c.panelEffect = QStringLiteral("gradient");
+        c.titleStyle.effect = QStringLiteral("glow");
+        c.titleStyle.effectColor = QColor("#c400ff");
+        c.labelStyle.effect = QStringLiteral("glow");
+        c.labelStyle.effectColor = QColor("#7a00b0");
+    } else if (theme == "inferno") {
+        c.panelColor = QColor("#1c0802");
+        c.borderColor = QColor("#ff6600");
+        c.titleBoxColor = QColor("#7a1e00");
+        c.iconBoxColor = QColor("#7a1e00");
+        c.barFillColor = QColor("#ff8a00");
+        c.panelEffect = QStringLiteral("gradient");
+        c.titleStyle.effect = QStringLiteral("gradient");
+        c.titleStyle.color = QColor("#fff0b0");
+        c.titleStyle.effectColor = QColor("#ff4a00");
+        c.titleStyle.outlineWidth = 2;
+        c.titleStyle.outline = QColor("#2a0800");
     }
 }
 

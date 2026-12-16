@@ -17,6 +17,7 @@
 - Studio: the Sounds page in Elements has groups (Whoosh, Impact, Bass Hit, Magic, Level Up, Failure, UI Click, Rising Sound, Victory, Glitch, Other) so the right sound is quicker to find.
 - Studio: a new Empatti chip in the Effects panel gathers the Empatti Motion Pack (VS Impact, arrows, Damage Zoom, Equipment Reveal, Skill Spotlight, Focus Blur, Score Update, Victory Screen, Chapter Title Blur), the Light Sweep and Mask Reveal cuts and the matching sounds.
 - Pattimage: new Lightning and Flames layer styles draw crackling lightning or rising flames round a character or a title, behind it, in any colour; Seed gives another shape. They sit with the other effects in Layer Style and save with the document.
+- Studio: three Empatti looks for the Stat Card and its series: Empatti green, Death Knight purple and Inferno.
 
 ## Fixes
 
