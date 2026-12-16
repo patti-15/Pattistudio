@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">damage zoom crit critical hit number punch shake pvp boss warspear gaming</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0.166667</property>
+    <property name="pattistudio:sound">sounds/Impact Hit.flac</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">qtblend</property>
+      <property name="shotcut:filter">pattistudioMotionKeys</property>
+      <property name="rect">00:00:00.000=0.00% 0.00% 100.00% 100.00% 1;00:00:00.133=0.00% 0.00% 100.00% 100.00% 1;00:00:00.167=-19.44% -11.68% 130.00% 130.00% 1;00:00:00.233=-16.79% -16.22% 126.67% 126.67% 1;00:00:00.300=-14.01% -9.91% 123.33% 123.33% 1;00:00:00.367=-8.80% -11.12% 120.00% 120.00% 1;00:00:00.433=-7.38% -7.67% 116.67% 116.67% 1;00:00:00.500=-5.01% -5.92% 113.33% 113.33% 1;00:00:00.567=-3.60% -4.54% 110.00% 110.00% 1;00:00:00.633=-3.73% -3.35% 106.67% 106.67% 1;00:00:00.700=-1.62% -1.81% 103.33% 103.33% 1;00:00:00.767=-0.00% 0.00% 100.00% 100.00% 1</property>
+      <property name="pattistudio:active">0.000 0.767</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">brightness</property>
+      <property name="level">00:00:00.000|=1;00:00:00.167=1.5;00:00:00.333=1</property>
+      <property name="pattistudio:active">0.000 0.333</property>
+    </filter>
+    <filter id="filter2" out="00:09:59.960">
+      <property name="mlt_service">dynamictext</property>
+      <property name="argument">-12,345</property>
+      <property name="geometry">00:00:00.000=42% 42% 16% 8% 0;00:00:00.133=42% 42% 16% 8% 0;00:00:00.167w=25% 30% 50% 22% 1;00:00:00.333=30% 33% 40% 16% 1;00:00:01.267=30% 33% 40% 16% 1;00:00:01.600=30% 22% 40% 16% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">226</property>
+      <property name="weight">7000</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#ffff6a1a</property>
+      <property name="bgcolour">#00000000</property>
+      <property name="olcolour">#ff000000</property>
+      <property name="pad">0</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">6</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">170</property>
+      <property name="opacity">00:00:00.000=0;00:00:00.133=0;00:00:00.167w=1;00:00:00.333=1;00:00:01.267=1;00:00:01.600=0</property>
+      <property name="pattistudio:active">0.000 1.600</property>
+    </filter>
+  </producer>
+</mlt>

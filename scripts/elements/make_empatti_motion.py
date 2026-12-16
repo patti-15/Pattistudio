@@ -9,6 +9,12 @@ Patti'studio presets (filter sets) into app/filter-sets:
   - VS Impact: a big VS slams down with a white flash and a shake.
   - Chapter Title Blur: a chapter title comes into focus, holds and leaves
     out of focus (the title is editable).
+  - Damage Zoom: the picture punches in on the hit with a shake while a
+    damage number pops, floats up and fades.
+  - Victory Screen: the picture darkens, VICTORY slams down, GG follows.
+  - Skill Spotlight: everything outside an oval darkens and loses colour
+    while the skill name slides in (move the oval onto the skill).
+  - Score Update: the tournament score pops in at the top and holds.
 
     python3 scripts/elements/make_empatti_motion.py
 """
@@ -64,6 +70,77 @@ def main():
               size=110, fg='#ffffffff', outline=4),
     ], 'chapter title blur focus section heading youtube chapter warspear gaming',
         anchor=True, lead=0)
+
+    damage_zoom()
+    victory_screen()
+    skill_spotlight()
+    score_update()
+
+
+def damage_zoom():
+    hit = 5
+    end = int(1.6 * FPS)
+    small, big = '42% 42% 16% 8%', '25% 30% 50% 22%'
+    box, up = '30% 33% 40% 16%', '30% 22% 40% 16%'
+    write('Damage Zoom', [
+        affine({'transition.rect': ';'.join(['%s=%s' % (t(0), rect(1.0)), '%s=%s' % (t(hit - 1), rect(1.0))]
+                                            + shake_after(hit, int(0.6 * FPS), 5.0, 1.3))}),
+        ('brightness', {'level': '%s|=1;%s=1.5;%s=1' % (t(0), t(hit), t(hit + 5))}),
+        title('-12,345', [(0, '', small, 0), (hit - 1, '', small, 0), (hit, 'w', big, 1),
+                          (hit + 5, '', box, 1), (end - 10, '', box, 1), (end, '', up, 0)],
+              size=170, fg='#ffff6a1a', outline=6),
+    ], 'damage zoom crit critical hit number punch shake pvp boss warspear gaming',
+        anchor=True, lead=hit / FPS, sound='sounds/Impact Hit.flac')
+
+
+def victory_screen():
+    hit = 6
+    end = int(3.2 * FPS)
+    big, final = '-30% -20% 160% 120%', '10% 28% 80% 30%'
+    gg_from, gg = '35% 62% 30% 12%', '35% 60% 30% 12%'
+    write('Victory Screen', [
+        ('brightness', {'level': '%s=1;%s=0.45;%s=0.45;%s=1' % (t(0), t(hit), t(end - 8), t(end))}),
+        title('VICTORY', [(0, '', big, 0), (hit - 1, '', big, 1), (hit, '', final, 1),
+                          (end - 8, '', final, 1), (end, '', final, 0)],
+              size=230, fg='#ffffd54f', outline=6),
+        title('GG', [(0, '', gg_from, 0), (hit + 6, '', gg_from, 0), (hit + 14, 'h', gg, 1),
+                     (end - 8, '', gg, 1), (end, '', gg, 0)],
+              size=110, fg='#ffffffff', outline=4),
+        affine({'transition.rect': ';'.join(['%s=%s' % (t(0), rect(1.0)), '%s=%s' % (t(hit - 1), rect(1.0))]
+                                            + shake_after(hit, int(0.35 * FPS), 3.0, 1.06))}),
+    ], 'victory screen win winner gg champion end match tournament title warspear gaming',
+        anchor=True, lead=hit / FPS, sound='sounds/Trailer Boom.flac')
+
+
+def skill_spotlight():
+    n = int(0.3 * FPS)
+    end = int(3.0 * FPS)
+    dim = '%s=1;%s=0.35;%s=0.35;%s=1' % (t(0), t(n), t(end - n), t(end))
+    grey = '%s=1;%s=0.25;%s=0.25;%s=1' % (t(0), t(n), t(end - n), t(end))
+    start, box = '-40% 72% 50% 12%', '5% 72% 50% 12%'
+    write('Skill Spotlight', [
+        ('mask_start', {'shotcut:filter': 'maskSimpleShape', 'filter': 'frei0r.alphaspot',
+                        'filter.0': 0.3, 'filter.1': 0.5, 'filter.2': 0.45, 'filter.3': 0.16,
+                        'filter.4': 0.26, 'filter.5': 0.5, 'filter.6': 0.25, 'filter.7': 1,
+                        'filter.8': 0, 'filter.9': 0, 'shotcut:rect': '34% 19% 32% 52% 1'}),
+        ('brightness', {'level': dim}),
+        ('avfilter.eq', {'av.saturation': grey}),
+        ('mask_apply', {'transition': 'qtblend', 'transition.threads': 0}),
+        title('SKILL NAME', [(0, '', start, 0), (n, 'h', box, 1), (end - n, '', box, 1), (end, '', box, 0)],
+              size=90, fg='#ff39ff14', outline=4),
+    ], 'skill spotlight highlight ability circle focus dim name showcase warspear gaming',
+        anchor=True, lead=0)
+
+
+def score_update():
+    end = int(3.0 * FPS)
+    small, big, box = '45% 6% 10% 5%', '30% 2% 40% 20%', '35% 4% 30% 15%'
+    write('Score Update', [
+        title('2 - 1', [(0, '', small, 0), (1, 'w', small, 1), (7, '', big, 1), (10, '', box, 1),
+                        (end - 6, '', box, 1), (end, '', box, 0)],
+              size=150, fg='#ffffd54f', outline=5),
+    ], 'score update tournament result points pop bo3 bo5 match warspear gaming',
+        anchor=True, lead=1 / FPS)
 
 
 if __name__ == '__main__':
