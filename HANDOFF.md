@@ -723,6 +723,19 @@ SHA-256 matched the build log, release asset digest and published checksum:
   line with trim-path comets; `addOutline` in `effectsbrowserdock.cpp`; unit
   test `app/tests/test_animated_outline.cpp`), Effects panel "Logo" chip.
   The outline lines up only while the picture fills the frame unmoved.
+- Released v0.1.397 (round 8, through b973c93): owner test feedback. Opaque
+  timeline background (opacity bug; `MultitrackModel::setBackgroundTransparent`
+  for alpha exports); frames as clip effect vs layer (`app/src/frameeffect.*`,
+  `TimelineDock::applyFrameAt`); brand logo shared with Pattimage
+  (`app/src/brandlogo.*`, `%LOCALAPPDATA%/PattiCreative/brand.json`, never commit
+  the owner's logo); cut transitions drawn as one see-through box on the cut
+  (`CutFramesRole` / `CutOutRole`, `Clip.qml` CutHalf); Mask Reveal is a luma
+  transition with a generated rounded-box PGM; Light Sweep white-out; scoreboard
+  gets affine Size/Position on add; razor and ripple-trim snapping
+  (`magnetPoint`, `snapGuide`); "In & Out" chip; Energy Ring rebuilt
+  (`scripts/elements/make_energy_ring.py`, radial-gradient Lottie: glaxnimate
+  ignores Lottie blur); title weight 7000 -> 900 (Qt 6 MLT reads 100..900).
+  Untested on Windows: transition box, snapping, scoreboard handles.
 - CI gotchas: the Windows runner has WiX Toolset's `melt.exe` on PATH; desktop
   render checks use `tests/ecosystem/mlt_melt.find_melt()` (MLT's melt only).
   Delete test dialogs with `shiboken6.delete()` before exit, or Python can
