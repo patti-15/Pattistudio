@@ -880,7 +880,9 @@ static const QStringList kEmpattiEffects{"Patti'studio VS Impact",
                                          "Patti'studio Focus Blur",
                                          "Patti'studio Score Update",
                                          "Patti'studio Victory Screen",
-                                         "Patti'studio Chapter Title Blur"};
+                                         "Patti'studio Chapter Title Blur",
+                                         "Patti'studio Before After Transition",
+                                         "Patti'studio Rating Bars"};
 static const QStringList kEmpattiTransitions{"lightsweep", "maskreveal"};
 static const QStringList kEmpattiSounds{"Critical Ding", "Trailer Boom", "Impact Hit", "Woosh",
                                         "Riser", "Game Entry Happy"};
