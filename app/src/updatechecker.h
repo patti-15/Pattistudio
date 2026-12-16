@@ -58,6 +58,10 @@ public:
     // (another editor window, a render or proxy engine, Hub, Pattimage).
     // The installer replaces their files, so it must wait for them.
     static QStringList busyProcesses();
+    // Ends copies of this program from the same installation that have no
+    // visible window (a window closed but its process hung, so the update
+    // waited forever: owner report 2026-12-16). Returns how many were ended.
+    static int endStuckInstances();
     static bool isReleaseVersion();
 
 signals:

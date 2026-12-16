@@ -374,11 +374,15 @@ void MainWindow::installUpdateWhenIdle(UpdateChecker *updater)
             reasons << tr("jobs in the Jobs panel (renders, proxies)");
         if (m_encodeDock->isExportInProgress())
             reasons << tr("an export");
-        const QStringList others = UpdateChecker::busyProcesses();
+        QStringList others = UpdateChecker::busyProcesses();
+        const QString self = QFileInfo(QCoreApplication::applicationFilePath()).fileName();
+        if (others.removeAll(self) > 0)
+            reasons << tr("another Patti'studio window (save your work there and close it)");
         if (!others.isEmpty())
             reasons << tr("other running programs: %1").arg(others.join(", "));
         return reasons.join("\n");
     };
+    UpdateChecker::endStuckInstances();
     QString reason = busyReason();
     if (reason.isEmpty()) {
         if (updater->startInstaller(true)) {
@@ -409,6 +413,7 @@ void MainWindow::installUpdateWhenIdle(UpdateChecker *updater)
     auto timer = new QTimer(this);
     timer->setInterval(3000);
     connect(timer, &QTimer::timeout, this, [this, timer, updater, busyReason]() {
+        UpdateChecker::endStuckInstances();
         if (!busyReason().isEmpty())
             return;
         timer->stop();

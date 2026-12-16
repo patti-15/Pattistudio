@@ -298,18 +298,45 @@ bool UpdateChecker::startInstaller(bool relaunch)
     return QProcess::startDetached(m_installer, args);
 }
 
-QStringList UpdateChecker::busyProcesses()
-{
-    QStringList names;
 #ifdef Q_OS_WIN
-    // The installation root is the folder above bin.
+namespace {
+struct WindowSearch
+{
+    DWORD pid;
+    bool found;
+};
+
+BOOL CALLBACK findVisibleWindow(HWND hwnd, LPARAM data)
+{
+    auto search = reinterpret_cast<WindowSearch *>(data);
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid == search->pid && IsWindowVisible(hwnd)) {
+        search->found = true;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+bool hasVisibleWindow(DWORD pid)
+{
+    WindowSearch search{pid, false};
+    EnumWindows(findVisibleWindow, reinterpret_cast<LPARAM>(&search));
+    return search.found;
+}
+
+// Calls `visit(pid, path)` for every other process started from this
+// installation (the folder above bin).
+template<typename Visit>
+void forEachInstalledProcess(Visit visit)
+{
     QDir root(QCoreApplication::applicationDirPath());
     root.cdUp();
     const QString prefix = QDir::cleanPath(root.absolutePath()).toLower() + "/";
     const DWORD self = GetCurrentProcessId();
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE)
-        return names;
+        return;
     PROCESSENTRY32W entry;
     entry.dwSize = sizeof(entry);
     for (BOOL ok = Process32FirstW(snapshot, &entry); ok; ok = Process32NextW(snapshot, &entry)) {
@@ -321,17 +348,59 @@ QStringList UpdateChecker::busyProcesses()
         wchar_t buffer[MAX_PATH * 2];
         DWORD size = DWORD(sizeof(buffer) / sizeof(buffer[0]));
         if (QueryFullProcessImageNameW(process, 0, buffer, &size)) {
-            const QString path = QDir::cleanPath(QDir::fromNativeSeparators(
-                QString::fromWCharArray(buffer, int(size))));
-            if (path.toLower().startsWith(prefix)) {
-                const QString name = QFileInfo(path).fileName();
-                if (!names.contains(name, Qt::CaseInsensitive))
-                    names << name;
-            }
+            const QString path = QDir::cleanPath(
+                QDir::fromNativeSeparators(QString::fromWCharArray(buffer, int(size))));
+            if (path.toLower().startsWith(prefix))
+                visit(entry.th32ProcessID, path);
         }
         CloseHandle(process);
     }
     CloseHandle(snapshot);
+}
+
+bool isStuckCopyOfThisProgram(DWORD pid, const QString &path)
+{
+    const QString self = QFileInfo(QCoreApplication::applicationFilePath()).fileName();
+    return QFileInfo(path).fileName().compare(self, Qt::CaseInsensitive) == 0
+           && !hasVisibleWindow(pid);
+}
+} // namespace
+#endif
+
+int UpdateChecker::endStuckInstances()
+{
+    int ended = 0;
+#ifdef Q_OS_WIN
+    forEachInstalledProcess([&ended](DWORD pid, const QString &path) {
+        if (!isStuckCopyOfThisProgram(pid, path))
+            return;
+        HANDLE process = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pid);
+        if (!process)
+            return;
+        if (TerminateProcess(process, 1)) {
+            WaitForSingleObject(process, 3000);
+            LOG_INFO() << "ended a copy of this program without a window" << pid << path;
+            ++ended;
+        }
+        CloseHandle(process);
+    });
+#endif
+    return ended;
+}
+
+QStringList UpdateChecker::busyProcesses()
+{
+    QStringList names;
+#ifdef Q_OS_WIN
+    forEachInstalledProcess([&names](DWORD pid, const QString &path) {
+        // A copy of this editor without a window is a hung leftover that
+        // endStuckInstances() ends; it does not hold the update.
+        if (isStuckCopyOfThisProgram(pid, path))
+            return;
+        const QString name = QFileInfo(path).fileName();
+        if (!names.contains(name, Qt::CaseInsensitive))
+            names << name;
+    });
 #endif
     return names;
 }
