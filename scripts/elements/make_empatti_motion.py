@@ -15,6 +15,8 @@ Patti'studio presets (filter sets) into app/filter-sets:
   - Skill Spotlight: everything outside an oval darkens and loses colour
     while the skill name slides in (move the oval onto the skill).
   - Score Update: the tournament score pops in at the top and holds.
+  - Equipment Reveal: the item comes out of the dark as a silhouette, lights
+    up with a flash and pops while NEW ITEM drops in.
 
     python3 scripts/elements/make_empatti_motion.py
 """
@@ -75,6 +77,7 @@ def main():
     victory_screen()
     skill_spotlight()
     score_update()
+    equipment_reveal()
 
 
 def damage_zoom():
@@ -141,6 +144,22 @@ def score_update():
               size=150, fg='#ffffd54f', outline=5),
     ], 'score update tournament result points pop bo3 bo5 match warspear gaming',
         anchor=True, lead=1 / FPS)
+
+
+def equipment_reveal():
+    hit = int(0.6 * FPS)
+    end = int(3.0 * FPS)
+    keys = ';'.join(['%s=%s' % (t(0), rect(0.8)), '%s=%s' % (t(hit - 1), rect(0.9)),
+                     '%sw=%s' % (t(hit), rect(1.08)), '%s=%s' % (t(hit + 8), rect(1.0))])
+    top_from, top = '20% -14% 60% 14%', '20% 6% 60% 14%'
+    write('Equipment Reveal', [
+        ('brightness', {'level': '%s=0;%s=0.15;%s=2;%s=1' % (t(0), t(hit - 1), t(hit), t(hit + 8))}),
+        affine({'transition.rect': keys}),
+        title('NEW ITEM', [(0, '', top_from, 0), (hit, '', top_from, 0), (hit + 8, 'C', top, 1),
+                           (end - 6, '', top, 1), (end, '', top, 0)],
+              size=110, fg='#ffffd54f', outline=5),
+    ], 'equipment reveal item weapon armor drop loot new item silhouette flash showcase warspear gaming',
+        anchor=True, lead=hit / FPS, sound='sounds/Critical Ding.flac')
 
 
 if __name__ == '__main__':
