@@ -123,12 +123,19 @@ def confetti(rng):
         col = rng.choice(palette)
         spin = rng.uniform(-720, 720)
         wob = rng.uniform(30, 90)
-        size = rng.uniform(18, 30)
-        def fn(t, x0=x0, col=col, spin=spin, wob=wob, size=size):
-            return dict(x=x0 + wob * math.sin(t * 9), y=-40 + (H + 80) * t, size=size,
-                        opacity=1, color=col, rot=spin * t, aspect=0.5 + 0.5 * abs(math.cos(t * 12)))
+        # Depth: most pieces mid-size, some close to the camera (big, a
+        # little see-through) and some far away (small, slower).
+        depth = rng.random()
+        size = 16 + 46 * depth ** 1.6
+        speed = 1.0 + 0.4 * depth
+        shade = 0.8 + 0.2 * rng.random()
+        col = tuple(c * shade for c in col)
+        def fn(t, x0=x0, col=col, spin=spin, wob=wob, size=size, speed=speed, depth=depth):
+            return dict(x=x0 + wob * math.sin(t * 9), y=-60 + (H + 120) * min(1.0, t * speed), size=size,
+                        opacity=0.85 if depth > 0.85 else 1, color=col, rot=spin * t,
+                        aspect=0.15 + 0.55 * abs(math.cos(t * 12)))
         return life, fn
-    return frames, emitter(rng, frames, 140, 'rect', make)
+    return frames, emitter(rng, frames, 170, 'rect', make)
 
 
 def light_leak(rng):
