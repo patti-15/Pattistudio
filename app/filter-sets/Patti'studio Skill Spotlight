@@ -44,6 +44,50 @@
     <filter id="filter4" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
       <property name="argument">SKILL NAME</property>
+      <property name="geometry">00:00:00.000=-39.65% 72.9% 50.35% 12.9% 0;00:00:00.300h=5.35% 72.9% 50.35% 12.9% 1;00:00:02.700=5.35% 72.9% 50.35% 12.9% 1;00:00:03.000=5.35% 72.9% 50.35% 12.9% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">186</property>
+      <property name="weight">900</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#00000000</property>
+      <property name="bgcolour">#6a000000</property>
+      <property name="olcolour">#ff000000</property>
+      <property name="pad">18</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">0</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">140</property>
+      <property name="opacity">00:00:00.000=0;00:00:00.300h=1;00:00:02.700=1;00:00:03.000=0</property>
+      <property name="pattistudio:active">0.000 3.000</property>
+      <property name="pattistudio:plate">1</property>
+    </filter>
+    <filter id="filter5" out="00:09:59.960">
+      <property name="mlt_service">dynamictext</property>
+      <property name="argument">SKILL NAME</property>
+      <property name="geometry">00:00:00.000=-40.55% 72% 49.45% 12% 0;00:00:00.300h=4.45% 72% 49.45% 12% 1;00:00:02.700=4.45% 72% 49.45% 12% 1;00:00:03.000=4.45% 72% 49.45% 12% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">186</property>
+      <property name="weight">900</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#00000000</property>
+      <property name="bgcolour">#ffff2d55</property>
+      <property name="olcolour">#ff000000</property>
+      <property name="pad">18</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">0</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">140</property>
+      <property name="opacity">00:00:00.000=0;00:00:00.300h=1;00:00:02.700=1;00:00:03.000=0</property>
+      <property name="pattistudio:active">0.000 3.000</property>
+      <property name="pattistudio:plate">1</property>
+    </filter>
+    <filter id="filter6" out="00:09:59.960">
+      <property name="mlt_service">dynamictext</property>
+      <property name="argument">SKILL NAME</property>
       <property name="geometry">00:00:00.000=-40% 72% 50% 12% 0;00:00:00.300h=5% 72% 50% 12% 1;00:00:02.700=5% 72% 50% 12% 1;00:00:03.000=5% 72% 50% 12% 0</property>
       <property name="family">Sans</property>
       <property name="size">186</property>

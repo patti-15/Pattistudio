@@ -217,5 +217,7 @@ def equipment_reveal():
 
 if __name__ == '__main__':
     main()
+    import add_plates
+    add_plates.main()
     import mark_active_ranges
     mark_active_ranges.main()

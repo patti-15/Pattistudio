@@ -12,9 +12,31 @@
     <property name="pattistudio:sound">sounds/Critical Ding.flac</property>
     <filter id="filter0" out="00:09:59.960">
       <property name="argument">x3 COMBO</property>
-      <property name="geometry">00:00:00.000=68% 36% 26% 14% 0;00:00:00.001~=68% 36% 26% 14% 1;00:00:00.080~=62% 30% 36% 24% 1;00:00:00.180~=64% 32% 32% 20% 1;00:00:01.400~=64% 32% 32% 20% 1;00:00:01.700=64% 32% 32% 20% 0</property>
+      <property name="geometry">00:00:00.000=64.36% 34.37% 34.19% 18.92% 0;00:00:00.001~=64.36% 34.37% 34.19% 18.92% 1;00:00:00.080~=56.85% 26.87% 47.19% 31.92% 1;00:00:00.180~=59.45% 29.47% 41.99% 26.72% 1;00:00:01.400~=59.45% 29.47% 41.99% 26.72% 1;00:00:01.700=59.45% 29.47% 41.99% 26.72% 0</property>
       <property name="family">Sans</property>
-      <property name="size">106</property>
+      <property name="size">128</property>
+      <property name="weight">900</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#b0000000</property>
+      <property name="bgcolour">#00000000</property>
+      <property name="olcolour">#b0000000</property>
+      <property name="pad">8</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">3</property>
+      <property name="mlt_service">dynamictext</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">96</property>
+      <property name="opacity">00:00:00.000=0;00:00:00.001~=1;00:00:00.080~=1;00:00:00.180~=1;00:00:01.400~=1;00:00:01.700=0</property>
+      <property name="pattistudio:active">0.000 1.700</property>
+      <property name="pattistudio:plate">1</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="argument">x3 COMBO</property>
+      <property name="geometry">00:00:00.000=64.1% 33.9% 33.8% 18.2% 0;00:00:00.001~=64.1% 33.9% 33.8% 18.2% 1;00:00:00.080~=56.6% 26.4% 46.8% 31.2% 1;00:00:00.180~=59.2% 29% 41.6% 26% 1;00:00:01.400~=59.2% 29% 41.6% 26% 1;00:00:01.700=59.2% 29% 41.6% 26% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">128</property>
       <property name="weight">900</property>
       <property name="style">normal</property>
       <property name="fgcolour">#ffffd54f</property>
@@ -27,7 +49,7 @@
       <property name="mlt_service">dynamictext</property>
       <property name="shotcut:filter">dynamicText</property>
       <property name="shotcut:usePointSize">1</property>
-      <property name="shotcut:pointSize">80</property>
+      <property name="shotcut:pointSize">96</property>
       <property name="opacity">00:00:00.000=0;00:00:00.001~=1;00:00:00.080~=1;00:00:00.180~=1;00:00:01.400~=1;00:00:01.700=0</property>
       <property name="pattistudio:active">0.000 1.700</property>
     </filter>

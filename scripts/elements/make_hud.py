@@ -64,15 +64,15 @@ def write(name, filters, sound=None, lead=0):
 
 def main():
     # Kill Feed: a line slides in at the top right, stays, fades out.
-    r_in, r = '104% 6% 30% 6%', '68% 6% 30% 6%'
+    r_in, r = '104% 6% 30% 8%', '68% 6% 30% 8%'
     write('Kill Feed', [text('YOU  ✕  ENEMY', [(0, '', r_in, 0), (0.001, '~', r_in, 1), (0.25, '~', r, 1),
                                                (3.0, '~', r, 1), (3.4, '', r, 0)],
-                             size=34, bg='#b0141418', outline=0, halign='right', pad=10)])
+                             size=44, bg='#b0141418', outline=0, halign='right', pad=10)])
     # Combo Counter: pops and settles on the right.
-    a, b, c = '68% 36% 26% 14%', '62% 30% 36% 24%', '64% 32% 32% 20%'
+    a, b, c = '64.1% 33.9% 33.8% 18.2%', '56.6% 25.4% 46.8% 31.2%', '59.2% 29% 41.6% 26%'
     write('Combo Counter', [text('x3 COMBO', [(0, '', a, 0), (0.001, '~', a, 1), (0.08, '~', b, 1),
                                               (0.18, '~', c, 1), (1.4, '~', c, 1), (1.7, '', c, 0)],
-                                 size=80, fg='#ffffd54f', outline=3)], sound='sounds/Critical Ding.flac')
+                                 size=96, fg='#ffffd54f', outline=3)], sound='sounds/Critical Ding.flac')
     # Low HP: a red warning blinks at the bottom left over a dark vignette.
     hp = '3% 78% 30% 14%'
     blink = [(0, '|', hp, 1)]
@@ -86,9 +86,9 @@ def main():
         text('LOW HP', blink, size=64, fg='#ffff5252', outline=3),
     ], sound='sounds/Critical Ding.flac')
     # Score Popup: "+100" rises and fades.
-    write('Score Popup', [text('+100', [(0, '', '40% 50% 20% 12%', 0), (0.001, '~', '40% 50% 20% 12%', 1),
-                                        (0.9, '~', '40% 36% 20% 12%', 1), (1.2, '', '40% 32% 20% 12%', 0)],
-                               size=72, fg='#ffffd54f', outline=3)])
+    write('Score Popup', [text('+100', [(0, '', '35% 47% 30% 18%', 0), (0.001, '~', '35% 47% 30% 18%', 1),
+                                        (0.9, '~', '35% 33% 30% 18%', 1), (1.2, '', '35% 29% 30% 18%', 0)],
+                               size=96, fg='#ffffd54f', outline=3)])
     # Victory Banner: a gold banner grows from the middle.
     s, m = '50% 40% 0% 18%', '15% 38% 70% 22%'
     write('Victory Banner', [text('VICTORY', [(0, '', s, 0), (0.001, '~', s, 1), (0.3, '~', m, 1),
@@ -110,5 +110,7 @@ if __name__ == '__main__':
     main()
     # Mark the frames each filter changes (see mark_active_ranges.py).
     sys.path.insert(0, os.path.dirname(__file__))
+    import add_plates
+    add_plates.main()
     import mark_active_ranges
     mark_active_ranges.main()

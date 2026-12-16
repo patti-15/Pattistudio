@@ -30,6 +30,28 @@
     <filter id="filter3" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
       <property name="argument">BEFORE</property>
+      <property name="geometry">00:00:00.000=4.3% 6.55% 30.3% 11.55% 1;00:00:01.467=4.3% 6.55% 30.3% 11.55% 1;00:00:01.500=4.3% 6.55% 30.3% 11.55% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">120</property>
+      <property name="weight">900</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#b0000000</property>
+      <property name="bgcolour">#00000000</property>
+      <property name="olcolour">#b0000000</property>
+      <property name="pad">0</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">4</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">90</property>
+      <property name="opacity">00:00:00.000=1;00:00:01.467=1;00:00:01.500=0</property>
+      <property name="pattistudio:active">0.000 1.500</property>
+      <property name="pattistudio:plate">1</property>
+    </filter>
+    <filter id="filter4" out="00:09:59.960">
+      <property name="mlt_service">dynamictext</property>
+      <property name="argument">BEFORE</property>
       <property name="geometry">00:00:00.000=4% 6% 30% 11% 1;00:00:01.467=4% 6% 30% 11% 1;00:00:01.500=4% 6% 30% 11% 0</property>
       <property name="family">Sans</property>
       <property name="size">120</property>
@@ -48,7 +70,29 @@
       <property name="opacity">00:00:00.000=1;00:00:01.467=1;00:00:01.500=0</property>
       <property name="pattistudio:active">0.000 1.500</property>
     </filter>
-    <filter id="filter4" out="00:09:59.960">
+    <filter id="filter5" out="00:09:59.960">
+      <property name="mlt_service">dynamictext</property>
+      <property name="argument">AFTER</property>
+      <property name="geometry">00:00:00.000=-29.7% 6.55% 30.3% 11.55% 0;00:00:01.500=-29.7% 6.55% 30.3% 11.55% 0;00:00:01.700h=4.3% 6.55% 30.3% 11.55% 1;00:00:03.800=4.3% 6.55% 30.3% 11.55% 1;00:00:04.000=4.3% 6.55% 30.3% 11.55% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">120</property>
+      <property name="weight">900</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#b0000000</property>
+      <property name="bgcolour">#00000000</property>
+      <property name="olcolour">#b0000000</property>
+      <property name="pad">0</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">4</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">90</property>
+      <property name="opacity">00:00:00.000=0;00:00:01.500=0;00:00:01.700h=1;00:00:03.800=1;00:00:04.000=0</property>
+      <property name="pattistudio:active">0.000 4.000</property>
+      <property name="pattistudio:plate">1</property>
+    </filter>
+    <filter id="filter6" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
       <property name="argument">AFTER</property>
       <property name="geometry">00:00:00.000=-30% 6% 30% 11% 0;00:00:01.500=-30% 6% 30% 11% 0;00:00:01.700h=4% 6% 30% 11% 1;00:00:03.800=4% 6% 30% 11% 1;00:00:04.000=4% 6% 30% 11% 0</property>

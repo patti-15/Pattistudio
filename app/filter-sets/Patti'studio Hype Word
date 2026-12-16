@@ -14,6 +14,28 @@
     <filter id="filter0" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
       <property name="argument">CLUTCH</property>
+      <property name="geometry">00:00:00.000=-9.7% 22.55% 120.3% 56.55% 0;00:00:00.033~=-9.7% 22.55% 120.3% 56.55% 1;00:00:00.133~=20.3% 36.55% 60.3% 26.55% 1;00:00:01.200=20.3% 36.55% 60.3% 26.55% 1;00:00:01.400=20.3% 36.55% 60.3% 26.55% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">266</property>
+      <property name="weight">900</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#b0000000</property>
+      <property name="bgcolour">#00000000</property>
+      <property name="olcolour">#b0000000</property>
+      <property name="pad">0</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">4</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">200</property>
+      <property name="opacity">00:00:00.000=0;00:00:00.033~=1;00:00:00.133~=1;00:00:01.200=1;00:00:01.400=0</property>
+      <property name="pattistudio:active">0.000 1.400</property>
+      <property name="pattistudio:plate">1</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">dynamictext</property>
+      <property name="argument">CLUTCH</property>
       <property name="geometry">00:00:00.000=-10% 22% 120% 56% 0;00:00:00.033~=-10% 22% 120% 56% 1;00:00:00.133~=20% 36% 60% 26% 1;00:00:01.200=20% 36% 60% 26% 1;00:00:01.400=20% 36% 60% 26% 0</property>
       <property name="family">Sans</property>
       <property name="size">266</property>
@@ -32,13 +54,13 @@
       <property name="opacity">00:00:00.000=0;00:00:00.033~=1;00:00:00.133~=1;00:00:01.200=1;00:00:01.400=0</property>
       <property name="pattistudio:active">0.000 1.400</property>
     </filter>
-    <filter id="filter1" out="00:09:59.960">
+    <filter id="filter2" out="00:09:59.960">
       <property name="mlt_service">avfilter.rgbashift</property>
       <property name="av.rh">00:00:00.000|=0;00:00:00.100|=0;00:00:00.133=18;00:00:00.367=0</property>
       <property name="av.bh">00:00:00.000|=0;00:00:00.100|=0;00:00:00.133=-18;00:00:00.367=0</property>
       <property name="pattistudio:active">0.000 0.367</property>
     </filter>
-    <filter id="filter2" out="00:09:59.960">
+    <filter id="filter3" out="00:09:59.960">
       <property name="mlt_service">qtblend</property>
       <property name="shotcut:filter">pattistudioMotionKeys</property>
       <property name="rect">00:00:00.000=0.00% 0.00% 100.00% 100.00% 1;00:00:00.100=0.00% 0.00% 100.00% 100.00% 1;00:00:00.133=-7.11% -1.67% 108.00% 108.00% 1;00:00:00.200=-5.38% -5.02% 106.40% 106.40% 1;00:00:00.267=-3.66% -1.45% 104.80% 104.80% 1;00:00:00.333=-1.10% -2.07% 103.20% 103.20% 1;00:00:00.400=-0.56% -0.63% 101.60% 101.60% 1;00:00:00.467=0.00% 0.00% 100.00% 100.00% 1</property>

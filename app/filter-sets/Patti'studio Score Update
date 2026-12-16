@@ -13,6 +13,50 @@
     <filter id="filter0" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
       <property name="argument">2 - 1</property>
+      <property name="geometry">00:00:00.000=45.35% 6.9% 10.35% 5.9% 0;00:00:00.033w=45.35% 6.9% 10.35% 5.9% 1;00:00:00.233=30.35% 2.9% 40.35% 20.9% 1;00:00:00.333=35.35% 4.9% 30.35% 15.9% 1;00:00:02.800=35.35% 4.9% 30.35% 15.9% 1;00:00:03.000=35.35% 4.9% 30.35% 15.9% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">200</property>
+      <property name="weight">900</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#00000000</property>
+      <property name="bgcolour">#6a000000</property>
+      <property name="olcolour">#ff000000</property>
+      <property name="pad">16</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">0</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">150</property>
+      <property name="opacity">00:00:00.000=0;00:00:00.033w=1;00:00:00.233=1;00:00:00.333=1;00:00:02.800=1;00:00:03.000=0</property>
+      <property name="pattistudio:active">0.000 3.000</property>
+      <property name="pattistudio:plate">1</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">dynamictext</property>
+      <property name="argument">2 - 1</property>
+      <property name="geometry">00:00:00.000=44.45% 6% 9.45% 5% 0;00:00:00.033w=44.45% 6% 9.45% 5% 1;00:00:00.233=29.45% 2% 39.45% 20% 1;00:00:00.333=34.45% 4% 29.45% 15% 1;00:00:02.800=34.45% 4% 29.45% 15% 1;00:00:03.000=34.45% 4% 29.45% 15% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">200</property>
+      <property name="weight">900</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#00000000</property>
+      <property name="bgcolour">#ffff2d55</property>
+      <property name="olcolour">#ff000000</property>
+      <property name="pad">16</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">0</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">150</property>
+      <property name="opacity">00:00:00.000=0;00:00:00.033w=1;00:00:00.233=1;00:00:00.333=1;00:00:02.800=1;00:00:03.000=0</property>
+      <property name="pattistudio:active">0.000 3.000</property>
+      <property name="pattistudio:plate">1</property>
+    </filter>
+    <filter id="filter2" out="00:09:59.960">
+      <property name="mlt_service">dynamictext</property>
+      <property name="argument">2 - 1</property>
       <property name="geometry">00:00:00.000=45% 6% 10% 5% 0;00:00:00.033w=45% 6% 10% 5% 1;00:00:00.233=30% 2% 40% 20% 1;00:00:00.333=35% 4% 30% 15% 1;00:00:02.800=35% 4% 30% 15% 1;00:00:03.000=35% 4% 30% 15% 0</property>
       <property name="family">Sans</property>
       <property name="size">200</property>
