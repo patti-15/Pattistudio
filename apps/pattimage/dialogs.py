@@ -603,6 +603,12 @@ def _preview_pixmap(image, box=(420, 236), background=(34, 36, 46)):
     return QPixmap.fromImage(qimage)
 
 
+def _note(text):
+    label = QLabel(text)
+    label.setWordWrap(True)
+    return label
+
+
 class _Player:
     """Plays a short list of preview pixmaps in a QLabel, over and over."""
 
@@ -651,8 +657,8 @@ class AnimatedFrame(Form):
         self.effect.currentTextChanged.connect(self._colors)
         self.color.currentTextChanged.connect(lambda _text: self.preview())
         self.strength.valueChanged.connect(lambda _value: self.preview())
-        self.form.addRow(QLabel("The clip loops and keeps transparency: put it on a track "
-                                "above your video in Patti'studio."))
+        self.form.addRow(_note("The clip loops and keeps transparency: put it on a track "
+                               "above your video in Patti'studio."))
         self.preview()
 
     def _colors(self, effect):
@@ -711,8 +717,8 @@ class LogoAnimation(Form):
             box.currentTextChanged.connect(lambda _text: self.preview())
         self.cover.toggled.connect(lambda _on: self.preview())
         self.form.addRow(button("Preview", self.preview))
-        self.form.addRow(QLabel("Put the clip on a track above the cut in Patti'studio: the "
-                                "panel hides the cut while the logo passes."))
+        self.form.addRow(_note("Put the clip on a track above the cut in Patti'studio: the "
+                               "panel hides the cut while the logo passes."))
         if self.path.text():
             self.preview()
 
