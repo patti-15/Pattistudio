@@ -736,6 +736,16 @@ SHA-256 matched the build log, release asset digest and published checksum:
   (`scripts/elements/make_energy_ring.py`, radial-gradient Lottie: glaxnimate
   ignores Lottie blur); title weight 7000 -> 900 (Qt 6 MLT reads 100..900).
   Untested on Windows: transition box, snapping, scoreboard handles.
+- Released v0.1.403 (round 9, through d05bd34): effects redesign. Fire,
+  Explosion, Sparks Burst, Fireworks are Lottie shape animations
+  (`scripts/elements/make_fire.py`, `make_explosion.py`, `make_bursts.py`,
+  sharing helpers in `make_energy_ring.py`); Smoke, Dust Motes, Confetti, Hit
+  Marker reworked in `make_overlays.py`. `scripts/elements/add_plates.py` adds
+  shadow + accent-strip plates to text presets with a background and a drop
+  shadow to big titles (run by make_hud / make_empatti_motion). Update loop:
+  `forEachInstalledProcess` skips this process's whole ancestor chain, names
+  compare case-insensitively, the wait dialog has "Close them and install
+  now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
 - CI gotchas: the Windows runner has WiX Toolset's `melt.exe` on PATH; desktop
   render checks use `tests/ecosystem/mlt_melt.find_melt()` (MLT's melt only).
   Delete test dialogs with `shiboken6.delete()` before exit, or Python can
