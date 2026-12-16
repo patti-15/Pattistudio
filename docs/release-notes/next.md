@@ -11,3 +11,4 @@
 - Studio: Light Sweep no longer shows the first clip again behind the band: the band of light widens into a white-out on the cut and the second clip comes out from under it.
 - Studio: Mask Reveal opens the second clip over the first in a rounded box from the middle of the frame (before it went through a black screen).
 - Studio: a new scoreboard (or stat card) comes with Size, Position & Rotate: drag it in the player to move it or resize it, or type the values in Effect Controls. Score changes and Edit keep the position.
+- Studio: the Razor tool snaps to the edges of clips on other tracks, to markers and to the playhead when the cut line is close (the line turns yellow); hold Alt to cut anywhere. Trimming a clip snaps to the clips above and below in Ripple mode too, and a guide line shows where it snapped.

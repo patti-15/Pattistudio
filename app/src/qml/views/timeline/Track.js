@@ -16,7 +16,7 @@
  */
 
 const SNAP = 12
-const SNAP_TRIM = 8
+const SNAP_TRIM = 12
 
 // Use exact frame-based coordinates (not device-pixel rounded ones) so that
 // snapping round-trips to the correct frame at low zoom levels.
@@ -98,6 +98,13 @@ function snapClip(clip, repeater) {
     }
 }
 
+// Patti'studio: show the guide line where a trim snapped.
+function snapGuide(timeline, edgeX, delta) {
+    if (timeline.showSnapLine)
+        timeline.showSnapLine(edgeX)
+    return delta
+}
+
 function snapTrimIn(clip, delta, timeline, trackIndex) {
     var x = clip.x + delta * timeScale
     var cursorX = playheadX()
@@ -109,9 +116,9 @@ function snapTrimIn(clip, delta, timeline, trackIndex) {
             var itemLeft = repeater.itemAt(i).clipPx
             var itemRight = itemLeft + repeater.itemAt(i).clipPxW
             if (x > itemLeft - SNAP_TRIM && x < itemLeft + SNAP_TRIM)
-                return Math.round((itemLeft - clip.x) / timeScale)
+                return snapGuide(timeline, itemLeft, Math.round((itemLeft - clip.x) / timeScale))
             else if (x > itemRight - SNAP_TRIM && x < itemRight + SNAP_TRIM)
-                return Math.round((itemRight - clip.x) / timeScale)
+                return snapGuide(timeline, itemRight, Math.round((itemRight - clip.x) / timeScale))
         }
     }
     // Snap to clips on other tracks.
@@ -125,9 +132,9 @@ function snapTrimIn(clip, delta, timeline, trackIndex) {
                 itemLeft = item.clipPx
                 itemRight = itemLeft + item.clipPxW
                 if (x > itemLeft - SNAP_TRIM && x < itemLeft + SNAP_TRIM)
-                    return Math.round((itemLeft - clip.x) / timeScale)
+                    return snapGuide(timeline, itemLeft, Math.round((itemLeft - clip.x) / timeScale))
                 else if (x > itemRight - SNAP_TRIM && x < itemRight + SNAP_TRIM)
-                    return Math.round((itemRight - clip.x) / timeScale)
+                    return snapGuide(timeline, itemRight, Math.round((itemRight - clip.x) / timeScale))
             }
         }
     }
@@ -135,18 +142,18 @@ function snapTrimIn(clip, delta, timeline, trackIndex) {
     var frame = Math.round(x / timeScale)
     var prevMarkerX = markerX(markers.prevMarkerPosition(frame))
     if (x < prevMarkerX + SNAP_TRIM) {
-        return Math.round((prevMarkerX - clip.x) / timeScale)
+        return snapGuide(timeline, prevMarkerX, Math.round((prevMarkerX - clip.x) / timeScale))
     }
     var nextMarkerX = markerX(markers.nextMarkerPosition(frame))
     if (nextMarkerX > 0 && x > nextMarkerX - SNAP_TRIM) {
-        return Math.round((nextMarkerX - clip.x) / timeScale)
+        return snapGuide(timeline, nextMarkerX, Math.round((nextMarkerX - clip.x) / timeScale))
     }
     if (x > -SNAP_TRIM && x < SNAP_TRIM) {
         // Snap around origin.
-        return Math.round(-clip.x / timeScale)
+        return snapGuide(timeline, 0, Math.round(-clip.x / timeScale))
     } else if (x > cursorX - SNAP_TRIM && x < cursorX + SNAP_TRIM) {
         // Snap around cursor/playhead.
-        return Math.round((cursorX - clip.x) / timeScale)
+        return snapGuide(timeline, cursorX, Math.round((cursorX - clip.x) / timeScale))
     }
     return delta
 }
@@ -163,9 +170,9 @@ function snapTrimOut(clip, delta, timeline, trackIndex) {
             var itemLeft = repeater.itemAt(i).clipPx
             var itemRight = itemLeft + repeater.itemAt(i).clipPxW
             if (x > itemLeft - SNAP_TRIM && x < itemLeft + SNAP_TRIM)
-                return Math.round((rightEdge - itemLeft) / timeScale)
+                return snapGuide(timeline, itemLeft, Math.round((rightEdge - itemLeft) / timeScale))
             else if (x > itemRight - SNAP_TRIM && x < itemRight + SNAP_TRIM)
-                return Math.round((rightEdge - itemRight) / timeScale)
+                return snapGuide(timeline, itemRight, Math.round((rightEdge - itemRight) / timeScale))
         }
     }
     // Snap to clips on other tracks.
@@ -179,9 +186,9 @@ function snapTrimOut(clip, delta, timeline, trackIndex) {
                 itemLeft = item.clipPx
                 itemRight = itemLeft + item.clipPxW
                 if (x > itemLeft - SNAP_TRIM && x < itemLeft + SNAP_TRIM)
-                    return Math.round((rightEdge - itemLeft) / timeScale)
+                    return snapGuide(timeline, itemLeft, Math.round((rightEdge - itemLeft) / timeScale))
                 else if (x > itemRight - SNAP_TRIM && x < itemRight + SNAP_TRIM)
-                    return Math.round((rightEdge - itemRight) / timeScale)
+                    return snapGuide(timeline, itemRight, Math.round((rightEdge - itemRight) / timeScale))
             }
         }
     }
@@ -189,15 +196,15 @@ function snapTrimOut(clip, delta, timeline, trackIndex) {
     var frame = Math.round(x / timeScale)
     var prevMarkerX = markerX(markers.prevMarkerPosition(frame))
     if (x < prevMarkerX + SNAP_TRIM) {
-        return Math.round((rightEdge - prevMarkerX) / timeScale)
+        return snapGuide(timeline, prevMarkerX, Math.round((rightEdge - prevMarkerX) / timeScale))
     }
     var nextMarkerX = markerX(markers.nextMarkerPosition(frame))
     if (nextMarkerX > 0 && x > nextMarkerX - SNAP_TRIM) {
-        return Math.round((rightEdge - nextMarkerX) / timeScale)
+        return snapGuide(timeline, nextMarkerX, Math.round((rightEdge - nextMarkerX) / timeScale))
     }
     if (x > cursorX - SNAP_TRIM && x < cursorX + SNAP_TRIM) {
         // Snap around cursor/playhead.
-        return Math.round((rightEdge - cursorX) / timeScale)
+        return snapGuide(timeline, cursorX, Math.round((rightEdge - cursorX) / timeScale))
     }
     return delta
 }

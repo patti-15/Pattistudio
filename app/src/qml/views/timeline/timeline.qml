@@ -169,6 +169,37 @@ Rectangle {
         return edges;
     }
 
+    // Patti'studio: snap a single x (the razor's cut line, a trimmed edge)
+    // to the nearest clip edge on another clip, the playhead or a marker
+    // within kMagnet pixels. Returns the snapped x, or x unchanged.
+    function magnetPoint(x, clip) {
+        if (!settings.timelineSnap)
+            return x;
+        let edges = magnetEdges(clip);
+        const frame = Math.round(x / multitrack.scaleFactor);
+        for (const f of [markers.prevMarkerPosition(frame), markers.nextMarkerPosition(frame)]) {
+            if (f >= 0)
+                edges.push(f * multitrack.scaleFactor);
+        }
+        if (timeline.position > -1)
+            edges.push(timeline.position * multitrack.scaleFactor);
+        let best = -1;
+        for (const edge of edges) {
+            if (Math.abs(edge - x) <= kMagnet && (best < 0 || Math.abs(edge - x) < Math.abs(best - x)))
+                best = edge;
+        }
+        if (best < 0)
+            return x;
+        snapLineX = best;
+        snapLineTimer.restart();
+        return best;
+    }
+
+    function showSnapLine(x) {
+        snapLineX = x;
+        snapLineTimer.restart();
+    }
+
     function magnetSnap(clip) {
         const left = clip.x;
         const right = clip.x + clip.width;

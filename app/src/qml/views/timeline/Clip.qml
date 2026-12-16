@@ -335,17 +335,27 @@ Rectangle {
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton
         cursorShape: Qt.SplitHCursor
+        // Patti'studio: the cut snaps to clip edges on other tracks, markers
+        // and the playhead when it is close (hold Alt to cut freely).
+        property real cutX: snapped(mouseX, false)
+        function snapped(x, alt) {
+            if (alt)
+                return x;
+            return root.magnetPoint(clipRoot.x + x, clipRoot) - clipRoot.x;
+        }
         onClicked: mouse => {
-            timeline.split(trackIndex, index, Math.round((clipRoot.x + mouse.x) / multitrack.scaleFactor));
+            const x = snapped(mouse.x, mouse.modifiers & Qt.AltModifier);
+            if (x > 0 && x < clipRoot.width)
+                timeline.split(trackIndex, index, Math.round((clipRoot.x + x) / multitrack.scaleFactor));
         }
 
         Rectangle {
             // cut line preview
             visible: razorArea.containsMouse
-            x: razorArea.mouseX
-            width: 1
+            x: razorArea.cutX
+            width: razorArea.cutX !== razorArea.mouseX ? 2 : 1
             height: parent.height
-            color: 'white'
+            color: razorArea.cutX !== razorArea.mouseX ? '#ffd23d' : 'white'
         }
     }
 

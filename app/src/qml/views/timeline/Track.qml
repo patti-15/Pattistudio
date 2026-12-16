@@ -244,7 +244,8 @@ Rectangle {
                 if (settings.timelineDragScrub) {
                     root.stopScrolling = false;
                     timeline.position = Math.round(clip.x / timeScale) + (delta > 0 ? 1 : 0);
-                } else if (!(mouse.modifiers & Qt.AltModifier) && settings.timelineSnap && !ripple) {
+                } else if (!(mouse.modifiers & Qt.AltModifier) && settings.timelineSnap) {
+                    // Patti'studio: ripple trims snap too (to clips above and below).
                     delta = Logic.snapTrimIn(clip, delta, root, trackRoot.DelegateModel.itemsIndex);
                 }
                 if (delta !== 0) {
@@ -295,7 +296,8 @@ Rectangle {
                 if (settings.timelineDragScrub) {
                     root.stopScrolling = false;
                     timeline.position = Math.round((clip.x + clip.width) / timeScale) - (delta > 0 ? 2 : 0);
-                } else if (!(mouse.modifiers & Qt.AltModifier) && settings.timelineSnap && !ripple) {
+                } else if (!(mouse.modifiers & Qt.AltModifier) && settings.timelineSnap) {
+                    // Patti'studio: ripple trims snap too (to clips above and below).
                     delta = Logic.snapTrimOut(clip, delta, root, trackRoot.DelegateModel.itemsIndex);
                 }
                 if (delta !== 0) {
