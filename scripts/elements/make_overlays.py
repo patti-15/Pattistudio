@@ -86,8 +86,10 @@ def smoke(rng):
         def fn(t, x0=x0, size0=size0, drift=drift, curl=curl, ph=ph, shade=shade):
             x = x0 + drift * t * t + curl * math.sin(t * 4 + ph)
             y = H + 120 - 1050 * t
-            grey = shade * lerp(1.0, 0.85, t)
-            o = 0.34 * math.sin(math.pi * min(1, t * 1.05)) ** 1.2
+            # one grey per puff: a colour change would need a second layer
+            # per puff, which doubles what the preview has to draw
+            grey = shade * 0.92
+            o = 0.4 * math.sin(math.pi * min(1, t * 1.05)) ** 1.2
             return dict(x=x, y=y, size=size0 * (0.55 + 2.0 * t), opacity=o,
                         color=(grey, grey, grey * 1.02), rot=0)
         return life, fn
@@ -96,7 +98,7 @@ def smoke(rng):
         k = 0.9 + 0.1 * math.sin(2 * math.pi * f / frames * 2)
         return dict(x=W / 2, y=H + 60, size=900, opacity=0.4 * k, color=(0.55, 0.55, 0.56),
                     rot=0, aspect=2.2)
-    return frames, [Particle('soft', haze, 0, frames)] + emitter(rng, frames, 72, 'soft', make)
+    return frames, [Particle('soft', haze, 0, frames)] + emitter(rng, frames, 54, 'soft', make)
 
 
 def snow(rng):
