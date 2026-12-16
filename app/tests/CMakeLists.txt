@@ -117,3 +117,12 @@ add_executable(test_animated_outline
 target_include_directories(test_animated_outline PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(test_animated_outline PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
 add_test(NAME animated_outline COMMAND test_animated_outline)
+
+# Patti'studio: the owner's logo for logo animations (dark background keyed).
+add_executable(test_brand_logo
+  test_brand_logo.cpp
+  ${CMAKE_SOURCE_DIR}/src/brandlogo.cpp
+)
+target_include_directories(test_brand_logo PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_brand_logo PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
+add_test(NAME brand_logo COMMAND test_brand_logo)

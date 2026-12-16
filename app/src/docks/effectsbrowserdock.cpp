@@ -32,6 +32,7 @@
 #include "models/multitrackmodel.h"
 #include "commands/filtercommands.h"
 #include "animatedoutline.h"
+#include "brandlogo.h"
 #include "frameeffect.h"
 #include "statcard.h"
 
@@ -43,6 +44,7 @@
 #include <QPixmap>
 #include <QPixmapCache>
 #include <QDir>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QMovie>
 #include <QImageReader>
@@ -1010,6 +1012,30 @@ QPixmap EffectsBrowserDock::cardIcon(const Pick &pick)
 
 QPixmap EffectsBrowserDock::cardArt(const Pick &pick)
 {
+    if (pick.templ == QLatin1String("logo:choose")) {
+        // The chosen logo itself, or a hint to choose one.
+        QPixmap pixmap(kCardIcon * devicePixelRatioF());
+        pixmap.setDevicePixelRatio(devicePixelRatioF());
+        pixmap.fill(QColor("#141418"));
+        QPainter p(&pixmap);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QString logo = BrandLogo::path();
+        QImage image;
+        if (!logo.isEmpty()) {
+            QImageReader reader(BrandLogo::preparedFile(logo));
+            image = reader.read();
+        }
+        const QRectF box(QPointF(0, 0), QSizeF(kCardIcon));
+        if (!image.isNull()) {
+            const QSizeF size = QSizeF(image.size()).scaled(box.size() * 0.86, Qt::KeepAspectRatio);
+            p.drawImage(QRectF(box.center() - QPointF(size.width() / 2, size.height() / 2), size), image);
+        } else {
+            p.setPen(QColor("#d9d9d9"));
+            p.drawText(box, Qt::AlignCenter, tr("+ Choose\nyour logo"));
+        }
+        p.end();
+        return pixmap;
+    }
     if (pick.templ.startsWith(QLatin1String("outline:"))) {
         // A round badge with the frame drawn round it.
         const auto style = AnimatedOutline::styleFor(pick.templ.mid(8));
@@ -1459,6 +1485,10 @@ void EffectsBrowserDock::refreshGrid()
             if (kEmpattiSounds.contains(QFileInfo(path).completeBaseName()))
                 picks << soundPick(path);
     } else if (m_section == tr("Logo")) {
+        Pick myLogo;
+        myLogo.templ = QStringLiteral("logo:choose");
+        myLogo.name = tr("My Logo");
+        picks << myLogo;
         for (const auto &id : kLogoEffects)
             picks << effectPick(id);
         for (const auto &preset : AnimatedOutline::presets()) {
@@ -1776,6 +1806,22 @@ void EffectsBrowserDock::applyPick(const Pick &pick)
     }
     endTrial(false);
     rememberPick(pick);
+    if (pick.templ == QLatin1String("logo:choose")) {
+        const QString current = BrandLogo::path();
+        const QString logo = QFileDialog::getOpenFileName(this,
+                                                          tr("Choose your logo"),
+                                                          current.isEmpty() ? QDir::homePath()
+                                                                            : QFileInfo(current).path(),
+                                                          tr("Images (*.png *.webp *.jpg *.jpeg)"));
+        if (!logo.isEmpty()) {
+            BrandLogo::setPath(logo);
+            QPixmapCache::remove(QStringLiteral("Patti/card/") + QString::number(devicePixelRatioF())
+                                 + '/' + pickKey(pick) + '/' + pick.name + '/' + pick.overlay);
+            refreshGrid();
+            emit statusMessage(tr("Logo animations now use %1").arg(QFileInfo(logo).fileName()));
+        }
+        return;
+    }
     const QString frame = frameKey(pick);
     if (!frame.isEmpty() && MLT.isMultitrack()) {
         // A clip selected on the timeline gets the frame round it; with no
@@ -1829,6 +1875,8 @@ void EffectsBrowserDock::applyPick(const Pick &pick)
     }
     if (pick.effect.isEmpty())
         return;
+    if (pick.effect.startsWith(QLatin1String("Patti'studio Logo ")) && addLogoWithEffect(pick))
+        return;
     auto attached = m_filters->attachedModel();
     if (!attached->isProducerSelected()) {
         emit statusMessage(tr("Select a clip first, or drag the effect onto a clip."));
@@ -1836,6 +1884,57 @@ void EffectsBrowserDock::applyPick(const Pick &pick)
     }
     if (attached->addById(pick.effect) >= 0)
         emit statusMessage(tr("%1 added").arg(pick.name));
+}
+
+bool EffectsBrowserDock::addLogoWithEffect(const Pick &pick)
+{
+    // Patti'studio: a logo animation on a selected picture animates that
+    // picture. Otherwise the owner's logo (chosen once, shared with
+    // Pattimage) goes on a track above the video at the playhead, with the
+    // animation on it.
+    if (!MLT.isMultitrack())
+        return false;
+    const auto selection = MAIN.timelineDock()->selection();
+    if (selection.size() == 1) {
+        auto clip = MAIN.timelineDock()->producerForClip(selection.first().y(), selection.first().x());
+        Mlt::Producer parent(clip.is_cut() ? clip.parent() : clip);
+        const QString service = QString::fromLatin1(parent.get("mlt_service"));
+        if (service == QLatin1String("qimage") || service == QLatin1String("pixbuf"))
+            return false; // a logo clip: the normal path adds the effect to it
+    }
+    QString logo = BrandLogo::path();
+    if (logo.isEmpty()) {
+        logo = QFileDialog::getOpenFileName(this,
+                                            tr("Choose your logo"),
+                                            QDir::homePath(),
+                                            tr("Images (*.png *.webp *.jpg *.jpeg)"));
+        if (logo.isEmpty())
+            return true;
+        BrandLogo::setPath(logo);
+    }
+    const QString file = BrandLogo::preparedFile(logo);
+    if (file.isEmpty()) {
+        emit statusMessage(tr("Could not read your logo: %1").arg(logo));
+        return true;
+    }
+    Mlt::Producer producer(MLT.profile(), file.toUtf8().constData());
+    if (!producer.is_valid()) {
+        emit statusMessage(tr("Could not read your logo: %1").arg(logo));
+        return true;
+    }
+    const bool watermark = pick.effect.endsWith(QLatin1String("Corner Watermark"));
+    const int frames = qRound(MLT.profile().fps() * (watermark ? 20.0 : 3.0));
+    producer.set("length", frames);
+    producer.set_in_and_out(0, frames - 1);
+    const int position = MAIN.timelineDock()->position();
+    int track = -1;
+    if (!MAIN.timelineDock()->addOverlayAt(MLT.XML(&producer), position, frames, &track) || track < 0)
+        return true;
+    MAIN.timelineDock()->applyFilterAt(track, position, pick.effect);
+    emit statusMessage(tr("Your logo is on the timeline at the playhead with %1. "
+                          "The My Logo card changes it.")
+                           .arg(pick.name));
+    return true;
 }
 
 QString EffectsBrowserDock::frameKey(const Pick &pick)
@@ -1955,7 +2054,10 @@ EffectsBrowserDock::Pick EffectsBrowserDock::pickFromKey(const QString &key) con
 {
     Pick pick;
     const QString value = key.mid(2);
-    if (key.startsWith(QLatin1String("x:outline:"))) {
+    if (key == QLatin1String("x:logo:choose")) {
+        pick.templ = value;
+        pick.name = tr("My Logo");
+    } else if (key.startsWith(QLatin1String("x:outline:"))) {
         pick.templ = value;
         pick.name = AnimatedOutline::styleFor(value.mid(8)).name;
     } else if (key.startsWith(QLatin1String("x:statcard"))) {

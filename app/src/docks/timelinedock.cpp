@@ -4689,7 +4689,7 @@ void TimelineDock::createColorMarker(const QString &name, const QColor &color)
     path relative to the bundled elements folder, or an absolute path.
 */
 
-bool TimelineDock::addOverlayAt(const QString &xml, int position, int maxFrames)
+bool TimelineDock::addOverlayAt(const QString &xml, int position, int maxFrames, int *placedTrack)
 {
     if (!isMultitrackValid() || xml.isEmpty())
         return false;
@@ -4723,6 +4723,8 @@ bool TimelineDock::addOverlayAt(const QString &xml, int position, int maxFrames)
         trackIndex = addVideoTrack();
     LOG_INFO() << "overlay at" << position << "track" << trackIndex << "frames" << length;
     overwrite(trackIndex, position, MLT.XML(&producer), false);
+    if (placedTrack)
+        *placedTrack = trackIndex;
     return true;
 }
 

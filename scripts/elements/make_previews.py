@@ -228,13 +228,42 @@ def clip_xml(video, filters="", link=None):
     return f'<producer id="c" in="0" out="{FRAMES - 1}">{resource}{filters}</producer>'
 
 
+def sample_logo(work):
+    """A made-up round badge standing in for the user's logo."""
+    from PIL import Image, ImageDraw
+    path = work / "logo.png"
+    if not path.exists():
+        im = Image.new("RGBA", (400, 400), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.ellipse((40, 40, 360, 360), fill=(36, 200, 120, 255), outline=(255, 255, 255, 255), width=18)
+        d.text((200, 200), "P", font=font(190), fill=(255, 255, 255, 255), anchor="mm")
+        im.save(path)
+    return path
+
+
+def logo_clips(video, filters, work):
+    """Logo animations play on a logo above the video, as in the app."""
+    logo = sample_logo(work)
+    return (f'<producer id="bg" in="0" out="{FRAMES - 1}"><property name="resource">{escape(str(video))}'
+            f'</property></producer>'
+            f'<producer id="c" in="0" out="{FRAMES - 1}"><property name="resource">{escape(str(logo))}'
+            f'</property><property name="mlt_service">qimage</property>{filters}</producer>'
+            f'<playlist id="p0"><entry producer="bg" in="0" out="{FRAMES - 1}"/></playlist>'
+            f'<playlist id="p1"><entry producer="c" in="0" out="{FRAMES - 1}"/></playlist>'
+            f'<tractor id="p" in="0" out="{FRAMES - 1}"><multitrack><track producer="p0"/>'
+            f'<track producer="p1"/></multitrack><transition><property name="a_track">0</property>'
+            f'<property name="b_track">1</property><property name="mlt_service">qtblend</property>'
+            f'</transition></tractor>')
+
+
 def render(effect_id, clip, work):
     d = work / re.sub(r"[^A-Za-z0-9]", "_", effect_id)
     d.mkdir()
+    playlist = ("" if "<tractor" in clip else
+                f'<playlist id="p"><entry producer="c" in="0" out="{FRAMES - 1}"/></playlist>')
     doc = (f'<mlt><profile width="{W}" height="{H}" frame_rate_num="{FPS}" frame_rate_den="1" '
            f'sample_aspect_num="1" sample_aspect_den="1" display_aspect_num="16" display_aspect_den="9" '
-           f'progressive="1" colorspace="709"/>{clip}'
-           f'<playlist id="p"><entry producer="c" in="0" out="{FRAMES - 1}"/></playlist></mlt>')
+           f'progressive="1" colorspace="709"/>{clip}{playlist}</mlt>')
     (d / "p.mlt").write_text(doc, encoding="utf-8")
     subprocess.run(["melt", "-silent", str(d / "p.mlt"), "-consumer", f"avformat:{d}/f%04d.png",
                     "vcodec=png", "terminate_on_pause=1"], check=True, timeout=120,
@@ -265,7 +294,10 @@ def main():
         for path in sorted(SETS.glob("Patti'studio *")):
             if " Voice " in path.name:
                 continue  # sound only
-            jobs.append((path.name, clip_xml(video, set_filters_xml(path))))
+            if path.name.startswith("Patti'studio Logo "):
+                jobs.append((path.name, logo_clips(video, set_filters_xml(path), work)))
+            else:
+                jobs.append((path.name, clip_xml(video, set_filters_xml(path))))
         failed = []
         for effect_id, clip in jobs:
             if only and effect_id not in only:

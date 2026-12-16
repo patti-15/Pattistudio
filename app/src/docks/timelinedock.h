@@ -253,7 +253,7 @@ public slots:
     // Patti'studio: puts an overlay clip (particles, light leaks) at position on a
     // free video track above the current one, adding a track when needed.
     // maxFrames > 0 shortens it. Returns false when it could not be placed.
-    bool addOverlayAt(const QString &xml, int position, int maxFrames = 0);
+    bool addOverlayAt(const QString &xml, int position, int maxFrames = 0, int *placedTrack = nullptr);
     // Patti'studio: the "How good is it" stat card template.
     void addStatCard(const QString &theme = QString(), const QString &kind = QString());
     void editStatCard(int trackIndex = -1, int clipIndex = -1);
