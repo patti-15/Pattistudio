@@ -28,6 +28,7 @@
 #include "jobs/encodejob.h"
 #include "mainwindow.h"
 #include "mltcontroller.h"
+#include "models/multitrackmodel.h"
 #include "models/markersmodel.h"
 #include "qmltypes/qmlfilter.h"
 #include "settings.h"
@@ -1760,6 +1761,17 @@ MeltJob *EncodeDock::createMeltJob(Mlt::Producer *service,
 
     if (!job) {
         auto fps = addConsumerElement(service, dom, mytarget, realtime, pass);
+        // Patti'studio: the timeline background is opaque black so a clip's
+        // opacity fades to black in the player and in normal exports. Only an
+        // export that keeps transparency gets the transparent background back.
+        const QDomNodeList consumers = dom.elementsByTagName("consumer");
+        const QString pixFmt = consumers.isEmpty()
+                                   ? QString()
+                                   : consumers.item(0).toElement().attribute("pix_fmt");
+        static const QRegularExpression alphaFormats(
+            QStringLiteral("^(rgba|bgra|argb|abgr|yuva|gbrap|ya|rgba64|bgra64)"));
+        if (alphaFormats.match(pixFmt).hasMatch())
+            MultitrackModel::setBackgroundTransparent(dom, true);
         job = new EncodeJob(QDir::toNativeSeparators(target),
                             dom.toString(2),
                             fps.x(),

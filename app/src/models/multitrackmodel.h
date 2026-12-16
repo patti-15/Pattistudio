@@ -21,6 +21,8 @@
 #include <MltPlaylist.h>
 #include <MltTractor.h>
 #include <QAbstractItemModel>
+
+class QDomDocument;
 #include <QByteArray>
 #include <QList>
 #include <QString>
@@ -131,6 +133,9 @@ public:
     void clearTrackAudioLevels();
     bool createIfNeeded();
     void addBackgroundTrack();
+    /// Patti'studio: switches the "black" background of an exported XML
+    /// between opaque black and transparent (for exports with alpha).
+    static void setBackgroundTransparent(QDomDocument &dom, bool transparent);
     int addAudioTrack();
     int addVideoTrack();
     void removeTrack(int trackIndex);

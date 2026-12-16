@@ -17,6 +17,8 @@
 
 #include "multitrackmodel.h"
 
+#include <QDomDocument>
+
 #include "Logger.h"
 #include "audiolevelstask.h"
 #include "controllers/filtercontroller.h"
@@ -3544,11 +3546,37 @@ bool MultitrackModel::createIfNeeded()
     return true;
 }
 
+static const char *kOpaqueBackground = "#ff000000";
+
+void MultitrackModel::setBackgroundTransparent(QDomDocument &dom, bool transparent)
+{
+    const QDomNodeList producers = dom.elementsByTagName("producer");
+    for (int i = 0; i < producers.length(); ++i) {
+        QDomElement producer = producers.item(i).toElement();
+        if (producer.attribute("id") != QLatin1String("black"))
+            continue;
+        const QDomNodeList properties = producer.elementsByTagName("property");
+        for (int j = 0; j < properties.length(); ++j) {
+            QDomElement property = properties.item(j).toElement();
+            if (property.attribute("name") == QLatin1String("resource")) {
+                while (property.hasChildNodes())
+                    property.removeChild(property.firstChild());
+                property.appendChild(
+                    dom.createTextNode(transparent ? QStringLiteral("0") : QString(kOpaqueBackground)));
+            }
+        }
+    }
+}
+
 void MultitrackModel::addBackgroundTrack()
 {
     Mlt::Playlist playlist(MLT.profile());
     playlist.set("id", kBackgroundTrackId);
-    Mlt::Producer producer(MLT.profile(), "color:0");
+    // Patti'studio: opaque black (upstream: transparent "0"). With a
+    // transparent background a clip at 43 % opacity still looked like 100 %
+    // in the player and in MP4 exports: the frame kept its colour and only
+    // its alpha, which those outputs drop (owner report 2026-12-16).
+    Mlt::Producer producer(MLT.profile(), QStringLiteral("color:%1").arg(kOpaqueBackground).toUtf8().constData());
     producer.set("mlt_image_format", "rgba");
     producer.set("length", 1);
     producer.set("id", "black");
@@ -4956,8 +4984,14 @@ void MultitrackModel::convertOldDoc()
         Mlt::Playlist playlist(*track);
         if (playlist.is_valid()) {
             QScopedPointer<Mlt::ClipInfo> info(playlist.clip_info(0));
-            if (info && info->producer->is_valid() && QString(info->producer->get("id")) == "black")
+            if (info && info->producer->is_valid() && QString(info->producer->get("id")) == "black") {
                 info->producer->set("set.test_audio", 0);
+                // Projects saved with the transparent background fade to black too.
+                const QString resource = QString::fromLatin1(info->producer->get("resource"));
+                if (resource == QLatin1String("0") || resource == QLatin1String("color:0")
+                    || resource == QLatin1String("#00000000"))
+                    info->producer->set("resource", kOpaqueBackground);
+            }
         }
     }
 }
