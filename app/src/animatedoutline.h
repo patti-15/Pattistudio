@@ -63,6 +63,9 @@ QJsonObject lottie(const QList<QPolygonF> &outlines, const QSize &frameSize, con
 QString write(const QString &imagePath, const QString &styleKey, const QSize &frameSize,
               QString *error);
 
+/// The same round the edge of the whole picture (for a video clip).
+QString writeFrameEdge(const QString &styleKey, const QSize &frameSize, QString *error);
+
 } // namespace AnimatedOutline
 
 #endif // ANIMATEDOUTLINE_H

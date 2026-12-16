@@ -80,6 +80,20 @@ private slots:
         }
     }
 
+    void frameEdgeForVideo()
+    {
+        QString error;
+        const QString path = AnimatedOutline::writeFrameEdge("electric:#4db0ff", QSize(1920, 1080), &error);
+        QVERIFY2(!path.isEmpty(), qPrintable(error));
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QJsonObject doc = QJsonDocument::fromJson(f.readAll()).object();
+        QCOMPARE(doc["w"].toInt(), 1920);
+        QVERIFY(doc["layers"].toArray().size() > 10);
+        f.close();
+        QFile::remove(path);
+    }
+
     void writesAFile()
     {
         QTemporaryDir dir;

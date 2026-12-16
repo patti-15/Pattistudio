@@ -16,6 +16,10 @@
  */
 
 #include "timelinedock.h"
+#include <QMimeData>
+#include "commands/filtercommands.h"
+#include "docks/elementsdock.h"
+#include "frameeffect.h"
 #include "youtubechapters.h"
 
 #include "Logger.h"
@@ -5726,6 +5730,77 @@ void TimelineDock::applyFilterAt(int trackIndex, int position, const QString &fi
             }
         }
     });
+}
+
+bool TimelineDock::applyFrameAt(int trackIndex, int position, const QString &key)
+{
+    if (key.isEmpty() || !isMultitrackValid())
+        return false;
+    if (trackIndex >= 0 && trackIndex < m_model.trackList().size()) {
+        QScopedPointer<Mlt::Producer> track(
+            m_model.tractor()->track(m_model.trackList().at(trackIndex).mlt_index));
+        if (track && track->is_valid()) {
+            Mlt::Playlist playlist(*track);
+            const int clipIndex = playlist.get_clip_index_at(qMax(0, position));
+            if (clipIndex >= 0 && clipIndex < playlist.count() && !isBlank(trackIndex, clipIndex)
+                && !isTransition(trackIndex, clipIndex))
+                return applyFrameToClip(trackIndex, clipIndex, key);
+        }
+    }
+    return addFrameLayer(key, position);
+}
+
+bool TimelineDock::addFrameLayer(const QString &key, int position)
+{
+    auto elements = MAIN.findChild<ElementsDock *>();
+    const QString path = FrameEffect::lottieForLayer(key);
+    std::unique_ptr<QMimeData> mime(elements && !path.isEmpty() ? elements->overlayMimeData(path)
+                                                                : nullptr);
+    if (mime && addOverlayAt(QString::fromUtf8(mime->data(Mlt::XmlMimeType)), qMax(0, position))) {
+        emit showStatusMessage(
+            tr("%1 added as its own layer over the whole video").arg(FrameEffect::nameOf(key)));
+        return true;
+    }
+    emit showStatusMessage(tr("Could not add %1").arg(FrameEffect::nameOf(key)));
+    return false;
+}
+
+bool TimelineDock::applyFrameToClip(int trackIndex, int clipIndex, const QString &key)
+{
+    if (isTrackLocked(trackIndex))
+        return false;
+    auto clip = producerForClip(trackIndex, clipIndex);
+    if (!clip.is_valid())
+        return false;
+    QString error;
+    const QString source = FrameEffect::lottieForClip(key, clip, &error);
+    auto elements = MAIN.findChild<ElementsDock *>();
+    // Copied into the project folder like any overlay, so the project moves with it.
+    std::unique_ptr<QMimeData> mime(elements && !source.isEmpty() ? elements->overlayMimeData(source)
+                                                                  : nullptr);
+    const QString path = mime && !mime->urls().isEmpty() ? mime->urls().first().toLocalFile()
+                                                         : source;
+    if (path.isEmpty()) {
+        emit showStatusMessage(error.isEmpty() ? tr("Could not make %1").arg(FrameEffect::nameOf(key))
+                                               : error);
+        return false;
+    }
+    const QString xml = FrameEffect::filterXml(path, FrameEffect::nameOf(key));
+    const QString name = FrameEffect::nameOf(key);
+    setSelection({QPoint(clipIndex, trackIndex)});
+    // The clip's filters load into Effect Controls after the selection change.
+    QTimer::singleShot(150, this, [this, xml, name, trackIndex, clipIndex]() {
+        if (selection() != QList<QPoint>{QPoint(clipIndex, trackIndex)})
+            return;
+        auto model = MAIN.filterController()->attachedModel();
+        auto clip = producerForClip(trackIndex, clipIndex);
+        if (model && model->producer() && clip.is_valid()
+            && model->producer()->get_service() == clip.get_service()) {
+            MAIN.undoStack()->push(new Filter::PasteCommand(*model, xml));
+            emit showStatusMessage(tr("%1 added round this clip").arg(name));
+        }
+    });
+    return true;
 }
 
 bool TimelineDock::isRangeFree(int trackIndex, int position, int length)

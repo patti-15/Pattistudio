@@ -406,6 +406,33 @@ QJsonObject lottie(const QList<QPolygonF> &outlines, const QSize &frameSize, con
             {"layers", ordered}, {"markers", QJsonArray()}};
 }
 
+static QString save(const QList<QPolygonF> &mapped, const QSize &frameSize, const QString &styleKey,
+                    const QString &baseName, QString *error)
+{
+    const Style style = styleFor(styleKey);
+    const QByteArray json = QJsonDocument(lottie(mapped, frameSize, style)).toJson(QJsonDocument::Compact);
+
+    // Named after the picture and the style; the hash keeps a changed
+    // picture from reusing an old copy in the project.
+    QCryptographicHash hash(QCryptographicHash::Sha1);
+    hash.addData(json);
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
+                        + QStringLiteral("/outlines");
+    QDir().mkpath(dir);
+    const QString name = QStringLiteral("%1 %2 %3.json")
+                             .arg(baseName,
+                                  style.name.isEmpty() ? style.id : style.name,
+                                  QString::fromLatin1(hash.result().toHex().left(8)));
+    const QString path = QDir(dir).filePath(name);
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(json) != json.size()) {
+        if (error)
+            *error = QCoreApplication::translate("AnimatedOutline", "Could not write %1").arg(path);
+        return {};
+    }
+    return path;
+}
+
 QString write(const QString &imagePath, const QString &styleKey, const QSize &frameSize,
               QString *error)
 {
@@ -436,28 +463,17 @@ QString write(const QString &imagePath, const QString &styleKey, const QSize &fr
         // About one point every 4 pixels of the frame keeps the file small.
         mapped << resample(m, 4.0 * frameSize.height() / 1080.0);
     }
-    const Style style = styleFor(styleKey);
-    const QByteArray json = QJsonDocument(lottie(mapped, frameSize, style)).toJson(QJsonDocument::Compact);
+    return save(mapped, frameSize, styleKey, QFileInfo(imagePath).completeBaseName(), error);
+}
 
-    // Named after the picture and the style; the hash keeps a changed
-    // picture from reusing an old copy in the project.
-    QCryptographicHash hash(QCryptographicHash::Sha1);
-    hash.addData(json);
-    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
-                        + QStringLiteral("/outlines");
-    QDir().mkpath(dir);
-    const QString name = QStringLiteral("%1 %2 %3.json")
-                             .arg(QFileInfo(imagePath).completeBaseName(),
-                                  style.name.isEmpty() ? style.id : style.name,
-                                  QString::fromLatin1(hash.result().toHex().left(8)));
-    const QString path = QDir(dir).filePath(name);
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly) || file.write(json) != json.size()) {
-        if (error)
-            *error = QCoreApplication::translate("AnimatedOutline", "Could not write %1").arg(path);
-        return {};
-    }
-    return path;
+QString writeFrameEdge(const QString &styleKey, const QSize &frameSize, QString *error)
+{
+    const double inset = 10.0 * frameSize.height() / 1080.0;
+    const QRectF edge = QRectF(QPointF(0, 0), QSizeF(frameSize)).adjusted(inset, inset, -inset, -inset);
+    QPolygonF rect;
+    rect << edge.topLeft() << edge.topRight() << edge.bottomRight() << edge.bottomLeft();
+    return save({resample(rect, 4.0 * frameSize.height() / 1080.0)}, frameSize, styleKey,
+                QStringLiteral("frame edge"), error);
 }
 
 } // namespace AnimatedOutline

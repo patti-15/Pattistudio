@@ -1,5 +1,6 @@
 ## What's new
 
+- Studio: Neon Border, Electric Border, Energy Ring and the Electric / Neon Outlines work two ways. Drop one on a clip (or select the clip and click the card) and it becomes that clip's effect, drawn round the clip: round a logo's or character's edge, or round the edge of a video. Drop it beside the clips (or with no clip selected) and it is its own layer over the whole video. The clip effect is called Animated Frame in the clip's effects and can be removed there.
 
 ## Fixes
 

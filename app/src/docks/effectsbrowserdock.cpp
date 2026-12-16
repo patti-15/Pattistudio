@@ -32,6 +32,7 @@
 #include "models/multitrackmodel.h"
 #include "commands/filtercommands.h"
 #include "animatedoutline.h"
+#include "frameeffect.h"
 #include "statcard.h"
 
 #include <QElapsedTimer>
@@ -1775,8 +1776,20 @@ void EffectsBrowserDock::applyPick(const Pick &pick)
     }
     endTrial(false);
     rememberPick(pick);
+    const QString frame = frameKey(pick);
+    if (!frame.isEmpty() && MLT.isMultitrack()) {
+        // A clip selected on the timeline gets the frame round it; with no
+        // clip selected the frame is its own layer at the playhead.
+        const auto selection = MAIN.timelineDock()->selection();
+        if (selection.size() == 1 && !isFrameLayer(selection.first())) {
+            MAIN.timelineDock()->applyFrameToClip(selection.first().y(), selection.first().x(), frame);
+        } else {
+            MAIN.timelineDock()->addFrameLayer(frame, MAIN.timelineDock()->position());
+        }
+        return;
+    }
     if (pick.templ.startsWith(QLatin1String("outline:"))) {
-        addOutline(pick);
+        emit statusMessage(tr("Open the timeline to add %1.").arg(pick.name));
         return;
     }
     if (pick.templ.startsWith(QLatin1String("statcard"))) {
@@ -1825,6 +1838,30 @@ void EffectsBrowserDock::applyPick(const Pick &pick)
         emit statusMessage(tr("%1 added").arg(pick.name));
 }
 
+QString EffectsBrowserDock::frameKey(const Pick &pick)
+{
+    if (pick.templ.startsWith(QLatin1String("outline:")))
+        return pick.templ;
+    static const QStringList frames{"Neon Border", "Electric Border", "Energy Ring"};
+    if (!pick.overlay.isEmpty() && frames.contains(QFileInfo(pick.overlay).completeBaseName()))
+        return QStringLiteral("overlay:") + pick.overlay;
+    return {};
+}
+
+bool EffectsBrowserDock::isFrameLayer(const QPoint &clip) const
+{
+    // A frame layer that is already selected gets another layer, not a
+    // frame inside the frame.
+    auto producer = MAIN.timelineDock()->producerForClip(clip.y(), clip.x());
+    if (!producer.is_valid())
+        return true;
+    if (producer.is_cut()) {
+        Mlt::Producer parent(producer.parent());
+        return !qstrcmp(parent.get("mlt_service"), "glaxnimate");
+    }
+    return !qstrcmp(producer.get("mlt_service"), "glaxnimate");
+}
+
 void EffectsBrowserDock::addOutline(const Pick &pick)
 {
     // Patti'studio: an electric or neon frame that follows the outline of
@@ -1867,13 +1904,19 @@ void EffectsBrowserDock::addOutline(const Pick &pick)
 
 void EffectsBrowserDock::dragPick(const Pick &pick, QWidget *source)
 {
-    if (!pick.templ.isEmpty()) {
+    const QString frame = frameKey(pick);
+    if (!pick.templ.isEmpty() && frame.isEmpty()) {
         applyPick(pick); // a template opens its editor
         return;
     }
     QMimeData *mime = nullptr;
     auto elements = qobject_cast<ElementsDock *>(m_stickers);
-    if (!pick.overlay.isEmpty() && elements) {
+    if (!frame.isEmpty()) {
+        // Patti'studio: dropped on a clip it frames that clip; dropped
+        // beside the clips it is its own layer (TimelineDock::applyFrameAt).
+        mime = new QMimeData;
+        mime->setData(FrameEffect::kMime, frame.toUtf8());
+    } else if (!pick.overlay.isEmpty() && elements) {
         mime = elements->overlayMimeData(pick.overlay);
     } else if (!pick.sound.isEmpty() && elements) {
         mime = elements->soundMimeData(pick.sound);

@@ -126,6 +126,7 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   youtubechapters.cpp youtubechapters.h
   easingcurve.cpp easingcurve.h
   animatedoutline.cpp animatedoutline.h
+  frameeffect.cpp frameeffect.h
   models/metadatamodel.cpp models/metadatamodel.h
   models/mixtransitionorder.cpp models/mixtransitionorder.h
   models/motiontrackermodel.h models/motiontrackermodel.cpp

@@ -1,0 +1,88 @@
+/*
+ * Copyright (c) 2026 Patti'studio
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "frameeffect.h"
+
+#include "animatedoutline.h"
+#include "docks/elementsdock.h"
+#include "mltcontroller.h"
+
+#include <QDir>
+#include <QFileInfo>
+
+#include <MltFilter.h>
+#include <MltProducer.h>
+
+namespace FrameEffect {
+
+const char *kMime = "application/x-pattistudio-frame";
+const char *kFilterId = "pattistudioFrame";
+
+static QString styleOf(const QString &key)
+{
+    return key.startsWith(QLatin1String("outline:")) ? key.mid(8) : QString();
+}
+
+QString nameOf(const QString &key)
+{
+    if (key.startsWith(QLatin1String("overlay:")))
+        return QFileInfo(key.mid(8)).completeBaseName();
+    return AnimatedOutline::styleFor(styleOf(key)).name;
+}
+
+QString lottieForLayer(const QString &key)
+{
+    if (key.startsWith(QLatin1String("overlay:")))
+        return key.mid(8);
+    // An outline over the whole video is the matching border overlay.
+    const bool neon = AnimatedOutline::styleFor(styleOf(key)).id == QLatin1String("neon");
+    return QDir(ElementsDock::overlaysDir())
+        .filePath(neon ? QStringLiteral("Neon Border.json") : QStringLiteral("Electric Border.json"));
+}
+
+QString lottieForClip(const QString &key, Mlt::Producer &clip, QString *error)
+{
+    if (key.startsWith(QLatin1String("overlay:")))
+        return key.mid(8);
+    QString resource = QString::fromUtf8(clip.get("resource"));
+    if (clip.is_cut()) {
+        Mlt::Producer parent(clip.parent());
+        resource = QString::fromUtf8(parent.get("resource"));
+    }
+    const QSize frame(MLT.profile().width(), MLT.profile().height());
+    QString path = AnimatedOutline::write(resource, styleOf(key), frame, error);
+    if (path.isEmpty()) // a video or a colour: round the edge of the picture
+        path = AnimatedOutline::writeFrameEdge(styleOf(key), frame, error);
+    return path;
+}
+
+QString filterXml(const QString &lottiePath, const QString &name)
+{
+    Mlt::Producer holder(MLT.profile(), "color:black");
+    Mlt::Filter filter(MLT.profile(), "watermark");
+    filter.set("resource", lottiePath.toUtf8().constData());
+    filter.set("producer.eof", "loop");
+    filter.set("composite.fill", 1);
+    filter.set("composite.distort", 1);
+    filter.set("shotcut:filter", kFilterId);
+    filter.set("pattistudio:frameName", name.toUtf8().constData());
+    holder.attach(filter);
+    holder.set("shotcut:filtersClipboard", 1);
+    return MLT.XML(&holder);
+}
+
+} // namespace FrameEffect

@@ -277,7 +277,7 @@ Rectangle {
     DropArea {
         anchors.fill: parent
         onEntered: drag => {
-            if (drag.formats.indexOf('application/vnd.mlt+xml') >= 0 || drag.hasUrls || drag.formats.indexOf('application/x-pattistudio-filter') >= 0 || drag.formats.indexOf('application/x-pattistudio-transition') >= 0)
+            if (drag.formats.indexOf('application/vnd.mlt+xml') >= 0 || drag.hasUrls || drag.formats.indexOf('application/x-pattistudio-filter') >= 0 || drag.formats.indexOf('application/x-pattistudio-transition') >= 0 || drag.formats.indexOf('application/x-pattistudio-frame') >= 0)
             {
                 drag.acceptProposedAction();
                 Logic.dragging(drag, parseInt(drag.text) || 0);
@@ -285,7 +285,7 @@ Rectangle {
         }
         onExited: Logic.dropped()
         onPositionChanged: drag => {
-            if (drag.formats.indexOf('application/x-pattistudio-filter') >= 0 || drag.formats.indexOf('application/x-pattistudio-transition') >= 0)
+            if (drag.formats.indexOf('application/x-pattistudio-filter') >= 0 || drag.formats.indexOf('application/x-pattistudio-transition') >= 0 || drag.formats.indexOf('application/x-pattistudio-frame') >= 0)
                 Logic.dragging(drag, 1);
             else if (drag.formats.indexOf('application/vnd.mlt+xml') >= 0 || drag.hasUrls)
                 Logic.dragging(drag, parseInt(drag.text) || 0);
@@ -296,7 +296,13 @@ Rectangle {
                 Logic.dropped();
                 return;
             }
-            if (drop.formats.indexOf('application/x-pattistudio-filter') >= 0) {
+            if (drop.formats.indexOf('application/x-pattistudio-frame') >= 0) {
+                // Patti'studio: an animated frame frames the clip it is dropped
+                // on, or becomes its own layer when dropped beside the clips.
+                let position = Math.round((drop.x + tracksFlickable.contentX - headerWidth) / multitrack.scaleFactor);
+                timeline.applyFrameAt(timeline.currentTrack, position, drop.getDataAsString('application/x-pattistudio-frame'));
+                drop.acceptProposedAction();
+            } else if (drop.formats.indexOf('application/x-pattistudio-filter') >= 0) {
                 // Patti'studio: effect dropped on a clip.
                 if (timeline.currentTrack >= 0) {
                     let position = Math.round((drop.x + tracksFlickable.contentX - headerWidth) / multitrack.scaleFactor);
