@@ -17,24 +17,38 @@ import cv2
 import numpy as np
 
 
-def _grabcut(frame, box, previous=None, scale_to=480, iterations=2):
-    """L mask (uint8 0/255) of the subject in `box` (x, y, w, h) of `frame` (BGR)."""
+def _grabcut(frame, box, previous=None, scale_to=360, iterations=2):
+    """L mask (uint8 0/255) of the subject in `box` (x, y, w, h) of `frame` (BGR).
+
+    Works on a window around the box only (faster than the whole frame, and
+    sharper on big videos), with a ring of known background around it."""
     h, w = frame.shape[:2]
-    k = min(1.0, scale_to / max(w, h))
-    small = cv2.resize(frame, (max(8, round(w * k)), max(8, round(h * k))),
-                       interpolation=cv2.INTER_AREA)
+    out = np.zeros((h, w), np.uint8)
+    x, y, bw, bh = box
+    if bw < 4 or bh < 4:
+        return out
+    pad_x, pad_y = max(8, round(bw * 0.35)), max(8, round(bh * 0.25))
+    cx0, cy0 = max(0, x - pad_x), max(0, y - pad_y)
+    cx1, cy1 = min(w, x + bw + pad_x), min(h, y + bh + pad_y)
+    if cx1 - cx0 < 8 or cy1 - cy0 < 8:
+        return out
+    crop = frame[cy0:cy1, cx0:cx1]
+    ch, cw = crop.shape[:2]
+    k = min(1.0, scale_to / max(cw, ch))
+    small = cv2.resize(crop, (max(8, round(cw * k)), max(8, round(ch * k))),
+                       interpolation=cv2.INTER_AREA) if k < 1 else crop
     sh, sw = small.shape[:2]
-    x, y, bw, bh = (round(v * k) for v in box)
-    x0, y0 = max(0, x), max(0, y)
-    x1, y1 = min(sw, x + bw), min(sh, y + bh)
+    bx0, by0 = max(0, round((x - cx0) * k)), max(0, round((y - cy0) * k))
+    bx1, by1 = min(sw, round((x + bw - cx0) * k)), min(sh, round((y + bh - cy0) * k))
+    if bx1 - bx0 < 4 or by1 - by0 < 4:
+        return out
     mask = np.full((sh, sw), cv2.GC_BGD, np.uint8)
-    if x1 - x0 < 4 or y1 - y0 < 4:
-        return np.zeros((h, w), np.uint8)
-    mask[y0:y1, x0:x1] = cv2.GC_PR_FGD
+    mask[by0:by1, bx0:bx1] = cv2.GC_PR_FGD
     if previous is not None:
-        prev = cv2.resize(previous, (sw, sh), interpolation=cv2.INTER_NEAREST) > 127
+        prev = previous[cy0:cy1, cx0:cx1]
+        prev = (cv2.resize(prev, (sw, sh), interpolation=cv2.INTER_NEAREST) if k < 1 else prev) > 127
         inside = np.zeros_like(prev)
-        inside[y0:y1, x0:x1] = True
+        inside[by0:by1, bx0:bx1] = True
         # Last frame's subject (eroded) is surely subject; well outside it,
         # probably background.
         sure = cv2.erode(prev.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
@@ -45,14 +59,15 @@ def _grabcut(frame, box, previous=None, scale_to=480, iterations=2):
     try:
         cv2.grabCut(small, mask, None, bgd, fgd, iterations, cv2.GC_INIT_WITH_MASK)
     except cv2.error:
-        return np.zeros((h, w), np.uint8)
+        return out
     keep = np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(keep, 8)
     if count > 2:
         areas = stats[1:, cv2.CC_STAT_AREA]
         big = 1 + np.nonzero(areas >= max(areas.max() * 0.05, 4))[0]
         keep = np.where(np.isin(labels, big), 255, 0).astype(np.uint8)
-    return cv2.resize(keep, (w, h), interpolation=cv2.INTER_LINEAR)
+    out[cy0:cy1, cx0:cx1] = cv2.resize(keep, (cw, ch), interpolation=cv2.INTER_LINEAR) if k < 1 else keep
+    return out
 
 
 def first_frame(path):
