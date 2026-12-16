@@ -7828,10 +7828,37 @@ void TimelineDock::addStatCard(const QString &theme, const QString &kind)
             emit showStatusMessage(tr("Could not create the scoreboard. Check the render cache and free disk space."));
         return;
     }
-    if (addOverlayAt(xml, m_position))
-        emit showStatusMessage(kind == "scoreboard"
-            ? tr("Move to a kill, right-click the scoreboard and choose Edit Scoreboard at Playhead.")
-            : tr("Stat card added. Right-click it and choose Edit Stat Card to change it."));
+    int track = -1;
+    if (!addOverlayAt(xml, m_position, 0, &track))
+        return;
+    // Patti'studio: a Size, Position & Rotate on the card, so it can be
+    // moved and resized in the player (handles) and in Effect Controls.
+    // Re-rendering the card (scores, Edit) keeps the clip's filters.
+    const int index = track >= 0 ? clipIndexAtPosition(track, m_position) : -1;
+    auto info = index >= 0 ? m_model.getClipInfo(track, index) : nullptr;
+    if (info && info->producer && info->producer->is_valid()) {
+        Mlt::Filter filter(MLT.profile(), "affine");
+        if (filter.is_valid()) {
+            const auto props = affine();
+            for (auto it = props.cbegin(); it != props.cend(); ++it)
+                if (it.key() != "mlt_service")
+                    filter.set(it.key().toUtf8().constData(), it.value().toUtf8().constData());
+            filter.set("transition.rect", "0 0 " + QByteArray::number(MLT.profile().width()) + " "
+                                              + QByteArray::number(MLT.profile().height()) + " 1");
+            filter.set("transition.fix_rotate_x", 0);
+            filter.set(kShotcutHashProperty, QUuid::createUuid().toByteArray().constData());
+            filter.set_in_and_out(info->producer->get_in(), info->producer->get_out());
+            info->producer->attach(filter);
+            m_model.filterAddedOrRemoved(info->producer);
+        }
+        setCurrentTrack(track);
+        setSelection({QPoint(index, track)});
+        emitSelectedFromSelection();
+        MLT.refreshConsumer();
+    }
+    emit showStatusMessage(kind == "scoreboard"
+        ? tr("Drag the scoreboard in the player to move or resize it. Move to a kill and use L +1 / R +1 on the clip.")
+        : tr("Stat card added. Drag it in the player to move or resize it; right-click it to edit."));
 }
 
 // Patti'studio: keep a kill to one menu action. Use the clip's source time

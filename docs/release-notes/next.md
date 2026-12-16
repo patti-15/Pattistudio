@@ -10,3 +10,4 @@
 - Studio: a cut transition is now one see-through box centred exactly on the cut, half over the end of the first clip and half over the start of the second (before, a small red button sat on the second clip only). Click the box to change the speed or remove it. Dissolve, Wipe and the other overlapping transitions are drawn see-through too.
 - Studio: Light Sweep no longer shows the first clip again behind the band: the band of light widens into a white-out on the cut and the second clip comes out from under it.
 - Studio: Mask Reveal opens the second clip over the first in a rounded box from the middle of the frame (before it went through a black screen).
+- Studio: a new scoreboard (or stat card) comes with Size, Position & Rotate: drag it in the player to move it or resize it, or type the values in Effect Controls. Score changes and Edit keep the position.
