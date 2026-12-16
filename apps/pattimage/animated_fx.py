@@ -8,6 +8,7 @@ the frame effects loop: the last frame leads smoothly into the first.
 
 from __future__ import annotations
 
+import functools
 import math
 from pathlib import Path
 
@@ -54,7 +55,14 @@ def _to_image(rgb, alpha):
 
 
 def _blur(a, sigma):
-    return cv2.GaussianBlur(a, (0, 0), sigma, borderType=cv2.BORDER_CONSTANT)
+    """Gaussian blur; wide blurs run on a smaller copy (same look, much faster)."""
+    if sigma <= 6:
+        return cv2.GaussianBlur(a, (0, 0), sigma, borderType=cv2.BORDER_CONSTANT)
+    h, w = a.shape[:2]
+    f = min(sigma / 3.0, 8.0)
+    small = cv2.resize(a, (max(1, round(w / f)), max(1, round(h / f))), interpolation=cv2.INTER_AREA)
+    small = cv2.GaussianBlur(small, (0, 0), sigma / f, borderType=cv2.BORDER_CONSTANT)
+    return cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR)
 
 
 def _glow(light, size):
@@ -489,25 +497,36 @@ def logo_stinger(logo, style="Slide Through", size=(1920, 1080), fps=30, seconds
         yield _to_image(rgb, a)
 
 
+@functools.lru_cache(maxsize=4)
+def _panel_grid(H, W):
+    """Per pixel: distance along the slanted wipe (int) and the panel shade."""
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    d = (xx + (H - yy) * 0.25).astype(np.int32)
+    shade = (0.03 + 0.05 * (1 - yy[:, :1] / H))[..., None] * np.array([1, 1.1, 1.05], np.float32)
+    return d, shade
+
+
 def _cover(rgb, a, t, accent):
     """A slanted panel wipes in from the left, fills the picture, then wipes
     out to the right; a bright edge leads it."""
     H, W = a.shape
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    slant = (H - yy) * 0.25
+    d, shade = _panel_grid(H, W)
     span = W * 1.35
     enter = _ease_out_back(min(t / 0.32, 1.0), 0.6)
     leave = _ease_in(max((t - 0.68) / 0.32, 0.0))
     lead = -W * 0.3 + enter * span
     tail = -W * 0.3 + leave * span
-    inside = np.clip((lead - (xx + slant)) / 3.0, 0, 1) * np.clip(((xx + slant) - tail) / 3.0, 0, 1)
-    shade = (0.03 + 0.05 * (1 - yy / H))[..., None] * np.array([1, 1.1, 1.05], np.float32)
-    panel = np.broadcast_to(shade, rgb.shape) * inside[..., None]
-    edge = np.exp(-(((xx + slant) - lead) / 10.0) ** 2) + np.exp(-(((xx + slant) - tail) / 10.0) ** 2)
-    edge *= (inside > 0) | (np.abs((xx + slant) - lead) < 30) | (np.abs((xx + slant) - tail) < 30)
-    glow = _tonemap(_glow(edge.astype(np.float32), 60)[..., None] * accent * 1.2)
-    rgb += panel + glow * (1 - inside[..., None] * 0.3)
-    np.maximum(a, np.clip(np.maximum(inside, glow.max(axis=2)), 0, 1), out=a)
+    # Everything depends on the distance along the wipe only: work it out
+    # once per distance and look it up per pixel.
+    r = np.arange(int(W + H * 0.25) + 2, dtype=np.float32)
+    inside_1d = np.clip((lead - r) / 3.0, 0, 1) * np.clip((r - tail) / 3.0, 0, 1)
+    edge_1d = np.exp(-((r - lead) / 10.0) ** 2) + np.exp(-((r - tail) / 10.0) ** 2)
+    inside = inside_1d[d]
+    halo = _glow(edge_1d[d], 60)
+    glow = _tonemap(halo[..., None] * accent * 1.2)
+    rgb += shade * inside[..., None] + glow * (1 - inside[..., None] * 0.3)
+    glow_a = _tonemap(halo * float(accent.max()) * 1.2)
+    np.maximum(a, np.clip(np.maximum(inside, glow_a), 0, 1), out=a)
 
 
 def _slide(rgb, a, sprite, t, cx, cy, W):
