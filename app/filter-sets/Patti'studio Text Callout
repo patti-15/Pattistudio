@@ -14,7 +14,7 @@
       <property name="geometry">00:00:00.000=8% 12% 34% 10% 0;00:00:00.001~=8% 12% 34% 10% 0;00:00:00.080~=7% 11% 36% 12% 1;00:00:00.150~=8% 12% 34% 10% 1;00:00:02.500~=8% 12% 34% 10% 1;00:00:02.700=8% 12% 34% 10% 0</property>
       <property name="family">Sans</property>
       <property name="size">54</property>
-      <property name="weight">7000</property>
+      <property name="weight">900</property>
       <property name="style">normal</property>
       <property name="fgcolour">#ff101014</property>
       <property name="bgcolour">#f2ffd400</property>

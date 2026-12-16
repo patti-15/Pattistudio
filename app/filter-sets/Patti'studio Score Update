@@ -16,12 +16,12 @@
       <property name="geometry">00:00:00.000=45% 6% 10% 5% 0;00:00:00.033w=45% 6% 10% 5% 1;00:00:00.233=30% 2% 40% 20% 1;00:00:00.333=35% 4% 30% 15% 1;00:00:02.800=35% 4% 30% 15% 1;00:00:03.000=35% 4% 30% 15% 0</property>
       <property name="family">Sans</property>
       <property name="size">200</property>
-      <property name="weight">7000</property>
+      <property name="weight">900</property>
       <property name="style">normal</property>
       <property name="fgcolour">#ffffd54f</property>
-      <property name="bgcolour">#00000000</property>
+      <property name="bgcolour">#c00b0f14</property>
       <property name="olcolour">#ff000000</property>
-      <property name="pad">0</property>
+      <property name="pad">16</property>
       <property name="halign">center</property>
       <property name="valign">middle</property>
       <property name="outline">5</property>

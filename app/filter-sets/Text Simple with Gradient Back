@@ -29,7 +29,7 @@
       <property name="geometry">0% 75% 100% 25%</property>
       <property name="family">Sans</property>
       <property name="size">80</property>
-      <property name="weight">7000</property>
+      <property name="weight">900</property>
       <property name="style">normal</property>
       <property name="fgcolour">#ffffffff</property>
       <property name="bgcolour">#00000000</property>

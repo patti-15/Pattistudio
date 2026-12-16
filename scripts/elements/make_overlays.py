@@ -505,7 +505,7 @@ OVERLAYS = {
     'Fireworks': fireworks,
     'Speed Lines': speed_lines,
     'Hit Marker': hit_marker,
-    'Energy Ring': energy_ring,
+    # Energy Ring: scripts/elements/make_energy_ring.py (Lottie shapes).
     'Neon Border': neon_border,
     'Electric Border': electric_border,
 }

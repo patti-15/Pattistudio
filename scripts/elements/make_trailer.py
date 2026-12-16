@@ -54,15 +54,16 @@ def shake_after(hit, frames, amp, zoom):
     return keys
 
 
-def title(arg, keys, size, fg='#ffffffff', ol='#ff000000', outline=2, weight=7000):
+def title(arg, keys, size, fg='#ffffffff', ol='#ff000000', outline=2, weight=900, bg='#00000000',
+          pad=0):
     """A Text: Simple filter; keys are (frame, type, 'x y w h', opacity).
     qtext shrinks text to fit its rectangle, so a rectangle that shrinks
     makes the title slam down from a bigger size."""
     geometry = ';'.join('%s%s=%s %s' % (t(f), k, r, o) for f, k, r, o in keys)
     return ('dynamictext', {
         'argument': arg, 'geometry': geometry, 'family': 'Sans', 'size': str(size * 4 // 3),
-        'weight': str(weight), 'style': 'normal', 'fgcolour': fg, 'bgcolour': '#00000000',
-        'olcolour': ol, 'pad': '0', 'halign': 'center', 'valign': 'middle',
+        'weight': str(weight), 'style': 'normal', 'fgcolour': fg, 'bgcolour': bg,
+        'olcolour': ol, 'pad': str(pad), 'halign': 'center', 'valign': 'middle',
         'outline': str(outline), 'shotcut:filter': 'dynamicText',
         'shotcut:usePointSize': '1', 'shotcut:pointSize': str(size)})
 
@@ -140,7 +141,7 @@ def main():
         title('COMING SOON', [(0, '', sub_out, 0), (int(0.5 * FPS), '', sub_out, 0),
                               (int(0.9 * FPS), '', sub, 1), (int(2.8 * FPS), '', sub, 1),
                               (int(3.2 * FPS), '', sub, 0)],
-              size=40, outline=1, weight=6000, fg='#ffd8d8d8'),
+              size=40, outline=1, weight=600, fg='#ffd8d8d8'),
         ('brightness', {'level': '%s|=1;%s=2.0;%s=1' % (t(4), t(5), t(10))}),
         affine({'transition.rect': ';'.join(['%s=%s' % (t(4), rect(1.0))] +
                                             shake_after(5, int(0.35 * FPS), 2.5, 1.06))}),

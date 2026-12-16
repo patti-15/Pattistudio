@@ -133,15 +133,15 @@ def rating_bars(filled=8, slots=10):
 def damage_zoom():
     hit = 5
     end = int(1.6 * FPS)
-    small, big = '42% 42% 16% 8%', '25% 30% 50% 22%'
-    box, up = '30% 33% 40% 16%', '30% 22% 40% 16%'
+    small, big = '38% 40% 24% 12%', '10% 20% 80% 42%'
+    box, up = '18% 28% 64% 28%', '18% 16% 64% 28%'
     write('Damage Zoom', [
         affine({'transition.rect': ';'.join(['%s=%s' % (t(0), rect(1.0)), '%s=%s' % (t(hit - 1), rect(1.0))]
                                             + shake_after(hit, int(0.6 * FPS), 5.0, 1.3))}),
         ('brightness', {'level': '%s|=1;%s=1.5;%s=1' % (t(0), t(hit), t(hit + 5))}),
         title('-12,345', [(0, '', small, 0), (hit - 1, '', small, 0), (hit, 'w', big, 1),
                           (hit + 5, '', box, 1), (end - 10, '', box, 1), (end, '', up, 0)],
-              size=170, fg='#ffff6a1a', outline=6),
+              size=230, fg='#ffff8a1a', outline=9),
     ], 'damage zoom crit critical hit number punch shake pvp boss warspear gaming',
         anchor=True, lead=hit / FPS, sound='sounds/Impact Hit.flac')
 
@@ -180,7 +180,7 @@ def skill_spotlight():
         ('avfilter.eq', {'av.saturation': grey}),
         ('mask_apply', {'transition': 'qtblend', 'transition.threads': 0}),
         title('SKILL NAME', [(0, '', start, 0), (n, 'h', box, 1), (end - n, '', box, 1), (end, '', box, 0)],
-              size=90, fg='#ff39ff14', outline=4),
+              size=140, fg='#ff39ff14', outline=5, bg='#c00b0f14', pad=18),
     ], 'skill spotlight highlight ability circle focus dim name showcase warspear gaming',
         anchor=True, lead=0)
 
@@ -191,7 +191,7 @@ def score_update():
     write('Score Update', [
         title('2 - 1', [(0, '', small, 0), (1, 'w', small, 1), (7, '', big, 1), (10, '', box, 1),
                         (end - 6, '', box, 1), (end, '', box, 0)],
-              size=150, fg='#ffffd54f', outline=5),
+              size=150, fg='#ffffd54f', outline=5, bg='#c00b0f14', pad=16),
     ], 'score update tournament result points pop bo3 bo5 match warspear gaming',
         anchor=True, lead=1 / FPS)
 
@@ -199,15 +199,18 @@ def score_update():
 def equipment_reveal():
     hit = int(0.6 * FPS)
     end = int(3.0 * FPS)
-    keys = ';'.join(['%s=%s' % (t(0), rect(0.8)), '%s=%s' % (t(hit - 1), rect(0.9)),
-                     '%sw=%s' % (t(hit), rect(1.08)), '%s=%s' % (t(hit + 8), rect(1.0))])
+    # Always at least the frame's size: a smaller picture showed black
+    # edges round it. The item drifts in close while dark, then pops.
+    keys = ';'.join(['%s=%s' % (t(0), rect(1.14)), '%s=%s' % (t(hit - 1), rect(1.05)),
+                     '%sh=%s' % (t(hit), rect(1.1)), '%s=%s' % (t(hit + 8), rect(1.0))])
     top_from, top = '20% -14% 60% 14%', '20% 6% 60% 14%'
     write('Equipment Reveal', [
-        ('brightness', {'level': '%s=0;%s=0.15;%s=2;%s=1' % (t(0), t(hit - 1), t(hit), t(hit + 8))}),
+        ('brightness', {'level': '%s=0.05;%s=0.2;%s=2.2;%s=1' % (t(0), t(hit - 1), t(hit), t(hit + 8))}),
+        ('avfilter.eq', {'av.saturation': '%s=0;%s|=0;%s=1.25;%s=1' % (t(0), t(hit - 1), t(hit), t(hit + 10))}),
         affine({'transition.rect': keys}),
         title('NEW ITEM', [(0, '', top_from, 0), (hit, '', top_from, 0), (hit + 8, 'C', top, 1),
                            (end - 6, '', top, 1), (end, '', top, 0)],
-              size=110, fg='#ffffd54f', outline=5),
+              size=110, fg='#ffffd54f', outline=5, bg='#c0140f05', pad=14),
     ], 'equipment reveal item weapon armor drop loot new item silhouette flash showcase warspear gaming',
         anchor=True, lead=hit / FPS, sound='sounds/Critical Ding.flac')
 

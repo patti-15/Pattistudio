@@ -25,6 +25,7 @@
     <filter id="filter2" out="00:09:59.960">
       <property name="mlt_service">brightness</property>
       <property name="level">00:00:00.000=1;00:00:00.533=1;00:00:00.667=1.8;00:00:00.867=1;00:00:02.067=1</property>
+      <property name="pattistudio:active">0.000 2.067</property>
     </filter>
   </producer>
 </mlt>

@@ -95,7 +95,7 @@ static QStringList sections()
             QObject::tr("Game"),       QObject::tr("Epic Trailer"), QObject::tr("All effects"),
             // Patti'studio: added last so the chips above keep their places.
             QObject::tr("Recent"),     QObject::tr("Favorites"),   QObject::tr("Templates"),
-            QObject::tr("Empatti"),    QObject::tr("Logo")};
+            QObject::tr("Empatti"),    QObject::tr("Logo"),        QObject::tr("In & Out")};
 }
 
 // Patti'studio: Recent and Favorites remember picks by a short key, so a
@@ -891,6 +891,21 @@ static const QStringList kEmpattiEffects{"Patti'studio VS Impact",
 static const QStringList kEmpattiTransitions{"lightsweep", "maskreveal"};
 static const QStringList kEmpattiSounds{"Critical Ding", "Trailer Boom", "Impact Hit", "Woosh",
                                         "Riser", "Game Entry Happy"};
+// Patti'studio: clip entrance (in) and exit (out) animations in one chip
+// (owner feedback 2026-12-16: they were only under All effects).
+static const QStringList kInOutEffects{"Patti'studio Zoom Blur In",
+                                       "Patti'studio Spin Blur In",
+                                       "Patti'studio Flash Zoom In",
+                                       "Patti'studio Zoom Punch In",
+                                       "Patti'studio Flash In",
+                                       "pattistudioSpinIn",
+                                       "pattistudioZoomOut",
+                                       "pattistudioBlurIn",
+                                       "pattistudioBlurOut",
+                                       "pattistudioFlashIn",
+                                       "pattistudioFlashOut",
+                                       "fadeInBrightness",
+                                       "fadeOutBrightness"};
 // Logo animations: add one to your logo (a PNG on a track above the video).
 static const QStringList kLogoEffects{"Patti'studio Logo Slide Through",
                                       "Patti'studio Logo Slam",
@@ -1484,6 +1499,11 @@ void EffectsBrowserDock::refreshGrid()
         for (const auto &path : std::as_const(m_sounds))
             if (kEmpattiSounds.contains(QFileInfo(path).completeBaseName()))
                 picks << soundPick(path);
+    } else if (m_section == tr("In & Out")) {
+        for (const auto &id : kInOutEffects)
+            picks << effectPick(id);
+        emit statusMessage(tr("Select a clip and pick one: In effects play at the clip's start, "
+                              "Out effects at its end. Change the length in Effect Controls."));
     } else if (m_section == tr("Logo")) {
         Pick myLogo;
         myLogo.templ = QStringLiteral("logo:choose");
@@ -1503,8 +1523,8 @@ void EffectsBrowserDock::refreshGrid()
         for (const auto &path : std::as_const(m_overlays))
             if (kEmpattiOverlays.contains(QFileInfo(path).completeBaseName()))
                 picks << overlayPick(path);
-        emit statusMessage(tr("Put your logo (a PNG) on a track above the video, select it and "
-                              "add a logo animation. It starts at the playhead."));
+        emit statusMessage(tr("Pick a logo animation: your logo goes above the video at the "
+                              "playhead with the animation. My Logo changes the logo."));
     } else if (m_section == tr("Epic Trailer")) {
         for (const auto &id : kTrailerEffects)
             picks << effectPick(id);

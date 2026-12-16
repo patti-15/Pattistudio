@@ -2,6 +2,9 @@
 
 - Studio: Neon Border, Electric Border, Energy Ring and the Electric / Neon Outlines work two ways. Drop one on a clip (or select the clip and click the card) and it becomes that clip's effect, drawn round the clip: round a logo's or character's edge, or round the edge of a video. Drop it beside the clips (or with no clip selected) and it is its own layer over the whole video. The clip effect is called Animated Frame in the clip's effects and can be removed there.
 
+- Studio: a new **In & Out** chip in Effects gathers the clip entrance and exit animations (Zoom Blur In, Spin Blur In, Flash Zoom In, Zoom Punch In, Flash In, Spin In, Out Reveal, Blur In/Out, Flash In/Out, Fade In/Out). Before they were only under All effects.
+- Studio: Energy Ring is redrawn: a white core flash, a glowing shock ring with a soft inner glow, a slower blue ring and sparks shooting out (it was a ring of soft dots).
+
 ## Fixes
 
 - Studio: Opacity works on the bottom track: a clip at 43 % shows at 43 % over black in the player and in MP4 exports (before, anything above 0 % looked like 100 %). Projects saved earlier are fixed when they open; exports with transparency (PNG, ProRes 4444, WebM alpha) keep a transparent background.
@@ -12,3 +15,5 @@
 - Studio: Mask Reveal opens the second clip over the first in a rounded box from the middle of the frame (before it went through a black screen).
 - Studio: a new scoreboard (or stat card) comes with Size, Position & Rotate: drag it in the player to move it or resize it, or type the values in Effect Controls. Score changes and Edit keep the position.
 - Studio: the Razor tool snaps to the edges of clips on other tracks, to markers and to the playhead when the cut line is close (the line turns yellow); hold Alt to cut anywhere. Trimming a clip snaps to the clips above and below in Ripple mode too, and a guide line shows where it snapped.
+- Studio: titles in the Empatti, trailer, HUD and logo presets are bold again. Their font weight was written in an old format that the Qt 6 text engine reads as thin text.
+- Studio: Equipment Reveal no longer shrinks the picture (black edges showed round it); Damage Zoom's damage number and Skill Spotlight's skill name are bigger, and Score Update, Skill Spotlight and Equipment Reveal put their text on a dark plate so it reads on any scene.

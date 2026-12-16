@@ -17,7 +17,7 @@
       <property name="geometry">00:00:00.000=-25% 20% 150% 46% 0;00:00:00.033~=-25% 20% 150% 46% 1;00:00:00.167~=12% 38% 76% 15% 1;00:00:02.800~=12% 38% 76% 15% 1;00:00:03.200=12% 38% 76% 15% 0</property>
       <property name="family">Sans</property>
       <property name="size">293</property>
-      <property name="weight">7000</property>
+      <property name="weight">900</property>
       <property name="style">normal</property>
       <property name="fgcolour">#ffffffff</property>
       <property name="bgcolour">#00000000</property>
@@ -38,7 +38,7 @@
       <property name="geometry">00:00:00.000=20% 56% 60% 7% 0;00:00:00.500=20% 56% 60% 7% 0;00:00:00.900=20% 56% 60% 7% 1;00:00:02.800=20% 56% 60% 7% 1;00:00:03.200=20% 56% 60% 7% 0</property>
       <property name="family">Sans</property>
       <property name="size">53</property>
-      <property name="weight">6000</property>
+      <property name="weight">600</property>
       <property name="style">normal</property>
       <property name="fgcolour">#ffd8d8d8</property>
       <property name="bgcolour">#00000000</property>

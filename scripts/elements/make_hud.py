@@ -26,7 +26,7 @@ def geo(keys):
 
 
 def text(arg, keys, size=48, fg='#ffffffff', bg='#00000000', ol='#ff000000', outline=2,
-         halign='center', weight=7000, pad=8):
+         halign='center', weight=900, pad=8):
     return {
         'argument': arg, 'geometry': geo(keys), 'family': 'Sans', 'size': str(size * 4 // 3),
         'weight': str(weight), 'style': 'normal', 'fgcolour': fg, 'bgcolour': bg,
