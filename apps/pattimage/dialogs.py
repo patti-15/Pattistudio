@@ -603,6 +603,30 @@ def _preview_pixmap(image, box=(420, 236), background=(34, 36, 46)):
     return QPixmap.fromImage(qimage)
 
 
+class _Player:
+    """Plays a short list of preview pixmaps in a QLabel, over and over."""
+
+    def __init__(self, label, interval=90):
+        self.label = label
+        self.pixmaps = []
+        self.index = 0
+        self.timer = QTimer(label)
+        self.timer.setInterval(interval)
+        self.timer.timeout.connect(self.step)
+
+    def play(self, pixmaps):
+        self.pixmaps = list(pixmaps)
+        self.index = 0
+        self.step()
+        if len(self.pixmaps) > 1:
+            self.timer.start()
+
+    def step(self):
+        if self.pixmaps:
+            self.label.setPixmap(self.pixmaps[self.index % len(self.pixmaps)])
+            self.index += 1
+
+
 class AnimatedFrame(Form):
     """Electric or fire frame around a picture, as a looping clip."""
 
@@ -625,6 +649,8 @@ class AnimatedFrame(Form):
         self.form.addRow(self.view)
         self.form.addRow(button("Preview", self.preview))
         self.effect.currentTextChanged.connect(self._colors)
+        self.color.currentTextChanged.connect(lambda _text: self.preview())
+        self.strength.valueChanged.connect(lambda _value: self.preview())
         self.form.addRow(QLabel("The clip loops and keeps transparency: put it on a track "
                                 "above your video in Patti'studio."))
         self.preview()
@@ -647,12 +673,11 @@ class AnimatedFrame(Form):
 
     def preview(self):
         small = self.picture.copy()
-        small.thumbnail((300, 300))
-        frames, _ = self.frames(small, 8)
-        for i, frame in enumerate(frames):
-            if i == 3:
-                self.view.setPixmap(_preview_pixmap(frame))
-                break
+        small.thumbnail((260, 260))
+        frames, _ = self.frames(small, 12)
+        if not hasattr(self, "player"):
+            self.player = _Player(self.view)
+        self.player.play(_preview_pixmap(frame) for frame in frames)
 
 
 class LogoAnimation(Form):
@@ -682,6 +707,9 @@ class LogoAnimation(Form):
         self.view.setMinimumHeight(240)
         self.view.setAlignment(Qt.AlignCenter)
         self.form.addRow(self.view)
+        for box in (self.style, self.color, self.size):
+            box.currentTextChanged.connect(lambda _text: self.preview())
+        self.cover.toggled.connect(lambda _on: self.preview())
         self.form.addRow(button("Preview", self.preview))
         self.form.addRow(QLabel("Put the clip on a track above the cut in Patti'studio: the "
                                 "panel hides the cut while the logo passes."))
@@ -717,5 +745,6 @@ class LogoAnimation(Form):
             frames, _total = self.frames((round(w * k), round(h * k)), 10)
         except (OSError, ValueError):
             return
-        frames = list(frames)
-        self.view.setPixmap(_preview_pixmap(frames[len(frames) // 2]))
+        if not hasattr(self, "player"):
+            self.player = _Player(self.view, round(1000 / 10))
+        self.player.play(_preview_pixmap(frame) for frame in frames)
