@@ -34,7 +34,7 @@ FIRE_PALETTES = {
                     (0.62, (210, 80, 255)), (0.82, (240, 180, 255)), (1.0, (255, 245, 255))],
 }
 
-STINGER_STYLES = ("Slide Through", "Punch In", "Glitch", "Corner Watermark")
+STINGER_STYLES = ("Slide Through", "Punch In", "Glitch", "Neon Reveal", "Corner Watermark")
 
 
 # ---------------------------------------------------------------- helpers
@@ -367,6 +367,10 @@ def logo_stinger(logo, style="Slide Through", size=(1920, 1080), fps=30, seconds
     accent = np.array(FRAME_COLORS.get(color, color), np.float32)
     total = max(2, round(seconds * fps))
     cx, cy = W / 2, H / 2
+    trace = None
+    if style == "Neon Reveal":
+        pts, _ = outline(sprite[..., 3], 900)
+        trace = pts + np.array([cx - sprite.shape[1] / 2, cy - sprite.shape[0] / 2], np.float32)
     for f in range(total):
         t = f / (total - 1)
         rgb = np.zeros((H, W, 3), np.float32)
@@ -380,6 +384,8 @@ def logo_stinger(logo, style="Slide Through", size=(1920, 1080), fps=30, seconds
             _place(rgb, a, _sheen(sprite, min(1.0, t * 2.2)), mx, my, opacity=0.9)
         elif style == "Punch In":
             _punch(rgb, a, sprite, t, cx, cy, accent)
+        elif trace is not None:
+            _neon(rgb, a, sprite, trace, t, cx, cy, accent)
         elif style == "Glitch":
             _glitch(rgb, a, sprite, t, cx, cy, f)
         else:
@@ -448,6 +454,32 @@ def _punch(rgb, a, sprite, t, cx, cy, accent):
     else:
         p = (t - 0.75) / 0.25
         _place(rgb, a, sprite, cx, cy, scale=1.02 + 0.5 * _ease_in(p), opacity=1 - p)
+
+
+def _neon(rgb, a, sprite, trace, t, cx, cy, accent):
+    """A neon line draws the logo's outline, then the logo lights up inside it."""
+    H, W = a.shape
+    draw = min(1.0, t / 0.4)
+    fade_out = max(0.0, (t - 0.8) / 0.2)
+    fill = np.clip((t - 0.35) / 0.2, 0, 1) * (1 - fade_out)
+    if fill > 0:
+        _place(rgb, a, _sheen(sprite, (t - 0.35) / 0.45), cx, cy, opacity=fill)
+    count = max(2, int(len(trace) * draw))
+    line = np.zeros((H, W), np.float32)
+    # Two pens start opposite each other, so the outline closes faster.
+    half = len(trace) // 2
+    for start in (0, half):
+        part = np.roll(trace, -start, axis=0)[: max(2, count // 2)]
+        cv2.polylines(line, [np.round(part * 16).astype(np.int32)], False, 1.0,
+                      max(2, W // 640), cv2.LINE_AA, shift=4)
+        if draw < 1:
+            tip = part[-1]
+            cv2.circle(line, (int(tip[0] * 16), int(tip[1] * 16)), max(4, W // 300) * 16, 1.0,
+                       -1, cv2.LINE_AA, shift=4)
+    strength = (1 - fade_out) * (1.0 if t < 0.55 else 0.55 + 0.45 * math.cos((t - 0.55) * 30) ** 2)
+    light = _tonemap(_glow(line, W * 0.02)[..., None] * accent * 2.2 + line[..., None] * 0.8) * strength
+    rgb[:] = light + rgb * (1 - light.max(axis=2, keepdims=True))
+    np.maximum(a, light.max(axis=2), out=a)
 
 
 def _glitch(rgb, a, sprite, t, cx, cy, frame):

@@ -89,7 +89,7 @@ class Logo(unittest.TestCase):
         self.assertEqual(fx.prepare_logo(transparent).size, (101, 101))
 
     def test_stinger_covers_the_cut(self):
-        for style in ("Slide Through", "Punch In", "Glitch"):
+        for style in ("Slide Through", "Punch In", "Glitch", "Neon Reveal"):
             frames = list(fx.logo_stinger(logo_on_black(), style, (320, 180), 10, 1.4))
             self.assertEqual(len(frames), 14)
             self.assertLess(alpha(frames[0]).mean(), 0.6, style)
