@@ -47,80 +47,8 @@ class Particle:
 # A state is dict(x, y, size, opacity 0..1, color (r,g,b) 0..1, rot deg[, aspect])
 # --------------------------------------------------------------------------
 
-def sparks(rng):
-    frames = 50
-    parts = []
-    cx, cy = W / 2, H / 2
-    for _ in range(70):
-        ang = rng.uniform(0, 2 * math.pi)
-        speed = rng.uniform(14, 40)
-        life = rng.randint(22, 44)
-        size = rng.uniform(16, 34)
-        def fn(f, ang=ang, speed=speed, life=life, size=size):
-            t = f / life
-            if t > 1:
-                return None
-            drag = (1 - math.exp(-f * 0.08)) / 0.08
-            x = cx + math.cos(ang) * speed * drag
-            y = cy + math.sin(ang) * speed * drag + 0.6 * f * f
-            col = mix((1, 0.95, 0.6), (1, 0.35, 0.05), t)
-            return dict(x=x, y=y, size=size * (1 - 0.6 * t), opacity=1 - t ** 2, color=col, rot=0)
-        parts.append(Particle('soft', fn, 0, life))
-    return frames, parts
 
 
-def explosion(rng):
-    frames = 60
-    parts = []
-    cx, cy = W / 2, H * 0.55
-    # fireball blobs
-    for _ in range(26):
-        ang = rng.uniform(0, 2 * math.pi)
-        dist = rng.uniform(40, 260)
-        size0 = rng.uniform(120, 220)
-        delay = rng.randint(0, 5)
-        def fn(f, ang=ang, dist=dist, size0=size0, delay=delay):
-            g = f - delay
-            if g < 0 or g > 34:
-                return None
-            t = g / 34
-            e = 1 - (1 - t) ** 3
-            x = cx + math.cos(ang) * dist * e
-            y = cy + math.sin(ang) * dist * e * 0.7 - 120 * t
-            col = mix((1, 0.95, 0.7), (0.85, 0.18, 0.02), min(1, t * 1.4))
-            return dict(x=x, y=y, size=size0 * (0.3 + 1.6 * e), opacity=1 - t ** 1.5, color=col, rot=0)
-        parts.append(Particle('soft', fn, delay, delay + 34))
-    # smoke that follows
-    for _ in range(22):
-        ang = rng.uniform(0, 2 * math.pi)
-        dist = rng.uniform(60, 320)
-        size0 = rng.uniform(220, 360)
-        delay = rng.randint(8, 16)
-        def fn(f, ang=ang, dist=dist, size0=size0, delay=delay):
-            g = f - delay
-            if g < 0 or f >= frames:
-                return None
-            t = g / (frames - delay)
-            x = cx + math.cos(ang) * dist * (0.5 + t)
-            y = cy + math.sin(ang) * dist * 0.5 - 260 * t
-            o = 0.55 * math.sin(math.pi * min(1, t * 1.15)) if t < 0.87 else 0
-            return dict(x=x, y=y, size=size0 * (0.6 + t), opacity=max(0, o), color=(0.22, 0.2, 0.19), rot=0)
-        parts.append(Particle('soft', fn, delay, frames))
-    # sparks
-    for _ in range(50):
-        ang = rng.uniform(0, 2 * math.pi)
-        speed = rng.uniform(25, 55)
-        life = rng.randint(20, 40)
-        def fn(f, ang=ang, speed=speed, life=life):
-            if f > life:
-                return None
-            t = f / life
-            drag = (1 - math.exp(-f * 0.1)) / 0.1
-            x = cx + math.cos(ang) * speed * drag
-            y = cy + math.sin(ang) * speed * drag + 0.7 * f * f
-            return dict(x=x, y=y, size=22 * (1 - 0.5 * t), opacity=1 - t, color=(1, 0.8, 0.3), rot=0)
-        parts.append(Particle('soft', fn, 0, life))
-    return frames, parts
 
 
 def emitter(rng, frames, count, spawn, make):
@@ -139,37 +67,36 @@ def emitter(rng, frames, count, spawn, make):
     return parts
 
 
-def fire(rng):
-    frames = 75
-    def make(rng):
-        x0 = W / 2 + rng.gauss(0, 170)
-        life = rng.uniform(24, 38)
-        size0 = rng.uniform(260, 420)
-        sway = rng.uniform(-60, 60)
-        def fn(t, x0=x0, size0=size0, sway=sway):
-            x = x0 + (W / 2 - x0) * 0.5 * t + sway * math.sin(t * 3)
-            y = H + 60 - 760 * t
-            col = mix((1, 0.92, 0.55), (0.9, 0.2, 0.02), min(1, t * 1.3))
-            return dict(x=x, y=y, size=size0 * (1 - 0.75 * t), opacity=(1 - t) ** 1.2, color=col, rot=0)
-        return life, fn
-    return frames, emitter(rng, frames, 120, 'soft', make)
 
 
 def smoke(rng):
+    """Rising smoke that loops: many soft puffs of different greys that
+    swell, curl sideways and thin out, over a low haze at the base."""
     frames = 100
+
     def make(rng):
-        x0 = W / 2 + rng.gauss(0, 120)
-        life = rng.uniform(60, 90)
-        size0 = rng.uniform(200, 320)
-        drift = rng.uniform(-200, 200)
-        def fn(t, x0=x0, size0=size0, drift=drift):
-            x = x0 + drift * t
-            y = H + 80 - 900 * t
-            grey = lerp(0.75, 0.55, t)
-            o = 0.45 * math.sin(math.pi * t)
-            return dict(x=x, y=y, size=size0 * (0.6 + 1.4 * t), opacity=o, color=(grey, grey, grey), rot=0)
+        x0 = W / 2 + rng.gauss(0, 230)
+        life = rng.uniform(70, 100)
+        size0 = rng.uniform(260, 460)
+        drift = rng.uniform(-260, 260)
+        curl = rng.uniform(40, 110) * rng.choice((-1, 1))
+        ph = rng.uniform(0, 6.3)
+        shade = rng.uniform(0.42, 0.78)
+
+        def fn(t, x0=x0, size0=size0, drift=drift, curl=curl, ph=ph, shade=shade):
+            x = x0 + drift * t * t + curl * math.sin(t * 4 + ph)
+            y = H + 120 - 1050 * t
+            grey = shade * lerp(1.0, 0.85, t)
+            o = 0.34 * math.sin(math.pi * min(1, t * 1.05)) ** 1.2
+            return dict(x=x, y=y, size=size0 * (0.55 + 2.0 * t), opacity=o,
+                        color=(grey, grey, grey * 1.02), rot=0)
         return life, fn
-    return frames, emitter(rng, frames, 40, 'soft', make)
+
+    def haze(f):
+        k = 0.9 + 0.1 * math.sin(2 * math.pi * f / frames * 2)
+        return dict(x=W / 2, y=H + 60, size=900, opacity=0.4 * k, color=(0.55, 0.55, 0.56),
+                    rot=0, aspect=2.2)
+    return frames, [Particle('soft', haze, 0, frames)] + emitter(rng, frames, 72, 'soft', make)
 
 
 def snow(rng):
@@ -271,44 +198,8 @@ def hearts(rng):
     return frames, emitter(rng, frames, 40, 'heart', make)
 
 
-def dust_motes(rng):
-    frames = 125
-    parts = []
-    for _ in range(70):
-        x0, y0 = rng.uniform(0, W), rng.uniform(0, H)
-        size = rng.uniform(14, 30)
-        dx, dy = rng.uniform(-40, 40), rng.uniform(-30, 30)
-        ph = rng.uniform(0, 2 * math.pi)
-        def fn(f, x0=x0, y0=y0, size=size, dx=dx, dy=dy, ph=ph):
-            a = 2 * math.pi * f / frames
-            return dict(x=x0 + dx * math.sin(a + ph), y=y0 + dy * math.cos(a + ph), size=size,
-                        opacity=0.55 + 0.4 * math.sin(2 * a + ph), color=(1, 0.95, 0.8), rot=0)
-        parts.append(Particle('soft', fn, 0, frames))
-    return frames, parts
 
 
-def fireworks(rng):
-    frames = 100
-    parts = []
-    colors = [(1, 0.35, 0.35), (0.4, 0.8, 1), (1, 0.85, 0.3), (0.7, 0.45, 1), (0.4, 1, 0.6)]
-    for b in range(5):
-        cx, cy = rng.uniform(W * 0.2, W * 0.8), rng.uniform(H * 0.2, H * 0.5)
-        start = b * 18 + rng.randint(0, 6)
-        col = colors[b % len(colors)]
-        for k in range(36):
-            ang = 2 * math.pi * k / 36 + rng.uniform(-0.05, 0.05)
-            speed = rng.uniform(24, 32)
-            life = rng.randint(28, 36)
-            def fn(f, ang=ang, speed=speed, life=life, cx=cx, cy=cy, start=start, col=col):
-                g = f - start
-                if g < 0 or g > life:
-                    return None
-                t = g / life
-                drag = (1 - math.exp(-g * 0.09)) / 0.09
-                return dict(x=cx + math.cos(ang) * speed * drag, y=cy + math.sin(ang) * speed * drag + 0.15 * g * g,
-                            size=34 * (1 - 0.5 * t), opacity=1 - t ** 2, color=mix((1, 1, 0.9), col, min(1, t * 3)), rot=0)
-            parts.append(Particle('soft', fn, start, min(frames, start + life)))
-    return frames, parts
 
 def speed_lines(rng):
     """Anime / montage speed lines: thin white streaks flicker around the
@@ -333,23 +224,6 @@ def speed_lines(rng):
     return frames, emitter(rng, frames, 170, 'rect', make)
 
 
-def hit_marker(rng):
-    """The shooter hit marker: four short white strokes around the centre
-    pop out and fade (put it on the frame a shot lands; sound Hit Marker)."""
-    frames = 12
-    cx, cy = W / 2, H / 2
-    parts = []
-    for k in range(4):
-        ang = math.radians(45 + 90 * k)
-
-        def fn(f, ang=ang):
-            t = f / frames
-            r = 46 + 34 * (1 - (1 - t) ** 3)
-            return dict(x=cx + math.cos(ang) * r, y=cy + math.sin(ang) * r,
-                        size=90 - 24 * t, opacity=1.0 if t < 0.55 else (1 - t) / 0.45,
-                        color=(1, 1, 1), rot=math.degrees(ang) - 90, aspect=0.11)
-        parts.append(Particle('rect', fn, 0, frames))
-    return frames, parts
 
 
 def energy_ring(rng):
@@ -490,10 +364,88 @@ def electric_border(rng):
     return frames, parts
 
 
+
+def _heading(vx, vy):
+    return math.degrees(math.atan2(vy, vx))
+
+
+def _ballistic(cx, cy, ang, speed, drag, gravity, g):
+    """Position and velocity g frames after launch with drag and gravity."""
+    d = (1 - math.exp(-g * drag)) / drag
+    v = math.exp(-g * drag)
+    x = cx + math.cos(ang) * speed * d
+    y = cy + math.sin(ang) * speed * d + gravity * g * g
+    vx = math.cos(ang) * speed * v
+    vy = math.sin(ang) * speed * v + 2 * gravity * g
+    return x, y, vx, vy
+
+
+def _streak(x, y, vx, vy, width, stretch, opacity, color, min_len=1.0):
+    """A motion-blurred spark: an ellipse stretched along its velocity."""
+    speed = math.hypot(vx, vy)
+    return dict(x=x, y=y, size=width, opacity=opacity, color=color,
+                rot=_heading(vx, vy), aspect=max(min_len, speed * stretch / max(1.0, width)))
+
+
+
+
+
+
+
+
+def dust_motes(rng):
+    """Floating dust in a light beam: soft glowing specks of different
+    sizes and depths drift and twinkle (loops)."""
+    frames = 125
+    parts = []
+    for _ in range(90):
+        x0, y0 = rng.uniform(0, W), rng.uniform(0, H)
+        depth = rng.random()
+        size = 8 + 26 * depth ** 2
+        dx, dy = rng.uniform(-40, 40) * (0.5 + depth), rng.uniform(-30, 30) * (0.5 + depth)
+        ph = rng.uniform(0, 2 * math.pi)
+        kind = 'soft' if depth > 0.75 else 'hot'
+
+        def fn(f, x0=x0, y0=y0, size=size, dx=dx, dy=dy, ph=ph, depth=depth):
+            a = 2 * math.pi * f / frames
+            o = (0.35 + 0.5 * (1 - depth)) * (0.6 + 0.4 * math.sin(2 * a + ph))
+            return dict(x=x0 + dx * math.sin(a + ph), y=y0 + dy * math.cos(a + ph), size=size,
+                        opacity=o, color=(1, 0.93, 0.78), rot=0)
+        parts.append(Particle(kind, fn, 0, frames))
+    return frames, parts
+
+
+
+
+def hit_marker(rng):
+    """The shooter hit marker: four bold white ticks with a dark edge round
+    the centre snap out, settle and fade (put it on the frame a shot lands;
+    sound Hit Marker)."""
+    frames = 14
+    cx, cy = W / 2, H / 2
+    parts = []
+    for shadow in (True, False):
+        for k in range(4):
+            ang = math.radians(45 + 90 * k)
+
+            def fn(f, ang=ang, shadow=shadow):
+                t = f / frames
+                pop = 1 - (1 - min(1, f / 3)) ** 2
+                r = 52 + 40 * pop + 12 * t
+                length = 96 * (1.25 - 0.25 * pop)
+                o = 1.0 if t < 0.55 else (1 - t) / 0.45
+                width = 24 if shadow else 14
+                return dict(x=cx + math.cos(ang) * r, y=cy + math.sin(ang) * r,
+                            size=length + (10 if shadow else 0), opacity=o * (0.55 if shadow else 1),
+                            color=(0.05, 0.05, 0.07) if shadow else (1, 1, 1),
+                            rot=math.degrees(ang) - 90, aspect=width / (length + (10 if shadow else 0)))
+            parts.append(Particle('rect', fn, 0, frames))
+    return frames, parts
+
+
 OVERLAYS = {
-    'Sparks Burst': sparks,
-    'Explosion': explosion,
-    'Fire': fire,
+    # Fire, Explosion, Sparks Burst, Fireworks: make_fire.py, make_explosion.py,
+    # make_bursts.py (Lottie shapes).
     'Smoke': smoke,
     'Snow': snow,
     'Confetti': confetti,
@@ -502,7 +454,6 @@ OVERLAYS = {
     'Rain': rain,
     'Floating Hearts': hearts,
     'Dust Motes': dust_motes,
-    'Fireworks': fireworks,
     'Speed Lines': speed_lines,
     'Hit Marker': hit_marker,
     # Energy Ring: scripts/elements/make_energy_ring.py (Lottie shapes).
@@ -554,11 +505,25 @@ def shape_for(kind, color):
         geo = {'ty': 'el', 'd': 1, 's': {'a': 0, 'k': [100, 100]}, 'p': {'a': 0, 'k': [0, 0]}, 'nm': 'Ellipse'}
         if kind == 'disc':
             stops = [0, r, g, b, 0.85, r, g, b, 1, r, g, b, 0, 0.9, 0.85, 0.75, 1, 0]
+        elif kind in ('hot', 'streak'):
+            # A glowing particle: a near-white core fading into the colour
+            # and out to clear (fire, sparks, flashes). A streak is the same
+            # shape stretched along its motion (aspect > 1, rot = heading).
+            wr, wg, wb = (r3(c + (1 - c) * 0.75) for c in (r, g, b))
+            stops = [0, wr, wg, wb, 0.3, r, g, b, 1, r, g, b, 0, 1, 0.3, 0.8, 1, 0]
+        elif kind == 'billow':
+            # A fireball billow: bright inside, a darker rim with a defined
+            # edge, so overlapping billows show their shapes (not one blur).
+            lr, lg, lb = (r3(c + (1 - c) * 0.45) for c in (r, g, b))
+            dr, dg, db = (r3(c * 0.45) for c in (r, g, b))
+            stops = [0, lr, lg, lb, 0.55, r, g, b, 0.86, dr, dg, db, 1, dr, dg, db,
+                     0, 1, 0.55, 0.95, 0.86, 0.85, 1, 0]
         else:  # soft radial blob
             stops = [0, r, g, b, 0.5, r, g, b, 1, r, g, b, 0, 1, 0.45, 0.45, 1, 0]
         fill = {'ty': 'gf', 't': 2, 'o': {'a': 0, 'k': 100}, 's': {'a': 0, 'k': [0, 0]},
                 'e': {'a': 0, 'k': [50, 0]}, 'h': {'a': 0, 'k': 0}, 'a': {'a': 0, 'k': 0},
-                'g': {'p': 3, 'k': {'a': 0, 'k': stops}}, 'r': 1, 'nm': 'Gradient'}
+                'g': {'p': 4 if kind == 'billow' else 3, 'k': {'a': 0, 'k': stops}}, 'r': 1,
+                'nm': 'Gradient'}
     tr = {'ty': 'tr', 'p': {'a': 0, 'k': [0, 0]}, 'a': {'a': 0, 'k': [0, 0]}, 's': {'a': 0, 'k': [100, 100]},
           'r': {'a': 0, 'k': 0}, 'o': {'a': 0, 'k': 100}, 'nm': 'Transform'}
     return [{'ty': 'gr', 'it': [geo, fill, tr], 'nm': 'Particle'}]
@@ -593,7 +558,8 @@ def lottie(name, frames, parts):
         def layer(col, opac_anim, suffix):
             return {'ddd': 0, 'ind': len(layers) + 1, 'ty': 4, 'nm': f'p{idx}{suffix}', 'sr': 1,
                     'ks': {'o': opac_anim, 'r': rot, 'p': pos, 'a': {'a': 0, 'k': [0, 0, 0]}, 's': scale},
-                    'ao': 0, 'shapes': shape_for(p.kind, col), 'ip': ip, 'op': op, 'st': 0, 'bm': 0}
+                    'ao': 0, 'shapes': shape_for(p.kind, col), 'ip': ip, 'op': op, 'st': 0,
+                    'bm': 0}
         if start_col == end_col:
             layers.append(layer(mid['color'], opac, ''))
         else:
