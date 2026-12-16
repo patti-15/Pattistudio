@@ -1229,6 +1229,7 @@ class Editor(QMainWindow):
     def cut_out_video(self, path=None, box=None, out=None):
         """A moving character without its background, as a clip with
         transparency for Patti'studio (video_cutout.py, all local)."""
+        interactive = path is None
         if path is None:
             path, _ = QFileDialog.getOpenFileName(
                 self, "Video with the character", str(Path.home() / "Videos"),
@@ -1276,6 +1277,8 @@ class Editor(QMainWindow):
         if result == out:
             shutil.rmtree(work, ignore_errors=True)
         self.statusBar().showMessage(f"Wrote {Path(result).name}", 6000)
+        if interactive:
+            self._announce_clip(result)
         return result
 
     def amplification(self):
