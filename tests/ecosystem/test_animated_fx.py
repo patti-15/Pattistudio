@@ -110,6 +110,27 @@ class LayerEffects(unittest.TestCase):
             self.assertEqual(again.layers[0].effects["Flames"]["size"], 60)
 
 
+    def test_quick_styles(self):
+        from pattimage.engine import QUICK_STYLES, Layer, quick_style, validate
+
+        for name in QUICK_STYLES:
+            effects = quick_style(name)
+            layer = Layer("Title", text="BUFF", size=80, effects=effects, ordered=True)
+            validate(layer)
+            image, _ = layer.render(True)
+            self.assertGreater(alpha(image).sum(), 0, name)
+        big = quick_style("Electric", 1440)
+        self.assertEqual(big["Stroke"]["size"], quick_style("Electric")["Stroke"]["size"] * 2)
+
+    def test_lightning_round_every_letter(self):
+        im = Image.new("RGBA", (300, 120))
+        d = ImageDraw.Draw(im)
+        for x in (20, 120, 220):
+            d.rectangle((x, 30, x + 60, 90), fill=(255, 255, 255, 255))
+        rings = fx.outlines(alpha(im), 300)
+        self.assertEqual(len(rings), 3)
+
+
 class Logo(unittest.TestCase):
     def test_prepare_removes_dark_background_only(self):
         keyed = fx.prepare_logo(logo_on_black())

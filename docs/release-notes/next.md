@@ -19,6 +19,7 @@
 - Pattimage: new Lightning and Flames layer styles draw crackling lightning or rising flames round a character or a title, behind it, in any colour; Seed gives another shape. They sit with the other effects in Layer Style and save with the document.
 - Studio: three Empatti looks for the Stat Card and its series: Empatti green, Death Knight purple and Inferno.
 - Pattimage: File > Make another format turns the open design into a YouTube Shorts / TikTok cover (1080 x 1920) or a square post: every layer is scaled and centred and stays editable, and the empty space gets a blurred, darker copy of the picture.
+- Pattimage: Layer > Quick style gives a title or a character a whole Empatti look in one click: Legendary Gold, Empatti Neon, Ice, Fire (with flames), Electric and Death Knight (with lightning). Everything stays editable in Layer Style; lightning now runs round every letter of a title.
 
 ## Fixes
 

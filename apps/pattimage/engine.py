@@ -189,6 +189,60 @@ def effect_order(effects, ordered):
     return sorted(keys, key=lambda k: kinds.index(effect_kind(k)))
 
 
+def quick_style(name, canvas_height=720):
+    """One-click Empatti looks for a title or a character: the whole effect
+    stack, in order, scaled like the glow presets."""
+    k = canvas_height / 720
+
+    def fx(kind, **values):
+        out = new_effect(kind)
+        out.update(values)
+        for key in ("size", "distance", "spread", "choke"):
+            if isinstance(out.get(key), int) and out[key] > 0:
+                out[key] = max(1, round(out[key] * k))
+        return out
+
+    looks = {
+        "Legendary Gold": [
+            ("Drop Shadow", fx("Drop Shadow", distance=8, size=10)),
+            ("Outer Glow", glow_preset("Legendary Gold", canvas_height)),
+            ("Stroke", fx("Stroke", color="#2a1600", size=5)),
+            ("Gradient Overlay", fx("Gradient Overlay", color="#fff3a0", end="#e08a00", angle=90)),
+        ],
+        "Empatti Neon": [
+            ("Outer Glow", glow_preset("Empatti Green", canvas_height)),
+            ("Outer Glow #2", fx("Outer Glow", color="#c8ffb0", size=6, spread=2)),
+            ("Stroke", fx("Stroke", color="#04140a", size=4)),
+        ],
+        "Ice": [
+            ("Drop Shadow", fx("Drop Shadow", color="#001830", distance=6, size=10)),
+            ("Outer Glow", glow_preset("Ice Blue", canvas_height)),
+            ("Stroke", fx("Stroke", color="#0a2a4a", size=4)),
+            ("Gradient Overlay", fx("Gradient Overlay", color="#ffffff", end="#5fd8ff", angle=90)),
+        ],
+        "Fire": [
+            ("Outer Glow", glow_preset("Fire Orange", canvas_height)),
+            ("Flames", fx("Flames", size=36)),
+            ("Stroke", fx("Stroke", color="#2a0600", size=4)),
+            ("Gradient Overlay", fx("Gradient Overlay", color="#ffe066", end="#ff3a00", angle=90)),
+        ],
+        "Electric": [
+            ("Outer Glow", glow_preset("Ice Blue", canvas_height)),
+            ("Lightning", fx("Lightning", color="#40c0ff", size=24)),
+            ("Stroke", fx("Stroke", color="#001a33", size=3)),
+        ],
+        "Death Knight": [
+            ("Outer Glow", glow_preset("Death Knight", canvas_height)),
+            ("Lightning", fx("Lightning", color="#c400ff", size=20)),
+            ("Stroke", fx("Stroke", color="#12001e", size=4)),
+        ],
+    }
+    return dict(looks[name])
+
+
+QUICK_STYLES = ("Legendary Gold", "Empatti Neon", "Ice", "Fire", "Electric", "Death Knight")
+
+
 def glow_preset(name, canvas_height=720):
     color, size, opacity = GLOW_PRESETS[name]
     fx = new_effect("Outer Glow")
@@ -528,14 +582,24 @@ def energy(name, fx, image):
         if name == "Lightning":
             rgb = ImageColor.getrgb(fx["color"])[:3]
             color = tuple(c / 255 for c in rgb)
-            frames = electric_frames(image, 1, color, max(fx["size"], 2) / 18, seed=fx["seed"],
-                                     pad=0, start=fx["seed"] * 7, picture=False)
+            frames = electric_frames(image, 1, color, 1.0, seed=fx["seed"], pad=0,
+                                     start=fx["seed"] * 7, picture=False,
+                                     scale=max(fx["size"], 2) * 18)
         else:
             frames = fire_frames(image, 1, palette_from_color(fx["color"]), seed=fx["seed"],
                                  margins=max(fx["size"] // 2, 4), height=1.0, picture=False)
-        return next(frames)
+        out = next(frames)
     except ValueError:
         return Image.new("RGBA", image.size)
+    # Fade to nothing at the edges of the room around the layer, so a wide
+    # glow never ends in a hard line.
+    h, w = out.height, out.width
+    edge = max(4, min(w, h) // 12)
+    ramp_x = np.clip(np.minimum(np.arange(w), np.arange(w)[::-1]) / edge, 0, 1)
+    ramp_y = np.clip(np.minimum(np.arange(h), np.arange(h)[::-1]) / edge, 0, 1)
+    a = np.asarray(out.getchannel("A"), "f") * ramp_y[:, None] * ramp_x[None, :]
+    out.putalpha(Image.fromarray(a.astype("uint8")))
+    return out
 
 
 def glow_color(fx, mask):

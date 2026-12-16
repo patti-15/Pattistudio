@@ -121,6 +121,30 @@ def outline(alpha, count=720):
     return pts, normal
 
 
+def outlines(alpha, count=720, merge=0, keep=0.03, limit=16):
+    """Every sizeable outline (all the letters of a title, not just one),
+    each as (points, normals); `count` points are shared by length. `merge`
+    closes gaps narrower than that many pixels first."""
+    mask = (alpha > 0.5).astype(np.uint8)
+    if merge > 1:
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(merge) | 1, int(merge) | 1))
+        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    if not contours:
+        raise ValueError("The picture has nothing to put a frame around")
+    contours = sorted(contours, key=cv2.contourArea, reverse=True)[:limit]
+    biggest = cv2.contourArea(contours[0])
+    contours = [c for c in contours if cv2.contourArea(c) >= biggest * keep]
+    lengths = [cv2.arcLength(c, True) for c in contours]
+    total = sum(lengths)
+    out = []
+    for c, length in zip(contours, lengths, strict=True):
+        single = np.zeros_like(mask)
+        cv2.drawContours(single, [c], -1, 1, -1)
+        out.append(outline(single.astype(np.float32), max(24, round(count * length / total))))
+    return out
+
+
 def _subject(image, pad):
     """Padded picture; a fully opaque picture gets a frame around its rectangle."""
     px = _padded(image, pad, pad, pad, pad)
@@ -132,16 +156,19 @@ def _subject(image, pad):
 
 
 def electric_frames(image, frames=48, color="Electric Blue", strength=1.0, bolts=3, seed=7,
-                    pad=None, start=0, picture=True):
-    """Crackling lightning that runs around the picture's outline (a loop)."""
+                    pad=None, start=0, picture=True, scale=None):
+    """Crackling lightning that runs around the picture's outline (a loop).
+    `scale` sets the lightning's size in pixels-of-subject (default: the
+    picture's size)."""
     rgb_color = np.array(FRAME_COLORS.get(color, color), np.float32)
-    size = max(image.size)
+    size = scale or max(image.size)
     pad = int(np.clip(size * 0.12, 24, 160)) if pad is None else pad
     px, alpha = _subject(image, pad)
     h, w = alpha.shape
-    pts, normal = outline(alpha)
+    rings = outlines(alpha, 720, merge=max(3, max(image.size) * 0.02))
+    pts = np.vstack([r[0] for r in rings])
+    normal = np.vstack([r[1] for r in rings])
     n = len(pts)
-    u = np.arange(n) / n
     rng = np.random.default_rng(seed)
     amp = max(3.0, size * 0.012) * strength
     strands = [{"slow": _loop_waves(rng, 3, 2, (3, 6)), "fast": _loop_waves(rng, 4, 6, (18, 40)),
@@ -154,14 +181,17 @@ def electric_frames(image, frames=48, color="Electric Blue", strength=1.0, bolts
         core = np.zeros((h, w), np.float32)
         rng_f = np.random.default_rng(seed * 7919 + f)
         for s in strands:
-            # Smooth sway + fast crackle + a fresh jagged edge every frame.
-            jag = np.repeat(rng_f.normal(0, 0.35, n // 6 + 1), 6)[:n]
-            disp = amp * (s["offset"] + 0.9 * _wave(s["slow"], u, t) + 0.7 * _wave(s["fast"], u, t)
-                          + jag)
-            line = pts + normal * disp[:, None]
             level = float(np.clip(0.75 + 0.35 * _wave(s["flicker"], np.zeros(1), t)[0], 0.35, 1.0))
-            cv2.polylines(core, [np.round(line * 16).astype(np.int32)], True, level, width,
-                          cv2.LINE_AA, shift=4)
+            for ring_pts, ring_normal in rings:
+                m = len(ring_pts)
+                u = np.arange(m) / m
+                # Smooth sway + fast crackle + a fresh jagged edge every frame.
+                jag = np.repeat(rng_f.normal(0, 0.35, m // 6 + 1), 6)[:m]
+                disp = amp * (s["offset"] + 0.9 * _wave(s["slow"], u, t)
+                              + 0.7 * _wave(s["fast"], u, t) + jag)
+                line = ring_pts + ring_normal * disp[:, None]
+                cv2.polylines(core, [np.round(line * 16).astype(np.int32)], True, level, width,
+                              cv2.LINE_AA, shift=4)
         # Short forks jump out from the outline and vanish within a few frames.
         fork_rng = np.random.default_rng(seed * 1000 + f // 2)
         for _ in range(int(3 + 3 * strength)):

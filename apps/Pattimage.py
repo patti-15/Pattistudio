@@ -32,6 +32,7 @@ from pattimage.dialogs import (
     Text,
 )
 from pattimage.engine import (
+    QUICK_STYLES,
     STYLES,
     Document,
     Layer,
@@ -42,6 +43,7 @@ from pattimage.engine import (
     new_effect,
     pil,
     qt,
+    quick_style,
     read_image,
     rgba,
     thumbnail_preview,
@@ -258,6 +260,7 @@ class Editor(QMainWindow):
                     ),
                 ),
                 ("Instant Outline", "", lambda: self.outline()),
+                ("Quick style…", "", self.quick_style),
                 ("Inner Cutout…", "", self.cutout),
                 ("Mask from selection", "", self.mask),
                 ("Remove background (auto mask)", "", self.remove_background),
@@ -654,6 +657,17 @@ class Editor(QMainWindow):
         if result and interactive:
             self._announce_clip(result)
         return result
+
+    def quick_style(self, name=None):
+        """One-click Empatti look (gold, neon, ice, fire, electric, Death
+        Knight) for the selected layer; Layer Style edits it afterwards."""
+        if self.doc.layer is None:
+            return
+        if name is None:
+            name, ok = QInputDialog.getItem(self, "Quick style", "Look", list(QUICK_STYLES), 0, False)
+            if not ok:
+                return
+        self.change(effects=quick_style(name, self.doc.size[1]), enabled=True, ordered=True)
 
     def unlink(self):
         if self.doc.layer and self.doc.layer.link:
