@@ -374,6 +374,122 @@ def energy_ring(rng):
     return frames, parts
 
 
+def _border(u, inset=22):
+    """A point on a rectangle running round the frame, u in 0..1 (loops),
+    and the direction of travel in degrees."""
+    w, h = W - 2 * inset, H - 2 * inset
+    d = (u % 1.0) * 2 * (w + h)
+    if d < w:
+        return inset + d, inset, 0
+    d -= w
+    if d < h:
+        return W - inset, inset + d, 90
+    d -= h
+    if d < w:
+        return W - inset - d, H - inset, 180
+    d -= w
+    return inset, H - inset - d, 270
+
+
+def _looped(frames, born, life, fn0):
+    """A particle alive from `born` for `life` frames, wrapping round the
+    loop so the first frame matches the last."""
+    def fn(f):
+        for g in (f - born, f - born + frames):
+            if 0 <= g <= life:
+                return fn0(g / life)
+        return None
+    return fn
+
+
+def _tube(color, thickness, opacity, frames, inset=26, flicker=None):
+    """Four thin bars, one per side, drawing a continuous line round the
+    frame; flicker(f) scales the opacity per frame."""
+    parts = []
+    w, h = W - 2 * inset, H - 2 * inset
+    for x, y, length, rot in ((W / 2, inset, w, 90), (W / 2, H - inset, w, 90),
+                              (inset, H / 2, h, 0), (W - inset, H / 2, h, 0)):
+        def fn(f, x=x, y=y, length=length, rot=rot):
+            k = flicker(f) if flicker else 1.0
+            return dict(x=x, y=y, size=length + thickness, opacity=opacity * k, color=color,
+                        rot=rot, aspect=thickness / (length + thickness))
+        parts.append(Particle('rect', fn, 0, frames))
+    return parts
+
+
+def _halo(color, count, size, opacity, frames, inset=26, flicker=None):
+    """Overlapping soft blobs along the border: a continuous soft glow."""
+    parts = []
+    for i in range(count):
+        x, y, _ = _border(i / count, inset)
+        def fn(f, x=x, y=y, i=i):
+            k = flicker(f, i) if flicker else 1.0
+            return dict(x=x, y=y, size=size, opacity=opacity * k, color=color, rot=0)
+        parts.append(Particle('soft', fn, 0, frames))
+    return parts
+
+
+def neon_border(rng):
+    """A neon tube round the edge of the picture with two bright comets
+    chasing along it (gaming frame)."""
+    frames = 75
+    color = (0.25, 1.0, 0.12)
+    parts = _halo(color, 150, 64, 0.16, frames)
+    parts += _tube(color, 7, 0.75, frames)
+    parts += _tube((0.85, 1.0, 0.8), 2.5, 0.9, frames)
+    for comet in range(2):
+        for k in range(34):
+            def fn(f, comet=comet, k=k):
+                u = f / frames + comet / 2 - k * 0.0035
+                x, y, _ = _border(u, 26)
+                fade = 1 - k / 34
+                return dict(x=x, y=y, size=22 + 72 * fade, opacity=0.15 + 0.85 * fade ** 1.8,
+                            color=(0.9, 1.0, 0.85) if k < 4 else color, rot=0)
+            parts.append(Particle('soft', fn, 0, frames))
+    return frames, parts
+
+
+def electric_border(rng):
+    """Lightning crackling round the edge of the picture: jagged bolts
+    flash along a flickering blue tube."""
+    frames = 50
+    inset = 26
+    blue, core = (0.3, 0.68, 1.0), (0.88, 0.96, 1.0)
+    perimeter = 2 * (W + H - 4 * inset)
+
+    def flick(f, i=0):
+        return 0.75 + 0.25 * math.sin(f * 2.1 + i * 0.7) * math.sin(f * 0.9 + i * 0.3)
+
+    parts = _halo(blue, 110, 80, 0.13, frames, inset, flick)
+    parts += _tube(blue, 4, 0.55, frames, inset, flick)
+    for i in range(75):
+        born = (i * frames / 75 + rng.uniform(0, 2)) % frames
+        life = rng.choice((2, 3, 3, 4))
+        u0 = rng.uniform(0, 1)
+        span = rng.uniform(240, 520) / perimeter
+        n = 8
+        pts = []
+        for j in range(n + 1):
+            x, y, ang = _border(u0 + span * j / n, inset)
+            nx, ny = -math.sin(math.radians(ang)), math.cos(math.radians(ang))
+            off = 0 if j in (0, n) else rng.uniform(-22, 22)
+            pts.append((x + nx * off, y + ny * off))
+        cx, cy = pts[n // 2]
+        parts.append(Particle('soft', _looped(frames, born, life, lambda t, cx=cx, cy=cy: dict(
+            x=cx, y=cy, size=300, opacity=0.42 * (1 - t), color=blue, rot=0)), 0, frames))
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            length = math.hypot(x1 - x0, y1 - y0) + 3
+            rot = math.degrees(math.atan2(y1 - y0, x1 - x0)) - 90
+            mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+            for col, thick, op in ((blue, 13, 0.45), (core, 3.5, 1.0)):
+                def fn(t, mx=mx, my=my, length=length, rot=rot, col=col, thick=thick, op=op):
+                    k = 1.0 if t < 0.5 else 0.55 + 0.45 * math.cos(t * 9)
+                    return dict(x=mx, y=my, size=length, opacity=op * k, color=col, rot=rot,
+                                aspect=thick / length)
+                parts.append(Particle('rect', _looped(frames, born, life, fn), 0, frames))
+    return frames, parts
+
+
 OVERLAYS = {
     'Sparks Burst': sparks,
     'Explosion': explosion,
@@ -390,6 +506,8 @@ OVERLAYS = {
     'Speed Lines': speed_lines,
     'Hit Marker': hit_marker,
     'Energy Ring': energy_ring,
+    'Neon Border': neon_border,
+    'Electric Border': electric_border,
 }
 
 

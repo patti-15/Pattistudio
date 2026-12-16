@@ -884,6 +884,7 @@ static const QStringList kEmpattiEffects{"Patti'studio VS Impact",
 static const QStringList kEmpattiTransitions{"lightsweep", "maskreveal"};
 static const QStringList kEmpattiSounds{"Critical Ding", "Trailer Boom", "Impact Hit", "Woosh",
                                         "Riser", "Game Entry Happy"};
+static const QStringList kEmpattiOverlays{"Neon Border", "Electric Border", "Energy Ring"};
 
 
 // Ready-made preview clips, rendered once by scripts/elements/make_previews.py
@@ -1405,6 +1406,9 @@ void EffectsBrowserDock::refreshGrid()
         for (const auto &style : styles)
             if (kEmpattiTransitions.contains(style.first))
                 picks << Pick{{}, {}, style.first, {}, style.second};
+        for (const auto &path : std::as_const(m_overlays))
+            if (kEmpattiOverlays.contains(QFileInfo(path).completeBaseName()))
+                picks << overlayPick(path);
         for (const auto &path : std::as_const(m_sounds))
             if (kEmpattiSounds.contains(QFileInfo(path).completeBaseName()))
                 picks << soundPick(path);
