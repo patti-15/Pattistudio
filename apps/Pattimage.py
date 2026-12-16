@@ -47,7 +47,14 @@ from pattimage.engine import (
     thumbnail_preview,
     validate,
 )
-from pattimage.generators import VERSUS_FIELDS, bracket, buff_nerf, fill_texts
+from pattimage.generators import (
+    FORMATS,
+    VERSUS_FIELDS,
+    bracket,
+    buff_nerf,
+    fill_texts,
+    reframe,
+)
 from pattimage.motion import STYLES as MOTION_STYLES
 from pattimage.motion import export_scene
 from pattimage.workspace import mount
@@ -173,6 +180,7 @@ class Editor(QMainWindow):
                 ("New Buff & Nerf…", "", self.buff_nerf),
                 ("New Tournament Bracket…", "", self.new_bracket),
                 ("New VS Screen…", "", self.new_versus),
+                ("Make another format (Shorts, square)…", "", self.reframe),
                 ("Amplification Counter…", "", self.amplification),
                 ("Recover autosave…", "", self.recover),
                 ("Export…", "Ctrl+Shift+E", self.export),
@@ -1295,6 +1303,23 @@ class Editor(QMainWindow):
             players, scores, best_of, title = dlg.values()
             self.install_doc(Document((1280, 720), bracket(players, scores, best_of,
                                                            (1280, 720), title or "TOURNAMENT")))
+        except EDIT_ERRORS as exc:
+            self.error(exc)
+
+    def reframe(self, name=None):
+        """The current design as a Shorts / square cover, in a new document
+        (the original stays as it is: save it first)."""
+        if name is None:
+            name, ok = QInputDialog.getItem(self, "Make another format", "Format", list(FORMATS), 0,
+                                            False)
+            if not ok:
+                return
+            if not self.confirm():
+                return
+        d = self.doc
+        try:
+            layers = reframe(d.layers, d.size, FORMATS[name], d.render())
+            self.install_doc(Document(FORMATS[name], layers))
         except EDIT_ERRORS as exc:
             self.error(exc)
 

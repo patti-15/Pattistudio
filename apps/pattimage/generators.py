@@ -299,3 +299,57 @@ VERSUS_FIELDS = (
     ("Player 2 class · books", "BEASTMASTER · 4 BOOKS"),
     ("Episode", "EPISODE 1"),
 )
+
+
+FORMATS = {
+    "YouTube Shorts / TikTok (1080 x 1920)": (1080, 1920),
+    "Square post (1080 x 1080)": (1080, 1080),
+    "YouTube thumbnail (1280 x 720)": (1280, 720),
+}
+_SCALED_EFFECT_KEYS = ("size", "distance", "spread", "choke")
+
+
+def reframe(layers, size, new_size, background=None):
+    """The same design in another shape (a thumbnail as a Shorts cover):
+    every layer is scaled to fit and centred, and the empty bands get a
+    blurred, darkened copy of the whole picture (`background`, the old
+    canvas rendered). Every layer stays editable."""
+    from dataclasses import replace
+
+    from PIL import ImageEnhance, ImageFilter
+
+    w, h = size
+    nw, nh = new_size
+    k = min(nw / w, nh / h)
+    ox, oy = round((nw - w * k) / 2), round((nh - h * k) / 2)
+    out = []
+    if background is not None and (ox > 2 or oy > 2):
+        cover = max(nw / w, nh / h)
+        bg = background.convert("RGBA").resize((max(1, round(w * cover)), max(1, round(h * cover))),
+                                               Image.Resampling.LANCZOS)
+        left, top = (bg.width - nw) // 2, (bg.height - nh) // 2
+        bg = bg.crop((left, top, left + nw, top + nh)).filter(ImageFilter.GaussianBlur(max(nw, nh) / 40))
+        bg = ImageEnhance.Brightness(bg).enhance(0.55)
+        out.append(Layer("Background (blurred copy)", bg))
+
+    def scaled(v):
+        return max(1, round(v * k)) if v > 0 else v
+
+    for layer in layers:
+        changes = {"x": ox + round(layer.x * k), "y": oy + round(layer.y * k)}
+        if layer.image is not None:
+            changes["width"] = scaled(layer.width or layer.image.width)
+            changes["height"] = scaled(layer.height or layer.image.height)
+        else:
+            changes["size"] = min(1000, scaled(layer.size))
+            changes["fit_width"] = scaled(layer.fit_width)
+            changes["spacing"] = min(200, round(layer.spacing * k))
+            changes["leading"] = round(layer.leading * k)
+            changes["width"], changes["height"] = scaled(layer.width), scaled(layer.height)
+        changes["effects"] = {
+            key: {n: (scaled(v) if n in _SCALED_EFFECT_KEYS and isinstance(v, int) else v)
+                  for n, v in fx.items()}
+            for key, fx in layer.effects.items()
+        }
+        out.append(replace(layer, **changes))
+    return tuple(out)

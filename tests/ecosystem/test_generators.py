@@ -18,6 +18,7 @@ from pattimage.generators import (
     change,
     describe,
     parse_score,
+    reframe,
 )
 from PySide6.QtWidgets import QApplication
 
@@ -63,6 +64,33 @@ class Generators(unittest.TestCase):
         self.assertTrue(rows[0].lower_is_better)
         self.assertEqual((rows[2].old, rows[2].new, rows[2].unit), (0, 15, "%"))
         shiboken6.delete(dlg)  # while Qt is up; see test_amplify
+
+    def test_reframe_to_shorts(self):
+        from pattimage.engine import Layer, new_effect
+        from PIL import Image
+
+        size = (1280, 720)
+        layers = (Layer("Bg", Image.new("RGBA", size, "#204060")),
+                  Layer("Title", text="BUFF", size=100, x=100, y=50, fit_width=600,
+                        effects={"Outer Glow": new_effect("Outer Glow")}))
+        doc = Document(size, layers)
+        out = reframe(doc.layers, size, (1080, 1920), doc.render())
+        self.assertEqual(out[0].name, "Background (blurred copy)")
+        self.assertEqual(out[0].image.size, (1080, 1920))
+        bg, title = out[1], out[2]
+        k = 1080 / 1280
+        self.assertEqual((bg.width, bg.height), (1080, round(720 * k)))
+        self.assertEqual(bg.y, round((1920 - 720 * k) / 2))
+        self.assertEqual(title.text, "BUFF")  # still editable text
+        self.assertEqual(title.size, round(100 * k))
+        self.assertEqual(title.fit_width, round(600 * k))
+        self.assertEqual(title.effects["Outer Glow"]["size"], max(1, round(new_effect("Outer Glow")["size"] * k)))
+        for layer in out:
+            validate(layer)
+        # Same shape: nothing added, nothing moved.
+        same = reframe(doc.layers, size, size, doc.render())
+        self.assertEqual(len(same), 2)
+        self.assertEqual((same[1].x, same[1].y, same[1].size), (100, 50, 100))
 
     def test_bracket(self):
         self.assertEqual(parse_score("2-1"), (2, 1))

@@ -18,6 +18,7 @@
 - Studio: a new Empatti chip in the Effects panel gathers the Empatti Motion Pack (VS Impact, arrows, Damage Zoom, Equipment Reveal, Skill Spotlight, Focus Blur, Score Update, Victory Screen, Chapter Title Blur), the Light Sweep and Mask Reveal cuts and the matching sounds.
 - Pattimage: new Lightning and Flames layer styles draw crackling lightning or rising flames round a character or a title, behind it, in any colour; Seed gives another shape. They sit with the other effects in Layer Style and save with the document.
 - Studio: three Empatti looks for the Stat Card and its series: Empatti green, Death Knight purple and Inferno.
+- Pattimage: File > Make another format turns the open design into a YouTube Shorts / TikTok cover (1080 x 1920) or a square post: every layer is scaled and centred and stays editable, and the empty space gets a blurred, darker copy of the picture.
 
 ## Fixes
 
