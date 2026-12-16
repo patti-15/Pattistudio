@@ -64,6 +64,10 @@ public:
     // programs: pattistudio.exe" and held every update (owner report
     // 2026-12-16). Returns how many were ended.
     static int endStuckInstances();
+    // Ends every other program started from this installation (other
+    // Patti'studio windows, render engines, Hub, Pattimage) when the user
+    // chooses to install now. Returns how many were ended.
+    static int endOtherPrograms();
     static bool isReleaseVersion();
 
 signals:

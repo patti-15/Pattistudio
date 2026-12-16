@@ -16,6 +16,8 @@
  */
 
 #include "updatechecker.h"
+#include <QSet>
+#include <QHash>
 
 #include "Logger.h"
 
@@ -340,18 +342,18 @@ void forEachInstalledProcess(Visit visit)
     PROCESSENTRY32W entry;
     entry.dwSize = sizeof(entry);
     // This window is started by a watchdog copy of the same program (it
-    // restarts it if it crashes on startup: main.cpp). That parent has no
-    // window and closes with us, so it never holds the update.
-    DWORD parent = 0;
-    for (BOOL ok = Process32FirstW(snapshot, &entry); ok; ok = Process32NextW(snapshot, &entry)) {
-        if (entry.th32ProcessID == self) {
-            parent = entry.th32ParentProcessID;
-            break;
-        }
-    }
+    // restarts it if it crashes on startup: main.cpp), and a restart after a
+    // language or theme change starts the next one from this one. None of
+    // this window's ancestors ever holds the update: skip the whole chain.
+    QHash<DWORD, DWORD> parentOf;
+    for (BOOL ok = Process32FirstW(snapshot, &entry); ok; ok = Process32NextW(snapshot, &entry))
+        parentOf.insert(entry.th32ProcessID, entry.th32ParentProcessID);
+    QSet<DWORD> skip{self};
+    for (DWORD pid = parentOf.value(self); pid && !skip.contains(pid); pid = parentOf.value(pid))
+        skip.insert(pid);
     entry.dwSize = sizeof(entry);
     for (BOOL ok = Process32FirstW(snapshot, &entry); ok; ok = Process32NextW(snapshot, &entry)) {
-        if (entry.th32ProcessID == self || entry.th32ProcessID == parent || entry.th32ProcessID == 0)
+        if (skip.contains(entry.th32ProcessID) || entry.th32ProcessID == 0)
             continue;
         HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID);
         if (!process)
@@ -399,6 +401,25 @@ int UpdateChecker::endStuckInstances()
     return ended;
 }
 
+int UpdateChecker::endOtherPrograms()
+{
+    int ended = 0;
+#ifdef Q_OS_WIN
+    forEachInstalledProcess([&ended](DWORD pid, const QString &path) {
+        HANDLE process = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pid);
+        if (!process)
+            return;
+        if (TerminateProcess(process, 1)) {
+            WaitForSingleObject(process, 5000);
+            LOG_INFO() << "ended for the update" << pid << path;
+            ++ended;
+        }
+        CloseHandle(process);
+    });
+#endif
+    return ended;
+}
+
 QStringList UpdateChecker::busyProcesses()
 {
     QStringList names;
@@ -409,6 +430,7 @@ QStringList UpdateChecker::busyProcesses()
         if (isStuckCopyOfThisProgram(pid, path))
             return;
         const QString name = QFileInfo(path).fileName();
+        LOG_INFO() << "update waits for process" << pid << path;
         if (!names.contains(name, Qt::CaseInsensitive))
             names << name;
     });

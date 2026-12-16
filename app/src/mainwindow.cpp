@@ -376,7 +376,9 @@ void MainWindow::installUpdateWhenIdle(UpdateChecker *updater)
             reasons << tr("an export");
         QStringList others = UpdateChecker::busyProcesses();
         const QString self = QFileInfo(QCoreApplication::applicationFilePath()).fileName();
-        if (others.removeAll(self) > 0)
+        if (others.removeIf([&self](const QString &name) {
+                return name.compare(self, Qt::CaseInsensitive) == 0;
+            }) > 0)
             reasons << tr("another Patti'studio window (save your work there and close it)");
         if (!others.isEmpty())
             reasons << tr("other running programs: %1").arg(others.join(", "));
@@ -403,9 +405,36 @@ void MainWindow::installUpdateWhenIdle(UpdateChecker *updater)
                     QMessageBox::NoButton,
                     this);
     auto wait = box.addButton(tr("Install when finished"), QMessageBox::AcceptRole);
+    // Patti'studio (owner report 2026-12-16): a way out when the program
+    // that holds the update cannot be found or closed by hand.
+    QAbstractButton *now = nullptr;
+    if (!JOBS.hasIncomplete() && !m_encodeDock->isExportInProgress())
+        now = box.addButton(tr("Close them and install now"), QMessageBox::DestructiveRole);
     box.addButton(tr("Later"), QMessageBox::RejectRole);
     box.setDefaultButton(wait);
     box.exec();
+    if (now && box.clickedButton() == now) {
+        if (QMessageBox::warning(this,
+                                 QGuiApplication::applicationDisplayName(),
+                                 tr("Other Patti'studio windows, Patti Hub and Pattimage will be "
+                                    "closed without saving. Save your work in this window first.\n\n"
+                                    "Close them and install the update now?"),
+                                 QMessageBox::Yes | QMessageBox::No,
+                                 QMessageBox::No)
+            != QMessageBox::Yes) {
+            updater->deleteLater();
+            return;
+        }
+        const int ended = UpdateChecker::endOtherPrograms();
+        LOG_INFO() << "ended" << ended << "programs for the update";
+        if (updater->startInstaller(true)) {
+            LOG_INFO() << "closing for the update";
+            QTimer::singleShot(0, this, &QWidget::close);
+        } else {
+            updater->deleteLater();
+        }
+        return;
+    }
     if (box.clickedButton() != wait) {
         updater->deleteLater();
         return;

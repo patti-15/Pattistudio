@@ -7,4 +7,4 @@
 
 
 ## Fixes
-
+- Studio: the update no longer waits forever for "other running programs: pattistudio.exe". Every Patti'studio process that started this window (the startup watchdog, a restart after a language or theme change) is ignored, the name check ignores upper/lower case, and the waiting dialog has a new **Close them and install now** button that closes the other Patti'studio windows, Patti Hub and Pattimage (after asking) and installs at once. The log names each process the update waits for.
