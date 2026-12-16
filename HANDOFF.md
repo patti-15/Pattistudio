@@ -684,7 +684,7 @@ SHA-256 matched the build log, release asset digest and published checksum:
   generator (`generators.py`), Amplification counter (`amplify.py`), Bevel /
   Radial Blur / Chromatic Aberration, per-word text colors, Class Rating
   template, `Patti'studio Focus Blur` filter set.
-- Released v0.1.359 (round 3: Light Sweep / Mask Reveal transitions, text
+- Released v0.1.362 (round 4, EMP-018..026). Released v0.1.359 (round 3: Light Sweep / Mask Reveal transitions, text
   perspective, linked copies). Round 4 (EMP-018..026): tournament bracket, motion
   styles + light sweep, VS screen, keyframe curve icons (`app/src/easingcurve.*`),
   amplification flash suggestions, Empatti background pack, five templates,
