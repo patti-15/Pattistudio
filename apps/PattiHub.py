@@ -331,6 +331,9 @@ class Hub(QMainWindow):
                 lambda: self.preset("YouTube Thumbnail"),
             ),
             ("Custom Project…", "file-plus", lambda: self.preset("Custom")),
+            ("Empatti Template…", "image", lambda: launch(self, "Pattimage", "--tool", "template")),
+            ("Logo Animation…", "film", lambda: launch(self, "Pattimage", "--tool", "logo")),
+            ("Cut Out a Character…", "film", lambda: launch(self, "Pattimage", "--tool", "cutout")),
         ]:
             links.addWidget(action_button(art, name, fn, "  " + name, 16))
         rail.addWidget(quick)

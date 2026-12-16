@@ -1655,6 +1655,12 @@ if __name__ == "__main__":
         window.new(sys.argv[2])
     elif len(sys.argv) > 2 and sys.argv[1] == "--thumbnail-from":
         window.thumbnail_from(sys.argv[2])
+    elif len(sys.argv) > 2 and sys.argv[1] == "--tool":
+        # Patti Hub's quick links open a Pattimage tool directly.
+        tools = {"logo": window.logo_animation, "template": window.builtin_template,
+                 "cutout": window.cut_out_video}
+        if sys.argv[2] in tools:
+            QTimer.singleShot(0, tools[sys.argv[2]])
     elif len(sys.argv) > 1:
         window.open(sys.argv[1])
     window.canvas.fit()

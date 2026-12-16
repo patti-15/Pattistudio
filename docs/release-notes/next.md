@@ -22,6 +22,7 @@
 - Pattimage: Layer > Quick style gives a title or a character a whole Empatti look in one click: Legendary Gold, Empatti Neon, Ice, Fire (with flames), Electric and Death Knight (with lightning). Everything stays editable in Layer Style; lightning now runs round every letter of a title.
 - Pattimage: Cut out a moving character can add a lightning aura (blue, green, purple or gold) that follows the character.
 - Pattimage: New from Empatti template opens a gallery with a picture of every template; double-click one to start.
+- Patti Hub: Quick Create opens an Empatti template, the logo animation or the moving-character cutout in Pattimage in one click.
 
 ## Fixes
 
