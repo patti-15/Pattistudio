@@ -299,7 +299,7 @@ def palette_from_color(color):
 
 
 def fire_frames(image, frames=48, palette="Fire", height=1.0, seed=11, margins=None,
-                picture=True):
+                picture=True, start=0, count=None):
     """Flames that rise from the picture's outline, with embers (a loop)."""
     stops = palette if isinstance(palette, list) else FIRE_PALETTES.get(palette, FIRE_PALETTES["Fire"])
     lut = _palette_lut(stops)
@@ -341,7 +341,8 @@ def fire_frames(image, frames=48, palette="Fire", height=1.0, seed=11, margins=N
     embers = [(topmost[int(rng.integers(len(topmost)))], rng.uniform(0, 1), int(rng.integers(1, 3)),
                rng.uniform(-0.25, 0.25), rng.uniform(0.8, 2.2)) for _ in range(int(14 + size / 60))]
     base_rgb = px[..., :3] * px[..., 3:4]
-    for f in range(frames):
+    for f in range(start, start + (count or frames)):
+        f %= frames
         t = f / frames
         dx = (_wave(sway, rows[:, 0] / h, t) * side * 0.15)[:, None]
         map_x = (cols + dx) % w
@@ -360,10 +361,10 @@ def fire_frames(image, frames=48, palette="Fire", height=1.0, seed=11, margins=N
         flame_a = np.clip((level - 0.06) / 0.3, 0, 1)
         flame = color * flame_a[..., None]
         sparks = np.zeros((h, w), np.float32)
-        for start, phase, speed, drift, radius in embers:
+        for origin, phase, speed, drift, radius in embers:
             life = (t * speed + phase) % 1.0
-            y = start[1] - life * top * 1.3
-            x = start[0] + drift * top * life + math.sin((life + phase) * 6 * np.pi) * side * 0.08
+            y = origin[1] - life * top * 1.3
+            x = origin[0] + drift * top * life + math.sin((life + phase) * 6 * np.pi) * side * 0.08
             if 0 <= y < h and 0 <= x < w:
                 cv2.circle(sparks, (int(x * 4), int(y * 4)), int(radius * 4), float(1 - life),
                            -1, cv2.LINE_AA, shift=2)

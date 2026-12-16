@@ -14,6 +14,7 @@
 - Pattimage: New from Empatti template opens a gallery with a picture of every template; double-click one to start.
 - Patti Hub: Quick Create opens an Empatti template, the logo animation or the moving-character cutout in Pattimage in one click.
 - Pattimage: the Export window shows how big the file will be as PNG, JPEG and WebP, and updates while you change the size or quality.
+- Pattimage: the moving-character cutout can also add a fire aura (fire, blue, green or purple flames) that follows the character.
 
 ## Fixes
 

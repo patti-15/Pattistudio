@@ -85,6 +85,9 @@ class VideoCutout(unittest.TestCase):
             return (cv2.imdecode(data, cv2.IMREAD_UNCHANGED)[..., 3] > 60).sum()
 
         self.assertGreater(visible(aura), visible(plain) * 1.1)
+        fire, _fps, _n = video_cutout.cut_out(self.video, (36, 46, 48, 92), self.root / "f",
+                                              max_frames=2, aura="Fire")
+        self.assertGreater(visible(fire), visible(plain) * 1.05)
 
     def test_turkish_folder(self):
         folder = self.root / "video müzikleri ğüşiöç"

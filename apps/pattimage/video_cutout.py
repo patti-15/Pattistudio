@@ -111,14 +111,15 @@ def first_frame(path):
     return frame
 
 
-AURAS = ("None", "Electric Blue", "Empatti Green", "Death Knight Purple", "Legendary Gold")
+AURAS = ("None", "Electric Blue", "Empatti Green", "Death Knight Purple", "Legendary Gold",
+         "Fire", "Blue Fire", "Green Fire", "Purple Fire")
 
 
 def _aura(rgba, color, index):
-    """Lightning round the cut-out character (it moves with them)."""
+    """Lightning or flames round the cut-out character (they move with them)."""
     from PIL import Image
 
-    from .animated_fx import electric_frames
+    from .animated_fx import FIRE_PALETTES, electric_frames, fire_frames
 
     image = Image.fromarray(cv2.cvtColor(rgba, cv2.COLOR_BGRA2RGBA))
     box = image.getchannel("A").getbbox()
@@ -126,8 +127,12 @@ def _aura(rgba, color, index):
         return rgba
     size = max(box[2] - box[0], box[3] - box[1])
     try:
-        out = next(electric_frames(image, 24, color, 1.0, seed=5, pad=0, start=index % 24,
-                                   scale=size))
+        if color in FIRE_PALETTES:
+            out = next(fire_frames(image, 24, color, seed=5, margins=max(8, size // 4),
+                                   start=index % 24, count=1))
+        else:
+            out = next(electric_frames(image, 24, color, 1.0, seed=5, pad=0, start=index % 24,
+                                       scale=size))
     except ValueError:
         return rgba
     return cv2.cvtColor(np.asarray(out), cv2.COLOR_RGBA2BGRA)

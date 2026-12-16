@@ -451,7 +451,7 @@ class BoxPicker(Form):
         self.form.addRow(self.view)
         from .video_cutout import AURAS
 
-        self.aura = self.add("Lightning aura", choices(AURAS))
+        self.aura = self.add("Aura", choices(AURAS))
         self.start = None
         self.rect = QRect()
         self.view.mousePressEvent = self._press
