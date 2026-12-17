@@ -746,6 +746,13 @@ SHA-256 matched the build log, release asset digest and published checksum:
   `forEachInstalledProcess` skips this process's whole ancestor chain, names
   compare case-insensitively, the wait dialog has "Close them and install
   now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
+- Released v0.1.415 (round 11, through 2ef38dd): heavy overlays drawn on a
+  smaller Lottie canvas as one scaled precomposition
+  (`scripts/elements/shrink_canvas.py`, run after the overlay generators;
+  melt 1080p: Smoke 95 -> 17 ms a frame, Light Leak 29 -> 9, Neon Border
+  26 -> 9). Electric/Neon Border: bolts are one stroked path ('bolt' kind in
+  make_overlays.py), the edge glow is 7 stacked strokes (1389 -> 236 layers).
+  Name Tag slides in. All 85 presets render; previews checked by eye.
 - Released v0.1.411 (round 10, through 365d089): `BrandLogo::keyed` keys only
   the border-connected background (colour-to-alpha for glows, dark grey
   vignettes removed) and `preparedFile` trims to content (cache name -k3).
