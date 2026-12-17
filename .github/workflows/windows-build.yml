@@ -266,7 +266,10 @@ jobs:
         run: |
           g++ -std=c++17 -O1 tests/engine/check_freeze_frame.cpp $(pkg-config --cflags --libs mlt++-7) -o freeze-check.exe
           ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=1280x720:rate=60:duration=8 -c:v libx264 -g 120 -pix_fmt yuv420p freeze-src.mp4
-          ./freeze-check.exe freeze-src.mp4
+          # Run it beside the bundled MLT, which finds its plugins next to the exe.
+          cp freeze-check.exe dist/Pattistudio/bin/
+          dist/Pattistudio/bin/freeze-check.exe "$(cygpath -m "$PWD/freeze-src.mp4")"
+          rm dist/Pattistudio/bin/freeze-check.exe
 
       - name: Gaming cut transitions test (Impact Cut, Chromatic Zoom, Pixelate, Strobe Cut; bundled melt)
         run: python3 tests/engine/test_cut_transitions.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
