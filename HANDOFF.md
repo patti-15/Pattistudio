@@ -746,6 +746,16 @@ SHA-256 matched the build log, release asset digest and published checksum:
   `forEachInstalledProcess` skips this process's whole ancestor chain, names
   compare case-insensitively, the wait dialog has "Close them and install
   now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
+- Released v0.1.428 (round 13, through 50acb47): Pattimage History panel
+  (`Document.steps()/jump()`, labels from `history_label()` which walks the
+  stack to the first Editor method; `change(history=...)` overrides),
+  Healing tool (J) and Edit > Content-Aware Fill (Shift+F5), both
+  `adjust.heal()` (cv2 TELEA inpaint, big holes at ~40k px then upscaled).
+  Studio: pattern wipes hexagon, shatter, starburst, ripple, inkblot, slash
+  (`TimelineDock::patternWipe`); presets Thermal Vision, Vaporwave, Horror,
+  Level Up, Headshot, Respawn (`scripts/elements/make_presets_r13.py`).
+  Windows MLT 7.42 lesson: keep hit keys on whole frames (0.1 s steps) and
+  key every filter from 0, or the active-range test differs on Windows.
 - Released v0.1.422 (round 12, through cc2e415): Pattimage gets Gradient
   (G), Paint Bucket (Shift+G), Clone Stamp (S, Alt-click source), Retouch
   brush (O: Dodge/Burn/Sponge/Blur/Sharpen), Image > Adjustments
