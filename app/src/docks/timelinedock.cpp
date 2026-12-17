@@ -6282,7 +6282,38 @@ void TimelineDock::freezeFrame()
         link.set_in_and_out(info->frame_in, info->frame_out);
         link.anim_set("speed_map", 0, 0, 0, mlt_keyframe_discrete);
 
-        Mlt::Chain chain(p);
+        // Patti'studio (owner report 2026-12-17: Freeze Frame gave a black
+        // picture): a clip that came from a project file or a template can be
+        // a plain avformat producer rather than the chain MLT.open() makes, and
+        // Mlt::Chain(p) of a plain producer is not valid, so nothing showed.
+        // Wrap it in a chain the way MLT.open() does
+        // (tests/engine/check_freeze_frame.cpp).
+        std::unique_ptr<Mlt::Chain> wrapped;
+        if (p.type() == mlt_service_chain_type) {
+            wrapped.reset(new Mlt::Chain(p));
+        } else {
+            wrapped.reset(new Mlt::Chain(MLT.profile()));
+            wrapped->set_source(p);
+            wrapped->attach_normalizers();
+            int i = 0;
+            std::unique_ptr<Mlt::Filter> filter(p.filter(i));
+            while (filter && filter->is_valid()) {
+                if (Util::isUserFilter(filter.get())) {
+                    p.detach(*filter);
+                    wrapped->Service::attach(*filter);
+                } else {
+                    ++i;
+                }
+                filter.reset(p.filter(i));
+            }
+            wrapped->set("length", p.get("length"));
+            wrapped->set_in_and_out(info->frame_in, info->frame_out);
+        }
+        if (!wrapped->is_valid()) {
+            emit showStatusMessage(tr("Freeze Frame is not available."));
+            return;
+        }
+        Mlt::Chain &chain = *wrapped;
         chain.attach(link);
         int normalizerCount = 0;
         for (int i = 0; i < chain.link_count(); i++) {
