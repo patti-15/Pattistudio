@@ -312,6 +312,18 @@ class Thumbnail(unittest.TestCase):
         self.assertEqual(w.doc.render().getpixel((155, 55))[:3], (0, 255, 0))
         w.history()
         self.assertEqual(len(w.doc.layers), 3)
+        # Clone Stamp: Alt-click a source, paint elsewhere, the source shows.
+        w.install_doc(Document((200, 100)))
+        art = Image.new("RGBA", (200, 100), "#ffffff")
+        ImageDraw.Draw(art).rectangle((10, 10, 40, 40), fill="#00ff00")
+        w.add(Layer("Art", art))
+        w.set_clone_source((25, 25))
+        w.start_clone((125, 25))
+        spot = Image.new("L", (200, 100))
+        ImageDraw.Draw(spot).ellipse((115, 15, 135, 35), fill=255)
+        w.paint(spot, "Clone", ready=True)
+        self.assertEqual(w.doc.render().getpixel((125, 25))[:3], (0, 255, 0))
+        self.assertEqual(w.doc.render().getpixel((160, 25))[:3], (255, 255, 255))
 
     def test_photoshop_tools(self):
         """Owner request 2026-12-16: Photoshop-like brush, filters with an

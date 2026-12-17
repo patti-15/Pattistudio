@@ -462,6 +462,7 @@ def mount(ed):
         ("Gradient", "G", "gradient"),
         ("Bucket", "Shift+G", "bucket"),
         ("Retouch", "O", "retouch"),
+        ("Clone", "S", "clone"),
         ("Mask brush", "", "mask"),
         ("Text", "T", "type"),
         ("Shape", "U", "square"),

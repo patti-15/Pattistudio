@@ -15,7 +15,7 @@ from shared import glyph
 from .brush import Stroke
 from .engine import qt, wand
 
-PAINT_TOOLS = ("Brush", "Eraser", "Mask brush", "Retouch")
+PAINT_TOOLS = ("Brush", "Eraser", "Mask brush", "Retouch", "Clone")
 
 
 def mode_for(event, default):
@@ -251,6 +251,16 @@ class Canvas(QGraphicsView):
                 p.setPen(pen)
                 p.drawEllipse(self.cursor_at, r, r)
             p.setPen(QPen(QColor("#20c76a"), 0))
+        source = self.editor.clone_point()
+        if self.tool == "Clone" and source is not None:
+            r = 7 / self.transform().m11()
+            for color, width in ((QColor(0, 0, 0, 170), 3), (QColor(255, 255, 255, 235), 1)):
+                pen = QPen(color, width)
+                pen.setCosmetic(True)
+                p.setPen(pen)
+                p.drawLine(QPointF(source[0] - r, source[1]), QPointF(source[0] + r, source[1]))
+                p.drawLine(QPointF(source[0], source[1] - r), QPointF(source[0], source[1] + r))
+            p.setPen(QPen(QColor("#20c76a"), 0))
         if self.points and self.tool not in PAINT_TOOLS:
             a = QPointF(*self.points[0])
             b = QPointF(*self.points[-1])
@@ -323,7 +333,14 @@ class Canvas(QGraphicsView):
                         ),
                         self.mode,
                     )
+        elif self.tool == "Clone" and e.modifiers() & Qt.AltModifier:
+            editor.set_clone_source(self.scene_xy(e))  # Alt-click: where to copy from
         elif self.tool in PAINT_TOOLS:
+            if self.tool == "Clone":
+                if editor.clone_source is None:
+                    editor.statusBar().showMessage("Alt-click where to copy from first", 4000)
+                    return
+                editor.start_clone(self.scene_xy(e))
             self.begin_stroke(self.scene_xy(e), e.modifiers() & Qt.ShiftModifier)
         elif self.tool != "Move":
             self.points = [pos]
@@ -356,7 +373,7 @@ class Canvas(QGraphicsView):
         elif self.tool == "Mask brush":
             color = (255, 40, 60)
             alpha = alpha * 0.55
-        elif self.tool == "Retouch":
+        elif self.tool in ("Retouch", "Clone"):
             color = (235, 235, 240)
             alpha = alpha * 0.35
         else:

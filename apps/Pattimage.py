@@ -1,6 +1,7 @@
 """Pattimage, offline thumbnail editor."""
 
 import json
+import math
 import shutil
 import subprocess
 import sys
@@ -129,6 +130,11 @@ class Editor(QMainWindow):
         self.recovery = self.recovery_dir / (uuid.uuid4().hex + ".pattimage")
         self.clipstyle = None
         self.filter_amounts = {}
+        # Clone Stamp: Alt-click sets the source; the first stroke after it
+        # fixes the offset (Photoshop's "Aligned"), kept for later strokes.
+        self.clone_source = None
+        self.clone_offset = None
+        self.clone_at = None
         self.sources = set()
         self.thumbnails = {}
         self.setStyleSheet(theme())
@@ -165,9 +171,9 @@ class Editor(QMainWindow):
             (self.gradient_kind, "Gradient"),
             (self.gradient_reverse, "Gradient"),
             (self.retouch_mode, "Retouch"),
-            (self.brush, "Brush Eraser Mask brush Retouch"),
-            (self.soft, "Brush Eraser Mask brush Retouch"),
-            (self.strength, "Brush Eraser Mask brush Retouch Gradient Bucket"),
+            (self.brush, "Brush Eraser Mask brush Retouch Clone"),
+            (self.soft, "Brush Eraser Mask brush Retouch Clone"),
+            (self.strength, "Brush Eraser Mask brush Retouch Clone Gradient Bucket"),
         ]:
             self.options[opts.addWidget(widget)] = tools
         self.tool("Move")
@@ -899,6 +905,11 @@ class Editor(QMainWindow):
                 ),
                 masked=True,
             )
+        elif tool == "Clone":
+            l = d.layer
+            if not l or l.image is None or l.locked or self.clone_offset is None:
+                return
+            self.change(image=filters.within(l.image, self.cloned(l), l.mask_from_canvas(mask)))
         elif tool == "Retouch":
             l = d.layer
             if not l or l.image is None or l.locked:
@@ -1076,6 +1087,45 @@ class Editor(QMainWindow):
             }
             if diag.exec():
                 self.change(**{k: w.value() for k, w in fields.items()})
+
+    def set_clone_source(self, pos):
+        self.clone_source = pos
+        self.clone_offset = None
+        self.canvas.viewport().update()
+
+    def start_clone(self, pos):
+        if self.clone_offset is None:
+            sx, sy = self.clone_source
+            self.clone_offset = (sx - pos[0], sy - pos[1])
+        self.clone_at = pos
+
+    def clone_point(self):
+        """Where the copy comes from now (the source crosshair)."""
+        if self.clone_source is None:
+            return None
+        if self.clone_offset is None:
+            return self.clone_source
+        at = self.canvas.cursor_at
+        if at is None:
+            return None
+        return at.x() + self.clone_offset[0], at.y() + self.clone_offset[1]
+
+    def cloned(self, layer):
+        """The layer's own pixels moved by the clone offset (canvas pixels
+        turned into the layer's: its scale, rotation and flips)."""
+        image = layer.image
+        w, h = layer.width or image.width, layer.height or image.height
+        dx, dy = self.clone_offset
+        a = math.radians(-layer.angle)
+        dx, dy = dx * math.cos(a) - dy * math.sin(a), dx * math.sin(a) + dy * math.cos(a)
+        dx, dy = dx * image.width / w, dy * image.height / h
+        if layer.flip_x:
+            dx = -dx
+        if layer.flip_y:
+            dy = -dy
+        out = Image.new("RGBA", image.size)
+        out.paste(image, (-round(dx), -round(dy)))
+        return out
 
     def fill_gradient(self, start, end):
         """Gradient tool: the foreground colour fading to clear along the
