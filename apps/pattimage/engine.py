@@ -323,6 +323,38 @@ def modify(mask, mode, radius):
     return morph(mask, radius if mode == "Expand" else -radius)
 
 
+def _trimmed(like, picture):
+    """A plain pixel layer holding `picture` (canvas sized), cut to what it
+    shows, with `like`'s name, blending and visibility."""
+    box = picture.getbbox() or (0, 0, 1, 1)
+    return Layer(like.name, picture.crop(box), x=box[0], y=box[1],
+                 opacity=like.opacity, blend=like.blend, visible=True)
+
+
+def gradient_mask(size, start, end, kind="Linear", reverse=False):
+    """Photoshop's Gradient tool as a mask (L, canvas sized): full at
+    `start`, clear at `end`; "Radial" spreads round `start`, "Reflected"
+    both ways along the line, "Diamond" as a square turned 45 degrees."""
+    w, h = size
+    y, x = np.mgrid[:h, :w].astype("f4")
+    (x0, y0), (x1, y1) = start, end
+    dx, dy = x1 - x0, y1 - y0
+    length = max(math.hypot(dx, dy), 1.0)
+    if kind == "Radial":
+        t = np.hypot(x - x0, y - y0) / length
+    elif kind == "Diamond":
+        ux, uy = dx / length, dy / length
+        t = (np.abs((x - x0) * ux + (y - y0) * uy) + np.abs(-(x - x0) * uy + (y - y0) * ux)) / length
+    else:
+        t = ((x - x0) * dx + (y - y0) * dy) / (length * length)
+        if kind == "Reflected":
+            t = np.abs(t)
+    t = np.clip(t, 0, 1)
+    if not reverse:
+        t = 1 - t
+    return Image.fromarray(np.round(t * 255).astype("uint8"), "L")
+
+
 def wand(image, xy, tolerance, contiguous=True):
     data = np.asarray(image)
     x, y = xy
@@ -1107,6 +1139,96 @@ class Document:
         self.size = right - left, bottom - top
         self.layers = tuple(replace(l, x=l.x - left, y=l.y - top) for l in self.layers)
         self.selection = None
+
+    # Image menu (Photoshop's Image Size, Canvas Size, Image Rotation)
+    def canvas_size(self, width, height, anchor=(0.5, 0.5)):
+        """A bigger or smaller canvas; the picture stays at `anchor` (0..1 of
+        the free space: (0.5, 0.5) keeps it centred)."""
+        check_size(width, height)
+        dx = round((width - self.size[0]) * anchor[0])
+        dy = round((height - self.size[1]) * anchor[1])
+        self.size = width, height
+        self.layers = tuple(replace(l, x=l.x + dx, y=l.y + dy) for l in self.layers)
+        self.selection = None
+
+    def image_size(self, width, height):
+        """Resamples the whole picture: every layer scales with the canvas."""
+        check_size(width, height)
+        sx, sy = width / self.size[0], height / self.size[1]
+        layers = []
+        for l in self.layers:
+            source = l.source()
+            w, h = l.width or source.width, l.height or source.height
+            layers.append(replace(l, x=round(l.x * sx), y=round(l.y * sy),
+                                  width=max(1, round(w * sx)), height=max(1, round(h * sy))))
+        self.size = width, height
+        self.layers = tuple(layers)
+        self.selection = None
+
+    def rotate(self, turn):
+        """Turns the canvas by 90, 180 or 270 degrees clockwise."""
+        turn %= 360
+        if turn not in (90, 180, 270):
+            return
+        W, H = self.size
+        layers = []
+        for l in self.layers:
+            source = l.source()
+            w, h = l.width or source.width, l.height or source.height
+            cx, cy = l.x + w / 2, l.y + h / 2
+            cx, cy = {90: (H - cy, cx), 180: (W - cx, H - cy), 270: (cy, W - cx)}[turn]
+            layers.append(replace(l, x=round(cx - w / 2), y=round(cy - h / 2),
+                                  angle=(l.angle + turn + 180) % 360 - 180))
+        if turn != 180:
+            self.size = H, W
+        self.layers = tuple(layers)
+        if self.selection is not None:
+            self.selection = self.selection.transpose(
+                {90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180,
+                 270: Image.Transpose.ROTATE_90}[turn])
+
+    def flip(self, horizontal=True):
+        """Mirrors the whole canvas (Image > Image Rotation > Flip Canvas)."""
+        W, H = self.size
+        layers = []
+        for l in self.layers:
+            source = l.source()
+            w, h = l.width or source.width, l.height or source.height
+            if horizontal:
+                layers.append(replace(l, x=W - l.x - w, flip_x=not l.flip_x, angle=-l.angle))
+            else:
+                layers.append(replace(l, y=H - l.y - h, flip_y=not l.flip_y, angle=-l.angle))
+        self.layers = tuple(layers)
+        if self.selection is not None:
+            self.selection = (ImageOps.mirror if horizontal else ImageOps.flip)(self.selection)
+
+    def merge_down(self):
+        """Merges the current layer into the one below (Ctrl+E): the result is
+        one pixel layer that keeps the lower layer's name and blending."""
+        i = self.index
+        if i < 1:
+            return False
+        top, low = self.layers[i], self.layers[i - 1]
+        base = low.on_canvas(self.size, styled=True) if low.visible else Image.new("RGBA", self.size)
+        if top.visible:
+            base = mix(base, top.on_canvas(self.size, styled=True), top.blend, top.opacity)
+        merged = _trimmed(low, base)
+        self.layers = self.layers[: i - 1] + (merged,) + self.layers[i + 1 :]
+        self.index = i - 1
+        return True
+
+    def merge_visible(self):
+        """Merges every visible layer into one (Shift+Ctrl+E); hidden layers
+        stay as they are."""
+        shown = [i for i, l in enumerate(self.layers) if l.visible]
+        if len(shown) < 2:
+            return False
+        picture = self.render()
+        merged = _trimmed(Layer("Merged"), picture)
+        keep = [l for l in self.layers if not l.visible]
+        self.layers = tuple(keep) + (merged,)
+        self.index = len(self.layers) - 1
+        return True
 
     def render(self):
         output = Image.new("RGBA", self.size)

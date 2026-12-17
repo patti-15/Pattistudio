@@ -227,6 +227,92 @@ class Thumbnail(unittest.TestCase):
         )
         self.assertNotEqual(w.ink.text(), before)
 
+    def test_photoshop_more(self):
+        """Owner request 2026-12-17: more of Photoshop: gradient, paint bucket,
+        retouch brushes, adjustments, image/canvas size, rotate, merge."""
+        from pattimage import adjust
+
+        w = self.window()
+        w.error = self.fail
+        w.install_doc(Document((200, 100)))
+        w.add(Layer("Base", Image.new("RGBA", (200, 100), "#808080")))
+        w.set_color("#0000ff")
+        w.strength.setValue(100)
+        # Gradient: full colour at the start, nothing at the end.
+        w.gradient_kind.setCurrentText("Linear")
+        w.fill_gradient((0, 50), (199, 50))
+        out = w.doc.render()
+        self.assertEqual(out.getpixel((0, 50))[:3], (0, 0, 255))
+        self.assertEqual(out.getpixel((199, 50))[:3], (128, 128, 128))
+        r, _g, b, _ = out.getpixel((100, 50))
+        self.assertTrue(50 < b - r < 200, out.getpixel((100, 50)))
+        # Paint bucket fills only the similar, connected area.
+        w.install_doc(Document((200, 100)))
+        base = Image.new("RGBA", (200, 100), "#ffffff")
+        ImageDraw.Draw(base).rectangle((100, 0, 199, 99), fill="#000000")
+        w.add(Layer("Base", base))
+        w.set_color("#ff0000")
+        w.tolerance.setValue(10)
+        w.contiguous.setChecked(True)
+        w.bucket((20, 20))
+        out = w.doc.render()
+        self.assertEqual(out.getpixel((20, 20))[:3], (255, 0, 0))
+        self.assertEqual(out.getpixel((150, 20))[:3], (0, 0, 0))
+        # Retouch: Dodge lightens where painted only.
+        w.retouch_mode.setCurrentText("Dodge")
+        mask = Image.new("L", (200, 100))
+        ImageDraw.Draw(mask).rectangle((100, 0, 149, 99), fill=255)
+        w.paint(mask, "Retouch", ready=True)
+        out = w.doc.render()
+        self.assertGreater(out.getpixel((120, 50))[0], 0)
+        self.assertEqual(out.getpixel((180, 50))[:3], (0, 0, 0))
+        # Adjustments keep transparency and greys stay grey under Hue/Sat.
+        grey = Image.new("RGBA", (4, 4), (100, 100, 100, 77))
+        for kind in adjust.ADJUSTMENTS:
+            self.assertEqual(adjust.apply(grey, kind).getchannel("A").getextrema(), (77, 77), kind)
+        sat = adjust.apply(grey, "Hue/Saturation", [90, 80, 0]).getpixel((0, 0))
+        self.assertEqual(sat[0], sat[1])
+        self.assertEqual(adjust.apply(grey, "Levels", [0, 100, 200]).getpixel((0, 0))[0], 128)
+        for mode in adjust.RETOUCH:
+            self.assertEqual(adjust.retouch(grey, mode).size, (4, 4))
+        w.adjustment("Invert Colors", ())
+        self.assertEqual(w.doc.render().getpixel((180, 50))[:3], (255, 255, 255))
+        # Image Size scales the layers, Canvas Size keeps them and anchors.
+        w.image_size((100, 50))
+        self.assertEqual(w.doc.size, (100, 50))
+        self.assertEqual(w.doc.render().getpixel((90, 25))[:3], (255, 255, 255))
+        w.canvas_size((140, 50), "Left")
+        self.assertEqual(w.doc.size, (140, 50))
+        self.assertEqual(w.doc.render().getpixel((90, 25))[:3], (255, 255, 255))
+        self.assertEqual(w.doc.render().getpixel((130, 25))[3], 0)
+        # Rotate the canvas: the right half (white) goes to the bottom.
+        w.install_doc(Document((200, 100)))
+        w.add(Layer("Base", base))
+        w.canvas_turn(90)
+        self.assertEqual(w.doc.size, (100, 200))
+        out = w.doc.render()
+        self.assertEqual(out.getpixel((50, 180))[:3], (0, 0, 0))
+        self.assertEqual(out.getpixel((50, 20))[:3], (255, 255, 255))
+        w.canvas_turn(270)
+        self.assertEqual(w.doc.render().getpixel((150, 50))[:3], (0, 0, 0))
+        w.run(lambda: w.doc.flip(True))
+        self.assertEqual(w.doc.render().getpixel((50, 50))[:3], (0, 0, 0))
+        # Merge down: one layer showing both.
+        dot = Image.new("RGBA", (10, 10), "#00ff00")
+        w.add(Layer("Dot", dot, x=5, y=5, opacity=50))
+        before = w.doc.render()
+        w.merge_down()
+        self.assertEqual(len(w.doc.layers), 1)
+        after = w.doc.render()
+        self.assertEqual(after.getpixel((8, 8)), before.getpixel((8, 8)))
+        w.add(Layer("Dot", dot, x=150, y=50))
+        w.add(Layer("Hidden", dot, visible=False))
+        w.merge_visible()
+        self.assertEqual([l.name for l in w.doc.layers], ["Hidden", "Merged"])
+        self.assertEqual(w.doc.render().getpixel((155, 55))[:3], (0, 255, 0))
+        w.history()
+        self.assertEqual(len(w.doc.layers), 3)
+
     def test_photoshop_tools(self):
         """Owner request 2026-12-16: Photoshop-like brush, filters with an
         amount (Gaussian Blur), zoom at the mouse, Cut keeps the selection."""

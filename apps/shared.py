@@ -215,6 +215,9 @@ EXTRA = {
     "video": '<rect x="1" y="4" width="22" height="16" rx="4"/><path d="M10 9L15 12L10 15Z" fill="currentColor"/>',
     "flip": '<path d="M12 2V22M3 6L9 18H3ZM21 6L15 18H21Z"/>',
     "vertical": '<path d="M2 12H22M6 3L18 9V3ZM6 21L18 15V21Z"/>',
+    "gradient": '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 4V20M10 4V20" stroke-opacity=".8"/><path d="M14 4V20" stroke-opacity=".45"/><path d="M18 4V20" stroke-opacity=".2"/>',
+    "bucket": '<path d="M4 11L11 4L19 12L12 19Z"/><path d="M8 7L4 3"/><path d="M20 15Q23 19 20.5 20.5Q18 19 20 15Z" fill="currentColor"/>',
+    "retouch": '<circle cx="9" cy="9" r="6"/><path d="M13.5 13.5L21 21"/><path d="M9 3V15" stroke-dasharray="2 2"/>',
 }
 
 

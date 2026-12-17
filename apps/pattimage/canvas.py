@@ -15,7 +15,7 @@ from shared import glyph
 from .brush import Stroke
 from .engine import qt, wand
 
-PAINT_TOOLS = ("Brush", "Eraser", "Mask brush")
+PAINT_TOOLS = ("Brush", "Eraser", "Mask brush", "Retouch")
 
 
 def mode_for(event, default):
@@ -262,6 +262,10 @@ class Canvas(QGraphicsView):
                 p.drawPath(path)
             elif self.tool == "Ellipse":
                 p.drawEllipse(box)
+            elif self.tool == "Gradient":
+                p.drawLine(a, b)
+                r = 4 / self.transform().m11()
+                p.drawEllipse(a, r, r)
             else:
                 p.drawRect(box)
 
@@ -300,6 +304,9 @@ class Canvas(QGraphicsView):
             editor.text(pos=pos)
         elif self.tool == "Zoom":
             self.zoom(1.25)
+        elif self.tool == "Bucket":
+            if 0 <= pos[0] < doc.size[0] and 0 <= pos[1] < doc.size[1]:
+                editor.bucket(pos)
         elif self.tool in ("Wand", "Picker"):
             if 0 <= pos[0] < doc.size[0] and 0 <= pos[1] < doc.size[1]:
                 if self.tool == "Picker":
@@ -349,6 +356,9 @@ class Canvas(QGraphicsView):
         elif self.tool == "Mask brush":
             color = (255, 40, 60)
             alpha = alpha * 0.55
+        elif self.tool == "Retouch":
+            color = (235, 235, 240)
+            alpha = alpha * 0.35
         else:
             c = QColor(self.editor.ink.text())
             color = (c.red(), c.green(), c.blue())
@@ -464,6 +474,10 @@ class Canvas(QGraphicsView):
             return
         if self.tool == "Shape":
             self.editor.shape(box)
+            return
+        if self.tool == "Gradient":
+            if pts[0] != pts[-1]:
+                self.editor.fill_gradient(pts[0], pts[-1])
             return
         mask = Image.new("L", doc.size)
         draw = ImageDraw.Draw(mask)

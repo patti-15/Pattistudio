@@ -13,7 +13,7 @@ from pathlib import Path
 import shared
 import updates
 from exchange import SharedImages, folder, send_artwork
-from pattimage import filters, video_cutout
+from pattimage import adjust, filters, video_cutout
 from pattimage.amplify import compute, export_counter
 from pattimage.animated_fx import prepare_logo, write_frames
 from pattimage.backgrounds import PACK as BACKGROUNDS
@@ -41,6 +41,7 @@ from pattimage.engine import (
     cutout_mask,
     export_sizes,
     file_signature,
+    gradient_mask,
     human_size,
     modify,
     new_effect,
@@ -51,6 +52,7 @@ from pattimage.engine import (
     rgba,
     thumbnail_preview,
     validate,
+    wand,
 )
 from pattimage.generators import (
     FORMATS,
@@ -108,6 +110,12 @@ EDIT_ERRORS = (
 )
 
 
+# Canvas Size: where the picture stays when the canvas grows or shrinks
+ANCHORS = {"Center": (0.5, 0.5), "Top left": (0, 0), "Top": (0.5, 0), "Top right": (1, 0),
+           "Left": (0, 0.5), "Right": (1, 0.5), "Bottom left": (0, 1), "Bottom": (0.5, 1),
+           "Bottom right": (1, 1)}
+
+
 class Editor(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -144,16 +152,22 @@ class Editor(QMainWindow):
         self.strength = number(100)
         self.strength.setPrefix("Opacity  ")
         self.shapes = choices(["Rectangle", "Ellipse", "Rounded", "Triangle", "Arrow"])
+        self.gradient_kind = choices(["Linear", "Radial", "Reflected", "Diamond"])
+        self.gradient_reverse = QCheckBox("Reverse")
+        self.retouch_mode = choices(adjust.RETOUCH)
 
         self.options = {}
         for widget, tools in [
             (self.mode, "Rectangle Ellipse Lasso Polygon Wand"),
-            (self.tolerance, "Wand"),
-            (self.contiguous, "Wand"),
+            (self.tolerance, "Wand Bucket"),
+            (self.contiguous, "Wand Bucket"),
             (self.shapes, "Shape"),
-            (self.brush, "Brush Eraser Mask brush"),
-            (self.soft, "Brush Eraser Mask brush"),
-            (self.strength, "Brush Eraser Mask brush"),
+            (self.gradient_kind, "Gradient"),
+            (self.gradient_reverse, "Gradient"),
+            (self.retouch_mode, "Retouch"),
+            (self.brush, "Brush Eraser Mask brush Retouch"),
+            (self.soft, "Brush Eraser Mask brush Retouch"),
+            (self.strength, "Brush Eraser Mask brush Retouch Gradient Bucket"),
         ]:
             self.options[opts.addWidget(widget)] = tools
         self.tool("Move")
@@ -177,7 +191,7 @@ class Editor(QMainWindow):
             [
                 ("New…", "Ctrl+N", self.new),
                 ("Open…", "Ctrl+O", self.open),
-                ("Import layers…", "Ctrl+Alt+I", self.import_images),
+                ("Import layers…", "Ctrl+Shift+O", self.import_images),
                 ("Add Shared Image as Layer…", "", self.import_shared),
                 ("Save", "Ctrl+S", self.save),
                 ("Save As…", "Ctrl+Shift+S", lambda: self.save(True)),
@@ -213,7 +227,7 @@ class Editor(QMainWindow):
                 ("Clear outside selection", "Ctrl+Shift+X", self.clear_outside),
                 (
                     "Fill selection",
-                    "G",
+                    "Alt+Backspace",
                     lambda: self.paint(self.doc.selection, "Brush"),
                 ),
                 ("Free Transform", "Ctrl+T", lambda: self.tool("Move")),
@@ -222,14 +236,34 @@ class Editor(QMainWindow):
         menu(
             "Image",
             [
+                ("Image Size…", "Ctrl+Alt+I", self.image_size),
+                ("Canvas Size…", "Ctrl+Alt+C", self.canvas_size),
+                ("Rotate canvas 90° clockwise", "", lambda: self.canvas_turn(90)),
+                ("Rotate canvas 90° counter-clockwise", "", lambda: self.canvas_turn(270)),
+                ("Rotate canvas 180°", "", lambda: self.canvas_turn(180)),
+                ("Flip canvas horizontal", "", lambda: self.run(lambda: self.doc.flip(True))),
+                ("Flip canvas vertical", "", lambda: self.run(lambda: self.doc.flip(False))),
                 ("Crop canvas to selection", "", self.crop),
                 ("Crop layer to selection (keep canvas)", "", self.clear_outside),
-                ("Flip horizontal", "", lambda: self.toggle("flip_x")),
-                ("Flip vertical", "", lambda: self.toggle("flip_y")),
+                ("Flip layer horizontal", "", lambda: self.toggle("flip_x")),
+                ("Flip layer vertical", "", lambda: self.toggle("flip_y")),
                 ("Center layer", "", self.center),
-                ("Adjust colors…", "", self.adjust),
+                ("Layer color (live)…", "", self.adjust),
             ],
         )
+        adjustments = self.menuBar().actions()[-1].menu().addMenu("Adjustments")
+        for kind in adjust.ADJUSTMENTS:
+            act = adjustments.addAction(kind + "…", lambda checked=False, k=kind: self.adjustment(k))
+            key = {"Levels": "Ctrl+L", "Hue/Saturation": "Ctrl+U",
+                   "Brightness/Contrast": ""}.get(kind)
+            if key:
+                act.setShortcut(key)
+        adjustments.addSeparator()
+        for kind in adjust.QUICK:
+            act = adjustments.addAction(kind, lambda checked=False, k=kind: self.adjustment(k, ()))
+            key = {"Desaturate": "Ctrl+Shift+U", "Auto Contrast": "Ctrl+Alt+Shift+L",
+                   "Invert Colors": "Ctrl+I"}[kind]
+            act.setShortcut(key)
         self.layer_menu = menu(
             "Layer",
             [
@@ -247,6 +281,12 @@ class Editor(QMainWindow):
                 ("Lock / unlock", "", lambda: self.toggle("locked")),
                 ("Replace image…", "", self.replace_image),
                 ("Delete layer", "", self.remove),
+                ("Merge Down", "Ctrl+E", self.merge_down),
+                ("Merge Visible", "Ctrl+Alt+Shift+E", self.merge_visible),
+                ("Bring Forward", "Ctrl+]", lambda: self.reorder(1)),
+                ("Send Backward", "Ctrl+[", lambda: self.reorder(-1)),
+                ("Bring to Front", "Ctrl+Shift+]", lambda: self.reorder(len(self.doc.layers) - 1 - self.doc.index)),
+                ("Send to Back", "Ctrl+Shift+[", lambda: self.reorder(-self.doc.index)),
                 ("Layer Style…", "", self.styles),
                 ("Copy style", "", self.copy_style),
                 ("Paste style", "", self.paste_style),
@@ -689,7 +729,7 @@ class Editor(QMainWindow):
 
     def reorder(self, step):
         d = self.doc
-        if d.layer and not d.layer.locked and 0 <= d.index + step < len(d.layers):
+        if step and d.layer and not d.layer.locked and 0 <= d.index + step < len(d.layers):
 
             def edit():
                 layers = list(d.layers)
@@ -859,6 +899,12 @@ class Editor(QMainWindow):
                 ),
                 masked=True,
             )
+        elif tool == "Retouch":
+            l = d.layer
+            if not l or l.image is None or l.locked:
+                return
+            local = l.mask_from_canvas(mask)
+            self.change(image=filters.within(l.image, adjust.retouch(l.image, self.retouch_mode.currentText()), local))
         elif tool == "Eraser":
 
             def edit():
@@ -1030,6 +1076,140 @@ class Editor(QMainWindow):
             }
             if diag.exec():
                 self.change(**{k: w.value() for k, w in fields.items()})
+
+    def fill_gradient(self, start, end):
+        """Gradient tool: the foreground colour fading to clear along the
+        dragged line, on the layer (inside the selection when there is one)."""
+        mask = gradient_mask(self.doc.size, start, end, self.gradient_kind.currentText(),
+                             self.gradient_reverse.isChecked())
+        self.paint(mask, "Brush")
+
+    def bucket(self, pos):
+        """Paint Bucket: fills the area of similar colour round the click."""
+        d = self.doc
+        if not d.layer or d.layer.locked:
+            return
+        area = wand(d.layer.on_canvas(d.size), pos, self.tolerance.value(), self.contiguous.isChecked())
+        self.paint(area, "Brush")
+
+    def canvas_turn(self, turn):
+        self.run(lambda: self.doc.rotate(turn))
+        self.canvas.fit()
+
+    def image_size(self, size=None):
+        """Image > Image Size: resamples every layer with the canvas."""
+        d = self.doc
+        if size is None:
+            diag = Form(self, "Image Size")
+            w = diag.add("Width", number(d.size[0], 1, 16384))
+            h = diag.add("Height", number(d.size[1], 1, 16384))
+            w.setSuffix(" px")
+            h.setSuffix(" px")
+            keep = diag.add("", QCheckBox("Constrain proportions"))
+            keep.setChecked(True)
+            ratio = d.size[1] / d.size[0]
+            w.valueChanged.connect(lambda v: keep.isChecked() and h.setValue(max(1, round(v * ratio))))
+            if not diag.exec():
+                return
+            size = w.value(), h.value()
+        if tuple(size) != d.size:
+            self.run(lambda: d.image_size(*size))
+            self.canvas.fit()
+
+    def canvas_size(self, size=None, anchor="Center"):
+        """Image > Canvas Size: more (or less) room round the picture; the
+        layers keep their size."""
+        d = self.doc
+        if size is None:
+            diag = Form(self, "Canvas Size")
+            w = diag.add("Width", number(d.size[0], 1, 16384))
+            h = diag.add("Height", number(d.size[1], 1, 16384))
+            w.setSuffix(" px")
+            h.setSuffix(" px")
+            where = diag.add("Anchor", choices(ANCHORS))
+            if not diag.exec():
+                return
+            size, anchor = (w.value(), h.value()), where.currentText()
+        if tuple(size) != d.size:
+            self.run(lambda: d.canvas_size(*size, ANCHORS[anchor]))
+            self.canvas.fit()
+
+    def merge_down(self):
+        d = self.doc
+        if d.index >= 1 and not d.layer.locked and not d.layers[d.index - 1].locked:
+            self.run(d.merge_down)
+
+    def merge_visible(self):
+        self.run(self.doc.merge_visible)
+
+    def adjustment(self, kind, values=None):
+        """Image > Adjustments: changes the layer's pixels with a live preview
+        (only inside the selection when there is one). `values` given
+        (tests, scripts, the quick ones) applies them without the dialog."""
+        l = self.doc.layer
+        if not l or l.image is None or l.locked:
+            return
+        d = self.doc
+        mask = l.mask_from_canvas(d.selection) if d.selection is not None else None
+
+        def result(vals):
+            return filters.within(l.image, adjust.apply(l.image, kind, vals), mask)
+
+        if values is None:
+            settings = adjust.ADJUSTMENTS[kind]
+            remembered = self.filter_amounts.get(kind, [s[3] for s in settings])
+            values = self.live_dialog(kind, [(s[0], "", s[1], s[2], v) for s, v in zip(settings, remembered)],
+                                      lambda vals: result(vals))
+            if values is None:
+                return
+            self.filter_amounts[kind] = values
+        self.change(image=result(values))
+
+    def live_dialog(self, title, settings, compute):
+        """A dialog with a slider per setting (label, unit, low, high, value)
+        and a live preview of `compute(values)` on the current layer; the
+        chosen values, or None when cancelled."""
+        d = self.doc
+        diag = Form(self, title)
+        boxes = []
+        for label, unit, low, high, value in settings:
+            box = diag.add(label, number(value, low, high))
+            box.setSuffix(unit)
+            box.setKeyboardTracking(True)
+            slider = QSlider(Qt.Horizontal)
+            slider.setRange(low, high)
+            slider.setValue(value)
+            diag.form.addRow("", slider)
+            slider.valueChanged.connect(box.setValue)
+            box.valueChanged.connect(slider.setValue)
+            boxes.append(box)
+        preview = diag.add("", QCheckBox("Preview"))
+        preview.setChecked(True)
+        timer = QTimer(diag)
+        timer.setSingleShot(True)
+
+        def show():
+            if not preview.isChecked():
+                self.canvas.show_image(d.render())
+                return
+            layers = d.layers
+            try:
+                d.update(image=compute([b.value() for b in boxes]))
+                self.canvas.show_image(d.render())
+            finally:
+                d.layers = layers
+
+        timer.timeout.connect(show)
+        for b in boxes:
+            b.valueChanged.connect(lambda *_: timer.start(120))
+        preview.toggled.connect(lambda *_: timer.start(0))
+        timer.start(0)
+        accepted = diag.exec()
+        timer.stop()
+        if not accepted:
+            self.canvas.show_image(d.render())
+            return None
+        return [b.value() for b in boxes]
 
     def filter(self, kind, amount=None, angle=0):
         """Photoshop-style filter: a dialog with the filter's amount and a live
