@@ -8,7 +8,19 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ### What's new
 
+- Nine new transitions: Slide Down, Flash Zoom, Pixel Glitch, and pattern wipes Blinds, Checkerboard, Diamond, Pixel Dissolve, Spiral and Zigzag (the Effects panel previews each one).
+- Five new animated frames that follow a picture's outline or the edge of a clip: Fire Outline (orange and blue flames rising from the line), RGB Gaming Outline (cycles through the rainbow) and Pulse Outline (a heartbeat glow, red and gold).
+- Six new effects: Night Vision, Cyberpunk and Retro Arcade looks; Heal Pulse, Shield Hit and Kill Confirm hits (Kill Confirm and Shield Hit are also under Trending).
 - Pattimage, more like Photoshop:
+  - Gradient tool (G): linear, radial, reflected or diamond, from the colour to clear; Reverse option.
+  - Paint Bucket (Shift+G) fills the area of similar colour, with Tolerance and Contiguous.
+  - Clone Stamp (S): Alt-click where to copy from, then paint; the offset stays for the next strokes, as in Photoshop.
+  - Retouch brush (O): Dodge, Burn, Sponge, Blur and Sharpen, with size, hardness and strength.
+  - Image > Adjustments: Brightness/Contrast, Levels (Ctrl+L), Hue/Saturation (Ctrl+U), Vibrance, Color Balance, Exposure, Posterize, Threshold, Photo Filter, all with sliders and a live preview; Desaturate (Ctrl+Shift+U), Auto Contrast and Invert (Ctrl+I) at once. They work inside the selection when there is one.
+  - Image Size (Ctrl+Alt+I), Canvas Size with an anchor (Ctrl+Alt+C), rotate the canvas 90 or 180 degrees, flip the whole canvas.
+  - Edit > Stroke (inside, centre or outside the selection), Select > Color Range (the foreground colour with a fuzziness), Image > Rotate layer 90 or 180 degrees.
+  - Layer > Merge Down (Ctrl+E), Merge Visible (Ctrl+Alt+Shift+E), Bring Forward/Send Backward (Ctrl+] / Ctrl+[) and to front/back (with Shift).
+  - Fill selection moved to Alt+Backspace (as in Photoshop); Import layers is now Ctrl+Shift+O.
 
 ## [v0.1.415](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.415) — 2026-12-17
 
