@@ -746,6 +746,13 @@ SHA-256 matched the build log, release asset digest and published checksum:
   `forEachInstalledProcess` skips this process's whole ancestor chain, names
   compare case-insensitively, the wait dialog has "Close them and install
   now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
+- Released v0.1.442 (through e3ab5a1): tracks above V1 composite over the
+  background (MultitrackModel::compositeOnBackground; V1 compositing from
+  12746bd had put V2 over black), overlay borders get a unique precomp asset
+  id (self-reference crash), AnimatedOutline keys a plain background, logo
+  animations dropped on a video add the brand logo above it
+  (TimelineDock::addLogoWithEffect), Full Screen Preview (Ctrl+F11).
+  New CI test tests/engine/test_track_composite.py.
 - Released v0.1.438 (through 8388052): Freeze Frame wraps a clip that is a
   plain avformat producer (from a project file or template) in a chain
   before adding timeremap; Mlt::Chain(plain producer) is invalid and gave a
