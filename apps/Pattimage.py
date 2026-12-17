@@ -119,6 +119,44 @@ ANCHORS = {"Center": (0.5, 0.5), "Top left": (0, 0), "Top": (0.5, 0), "Top right
            "Bottom right": (1, 1)}
 
 
+
+# Plumbing between a menu item and Editor.run; History names the method above.
+_PLUMBING = {
+    "run", "change", "add", "toggle", "edit", "result", "show", "apply",
+    "<lambda>", "accept", "done", "finish", "step", "commit", "edit_field",
+}
+_HISTORY_NAMES = {
+    "empty": "New Layer", "paint": "Brush Stroke", "select": "Selection",
+    "alpha": "Select Layer Pixels", "inverse": "Select Inverse",
+    "delete": "Delete Pixels", "via": "Layer via Copy", "remove": "Delete Layer",
+    "reorder": "Arrange Layer", "turn_layer": "Rotate Layer",
+    "canvas_turn": "Rotate Canvas", "fill_gradient": "Gradient",
+    "bucket": "Paint Bucket", "cloned": "Clone Stamp", "import_images": "Place",
+    "stroke_selection": "Stroke", "color_range": "Color Range",
+}
+
+
+def history_label():
+    """Name the edit for the History panel from the Editor method that made it."""
+    frame = sys._getframe(2)
+    while frame is not None:
+        name = frame.f_code.co_name
+        if frame.f_code.co_filename == __file__ and name not in _PLUMBING:
+            if name == "paint" and frame.f_locals.get("tool") not in (None, "Brush"):
+                return str(frame.f_locals["tool"]).title()
+            return _HISTORY_NAMES.get(name, name.replace("_", " ").title())
+        frame = frame.f_back
+    return "Edit"
+
+
+_FIELD_NAMES = {
+    "x": "Move", "y": "Move", "width": "Transform", "height": "Transform",
+    "angle": "Rotate", "opacity": "Opacity", "fill": "Fill Opacity",
+    "blur": "Layer Blur", "visible": "Visibility", "locked": "Lock Layer",
+    "name": "Rename Layer", "blend": "Blend Mode", "flip_x": "Flip Layer",
+    "flip_y": "Flip Layer", "effects": "Layer Style", "mask": "Layer Mask",
+}
+
 class Editor(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -173,9 +211,9 @@ class Editor(QMainWindow):
             (self.gradient_kind, "Gradient"),
             (self.gradient_reverse, "Gradient"),
             (self.retouch_mode, "Retouch"),
-            (self.brush, "Brush Eraser Mask brush Retouch Clone"),
-            (self.soft, "Brush Eraser Mask brush Retouch Clone"),
-            (self.strength, "Brush Eraser Mask brush Retouch Clone Gradient Bucket"),
+            (self.brush, "Brush Eraser Mask brush Retouch Clone Healing"),
+            (self.soft, "Brush Eraser Mask brush Retouch Clone Healing"),
+            (self.strength, "Brush Eraser Mask brush Retouch Clone Healing Gradient Bucket"),
         ]:
             self.options[opts.addWidget(widget)] = tools
         self.tool("Move")
@@ -239,6 +277,7 @@ class Editor(QMainWindow):
                     lambda: self.paint(self.doc.selection, "Brush"),
                 ),
                 ("Stroke…", "", self.stroke_selection),
+                ("Content-Aware Fill", "Shift+F5", self.content_aware_fill),
                 ("Free Transform", "Ctrl+T", lambda: self.tool("Move")),
             ],
         )
@@ -250,8 +289,8 @@ class Editor(QMainWindow):
                 ("Rotate canvas 90° clockwise", "", lambda: self.canvas_turn(90)),
                 ("Rotate canvas 90° counter-clockwise", "", lambda: self.canvas_turn(270)),
                 ("Rotate canvas 180°", "", lambda: self.canvas_turn(180)),
-                ("Flip canvas horizontal", "", lambda: self.run(lambda: self.doc.flip(True))),
-                ("Flip canvas vertical", "", lambda: self.run(lambda: self.doc.flip(False))),
+                ("Flip canvas horizontal", "", lambda: self.run(lambda: self.doc.flip(True), "Flip Canvas")),
+                ("Flip canvas vertical", "", lambda: self.run(lambda: self.doc.flip(False), "Flip Canvas")),
                 ("Crop canvas to selection", "", self.crop),
                 ("Crop layer to selection (keep canvas)", "", self.clear_outside),
                 ("Rotate layer 90° clockwise", "", lambda: self.turn_layer(90)),
@@ -436,6 +475,7 @@ class Editor(QMainWindow):
         self.thumbnails = thumbs
         self.properties()
         self.show_channels()
+        self.show_history()
         self.canvas.show_image(self.doc.render())
         self.status()
 
@@ -498,13 +538,14 @@ class Editor(QMainWindow):
     def error(self, exc):
         QMessageBox.warning(self, "Pattimage", str(exc) or type(exc).__name__)
 
-    def run(self, fn):
+    def run(self, fn, label=None):
         d = self.doc
         prev = d.state()
         try:
             fn()
             self.refresh()
-            d.checkpoint(prev)
+            d.checkpoint(prev, label or history_label())
+            self.show_history()
         except EDIT_ERRORS as exc:
             d.size, d.layers, d.index, d.selection = prev
             self.refresh()
@@ -514,18 +555,27 @@ class Editor(QMainWindow):
         self.doc.history(redo)
         self.refresh()
 
-    def change(self, **changes):
+    def history_jump(self, row):
+        self.doc.jump(row)
+        self.refresh()
+
+    def change(self, history=None, **changes):
         if self.doc.layer and (
             not self.doc.layer.locked or set(changes) <= {"locked", "visible"}
         ):
-            self.run(lambda: self.doc.update(**changes))
+            label = history or history_label()
+            if label == "Edit":
+                names = {_FIELD_NAMES.get(k, "Edit") for k in changes}
+                label = names.pop() if len(names) == 1 else "Transform"
+            self.run(lambda: self.doc.update(**changes), label)
 
     def toggle(self, key):
         if self.doc.layer:
             self.change(**{key: not getattr(self.doc.layer, key)})
 
     def add(self, layer):
-        self.run(lambda: self.doc.add(layer))
+        label = history_label()
+        self.run(lambda: self.doc.add(layer), "Add Layer" if label == "Edit" else label)
 
     def empty(self):
         self.add(Layer("Layer", Image.new("RGBA", self.doc.size)))
@@ -916,13 +966,20 @@ class Editor(QMainWindow):
             l = d.layer
             if not l or l.image is None or l.locked or self.clone_offset is None:
                 return
-            self.change(image=filters.within(l.image, self.cloned(l), l.mask_from_canvas(mask)))
+            self.change("Clone Stamp", image=filters.within(l.image, self.cloned(l), l.mask_from_canvas(mask)))
+        elif tool == "Healing":
+            l = d.layer
+            if not l or l.image is None or l.locked:
+                return
+            local = l.mask_from_canvas(mask)
+            self.change("Spot Healing", image=adjust.heal(l.image, local))
         elif tool == "Retouch":
             l = d.layer
             if not l or l.image is None or l.locked:
                 return
             local = l.mask_from_canvas(mask)
-            self.change(image=filters.within(l.image, adjust.retouch(l.image, self.retouch_mode.currentText()), local))
+            mode = self.retouch_mode.currentText()
+            self.change(mode, image=filters.within(l.image, adjust.retouch(l.image, mode), local))
         elif tool == "Eraser":
 
             def edit():
@@ -1156,6 +1213,18 @@ class Editor(QMainWindow):
             ring = ImageChops.subtract(morph(sel, (width + 1) // 2), morph(sel, -(width // 2)))
         self.paint(ring, "Brush", clip=False)
 
+    def content_aware_fill(self):
+        """Edit > Content-Aware Fill: replace the selection on the current
+        layer with what surrounds it (remove a watermark, a HUD element)."""
+        d, l = self.doc, self.doc.layer
+        if d.selection is None or not d.selection.getbbox():
+            self.statusBar().showMessage("Select what to remove first", 4000)
+            return
+        if not l or l.image is None or l.locked:
+            self.statusBar().showMessage("Pick an unlocked image layer", 4000)
+            return
+        self.change("Content-Aware Fill", image=adjust.heal(l.image, l.mask_from_canvas(d.selection)))
+
     def color_range(self, fuzziness=None):
         """Select > Color Range: every pixel of the layer close to the
         foreground colour (Fuzziness 0..200, as in Photoshop)."""
@@ -1264,7 +1333,7 @@ class Editor(QMainWindow):
             if values is None:
                 return
             self.filter_amounts[kind] = values
-        self.change(image=result(values))
+        self.change(kind, image=result(values))
 
     def live_dialog(self, title, settings, compute):
         """A dialog with a slider per setting (label, unit, low, high, value)
@@ -1370,7 +1439,7 @@ class Editor(QMainWindow):
             amount = value.value()
             angle = direction.value() if direction else 0
             self.filter_amounts[kind] = amount
-        self.change(image=result(amount, angle))
+        self.change(kind, image=result(amount, angle))
 
     def dirty(self):
         return self.doc.saved != (self.doc.size, self.doc.layers)

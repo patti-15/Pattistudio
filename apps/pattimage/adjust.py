@@ -129,3 +129,41 @@ def retouch(image, mode):
     else:
         raise ValueError(mode)
     return _join(rgb, alpha)
+
+
+def heal(image, mask):
+    """Spot Healing and Content-Aware Fill: rebuild the pixels under `mask`
+    (L, same size) from what surrounds them, keeping the soft edge of the
+    mask so the repair blends in."""
+    image = image.convert("RGBA")
+    a = np.asarray(mask.convert("L"))
+    hole = (a > 8).astype(np.uint8) * 255
+    if not hole.any():
+        return image
+    # Inpainting cost grows with the area it looks at, so only the hole's
+    # box (plus a margin to borrow texture from) is repaired.
+    ys, xs = np.nonzero(hole)
+    h, w = hole.shape
+    pad = max(16, int(max(xs.max() - xs.min(), ys.max() - ys.min()) * 0.5))
+    x0, y0 = max(0, xs.min() - pad), max(0, ys.min() - pad)
+    x1, y1 = min(w, xs.max() + pad + 1), min(h, ys.max() + pad + 1)
+    px = np.array(image)
+    part = px[y0:y1, x0:x1]
+    hole_part = cv2.dilate(hole[y0:y1, x0:x1], np.ones((3, 3), np.uint8))
+    # Inpainting slows down with the hole's area, so a big hole is filled at
+    # a smaller scale (about 40k pixels) and scaled back up into place.
+    ph, pw = hole_part.shape
+    scale = min(1.0, (40000 / max(1, np.count_nonzero(hole_part))) ** 0.5)
+    work, work_hole = part, hole_part
+    if scale < 1:
+        size = (max(8, round(pw * scale)), max(8, round(ph * scale)))
+        work = cv2.resize(part, size, interpolation=cv2.INTER_AREA)
+        work_hole = (cv2.resize(hole_part, size, interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255
+    radius = 3 if work_hole.mean() < 40 else 6
+    fixed = np.empty_like(work)
+    fixed[..., :3] = cv2.inpaint(np.ascontiguousarray(work[..., :3]), work_hole, radius, cv2.INPAINT_TELEA)
+    fixed[..., 3] = cv2.inpaint(np.ascontiguousarray(work[..., 3]), work_hole, radius, cv2.INPAINT_TELEA)
+    if scale < 1:
+        fixed = cv2.resize(fixed, (pw, ph), interpolation=cv2.INTER_CUBIC)
+    px[y0:y1, x0:x1] = np.where(hole_part[..., None] > 0, fixed, part)
+    return Image.composite(Image.fromarray(px), image, mask.convert("L"))

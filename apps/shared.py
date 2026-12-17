@@ -217,6 +217,7 @@ EXTRA = {
     "vertical": '<path d="M2 12H22M6 3L18 9V3ZM6 21L18 15V21Z"/>',
     "gradient": '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 4V20M10 4V20" stroke-opacity=".8"/><path d="M14 4V20" stroke-opacity=".45"/><path d="M18 4V20" stroke-opacity=".2"/>',
     "bucket": '<path d="M4 11L11 4L19 12L12 19Z"/><path d="M8 7L4 3"/><path d="M20 15Q23 19 20.5 20.5Q18 19 20 15Z" fill="currentColor"/>',
+    "heal": '<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M10 12H14M12 10V14"/>',
     "clone": '<path d="M9 3H15V8L19 10V14H5V10L9 8Z"/><path d="M4 18H20V21H4Z"/>',
     "retouch": '<circle cx="9" cy="9" r="6"/><path d="M13.5 13.5L21 21"/><path d="M9 3V15" stroke-dasharray="2 2"/>',
 }

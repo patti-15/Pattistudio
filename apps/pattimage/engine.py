@@ -1053,6 +1053,8 @@ class Document:
         self.selection = None
         self.undo_stack = []
         self.redo_stack = []
+        self.undo_labels = []
+        self.redo_labels = []
         self.cache = {}
         self.saved = None
 
@@ -1063,9 +1065,11 @@ class Document:
     def state(self):
         return self.size, self.layers, self.index, self.selection
 
-    def checkpoint(self, state=None):
+    def checkpoint(self, state=None, label="Edit"):
         self.undo_stack.append(state or self.state())
+        self.undo_labels.append(label)
         self.redo_stack.clear()
+        self.redo_labels.clear()
         seen = set()
         used = 0
         for i, (_, layers, _, mask) in enumerate(reversed(self.undo_stack)):
@@ -1076,7 +1080,9 @@ class Document:
                     used += image.width * image.height * len(image.getbands())
                     seen.add(id(image))
             if used > 512 * 1024**2 or i >= 99:
-                del self.undo_stack[: len(self.undo_stack) - max(1, i)]
+                cut = len(self.undo_stack) - max(1, i)
+                del self.undo_stack[:cut]
+                del self.undo_labels[:cut]
                 break
 
     def history(self, redo=False):
@@ -1085,9 +1091,34 @@ class Document:
             if redo
             else (self.undo_stack, self.redo_stack)
         )
+        names, other = (
+            (self.redo_labels, self.undo_labels)
+            if redo
+            else (self.undo_labels, self.redo_labels)
+        )
         if src:
             dst.append(self.state())
             self.size, self.layers, self.index, self.selection = src.pop()
+            other.append(names.pop() if names else "Edit")
+
+    def steps(self):
+        """History panel rows, oldest first, and the row of the current state.
+
+        Row 0 is the state before the oldest kept edit; each later row names
+        the edit that produced it. Rows after the current one can be redone.
+        """
+        labels = ["Open"] + self.undo_labels + list(reversed(self.redo_labels))
+        return labels, len(self.undo_labels)
+
+    def jump(self, row):
+        """Undo or redo until the state of History row `row` is current."""
+        _, current = self.steps()
+        while current > row and self.undo_stack:
+            self.history()
+            current -= 1
+        while current < row and self.redo_stack:
+            self.history(True)
+            current += 1
 
     def update(self, **changes):
         layers = list(self.layers)

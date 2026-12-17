@@ -15,7 +15,7 @@ from shared import glyph
 from .brush import Stroke
 from .engine import qt, wand
 
-PAINT_TOOLS = ("Brush", "Eraser", "Mask brush", "Retouch", "Clone")
+PAINT_TOOLS = ("Brush", "Eraser", "Mask brush", "Retouch", "Clone", "Healing")
 
 
 def mode_for(event, default):
@@ -373,7 +373,7 @@ class Canvas(QGraphicsView):
         elif self.tool == "Mask brush":
             color = (255, 40, 60)
             alpha = alpha * 0.55
-        elif self.tool in ("Retouch", "Clone"):
+        elif self.tool in ("Retouch", "Clone", "Healing"):
             color = (235, 235, 240)
             alpha = alpha * 0.35
         else:
@@ -487,7 +487,7 @@ class Canvas(QGraphicsView):
                 min(doc.size[1], box[3]),
             )
             if box[2] - box[0] > 1 and box[3] - box[1] > 1:
-                self.editor.run(lambda: doc.crop(box))
+                self.editor.run(lambda: doc.crop(box), "Crop")
             return
         if self.tool == "Shape":
             self.editor.shape(box)

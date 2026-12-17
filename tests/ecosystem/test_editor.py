@@ -227,6 +227,56 @@ class Thumbnail(unittest.TestCase):
         )
         self.assertNotEqual(w.ink.text(), before)
 
+    def test_history_and_healing(self):
+        """Owner request 2026-12-17: History panel, Spot Healing brush and
+        Content-Aware Fill, as in Photoshop."""
+        w = self.window()
+        w.error = self.fail
+        w.install_doc(Document((120, 80)))
+        w.add(Layer("Base", Image.new("RGBA", (120, 80), "#3070c0")))
+        w.change(opacity=50)
+        w.canvas_turn(180)
+        labels, current = w.doc.steps()
+        self.assertEqual(labels, ["Open", "Add Layer", "Opacity", "Rotate Canvas"])
+        self.assertEqual(current, 3)
+        self.assertEqual(w.history_list.count(), 4)
+        self.assertEqual(w.history_list.currentRow(), 3)
+        # Clicking an older step goes back to it; the later ones stay greyed
+        # until the next edit throws them away.
+        w.history_jump(1)
+        self.assertEqual(w.doc.layer.opacity, 100)
+        self.assertEqual(w.doc.steps(), (labels, 1))
+        w.history_jump(3)
+        self.assertEqual(w.doc.layer.opacity, 50)
+        w.history_jump(1)
+        w.change(name="Sky")
+        self.assertEqual(w.doc.steps(), (["Open", "Add Layer", "Rename Layer"], 2))
+
+        # A bright scratch healed from the blue around it.
+        base = Image.new("RGBA", (120, 80), "#3070c0")
+        ImageDraw.Draw(base).rectangle((50, 30, 60, 40), fill="#ffffff")
+        w.install_doc(Document((120, 80)))
+        w.add(Layer("Photo", base))
+        spot = Image.new("L", (120, 80))
+        ImageDraw.Draw(spot).ellipse((46, 26, 64, 44), fill=255)
+        w.paint(spot, "Healing", ready=True)
+        r, g, b, _ = w.doc.render().getpixel((55, 35))
+        self.assertLess(abs(r - 0x30) + abs(g - 0x70) + abs(b - 0xC0), 30)
+        self.assertEqual(w.doc.steps()[0][-1], "Spot Healing")
+
+        # Content-Aware Fill removes the selected logo.
+        base = Image.new("RGBA", (120, 80), "#20a040")
+        ImageDraw.Draw(base).rectangle((10, 10, 30, 20), fill="#ff0000")
+        w.install_doc(Document((120, 80)))
+        w.add(Layer("Photo", base))
+        sel = Image.new("L", (120, 80))
+        ImageDraw.Draw(sel).rectangle((8, 8, 32, 22), fill=255)
+        w.select(sel)
+        w.content_aware_fill()
+        r, g, b, _ = w.doc.render().getpixel((20, 15))
+        self.assertLess(abs(r - 0x20) + abs(g - 0xA0) + abs(b - 0x40), 30)
+        self.assertEqual(w.doc.render().getpixel((100, 60))[:3], (0x20, 0xA0, 0x40))
+
     def test_photoshop_more(self):
         """Owner request 2026-12-17: more of Photoshop: gradient, paint bucket,
         retouch brushes, adjustments, image/canvas size, rotate, merge."""

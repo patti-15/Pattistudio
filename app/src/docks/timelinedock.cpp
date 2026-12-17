@@ -5043,12 +5043,29 @@ QList<QPair<QString, QString>> TimelineDock::transitionStyles()
         {"pixeldissolve", tr("Pixel Dissolve")},
         {"spiral", tr("Spiral")},
         {"zigzag", tr("Zigzag")},
+        {"hexagon", tr("Hexagons")},
+        {"shatter", tr("Shatter")},
+        {"starburst", tr("Starburst")},
+        {"ripple", tr("Ripple")},
+        {"inkblot", tr("Ink Splash")},
+        {"slash", tr("Claw Slash")},
     };
 }
 
 bool TimelineDock::isPatternWipe(const QString &style)
 {
-    static const QStringList styles{"blinds", "checker", "diamond", "pixeldissolve", "spiral", "zigzag"};
+    static const QStringList styles{"blinds",
+                                    "checker",
+                                    "diamond",
+                                    "pixeldissolve",
+                                    "spiral",
+                                    "zigzag",
+                                    "hexagon",
+                                    "shatter",
+                                    "starburst",
+                                    "ripple",
+                                    "inkblot",
+                                    "slash"};
     return styles.contains(style);
 }
 
@@ -5076,6 +5093,69 @@ double TimelineDock::patternWipe(const QString &style, double x, double y)
         v = (frac(angle + 0.25) + 2.0 * r) / 3.0;
     } else if (style == "zigzag") {
         v = (x + 0.12 * std::abs(2.0 * frac(y * 6.0) - 1.0)) / 1.12;
+    } else if (style == "hexagon") {
+        // Honeycomb: whole cells pop in from the middle outwards.
+        const double size = 0.06;
+        const double qx = (x - 0.5) * aspect / size, qy = (y - 0.5) / size;
+        // Axial hex coordinates of the nearest cell centre (pointy top).
+        double q = (std::sqrt(3.0) / 3.0 * qx - qy / 3.0), r = 2.0 / 3.0 * qy;
+        double cx = q, cz = r, cy = -q - r;
+        double rx = std::round(cx), ry = std::round(cy), rz = std::round(cz);
+        const double ex = std::abs(rx - cx), ey = std::abs(ry - cy), ez = std::abs(rz - cz);
+        if (ex > ey && ex > ez)
+            rx = -ry - rz;
+        else if (ey > ez)
+            ry = -rx - rz;
+        else
+            rz = -rx - ry;
+        const double hx = size * std::sqrt(3.0) * (rx + rz / 2.0) / aspect;
+        const double hy = size * 1.5 * rz;
+        const double dist = std::sqrt(hx * hx * aspect * aspect + hy * hy)
+                            / std::sqrt(0.25 * aspect * aspect + 0.25);
+        v = 0.85 * dist + 0.15 * hash(int(rx), int(rz));
+    } else if (style == "shatter") {
+        // Glass shards (nearest of jittered points) breaking away at random.
+        const double gx = x * 7.0, gy = y * 4.0;
+        const int ix = int(std::floor(gx)), iy = int(std::floor(gy));
+        double best = 1e9;
+        int bi = 0, bj = 0;
+        for (int j = iy - 1; j <= iy + 1; ++j)
+            for (int i = ix - 1; i <= ix + 1; ++i) {
+                const double px = i + hash(i, j), py = j + hash(j + 17, i + 5);
+                const double d = (px - gx) * (px - gx) + (py - gy) * (py - gy);
+                if (d < best) {
+                    best = d;
+                    bi = i;
+                    bj = j;
+                }
+            }
+        v = 0.25 * x + 0.75 * hash(bi + 41, bj + 13);
+    } else if (style == "starburst") {
+        // A star with twelve points grows from the middle.
+        const double dx = (x - 0.5) * aspect, dy = y - 0.5;
+        const double angle = std::atan2(dy, dx);
+        const double r = std::sqrt(dx * dx + dy * dy) / std::sqrt(0.25 * aspect * aspect + 0.25);
+        const double spike = 0.5 + 0.5 * std::cos(angle * 12.0);
+        v = r / (0.55 + 0.45 * spike) * 0.55;
+    } else if (style == "ripple") {
+        // Rings in the water: a circle from the middle with a wavy edge.
+        const double dx = (x - 0.5) * aspect, dy = y - 0.5;
+        const double r = std::sqrt(dx * dx + dy * dy) / std::sqrt(0.25 * aspect * aspect + 0.25);
+        v = (r + 0.06 * std::sin(r * 40.0)) / 1.06;
+    } else if (style == "inkblot") {
+        // An ink splash: a blob with a ragged, splattered edge.
+        const double dx = (x - 0.5) * aspect, dy = y - 0.5;
+        const double angle = std::atan2(dy, dx);
+        const double r = std::sqrt(dx * dx + dy * dy) / std::sqrt(0.25 * aspect * aspect + 0.25);
+        const double edge = 0.18 * std::sin(angle * 5.0 + 1.3) + 0.11 * std::sin(angle * 11.0 + 0.4)
+                            + 0.07 * std::sin(angle * 23.0 + 2.1);
+        v = r * (1.0 + edge) / 1.36 + 0.05 * hash(int(x * 160.0), int(y * 90.0));
+    } else if (style == "slash") {
+        // Three claw marks tear across, then widen to fill the screen.
+        const double u = (x * aspect + y) / (aspect + 1.0); // along the slash
+        const double w = (x * aspect - y + 1.0) / (aspect + 1.0); // across it
+        const double band = std::abs(frac(w * 3.0) - 0.5) * 2.0; // 0 in a claw's middle
+        v = 0.6 * band + 0.4 * u;
     }
     return qBound(0.0, v, 1.0);
 }
@@ -5603,7 +5683,8 @@ bool TimelineDock::applyTransitionStyle(const QString &style, int trackIndex, in
                                                          .constData());
                                 // Blocky patterns keep crisp edges.
                                 const bool blocky = style == "blinds" || style == "checker"
-                                                    || style == "pixeldissolve";
+                                                    || style == "pixeldissolve" || style == "hexagon"
+                                                    || style == "shatter";
                                 transition.set("softness", blocky ? 0.02 : !lumaFile.isEmpty() ? 0.05 : 0.1);
                                 transition.set("progressive", 1);
                             }

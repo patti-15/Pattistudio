@@ -2,7 +2,7 @@
 
 import math
 
-from PySide6.QtCore import QPointF, QRectF, QSignalBlocker, QSize, Qt
+from PySide6.QtCore import QPointF, QRectF, QSignalBlocker, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -409,6 +409,27 @@ def panel_stack(ed):
     )
     ed.show_channels = channel_views
     layers.currentChanged.connect(channel_views)
+    history_layout = make_page(layers, "History")
+    ed.history_list = QListWidget()
+    ed.history_list.setToolTip("Click a step to go back to it; later steps stay until you edit")
+    history_layout.addWidget(ed.history_list)
+
+    def history_views():
+        labels, current = ed.doc.steps()
+        with QSignalBlocker(ed.history_list):
+            ed.history_list.clear()
+            for row, name in enumerate(labels):
+                item = QListWidgetItem(name)
+                if row > current:
+                    item.setForeground(QColor("#6f7480"))
+                ed.history_list.addItem(item)
+            ed.history_list.setCurrentRow(current)
+        ed.history_list.scrollToItem(ed.history_list.currentItem())
+
+    ed.history_list.currentRowChanged.connect(
+        lambda row: row >= 0 and QTimer.singleShot(0, lambda: ed.history_jump(row))
+    )
+    ed.show_history = history_views
     side.setSizes([165, 290, 330])
     return side
 
@@ -463,6 +484,7 @@ def mount(ed):
         ("Bucket", "Shift+G", "bucket"),
         ("Retouch", "O", "retouch"),
         ("Clone", "S", "clone"),
+        ("Healing", "J", "heal"),
         ("Mask brush", "", "mask"),
         ("Text", "T", "type"),
         ("Shape", "U", "square"),
