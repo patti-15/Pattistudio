@@ -746,6 +746,12 @@ SHA-256 matched the build log, release asset digest and published checksum:
   `forEachInstalledProcess` skips this process's whole ancestor chain, names
   compare case-insensitively, the wait dialog has "Close them and install
   now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
+- Released v0.1.438 (through 8388052): Freeze Frame wraps a clip that is a
+  plain avformat producer (from a project file or template) in a chain
+  before adding timeremap; Mlt::Chain(plain producer) is invalid and gave a
+  black clip. CI step "Freeze Frame test" runs tests/engine/check_freeze_frame.cpp
+  beside the bundled MLT. Owner still sees black on some clip: waiting for a
+  saved "freeze test" project; hwaccel d3d11 ruled out on his PC.
 - Released v0.1.434 (round 15, through 56ed722): Pattimage filters Radial
   Blur, Surface Blur, Dust & Scratches, High Pass, Find Edges, Emboss,
   Vignette, Bloom (`pattimage/filters.py`, big layers worked smaller where

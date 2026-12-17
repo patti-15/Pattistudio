@@ -4,6 +4,16 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+## [v0.1.438](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.438) — 2026-12-17
+
+### What's new
+
+
+
+### Fixes
+
+- Freeze Frame no longer gives a black picture on clips that came from a project file or a template: such a clip is now made ready for time effects first, as when a file is opened.
+
 ## [v0.1.434](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.434) — 2026-12-17
 
 ### What's new
