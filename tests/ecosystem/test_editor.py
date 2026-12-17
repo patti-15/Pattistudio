@@ -324,6 +324,21 @@ class Thumbnail(unittest.TestCase):
         w.paint(spot, "Clone", ready=True)
         self.assertEqual(w.doc.render().getpixel((125, 25))[:3], (0, 255, 0))
         self.assertEqual(w.doc.render().getpixel((160, 25))[:3], (255, 255, 255))
+        # Edit > Stroke round the selection; Select > Color Range.
+        box = Image.new("L", (200, 100))
+        ImageDraw.Draw(box).rectangle((60, 30, 139, 69), fill=255)
+        w.select(box)
+        w.set_color("#ff0000")
+        w.stroke_selection(6, "Outside")
+        out = w.doc.render()
+        self.assertEqual(out.getpixel((57, 50))[:3], (255, 0, 0))
+        self.assertEqual(out.getpixel((100, 50))[:3], (255, 255, 255))
+        w.set_color("#00ff00")
+        w.color_range(20)
+        self.assertEqual(w.doc.selection.getpixel((25, 25)), 255)
+        self.assertEqual(w.doc.selection.getpixel((100, 50)), 0)
+        w.turn_layer(90)
+        self.assertEqual(w.doc.layer.angle, 90)
 
     def test_photoshop_tools(self):
         """Owner request 2026-12-16: Photoshop-like brush, filters with an

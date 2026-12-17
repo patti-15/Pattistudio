@@ -11,6 +11,7 @@ import zipfile
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import shared
 import updates
 from exchange import SharedImages, folder, send_artwork
@@ -45,6 +46,7 @@ from pattimage.engine import (
     gradient_mask,
     human_size,
     modify,
+    morph,
     new_effect,
     pil,
     qt,
@@ -66,7 +68,7 @@ from pattimage.generators import (
 from pattimage.motion import STYLES as MOTION_STYLES
 from pattimage.motion import export_scene
 from pattimage.workspace import mount
-from PIL import Image, ImageChops, ImageDraw, ImageOps
+from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageOps
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (
@@ -236,6 +238,7 @@ class Editor(QMainWindow):
                     "Alt+Backspace",
                     lambda: self.paint(self.doc.selection, "Brush"),
                 ),
+                ("Stroke…", "", self.stroke_selection),
                 ("Free Transform", "Ctrl+T", lambda: self.tool("Move")),
             ],
         )
@@ -251,6 +254,9 @@ class Editor(QMainWindow):
                 ("Flip canvas vertical", "", lambda: self.run(lambda: self.doc.flip(False))),
                 ("Crop canvas to selection", "", self.crop),
                 ("Crop layer to selection (keep canvas)", "", self.clear_outside),
+                ("Rotate layer 90° clockwise", "", lambda: self.turn_layer(90)),
+                ("Rotate layer 90° counter-clockwise", "", lambda: self.turn_layer(-90)),
+                ("Rotate layer 180°", "", lambda: self.turn_layer(180)),
                 ("Flip layer horizontal", "", lambda: self.toggle("flip_x")),
                 ("Flip layer vertical", "", lambda: self.toggle("flip_y")),
                 ("Center layer", "", self.center),
@@ -334,6 +340,7 @@ class Editor(QMainWindow):
                 ("Deselect", "Ctrl+D", lambda: self.select(None)),
                 ("Inverse", "Ctrl+Shift+I", self.inverse),
                 ("Layer transparency", "", lambda: self.alpha(self.doc.index)),
+                ("Color Range…", "", self.color_range),
             ],
         )
         sub = sel.addMenu("Modify")
@@ -882,14 +889,14 @@ class Editor(QMainWindow):
             )
             self.change(image=image, mask=None)
 
-    def paint(self, mask, tool, ready=False):
+    def paint(self, mask, tool, ready=False, clip=True):
         """Paints `mask` (canvas sized) with the tool. A brush stroke comes
         `ready`, with hardness and opacity already in it; a fill gets the
         opacity here."""
         d = self.doc
         if mask is None:
             mask = Image.new("L", d.size, 255)
-        if d.selection is not None and mask is not d.selection:
+        if clip and d.selection is not None and mask is not d.selection:
             mask = ImageChops.multiply(mask, d.selection)
         if not ready:
             mask = mask.point(lambda a: a * self.strength.value() / 100)
@@ -1126,6 +1133,50 @@ class Editor(QMainWindow):
         out = Image.new("RGBA", image.size)
         out.paste(image, (-round(dx), -round(dy)))
         return out
+
+    def stroke_selection(self, width=None, where=None):
+        """Edit > Stroke: a line of the foreground colour round the selection
+        (inside, centred on or outside its edge)."""
+        sel = self.doc.selection
+        if sel is None or not sel.getbbox():
+            return
+        if width is None:
+            diag = Form(self, "Stroke")
+            size = diag.add("Width", number(4, 1, 250))
+            size.setSuffix(" px")
+            place = diag.add("Location", choices(["Inside", "Center", "Outside"], "Center"))
+            if not diag.exec():
+                return
+            width, where = size.value(), place.currentText()
+        if where == "Inside":
+            ring = ImageChops.subtract(sel, morph(sel, -width))
+        elif where == "Outside":
+            ring = ImageChops.subtract(morph(sel, width), sel)
+        else:
+            ring = ImageChops.subtract(morph(sel, (width + 1) // 2), morph(sel, -(width // 2)))
+        self.paint(ring, "Brush", clip=False)
+
+    def color_range(self, fuzziness=None):
+        """Select > Color Range: every pixel of the layer close to the
+        foreground colour (Fuzziness 0..200, as in Photoshop)."""
+        l = self.doc.layer
+        if not l:
+            return
+        if fuzziness is None:
+            fuzziness, ok = QInputDialog.getInt(self, "Color Range", "Fuzziness", 40, 0, 200)
+            if not ok:
+                return
+        picture = np.asarray(l.on_canvas(self.doc.size)).astype("int16")
+        target = np.array(ImageColor.getrgb(self.ink.text())[:3], "int16")
+        distance = np.abs(picture[..., :3] - target).max(axis=2)
+        # soft edge like Photoshop: full inside the fuzziness, fading to twice it
+        amount = np.clip((2 * fuzziness - distance) / max(fuzziness, 1), 0, 1) * (picture[..., 3] > 0)
+        self.select(Image.fromarray(np.round(amount * 255).astype("uint8"), "L"), self.mode.currentText())
+
+    def turn_layer(self, degrees):
+        """Layer rotation by a quarter or half turn (round its centre)."""
+        if self.doc.layer:
+            self.change(angle=(self.doc.layer.angle + degrees + 180) % 360 - 180)
 
     def fill_gradient(self, start, end):
         """Gradient tool: the foreground colour fading to clear along the
