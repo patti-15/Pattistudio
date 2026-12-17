@@ -61,11 +61,14 @@ private slots:
     void lottieLoopsAndKeepsTheGlowBelow()
     {
         auto found = AnimatedOutline::outlines(ring());
-        for (const auto &key : {QStringLiteral("electric:#4db0ff"), QStringLiteral("neon:#40ff1f")}) {
+        for (const auto &preset : AnimatedOutline::presets()) {
+            const QString key = preset.first;
             const auto style = AnimatedOutline::styleFor(key);
+            QCOMPARE(style.id, key.section(':', 0, 0)); // every preset keeps its own style
+            QCOMPARE(style.name, preset.second);
             const QJsonObject doc = AnimatedOutline::lottie(found, QSize(1920, 1080), style);
             const QJsonArray layers = doc["layers"].toArray();
-            QVERIFY(layers.size() > 4);
+            QVERIFY(layers.size() >= 2); // one per outline at least (the ring has two)
             const int frames = doc["op"].toInt();
             QVERIFY(frames >= 50);
             for (int i = 0; i < layers.size(); ++i) {

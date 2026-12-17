@@ -22,6 +22,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -50,18 +51,32 @@ QList<QPair<QString, QString>> presets()
             {QStringLiteral("neon:#ff3df0"),
              QCoreApplication::translate("AnimatedOutline", "Neon Outline (pink)")},
             {QStringLiteral("neon:#3dd8ff"),
-             QCoreApplication::translate("AnimatedOutline", "Neon Outline (cyan)")}};
+             QCoreApplication::translate("AnimatedOutline", "Neon Outline (cyan)")},
+            {QStringLiteral("fire:#ff7a1a"),
+             QCoreApplication::translate("AnimatedOutline", "Fire Outline")},
+            {QStringLiteral("fire:#3d9bff"),
+             QCoreApplication::translate("AnimatedOutline", "Fire Outline (blue)")},
+            {QStringLiteral("rgb:#ff2d55"),
+             QCoreApplication::translate("AnimatedOutline", "RGB Gaming Outline")},
+            {QStringLiteral("pulse:#ff3d5a"),
+             QCoreApplication::translate("AnimatedOutline", "Pulse Outline")},
+            {QStringLiteral("pulse:#ffd23d"),
+             QCoreApplication::translate("AnimatedOutline", "Pulse Outline (gold)")}};
 }
 
 Style styleFor(const QString &key)
 {
     Style style;
     style.id = key.section(':', 0, 0);
-    if (style.id != QLatin1String("neon"))
+    static const QStringList known{"neon", "fire", "rgb", "pulse"};
+    if (!known.contains(style.id))
         style.id = QStringLiteral("electric");
     style.color = QColor(key.section(':', 1, 1));
-    if (!style.color.isValid())
-        style.color = style.id == QLatin1String("neon") ? QColor("#40ff1f") : QColor("#4db0ff");
+    if (!style.color.isValid()) {
+        static const QHash<QString, QString> defaults{{"neon", "#40ff1f"}, {"fire", "#ff7a1a"},
+                                                      {"rgb", "#ff2d55"}, {"pulse", "#ff3d5a"}};
+        style.color = QColor(defaults.value(style.id, QStringLiteral("#4db0ff")));
+    }
     for (const auto &preset : presets())
         if (preset.first == key)
             style.name = preset.second;
@@ -383,15 +398,185 @@ static void neon(QJsonArray &layers, const QList<QPolygonF> &outlines, double un
     }
 }
 
+static QJsonObject fill(const QColor &c, double opacity)
+{
+    return {{"ty", "fl"}, {"c", fixed(color(c))}, {"o", fixed(opacity)}, {"r", 1}};
+}
+
+// A flame: a closed teardrop from a base `width` wide at `base` to a tip
+// `height` away along `dir` (unit vector), bent sideways by `bend`.
+static QPolygonF flame(QPointF base, QPointF dir, double width, double height, double bend)
+{
+    const QPointF side(-dir.y(), dir.x());
+    QPolygonF shape;
+    const int n = 7;
+    for (int k = 0; k <= n; ++k) { // left edge, base to tip
+        const double t = double(k) / n;
+        const double half = width / 2 * std::sqrt(1.0 - t) * (0.75 + 0.55 * std::sin(M_PI * t * 0.8));
+        shape << base + dir * (height * t) + side * (-half + bend * t * t);
+    }
+    for (int k = n - 1; k >= 0; --k) { // right edge, tip to base
+        const double t = double(k) / n;
+        const double half = width / 2 * std::sqrt(1.0 - t) * (0.75 + 0.55 * std::sin(M_PI * t * 0.8));
+        shape << base + dir * (height * t) + side * (half + bend * t * t);
+    }
+    return shape;
+}
+
+// Flames licking up from the outline: a warm glow under teardrop flames
+// that rise outwards, sway and die out, each living a few frames of the
+// loop (outer flame in the colour, a hotter inside, a near-white core).
+static void fire(QJsonArray &layers, const QList<QPolygonF> &outlines, double unit,
+                 const QColor &tint, quint32 seed, int frames)
+{
+    QRandomGenerator rng(seed);
+    const QColor hot = lighter(tint, 0.55), core = lighter(tint, 0.9);
+    const QColor deep = QColor::fromRgbF(tint.redF() * 0.75, tint.greenF() * 0.45, tint.blueF() * 0.45);
+    for (const auto &outline : outlines) {
+        QJsonArray keys;
+        for (int f = 0; f < frames; f += 2)
+            keys.append(QJsonObject{{"t", f},
+                                    {"s", QJsonArray{75 + 25 * std::sin(f * 1.3) * std::sin(f * 0.45)}},
+                                    {"h", 1}});
+        layers.append(layer({path(outline, true), stroke(deep, 60 * unit, 16), stroke(tint, 30 * unit, 32),
+                             stroke(hot, 9 * unit, 90), transform()},
+                            0, frames, QJsonObject{{"a", 1}, {"k", keys}}));
+    }
+    QVector<double> weights;
+    double total = 0;
+    QPointF middle;
+    int points = 0;
+    for (const auto &outline : outlines) {
+        total += length(outline);
+        weights << total;
+        for (const auto &p : outline) {
+            middle += p;
+            ++points;
+        }
+    }
+    if (points)
+        middle /= points;
+    const int count = 170;
+    for (int i = 0; i < count; ++i) {
+        const int born = i * frames / count;
+        const int life = 7 + rng.bounded(7);
+        const double pick = uniform(rng, 0, total);
+        int which = 0;
+        while (which < weights.size() - 1 && weights[which] < pick)
+            ++which;
+        const QPolygonF &outline = outlines[which];
+        const int at = rng.bounded(outline.size());
+        const QPointF base = outline[at];
+        // Rises upwards, leaning out of the picture.
+        QPointF out = base - middle;
+        const double len = std::hypot(out.x(), out.y());
+        out = len > 0 ? out / len : QPointF(0, -1);
+        QPointF dir = out * 0.45 + QPointF(0, -1);
+        dir /= std::hypot(dir.x(), dir.y());
+        const double height = uniform(rng, 80, 190) * unit, width = uniform(rng, 34, 64) * unit;
+        const double bend = uniform(rng, -0.35, 0.35) * height;
+        const QJsonArray items{
+            QJsonObject{{"ty", "gr"}, {"it", QJsonArray{QJsonObject(path(flame(base, dir, width, height, bend), true)),
+                                                     fill(tint, 70), transform()}}},
+            QJsonObject{{"ty", "gr"},
+                        {"it", QJsonArray{path(flame(base, dir, width * 0.6, height * 0.62, bend * 0.6), true),
+                                          fill(hot, 90), transform()}}},
+            QJsonObject{{"ty", "gr"},
+                        {"it", QJsonArray{path(flame(base, dir, width * 0.28, height * 0.3, bend * 0.3), true),
+                                          fill(core, 95), transform()}}},
+        };
+        // Lottie draws the first item on top: put the core first.
+        const QJsonArray ordered{items[2], items[1], items[0], transform()};
+        const int end = born + life;
+        const QJsonObject opacity{
+            {"a", 1},
+            {"k", QJsonArray{QJsonObject{{"t", born}, {"s", QJsonArray{0}}},
+                             QJsonObject{{"t", born + 2}, {"s", QJsonArray{100}}},
+                             QJsonObject{{"t", end}, {"s", QJsonArray{0}}}}}};
+        if (end <= frames) {
+            layers.append(layer(ordered, born, end, opacity));
+        } else { // wraps round the loop: two plain pieces
+            layers.append(layer(ordered, born, frames, 85));
+            layers.append(layer(ordered, 0, end - frames, 45));
+        }
+    }
+}
+
+static QJsonObject colorKeys(const QList<QColor> &colors, int frames)
+{
+    QJsonArray keys;
+    for (int i = 0; i <= colors.size(); ++i)
+        keys.append(QJsonObject{{"t", frames * i / colors.size()},
+                                {"s", color(colors.at(i % colors.size()))},
+                                {"i", QJsonObject{{"x", QJsonArray{1}}, {"y", QJsonArray{1}}}},
+                                {"o", QJsonObject{{"x", QJsonArray{0}}, {"y", QJsonArray{0}}}}});
+    return {{"a", 1}, {"k", keys}};
+}
+
+// Gaming-keyboard RGB: the line and its glow cycle through the rainbow.
+static void rgb(QJsonArray &layers, const QList<QPolygonF> &outlines, double unit, int frames)
+{
+    QList<QColor> hues;
+    for (int h = 0; h < 360; h += 45)
+        hues << QColor::fromHsv(h, 230, 255);
+    const QJsonObject cycle = colorKeys(hues, frames);
+    for (const auto &outline : outlines) {
+        QJsonArray items{path(outline, true)};
+        for (const auto &pass : {std::pair<double, int>{40, 12}, {20, 28}, {8, 70}}) {
+            QJsonObject st = stroke(Qt::white, pass.first * unit, pass.second);
+            st["c"] = cycle;
+            items.append(st);
+        }
+        items.append(stroke(QColor(255, 255, 255), 2.5 * unit, 85));
+        items.append(transform());
+        layers.append(layer(items, 0, frames));
+    }
+}
+
+// A heartbeat: the line thumps twice and a ring of light spreads out of it.
+static void pulse(QJsonArray &layers, const QList<QPolygonF> &outlines, double unit,
+                  const QColor &tint, int frames)
+{
+    const QColor white = lighter(tint, 0.85);
+    auto beat = [&](double low, double high) {
+        QJsonArray keys;
+        const int marks[] = {0, 4, 9, 13, 20, frames};
+        const double values[] = {low, high, low, high * 0.8, low, low};
+        for (int i = 0; i < 6; ++i)
+            keys.append(QJsonObject{{"t", marks[i]}, {"s", QJsonArray{values[i]}},
+                                    {"i", QJsonObject{{"x", QJsonArray{0.4}}, {"y", QJsonArray{1}}}},
+                                    {"o", QJsonObject{{"x", QJsonArray{0.6}}, {"y", QJsonArray{0}}}}});
+        return QJsonObject{{"a", 1}, {"k", keys}};
+    };
+    for (const auto &outline : outlines) {
+        QJsonObject wide = stroke(tint, 50 * unit, 10);
+        wide["w"] = beat(36 * unit, 90 * unit);
+        wide["o"] = beat(8, 18);
+        QJsonObject glow = stroke(tint, 28 * unit, 20);
+        glow["w"] = beat(20 * unit, 44 * unit);
+        glow["o"] = beat(14, 30);
+        QJsonObject line = stroke(tint, 8 * unit, 80);
+        line["w"] = beat(7 * unit, 13 * unit);
+        layers.append(layer({path(outline, true), wide, glow, line, stroke(white, 3 * unit, 95), transform()}, 0,
+                            frames));
+    }
+}
+
 QJsonObject lottie(const QList<QPolygonF> &outlines, const QSize &frameSize, const Style &style,
                    quint32 seed)
 {
     const bool isNeon = style.id == QLatin1String("neon");
-    const int frames = isNeon ? 75 : 50;
+    const int frames = isNeon ? 75 : style.id == QLatin1String("rgb") ? 100 : 50;
     const double unit = frameSize.height() / 1080.0; // sizes are tuned at 1080p
     QJsonArray layers;
     if (isNeon)
         neon(layers, outlines, unit, style.color, frames);
+    else if (style.id == QLatin1String("fire"))
+        fire(layers, outlines, unit, style.color, seed, frames);
+    else if (style.id == QLatin1String("rgb"))
+        rgb(layers, outlines, unit, frames);
+    else if (style.id == QLatin1String("pulse"))
+        pulse(layers, outlines, unit, style.color, frames);
     else
         electric(layers, outlines, unit, style.color, seed, frames);
     // Lottie draws the first layer on top: keep the glow under the bolts.

@@ -1078,9 +1078,31 @@ QPixmap EffectsBrowserDock::cardArt(const Pick &pick)
         for (const auto &pass : {std::pair<double, int>{9, 50}, {5, 110}, {2, 255}}) {
             QColor col = pass.second == 255 ? style.color.lighter(160) : style.color;
             col.setAlpha(pass.second);
-            p.setPen(QPen(col, pass.first, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            QBrush brush(col);
+            if (style.id == QLatin1String("rgb")) {
+                QConicalGradient hues(c, 0);
+                for (int h = 0; h <= 6; ++h)
+                    hues.setColorAt(h / 6.0, QColor::fromHsv((h * 60) % 360, 230, 255, pass.second));
+                brush = QBrush(hues);
+            }
+            p.setPen(QPen(brush, pass.first * (style.id == QLatin1String("pulse") ? 1.4 : 1.0), Qt::SolidLine,
+                          Qt::RoundCap, Qt::RoundJoin));
             p.setBrush(Qt::NoBrush);
             p.drawPath(ring);
+        }
+        if (style.id == QLatin1String("fire")) {
+            // Little flames licking up from the top of the ring.
+            for (int i = 0; i < 9; ++i) {
+                const double a = 3.6 + i * 0.27;
+                const QPointF base(c.x() + r * std::cos(a), c.y() + r * std::sin(a));
+                const double tall = 7 + 5 * std::abs(std::sin(i * 2.1));
+                QPainterPath flame(base + QPointF(-3, 0));
+                flame.quadTo(base + QPointF(-2, -tall * 0.6), base + QPointF(0, -tall));
+                flame.quadTo(base + QPointF(2, -tall * 0.6), base + QPointF(3, 0));
+                p.setPen(Qt::NoPen);
+                p.setBrush(style.color.lighter(130));
+                p.drawPath(flame);
+            }
         }
         p.end();
         return pixmap;

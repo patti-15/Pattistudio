@@ -55,10 +55,17 @@ QString lottieForLayer(const QString &key)
 {
     if (key.startsWith(QLatin1String("overlay:")))
         return key.mid(8);
-    // An outline over the whole video is the matching border overlay.
-    const bool neon = AnimatedOutline::styleFor(styleOf(key)).id == QLatin1String("neon");
-    return QDir(ElementsDock::overlaysDir())
-        .filePath(neon ? QStringLiteral("Neon Border.json") : QStringLiteral("Electric Border.json"));
+    // An outline over the whole video is the matching border overlay; the
+    // styles without one draw round the edge of the frame.
+    const QString id = AnimatedOutline::styleFor(styleOf(key)).id;
+    if (id == QLatin1String("neon") || id == QLatin1String("electric"))
+        return QDir(ElementsDock::overlaysDir())
+            .filePath(id == QLatin1String("neon") ? QStringLiteral("Neon Border.json")
+                                                  : QStringLiteral("Electric Border.json"));
+    QSize frame(MLT.profile().width(), MLT.profile().height());
+    if (frame.width() > 1280 || frame.height() > 1280)
+        frame.scale(1280, 1280, Qt::KeepAspectRatio);
+    return AnimatedOutline::writeFrameEdge(styleOf(key), frame, nullptr);
 }
 
 // Patti'studio: a frame drawn on a clip goes through MLT's watermark
