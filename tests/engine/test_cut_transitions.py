@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Engine checks for the gaming cut transitions (Impact Cut, Chromatic Zoom,
-Pixelate, Strobe Cut, Blur / Zoom In, Trailer Blackout, Invert Flash).
+Pixelate, Strobe Cut, Blur / Zoom In, Trailer Blackout, Invert Flash, Flash
+Zoom, Pixel Glitch).
 
 The timeline adds these as keyframed filters on the two clips at a cut
 (`cutEffects()` in app/src/docks/timelinedock.cpp). This renders a test clip
@@ -46,6 +47,14 @@ CASES = {
                       "av.saturation=0|=0;2|=1"],
                      ["-filter", "qtblend", "in=0", f"out={N}",
                       f"rect=0q=-10% -10% 120% 120% 1;{N}=0% 0% 100% 100% 1"]],
+    # Flash Zoom, side B: a white flash and a close-up that settles.
+    "Flash Zoom": [["-filter", "brightness", "in=0", f"out={N}", f"level=0h=3.2;{N}=1"],
+                   ["-filter", "qtblend", "in=0", f"out={N}",
+                    f"rect=0q=-17.5% -17.5% 135% 135% 1;{N}=0% 0% 100% 100% 1"]],
+    # Pixel Glitch, side B: blocks and an RGB split that fade after the cut.
+    "Pixel Glitch": [["-filter", "frei0r.pixeliz0r", "in=0", f"out={N}",
+                      f"0=0h=0.05;{N}=0", f"1=0h=0.05;{N}=0"],
+                     ["-filter", "frei0r.rgbsplit0r", "in=0", f"out={N}", "0=0.5", f"1=0h=0.6;{N}=0.5"]],
 }
 
 
