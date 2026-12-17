@@ -5017,6 +5017,9 @@ QList<QPair<QString, QString>> TimelineDock::transitionStyles()
         {"whipleft", tr("Whip Pan Left")},
         {"whipright", tr("Whip Pan Right")},
         {"slideup", tr("Slide Up")},
+        {"slidedown", tr("Slide Down")},
+        {"flashzoom", tr("Flash Zoom")},
+        {"glitchpixel", tr("Pixel Glitch")},
         {"blur", tr("Blur")},
         {"shake", tr("Impact Shake")},
         {"glitch", tr("Glitch")},
@@ -5034,7 +5037,47 @@ QList<QPair<QString, QString>> TimelineDock::transitionStyles()
         {"iris", tr("Circle")},
         {"clock", tr("Clock")},
         {"diagonal", tr("Diagonal")},
+        {"blinds", tr("Blinds")},
+        {"checker", tr("Checkerboard")},
+        {"diamond", tr("Diamond")},
+        {"pixeldissolve", tr("Pixel Dissolve")},
+        {"spiral", tr("Spiral")},
+        {"zigzag", tr("Zigzag")},
     };
+}
+
+bool TimelineDock::isPatternWipe(const QString &style)
+{
+    static const QStringList styles{"blinds", "checker", "diamond", "pixeldissolve", "spiral", "zigzag"};
+    return styles.contains(style);
+}
+
+double TimelineDock::patternWipe(const QString &style, double x, double y)
+{
+    auto frac = [](double v) { return v - std::floor(v); };
+    auto hash = [&](int i, int j) {
+        return frac(std::sin(i * 127.1 + j * 311.7) * 43758.5453);
+    };
+    const double aspect = 16.0 / 9.0;
+    double v = x;
+    if (style == "blinds") {
+        v = frac(y * 8.0); // eight bands open top to bottom together
+    } else if (style == "checker") {
+        const int cx = int(x * 8.0), cy = int(y * 4.5);
+        v = 0.5 * ((cx + cy) % 2) + 0.5 * frac(x * 8.0);
+    } else if (style == "diamond") {
+        v = (std::abs(x - 0.5) * aspect + std::abs(y - 0.5)) / (0.5 * aspect + 0.5);
+    } else if (style == "pixeldissolve") {
+        v = hash(int(x * 32.0), int(y * 18.0));
+    } else if (style == "spiral") {
+        const double dx = (x - 0.5) * aspect, dy = y - 0.5;
+        const double angle = std::atan2(dy, dx) / (2.0 * M_PI) + 0.5;
+        const double r = std::sqrt(dx * dx + dy * dy) / std::sqrt(0.25 * aspect * aspect + 0.25);
+        v = (frac(angle + 0.25) + 2.0 * r) / 3.0;
+    } else if (style == "zigzag") {
+        v = (x + 0.12 * std::abs(2.0 * frac(y * 6.0) - 1.0)) / 1.12;
+    }
+    return qBound(0.0, v, 1.0);
 }
 
 // Patti'studio: keyframes for one side of a cut effect. Positions are frames
@@ -5197,14 +5240,30 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
     } else if (style == "spin") {
         motion(zoomRect(2.6), 90.0);
         blurOf(0.6);
-    } else if (style == "whipleft" || style == "whipright" || style == "slideup") {
+    } else if (style == "whipleft" || style == "whipright" || style == "slideup"
+               || style == "slidedown") {
         // Zoomed in so the edges never show while the frame moves.
         const double sign = style == "whipright" ? 1.0 : -1.0;
         const double shift = 30.0 * (sideA ? sign : -sign);
-        motion(style == "slideup" ? zoomRect(1.6, 0.0, sideA ? -30.0 : 30.0)
-                                  : zoomRect(1.6, shift, 0.0),
-               0.0);
+        const double vertical = 30.0 * (sideA ? -1.0 : 1.0) * (style == "slidedown" ? -1.0 : 1.0);
+        motion(style.startsWith("slide") ? zoomRect(1.6, 0.0, vertical) : zoomRect(1.6, shift, 0.0), 0.0);
         blurOf(0.7);
+    } else if (style == "flashzoom") {
+        // Punch in to a white flash on the cut, B settles from close up.
+        motion(zoomRect(sideA ? 1.45 : 1.35), 0.0);
+        level(3.2);
+    } else if (style == "glitchpixel") {
+        // Blocks and an RGB split grow into the cut and fade after it.
+        const QString v = sideA ? keys(a0, "d", "0", a1, "0.05") : keys(0, "h", "0.05", n, "0");
+        list << QMap<QString, QString>{{"mlt_service", "frei0r.pixeliz0r"},
+                                       {kShotcutFilterProperty, "frei0r.pixeliz0r"},
+                                       {"0", v},
+                                       {"1", v}};
+        list << QMap<QString, QString>{{"mlt_service", "frei0r.rgbsplit0r"},
+                                       {kShotcutFilterProperty, "frei0r.rgbsplit0r"},
+                                       {"0", "0.5"},
+                                       {"1", sideA ? keys(a0, "d", "0.5", a1, "0.6")
+                                                   : keys(0, "h", "0.6", n, "0.5")}};
     } else if (style == "blur") {
         blurOf(0.85);
     } else if (style == "flash") {
@@ -5465,6 +5524,39 @@ QString maskRevealLuma()
     return path;
 }
 
+// Patti'studio: the wipe pattern of a pattern style (TimelineDock::
+// patternWipe), written once as a 16-bit PGM for MLT's luma transition.
+QString patternLuma(const QString &style)
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
+                        + QStringLiteral("/lumas");
+    const QString path = dir + QStringLiteral("/%1-v1.pgm").arg(style);
+    if (QFileInfo::exists(path))
+        return path;
+    QDir().mkpath(dir);
+    const int w = 1280, h = 720;
+    QByteArray data = QStringLiteral("P5\n%1 %2\n65535\n").arg(w).arg(h).toLatin1();
+    const int header = data.size();
+    data.resize(header + w * h * 2);
+    auto *out = reinterpret_cast<uchar *>(data.data() + header);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const double d = TimelineDock::patternWipe(style, (x + 0.5) / w, (y + 0.5) / h);
+            const int v = qBound(0, int(d * 65535.0), 65535);
+            *out++ = uchar(v >> 8);
+            *out++ = uchar(v & 0xff);
+        }
+    }
+    QFile file(path + QStringLiteral(".part"));
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size())
+        return QString();
+    file.close();
+    QFile::remove(path);
+    if (!file.rename(path))
+        return QString();
+    return path;
+}
+
 } // namespace
 
 bool TimelineDock::applyTransitionStyle(const QString &style, int trackIndex, int position)
@@ -5482,7 +5574,9 @@ bool TimelineDock::applyTransitionStyle(const QString &style, int trackIndex, in
     LOG_INFO() << "transition style" << style;
     // Mask Reveal overlaps the clips like Dissolve: B opens over A in a
     // rounded box from the middle (as a cut effect it went through black).
-    const QString lumaFile = style == "maskreveal" ? maskRevealLuma() : QString();
+    const QString lumaFile = style == "maskreveal" ? maskRevealLuma()
+                             : isPatternWipe(style) ? patternLuma(style)
+                                                    : QString();
     if (style == "dissolve" || lumas.contains(style) || !lumaFile.isEmpty()) {
         if (trackIndex < 0)
             trackIndex = currentTrack();
@@ -5507,7 +5601,10 @@ bool TimelineDock::applyTransitionStyle(const QString &style, int trackIndex, in
                                                          .arg(lumas.value(style), 2, 10, QChar('0'))
                                                          .toLatin1()
                                                          .constData());
-                                transition.set("softness", !lumaFile.isEmpty() ? 0.05 : 0.1);
+                                // Blocky patterns keep crisp edges.
+                                const bool blocky = style == "blinds" || style == "checker"
+                                                    || style == "pixeldissolve";
+                                transition.set("softness", blocky ? 0.02 : !lumaFile.isEmpty() ? 0.05 : 0.1);
                                 transition.set("progressive", 1);
                             }
                         }

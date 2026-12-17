@@ -1245,14 +1245,42 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
         const double angle = first ? 90.0 * inA : -90.0 * (1.0 - outB);
         const double zoom = first ? 1.0 + 1.6 * u : 2.6 - 1.6 * u;
         drawScaled(first ? a : b, zoom, angle, QPointF());
-    } else if (style == "whipleft" || style == "whipright" || style == "slideup") {
+    } else if (style == "whipleft" || style == "whipright" || style == "slideup" || style == "slidedown") {
         const double sign = style == "whipright" ? 1.0 : -1.0;
-        const bool vertical = style == "slideup";
+        const bool vertical = style.startsWith("slide");
+        const double down = style == "slidedown" ? -1.0 : 1.0;
         const double d = first ? inA : -(1.0 - outB);
-        const QPointF shift = vertical ? QPointF(0, -d * h) : QPointF(sign * d * w, 0);
+        const QPointF shift = vertical ? QPointF(0, -d * h * down) : QPointF(sign * d * w, 0);
         drawScaled(first ? a : b, 1.0, 0.0, shift);
         drawScaled(first ? b : a, 1.0, 0.0,
-                   shift + (vertical ? QPointF(0, first ? h : -h) : QPointF(first ? -sign * w : sign * w, 0)));
+                   shift + (vertical ? QPointF(0, (first ? h : -h) * down) : QPointF(first ? -sign * w : sign * w, 0)));
+    } else if (style == "flashzoom") {
+        drawScaled(first ? a : b, first ? 1.0 + 0.45 * inA : 1.35 - 0.35 * outB, 0.0, QPointF());
+        p.setOpacity(first ? inA : 1.0 - outB);
+        p.fillRect(box, Qt::white);
+    } else if (style == "glitchpixel") {
+        const double amount = first ? inA : 1.0 - outB;
+        const int blocks = qMax(6, int(64 * (1.0 - 0.85 * amount)));
+        const QPixmap &src = first ? a : b;
+        const QPixmap small = src.scaled(blocks, qMax(2, blocks * 9 / 16), Qt::IgnoreAspectRatio,
+                                         Qt::SmoothTransformation);
+        p.setRenderHint(QPainter::SmoothPixmapTransform, false);
+        p.drawPixmap(box, small, QRectF(small.rect()));
+        p.setCompositionMode(QPainter::CompositionMode_Plus);
+        p.setOpacity(0.45 * amount);
+        p.drawPixmap(box.translated(8 * amount, 0), small, QRectF(small.rect()));
+    } else if (TimelineDock::isPatternWipe(style)) {
+        // The same pattern as the real wipe, on a coarse grid.
+        p.drawPixmap(box, a, QRectF(a.rect()));
+        QPainterPath path;
+        const int cols = 64, rows = 36;
+        const double cw = w / cols, ch = h / rows;
+        for (int j = 0; j < rows; ++j)
+            for (int i = 0; i < cols; ++i)
+                if (TimelineDock::patternWipe(style, (i + 0.5) / cols, (j + 0.5) / rows) < t)
+                    path.addRect(QRectF(box.left() + i * cw, box.top() + j * ch, cw + 0.5, ch + 0.5));
+        p.setClipPath(path);
+        p.drawPixmap(box, b, QRectF(b.rect()));
     } else if (style == "pixelate") {
         const double amount = first ? inA : 1.0 - outB;
         const int blocks = qMax(4, int(64 * (1.0 - amount)));

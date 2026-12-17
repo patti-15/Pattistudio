@@ -197,6 +197,10 @@ public slots:
     // the others (zoom, spin, whip, flash, ...) are effects on both sides.
     Q_INVOKABLE bool applyTransitionStyle(const QString &style, int trackIndex = -1, int position = -1);
     static QList<QPair<QString, QString>> transitionStyles(); // id, display name
+    // Patti'studio: the wipes drawn from a pattern (blinds, checker, ...):
+    // when (0..1) the point x, y (0..1 of the frame) shows the next clip.
+    static bool isPatternWipe(const QString &style);
+    static double patternWipe(const QString &style, double x, double y);
     int nearestCut(int trackIndex, int position); // Patti'studio: right clip index or -1
     void toggleTrackMute(int trackIndex);
     void toggleOtherTracksMute(int trackIndex);
