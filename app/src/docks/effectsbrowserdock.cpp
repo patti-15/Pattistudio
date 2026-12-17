@@ -173,7 +173,8 @@ QString EffectsBrowserDock::categoryFor(const QmlMetadata *meta)
                                        "Letterbox 2.39", "Trailer Grade", "Color Isolate Red",
                                        "Motion Blur", "Edit CC", "Sniper Scope",
                                        "Night Vision", "Cyberpunk", "Retro Arcade",
-                                       "Thermal Vision", "Vaporwave", "Horror"};
+                                       "Thermal Vision", "Vaporwave", "Horror",
+                                       "Comic Book", "Underwater", "Western"};
         static const QStringList textTemplates{"Kill Card", "Text Callout", "Damage Number",
                                                "Match Card", "Name Tag", "Lower Third",
                                                "Caption", "Title Center", "Kill Feed",

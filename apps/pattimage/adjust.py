@@ -25,9 +25,20 @@ ADJUSTMENTS = {
     "Posterize": [("Levels", 2, 32, 4)],
     "Threshold": [("Level", 1, 255, 128)],
     "Photo Filter": [("Warm - Cool", -100, 100, -40), ("Density", 0, 100, 25)],
+    # Output level of the curve at 0, 25, 50, 75 and 100 % input; the curve
+    # passes smoothly through them (an S-curve: lower 25 %, raise 75 %).
+    "Curves": [("Black (0 %)", 0, 255, 0), ("Shadows (25 %)", 0, 255, 64),
+               ("Midtones (50 %)", 0, 255, 128), ("Highlights (75 %)", 0, 255, 191),
+               ("White (100 %)", 0, 255, 255)],
+    "Shadows/Highlights": [("Shadows", 0, 100, 35), ("Highlights", 0, 100, 0),
+                           ("Radius", 1, 100, 30)],
+    "Channel Mixer": [("Red from red %", -200, 200, 100), ("Green from green %", -200, 200, 100),
+                      ("Blue from blue %", -200, 200, 100), ("Monochrome (0/1)", 0, 1, 0)],
+    "Gradient Map": [("Shadow hue", 0, 360, 240), ("Highlight hue", 0, 360, 40),
+                     ("Saturation", 0, 100, 70), ("Mix %", 0, 100, 100)],
 }
 # no settings: applied at once
-QUICK = ("Desaturate", "Auto Contrast", "Invert Colors")
+QUICK = ("Desaturate", "Auto Contrast", "Auto Tone", "Auto Color", "Invert Colors")
 
 RETOUCH = ("Dodge", "Burn", "Sponge", "Blur", "Sharpen")
 
@@ -43,6 +54,93 @@ def _join(rgb, alpha):
     return Image.fromarray(out, "RGBA")
 
 
+def curve_table(points):
+    """256-entry curve through output levels at 0, 25, 50, 75 and 100 %
+    input (monotone cubic, so it never overshoots between the points)."""
+    x = np.array([0, 0.25, 0.5, 0.75, 1.0])
+    y = np.asarray(points, "f8") / 255
+    d = np.diff(y) / 0.25
+    m = np.zeros(5)
+    m[0], m[-1] = d[0], d[-1]
+    for i in range(1, 4):
+        m[i] = 0 if d[i - 1] * d[i] <= 0 else 2 / (1 / d[i - 1] + 1 / d[i])
+    t = np.linspace(0, 1, 256)
+    k = np.minimum((t / 0.25).astype(int), 3)
+    h = 0.25
+    s = (t - x[k]) / h
+    h00, h10 = 2 * s**3 - 3 * s**2 + 1, s**3 - 2 * s**2 + s
+    h01, h11 = -2 * s**3 + 3 * s**2, s**3 - s**2
+    out = h00 * y[k] + h10 * h * m[k] + h01 * y[k + 1] + h11 * h * m[k + 1]
+    return np.clip(out, 0, 1).astype("f4")
+
+
+def _hue_rgb(hue, saturation):
+    hls = np.array([[[hue % 360, 0.5, saturation]]], "f4")
+    return cv2.cvtColor(hls, cv2.COLOR_HLS2RGB)[0, 0]
+
+
+def _percentile(hist, q):
+    """Level (0..255) below which q (0..1) of the pixels of `hist` lie."""
+    c = np.cumsum(hist)
+    return int(np.searchsorted(c, q * c[-1]))
+
+
+def _lookup(image, kind, values):
+    """Adjustments that are a table per channel, applied on 8-bit pixels
+    (several times faster than the float path at 1080p)."""
+    if kind not in ("Curves", "Gradient Map", "Auto Tone", "Auto Color"):
+        return None
+    image = image.convert("RGBA")
+    r, g, b, a = image.split()
+    ramp = np.arange(256, dtype="f4") / 255
+    if kind == "Curves":
+        table = np.round(curve_table(values) * 255).astype(np.uint8).tolist()
+        return Image.merge("RGBA", [c.point(table) for c in (r, g, b)] + [a])
+    if kind == "Gradient Map":
+        luma = image.convert("RGB").convert("L")
+        sat = values[2] / 100
+        dark = _hue_rgb(values[0], sat) * 0.35
+        light = 1 - (1 - _hue_rgb(values[1], sat)) * 0.35
+        t = ramp[:, None]
+        mapped = np.where(t < 0.5, dark * (t * 2), dark + (light - dark) * (t - 0.5) * 2)
+        mapped = np.where(t < 0.5, mapped, mapped + (1 - mapped) * ((t - 0.5) * 2) ** 3)
+        tables = np.round(np.clip(mapped, 0, 1) * 255).astype(np.uint8)
+        out = Image.merge("RGB", [luma.point(tables[:, i].tolist()) for i in range(3)])
+        mix = values[3] / 100
+        if mix < 1:
+            out = Image.blend(image.convert("RGB"), out, mix)
+        out.putalpha(a)
+        return out
+    channels = (r, g, b)
+    hists = [np.array(c.histogram(), "f8") for c in channels]
+    if kind == "Auto Tone":
+        # Per channel: the darkest 0.5 % to black, the brightest to white.
+        bounds = [(_percentile(h, 0.005), _percentile(h, 0.995)) for h in hists]
+    else:
+        # Auto Color: the mid-tones are balanced so their average is grey,
+        # then the contrast is stretched as one (keeps the overall look).
+        luma = np.asarray(image.convert("RGB").convert("L"))
+        mid = (luma > 51) & (luma < 204)
+        px = np.asarray(image)[..., :3]
+        avg = (px[mid] if mid.any() else px.reshape(-1, 3)).mean(axis=0) / 255
+        gains = avg.mean() / np.maximum(avg, 1e-3)
+        scaled = [np.clip(ramp * gain, 0, 4) for gain in gains]
+        total = np.zeros(1024)
+        for h, sc in zip(hists, scaled):
+            np.add.at(total, np.minimum((sc * 255).astype(int), 1023), h)
+        lo, hi = _percentile(total, 0.005) / 255, _percentile(total, 0.995) / 255
+        hi = max(hi, lo + 1 / 255)
+        tables = [np.round(np.clip((sc - lo) / (hi - lo), 0, 1) * 255).astype(np.uint8).tolist()
+                  for sc in scaled]
+        return Image.merge("RGBA", [c.point(t) for c, t in zip(channels, tables)] + [a])
+    tables = []
+    for lo, hi in bounds:
+        hi = max(hi, lo + 1)
+        tables.append(np.round(np.clip((np.arange(256) - lo) / (hi - lo), 0, 1) * 255)
+                      .astype(np.uint8).tolist())
+    return Image.merge("RGBA", [c.point(t) for c, t in zip(channels, tables)] + [a])
+
+
 def _hls(rgb):
     return cv2.cvtColor(rgb, cv2.COLOR_RGB2HLS)  # H 0..360, L and S 0..1
 
@@ -52,6 +150,9 @@ def apply(image, kind, values=()):
     settings in ADJUSTMENTS (defaults for missing ones)."""
     settings = ADJUSTMENTS.get(kind, [])
     values = list(values) + [s[3] for s in settings[len(values):]]
+    fast = _lookup(image, kind, values)
+    if fast is not None:
+        return fast
     rgb, alpha = _split(image)
     if kind == "Brightness/Contrast":
         brightness, contrast = values[0] / 255, values[1] / 100
@@ -96,6 +197,27 @@ def apply(image, kind, values=()):
         luma = rgb.mean(axis=2, keepdims=True)
         tinted = rgb * (1 - density) + tone * luma * density * 2
         rgb = tinted * (luma.mean() + 1e-4) / (tinted.mean() + 1e-4)  # keep brightness
+    elif kind == "Shadows/Highlights":
+        # A blurred brightness map decides where to lift (dark areas) and
+        # where to pull down (bright areas), so local contrast stays.
+        luma = rgb @ np.array([0.299, 0.587, 0.114], "f4")
+        sigma = max(1.0, values[2] / 100 * max(luma.shape) / 20)
+        # The map is smooth, so it is blurred at a quarter of the size.
+        f = 4 if min(luma.shape) >= 64 else 1
+        small = cv2.resize(luma, (luma.shape[1] // f, luma.shape[0] // f), interpolation=cv2.INTER_AREA)
+        base = cv2.resize(cv2.GaussianBlur(small, (0, 0), max(0.5, sigma / f)),
+                          (luma.shape[1], luma.shape[0]), interpolation=cv2.INTER_LINEAR)
+        lift = values[0] / 100 * 0.6 * (1 - base) ** 2
+        pull = values[1] / 100 * 0.5 * base**2
+        rgb = rgb + (1 - rgb) * lift[..., None] - rgb * pull[..., None]
+    elif kind == "Channel Mixer":
+        gains = np.array(values[:3], "f4") / 100
+        if values[3] >= 1:
+            luma = (rgb * gains * np.array([0.299, 0.587, 0.114], "f4")).sum(axis=2)
+            luma = luma / max(1e-4, float((gains * np.array([0.299, 0.587, 0.114])).sum()))
+            rgb = np.repeat(luma[..., None], 3, axis=2)
+        else:
+            rgb = rgb * gains
     elif kind == "Desaturate":
         luma = rgb @ np.array([0.299, 0.587, 0.114], "f4")
         rgb = np.repeat(luma[..., None], 3, axis=2)

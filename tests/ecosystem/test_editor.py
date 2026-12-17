@@ -277,6 +277,57 @@ class Thumbnail(unittest.TestCase):
         self.assertLess(abs(r - 0x20) + abs(g - 0xA0) + abs(b - 0x40), 30)
         self.assertEqual(w.doc.render().getpixel((100, 60))[:3], (0x20, 0xA0, 0x40))
 
+    def test_curves_and_more_adjustments(self):
+        """Owner request 2026-12-17: Curves, Shadows/Highlights, Channel
+        Mixer, Gradient Map, Auto Tone/Color and Select > Subject."""
+        from pattimage import adjust
+
+        table = adjust.curve_table((0, 64, 128, 191, 255))
+        self.assertLess(abs(table[128] * 255 - 128), 1.5)
+        s_curve = adjust.curve_table((0, 40, 128, 215, 255))
+        self.assertLess(s_curve[64], table[64])
+        self.assertGreater(s_curve[191], table[191])
+        self.assertTrue((np.diff(s_curve) >= -1e-6).all())  # never folds back
+
+        ramp = Image.fromarray(np.tile(np.linspace(0, 255, 64).astype("uint8"), (16, 1)))
+        ramp = ramp.convert("RGBA")
+        dark = adjust.apply(ramp, "Shadows/Highlights", (80, 0, 30))
+        self.assertGreater(dark.getpixel((8, 8))[0], ramp.getpixel((8, 8))[0])
+        self.assertLessEqual(abs(dark.getpixel((63, 8))[0] - 255), 2)
+        mono = adjust.apply(Image.new("RGBA", (4, 4), (200, 40, 40, 255)), "Channel Mixer",
+                            (100, 100, 100, 1))
+        r, g, b, _ = mono.getpixel((0, 0))
+        self.assertEqual(r, g)
+        self.assertEqual(g, b)
+        mapped = adjust.apply(ramp, "Gradient Map", (240, 40, 80, 100))
+        lo, hi = mapped.getpixel((4, 8)), mapped.getpixel((58, 8))
+        self.assertGreater(lo[2], lo[0])  # blue shadows
+        self.assertGreater(hi[0], hi[2])  # warm highlights
+        dull = Image.new("RGBA", (10, 10), (90, 100, 110, 255))
+        ImageDraw.Draw(dull).rectangle((0, 0, 4, 9), fill=(60, 70, 80, 255))
+        toned = adjust.apply(dull, "Auto Tone")
+        self.assertEqual(toned.getpixel((0, 0))[:3], (0, 0, 0))
+        self.assertEqual(toned.getpixel((9, 9))[:3], (255, 255, 255))
+        cast = Image.new("RGBA", (10, 10), (150, 120, 100, 255))
+        ImageDraw.Draw(cast).rectangle((0, 0, 4, 9), fill=(110, 90, 70, 255))
+        fixed = adjust.apply(cast, "Auto Color").getpixel((7, 7))
+        self.assertLess(max(fixed[:3]) - min(fixed[:3]), 30)  # was 50 apart
+
+        w = self.window()
+        w.error = self.fail
+        w.install_doc(Document((120, 80)))
+        photo = Image.new("RGBA", (120, 80), "#2a6fd6")
+        ImageDraw.Draw(photo).ellipse((40, 15, 80, 65), fill="#f0c020")
+        w.add(Layer("Photo", photo))
+        hint = Image.new("L", (120, 80))
+        ImageDraw.Draw(hint).rectangle((30, 8, 90, 72), fill=255)
+        w.select(hint)
+        w.select_subject()
+        sel = w.doc.selection
+        self.assertGreater(sel.getpixel((60, 40)), 200)
+        self.assertLess(sel.getpixel((5, 5)), 50)
+        self.assertLess(sel.getpixel((33, 10)), 128)
+
     def test_photoshop_more(self):
         """Owner request 2026-12-17: more of Photoshop: gradient, paint bucket,
         retouch brushes, adjustments, image/canvas size, rotate, merge."""

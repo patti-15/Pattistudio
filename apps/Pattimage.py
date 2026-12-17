@@ -305,7 +305,7 @@ class Editor(QMainWindow):
         adjustments = self.menuBar().actions()[-1].menu().addMenu("Adjustments")
         for kind in adjust.ADJUSTMENTS:
             act = adjustments.addAction(kind + "…", lambda checked=False, k=kind: self.adjustment(k))
-            key = {"Levels": "Ctrl+L", "Hue/Saturation": "Ctrl+U",
+            key = {"Levels": "Ctrl+L", "Hue/Saturation": "Ctrl+U", "Curves": "Ctrl+M",
                    "Brightness/Contrast": ""}.get(kind)
             if key:
                 act.setShortcut(key)
@@ -313,6 +313,7 @@ class Editor(QMainWindow):
         for kind in adjust.QUICK:
             act = adjustments.addAction(kind, lambda checked=False, k=kind: self.adjustment(k, ()))
             key = {"Desaturate": "Ctrl+Shift+U", "Auto Contrast": "Ctrl+Alt+Shift+L",
+                   "Auto Tone": "Ctrl+Shift+L", "Auto Color": "Ctrl+Shift+B",
                    "Invert Colors": "Ctrl+I"}[kind]
             act.setShortcut(key)
         self.layer_menu = menu(
@@ -380,6 +381,7 @@ class Editor(QMainWindow):
                 ("Inverse", "Ctrl+Shift+I", self.inverse),
                 ("Layer transparency", "", lambda: self.alpha(self.doc.index)),
                 ("Color Range…", "", self.color_range),
+                ("Subject", "", self.select_subject),
             ],
         )
         sub = sel.addMenu("Modify")
@@ -925,6 +927,27 @@ class Editor(QMainWindow):
         self.statusBar().showMessage(
             "Background removed with a mask: paint the mask to fix edges, Remove mask to undo.",
             6000)
+
+    def select_subject(self):
+        """Select > Subject: select the main character of the current layer
+        (the same on-device cutout as Remove background, as a selection)."""
+        d = self.doc
+        l = d.layer
+        if not l or l.image is None:
+            self.statusBar().showMessage("Pick an image layer first", 4000)
+            return
+        hint = l.mask_from_canvas(d.selection) if d.selection is not None else None
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            mask = cutout_mask(l.source(), hint)
+        except EDIT_ERRORS as exc:
+            self.error(exc)
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+        shape = replace(l, mask=mask, masked=True, effects={}, opacity=100, fill=100,
+                        visible=True, blur=0)
+        self.select(shape.on_canvas(d.size).getchannel("A"))
 
     def invert_mask(self):
         if self.doc.layer and self.doc.layer.mask is not None:
