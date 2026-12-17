@@ -746,6 +746,10 @@ SHA-256 matched the build log, release asset digest and published checksum:
   `forEachInstalledProcess` skips this process's whole ancestor chain, names
   compare case-insensitively, the wait dialog has "Close them and install
   now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
+- Released v0.1.434 (round 15, through 56ed722): Pattimage filters Radial
+  Blur, Surface Blur, Dust & Scratches, High Pass, Find Edges, Emboss,
+  Vignette, Bloom (`pattimage/filters.py`, big layers worked smaller where
+  it looks the same). Pattern wipes lightning, rays, bricks.
 - Released v0.1.431 (round 14, through 20d9f48): Pattimage adjustments
   Curves (Ctrl+M, `adjust.curve_table` monotone cubic), Shadows/Highlights
   (quarter-size blurred luma map), Channel Mixer, Gradient Map, Auto Tone

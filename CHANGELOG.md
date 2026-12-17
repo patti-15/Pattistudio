@@ -4,6 +4,13 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+## [v0.1.434](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.434) — 2026-12-17
+
+### What's new
+
+- Three new transitions: Lightning Split, Sun Rays and Bricks.
+- Pattimage Filter menu, more like Photoshop: Radial Blur (zoom from the centre), Surface Blur (smooths skin and gradients but keeps edges), Dust & Scratches, High Pass, Find Edges, Emboss, Vignette and Bloom (bright parts glow), each with a strength slider and a live preview. Big layers are worked at a smaller size where it looks the same, so each takes under 0.15 s on a 1080p layer.
+
 ## [v0.1.431](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.431) — 2026-12-17
 
 ### What's new
