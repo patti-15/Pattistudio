@@ -328,6 +328,29 @@ class Thumbnail(unittest.TestCase):
         self.assertLess(sel.getpixel((5, 5)), 50)
         self.assertLess(sel.getpixel((33, 10)), 128)
 
+    def test_more_filters(self):
+        """Owner request 2026-12-17: more of Photoshop's Filter menu."""
+        from pattimage import filters
+
+        base = Image.new("RGBA", (64, 48), (60, 90, 140, 255))
+        ImageDraw.Draw(base).rectangle((24, 16, 40, 32), fill=(250, 250, 240, 255))
+        base.putpixel((5, 5), (255, 0, 0, 255))
+        for kind, setting in filters.FILTERS.items():
+            out = filters.apply(base, kind, setting[4])
+            self.assertEqual((out.size, out.mode), (base.size, "RGBA"), kind)
+        speck = filters.apply(base, "Dust & Scratches", 2).getpixel((5, 5))
+        self.assertLess(abs(speck[0] - 60), 10)  # the red dot is gone
+        flat = filters.apply(base, "High Pass", 5).getpixel((60, 44))
+        self.assertTrue(all(abs(c - 128) <= 2 for c in flat[:3]))
+        edge = filters.apply(base, "Find Edges", 100)
+        self.assertLess(edge.getpixel((24, 24))[0], edge.getpixel((60, 44))[0])
+        dark = filters.apply(base, "Vignette", 80)
+        self.assertLess(dark.getpixel((0, 0))[2], dark.getpixel((32, 4))[2])
+        bloom = filters.apply(base, "Bloom", 150)
+        self.assertGreater(bloom.getpixel((42, 24))[0], base.getpixel((42, 24))[0])
+        zoom = filters.apply(base, "Radial Blur", 40)
+        self.assertGreater(zoom.getpixel((44, 24))[0], base.getpixel((44, 24))[0])
+
     def test_photoshop_more(self):
         """Owner request 2026-12-17: more of Photoshop: gradient, paint bucket,
         retouch brushes, adjustments, image/canvas size, rotate, merge."""

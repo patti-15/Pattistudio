@@ -5049,6 +5049,9 @@ QList<QPair<QString, QString>> TimelineDock::transitionStyles()
         {"ripple", tr("Ripple")},
         {"inkblot", tr("Ink Splash")},
         {"slash", tr("Claw Slash")},
+        {"lightning", tr("Lightning Split")},
+        {"rays", tr("Sun Rays")},
+        {"bricks", tr("Bricks")},
     };
 }
 
@@ -5065,7 +5068,10 @@ bool TimelineDock::isPatternWipe(const QString &style)
                                     "starburst",
                                     "ripple",
                                     "inkblot",
-                                    "slash"};
+                                    "slash",
+                                    "lightning",
+                                    "rays",
+                                    "bricks"};
     return styles.contains(style);
 }
 
@@ -5156,6 +5162,31 @@ double TimelineDock::patternWipe(const QString &style, double x, double y)
         const double w = (x * aspect - y + 1.0) / (aspect + 1.0); // across it
         const double band = std::abs(frac(w * 3.0) - 0.5) * 2.0; // 0 in a claw's middle
         v = 0.6 * band + 0.4 * u;
+    } else if (style == "lightning") {
+        // A jagged bolt down the middle splits the screen and opens sideways.
+        double bolt = 0.0, amp = 0.06, freq = 3.0;
+        for (int i = 0; i < 4; ++i) {
+            const double t = y * freq + i * 1.7;
+            const double tri = std::abs(2.0 * frac(t) - 1.0) * 2.0 - 1.0; // -1..1 zigzag
+            bolt += amp * tri;
+            amp *= 0.5;
+            freq *= 2.3;
+        }
+        v = std::abs(x - 0.5 - bolt) / 0.62;
+    } else if (style == "rays") {
+        // Sixteen light rays shoot out from the middle and widen until they meet.
+        const double dx = (x - 0.5) * aspect, dy = y - 0.5;
+        const double angle = std::atan2(dx, -dy) / (2.0 * M_PI) + 0.5; // 0 at the top
+        const double ray = frac(angle * 16.0);
+        const double r = std::sqrt(dx * dx + dy * dy) / std::sqrt(0.25 * aspect * aspect + 0.25);
+        v = 0.6 * ray + 0.4 * r;
+    } else if (style == "bricks") {
+        // A brick wall builds up from the bottom, row by row.
+        const int rows = 9;
+        const int row = int((1.0 - y) * rows);
+        const double shiftX = (row % 2) ? 0.5 / 6.0 : 0.0;
+        const int col = int((x + shiftX) * 6.0);
+        v = (row + hash(col, row) * 2.5) / (rows + 2.5);
     }
     return qBound(0.0, v, 1.0);
 }
@@ -5684,7 +5715,7 @@ bool TimelineDock::applyTransitionStyle(const QString &style, int trackIndex, in
                                 // Blocky patterns keep crisp edges.
                                 const bool blocky = style == "blinds" || style == "checker"
                                                     || style == "pixeldissolve" || style == "hexagon"
-                                                    || style == "shatter";
+                                                    || style == "shatter" || style == "bricks";
                                 transition.set("softness", blocky ? 0.02 : !lumaFile.isEmpty() ? 0.05 : 0.1);
                                 transition.set("progressive", 1);
                             }
