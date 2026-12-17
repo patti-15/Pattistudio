@@ -78,10 +78,10 @@ write("Level Up", {"pattistudio:keywords": "level up rank up gold flash glow upg
     (mot(keys([(0, rect(1)), (0.1, rect(1.08)), (0.8, rect(1))], '~')), (0, 0.8)),
 ])
 write("Headshot", {"pattistudio:keywords": "headshot one tap sniper red flash punch zoom shake kill impact gaming", "pattistudio:anchor": "playhead", "pattistudio:lead": "0.08", "pattistudio:sound": "sounds/Impact Hit.flac"}, [
-    ({"mlt_service": "avfilter.eq", "av.gamma_r": keys([(0, 1), (0.067, 1.8), (0.4, 1)]), "av.gamma_g": keys([(0, 1), (0.067, 0.7), (0.4, 1)]),
-      "av.gamma_b": keys([(0, 1), (0.067, 0.7), (0.4, 1)]), "av.contrast": keys([(0, 1), (0.067, 1.3), (0.4, 1)])}, (0, 0.4)),
-    ({"mlt_service": "avfilter.rgbashift", "av.rh": keys([(0, 0), (0.067, 14), (0.3, 0)]), "av.bh": keys([(0, 0), (0.067, -14), (0.3, 0)])}, (0, 0.3)),
-    (mot(shake(0.067, 0.5, 1.16, 4.5, seed=7)), (0.067, 0.5)),
+    ({"mlt_service": "avfilter.eq", "av.gamma_r": keys([(0, 1), (0.1, 1.8), (0.4, 1)]), "av.gamma_g": keys([(0, 1), (0.1, 0.7), (0.4, 1)]),
+      "av.gamma_b": keys([(0, 1), (0.1, 0.7), (0.4, 1)]), "av.contrast": keys([(0, 1), (0.1, 1.3), (0.4, 1)])}, (0, 0.4)),
+    ({"mlt_service": "avfilter.rgbashift", "av.rh": keys([(0, 0), (0.1, 14), (0.3, 0)]), "av.bh": keys([(0, 0), (0.1, -14), (0.3, 0)])}, (0, 0.3)),
+    (mot(shake(0.1, 0.5, 1.16, 4.5, seed=7)), (0.1, 0.5)),
 ])
 write("Respawn", {"pattistudio:keywords": "respawn revive back in game fade from white desaturate return gaming"}, [
     ({"mlt_service": "avfilter.eq", "av.brightness": keys([(0, 0.6), (0.5, 0.05), (0.9, 0)]), "av.saturation": keys([(0, 0), (0.5, 0.4), (0.9, 1)])}, (0, 0.9)),
