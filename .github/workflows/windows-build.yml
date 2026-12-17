@@ -280,6 +280,9 @@ jobs:
       - name: Stat card clip test (layer masked to the card panel, bundled melt)
         run: python3 tests/engine/test_stat_card_clip.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
 
+      - name: Track composite test (smaller picture on V2 shows V1, bundled melt)
+        run: python3 tests/engine/test_track_composite.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
+
       - name: Premiere-style Crop test (bundled melt, qtcrop)
         run: |
           # Crop 30 % from the right: the left part must stay where it was

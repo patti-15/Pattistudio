@@ -19,6 +19,7 @@
 #include <QMimeData>
 #include "commands/filtercommands.h"
 #include "docks/elementsdock.h"
+#include "brandlogo.h"
 #include "charactercutout.h"
 #include "frameeffect.h"
 #include "youtubechapters.h"
@@ -5990,6 +5991,13 @@ void TimelineDock::applyFilterAt(int trackIndex, int position, const QString &fi
         emit showStatusMessage(tr("Drop the effect on a clip"));
         return;
     }
+    // A logo animation dropped on a video (not a picture) would blur and
+    // shrink the whole video: the owner's logo goes above it instead.
+    if (filterId.startsWith(QLatin1String("Patti'studio Logo "))
+        && !isPictureClip(trackIndex, clipIndex)) {
+        addLogoWithEffect(filterId, position);
+        return;
+    }
     setSelection({QPoint(clipIndex, trackIndex)});
     // The clip's filters load into Effect Controls after the selection change.
     QTimer::singleShot(150, this, [this, filterId, trackIndex, clipIndex]() {
@@ -6008,6 +6016,54 @@ void TimelineDock::applyFilterAt(int trackIndex, int position, const QString &fi
             }
         }
     });
+}
+
+bool TimelineDock::isPictureClip(int trackIndex, int clipIndex)
+{
+    auto clip = producerForClip(trackIndex, clipIndex);
+    if (!clip.is_valid())
+        return false;
+    Mlt::Producer parent(clip.is_cut() ? clip.parent() : clip);
+    const QString service = QString::fromLatin1(parent.get("mlt_service"));
+    return service == QLatin1String("qimage") || service == QLatin1String("pixbuf");
+}
+
+/*!
+    \brief Patti'studio: puts the owner's logo (chosen once, shared with
+    Pattimage) on a track above the video at \a position with the logo
+    animation \a filterId on it. Asks for the logo the first time.
+*/
+bool TimelineDock::addLogoWithEffect(const QString &filterId, int position)
+{
+    if (!isMultitrackValid())
+        return false;
+    QString logo = BrandLogo::path();
+    if (logo.isEmpty()) {
+        logo = QFileDialog::getOpenFileName(this,
+                                            tr("Choose your logo"),
+                                            QDir::homePath(),
+                                            tr("Images (*.png *.webp *.jpg *.jpeg)"));
+        if (logo.isEmpty())
+            return false;
+        BrandLogo::setPath(logo);
+    }
+    const QString file = BrandLogo::preparedFile(logo);
+    Mlt::Producer producer(MLT.profile(), file.toUtf8().constData());
+    if (file.isEmpty() || !producer.is_valid()) {
+        emit showStatusMessage(tr("Could not read your logo: %1").arg(logo));
+        return false;
+    }
+    const bool watermark = filterId.endsWith(QLatin1String("Corner Watermark"));
+    const int frames = qRound(MLT.profile().fps() * (watermark ? 20.0 : 3.0));
+    producer.set("length", frames);
+    producer.set_in_and_out(0, frames - 1);
+    int track = -1;
+    if (!addOverlayAt(MLT.XML(&producer), position, frames, &track) || track < 0)
+        return false;
+    applyFilterAt(track, position, filterId);
+    emit showStatusMessage(tr("Your logo is on the timeline at the playhead with the animation. "
+                              "The My Logo card in Effects changes it."));
+    return true;
 }
 
 bool TimelineDock::applyFrameAt(int trackIndex, int position, const QString &key)

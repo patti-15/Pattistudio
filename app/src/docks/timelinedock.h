@@ -185,6 +185,8 @@ public slots:
     void setTrackName(int trackIndex, const QString &value);
     void setTrackKind(int trackIndex, const QString &kind); // Patti'studio TIMELINE-004
     void applyFilterAt(int trackIndex, int position, const QString &filterId); // Patti'studio
+    bool addLogoWithEffect(const QString &filterId, int position);              // Patti'studio
+    bool isPictureClip(int trackIndex, int clipIndex);                          // Patti'studio
     // Patti'studio: an animated frame (FrameEffect key) dropped on a clip
     // becomes that clip's effect; dropped beside clips, its own layer.
     Q_INVOKABLE bool applyFrameAt(int trackIndex, int position, const QString &key);

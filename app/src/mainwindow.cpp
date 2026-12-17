@@ -711,10 +711,21 @@ void MainWindow::centerLayoutInRemainingToolbarSpace()
     });
     ui->menuView->insertAction(leftPanel, focus);
     addAction(focus);
+    // Patti'studio (owner 2026-12-17): the button beside Export shows the
+    // preview alone on the whole screen; Esc leaves (Player handles the keys).
+    auto fullPreview = new QAction(QIcon::fromTheme("pattistudio-focus"),
+                                   tr("Full Screen Preview"),
+                                   this);
+    fullPreview->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_F11));
+    fullPreview->setToolTip(tr("Show the preview on the whole screen (Ctrl+F11)\n"
+                               "Space: play or pause, Left/Right: 1 s, Up/Down: 10 s, Esc: leave"));
+    connect(fullPreview, &QAction::triggered, this, [this]() { m_player->toggleFullScreenPreview(); });
+    ui->menuView->insertAction(focus, fullPreview);
+    addAction(fullPreview);
     // Icon-only buttons as widgets so the toolbar's text style does not apply.
     addAction(leftPanel);
     addAction(rightPanel);
-    for (auto a : {leftPanel, focus, rightPanel}) {
+    for (auto a : {leftPanel, fullPreview, rightPanel}) {
         auto button = new QToolButton;
         button->setDefaultAction(a);
         button->setToolButtonStyle(Qt::ToolButtonIconOnly);

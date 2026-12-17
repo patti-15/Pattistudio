@@ -52,6 +52,28 @@ private slots:
         QVERIFY(box.width() > 300 && box.height() > 160);
     }
 
+    void logoOnAPlainBackgroundGetsItsShape()
+    {
+        // Owner report 2026-12-17: a logo saved on a dark, opaque background.
+        QImage image(400, 300, QImage::Format_ARGB32);
+        image.fill(QColor(18, 18, 20));
+        QPainter p(&image);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(80, 220, 120));
+        p.drawEllipse(QPointF(200, 150), 80, 80);
+        p.setBrush(QColor(10, 10, 12)); // a dark hole inside stays part of the logo
+        p.drawEllipse(QPointF(200, 150), 20, 20);
+        p.end();
+        const auto found = AnimatedOutline::outlines(image);
+        QVERIFY(!found.isEmpty());
+        const QRectF box = found.first().boundingRect();
+        QVERIFY2(qAbs(box.width() - 160) < 8 && qAbs(box.height() - 160) < 8,
+                 qPrintable(QStringLiteral("%1 x %2").arg(box.width()).arg(box.height())));
+        for (const auto &pt : found.first())
+            QVERIFY(qAbs(QLineF(pt, QPointF(200, 150)).length() - 80) < 5);
+    }
+
     void fitsLikeAStill()
     {
         const QRectF r = AnimatedOutline::fittedRect(QSize(1000, 1000), QSize(1920, 1080));

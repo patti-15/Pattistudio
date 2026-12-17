@@ -32,6 +32,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 namespace AnimatedOutline {
 
@@ -177,11 +178,110 @@ static QPolygonF resample(const QPolygonF &polygon, double step)
     return smooth;
 }
 
-QList<QPolygonF> outlines(const QImage &source, int maxContours)
+// Patti'studio (owner report 2026-12-17: a logo exported on a dark
+// background got a square Fire Outline): a picture with no transparent
+// pixels whose edge is one plain colour gets that colour keyed out, flooding
+// in from the edge, so the outline follows the drawing and dark parts inside
+// it stay. Returns a null image when the edge is not one colour.
+static QImage keyedBackground(const QImage &source)
+{
+    QImage image = source.scaled(source.size().boundedTo(QSize(kTraceSize, kTraceSize)),
+                                 Qt::KeepAspectRatio,
+                                 Qt::SmoothTransformation)
+                       .convertToFormat(QImage::Format_ARGB32);
+    const int w = image.width(), h = image.height();
+    if (w < 8 || h < 8)
+        return QImage();
+    for (int y = 0; y < h; ++y) {
+        const QRgb *line = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+        for (int x = 0; x < w; ++x)
+            if (qAlpha(line[x]) < 250)
+                return QImage(); // it has transparency of its own
+    }
+    // The edge colour: the median of the border pixels, channel by channel.
+    QVector<int> r, g, b;
+    auto take = [&](int x, int y) {
+        const QRgb c = image.pixel(x, y);
+        r << qRed(c);
+        g << qGreen(c);
+        b << qBlue(c);
+    };
+    for (int x = 0; x < w; ++x) {
+        take(x, 0);
+        take(x, h - 1);
+    }
+    for (int y = 1; y < h - 1; ++y) {
+        take(0, y);
+        take(w - 1, y);
+    }
+    auto median = [](QVector<int> v) {
+        std::nth_element(v.begin(), v.begin() + v.size() / 2, v.end());
+        return v[v.size() / 2];
+    };
+    const int br = median(r), bg = median(g), bb = median(b);
+    const int tolerance = 42;
+    auto near = [&](QRgb c) {
+        return std::abs(qRed(c) - br) + std::abs(qGreen(c) - bg) + std::abs(qBlue(c) - bb)
+               <= tolerance;
+    };
+    int edgeNear = 0;
+    for (int i = 0; i < r.size(); ++i)
+        edgeNear += std::abs(r[i] - br) + std::abs(g[i] - bg) + std::abs(b[i] - bb) <= tolerance;
+    if (edgeNear < r.size() * 9 / 10)
+        return QImage(); // a photo or a busy edge: keep the rectangle
+    // Flood the background in from the edge.
+    QVector<uchar> background(w * h, 0);
+    QVector<int> stack;
+    auto push = [&](int x, int y) {
+        const int i = y * w + x;
+        if (!background[i] && near(image.pixel(x, y))) {
+            background[i] = 1;
+            stack << i;
+        }
+    };
+    for (int x = 0; x < w; ++x) {
+        push(x, 0);
+        push(x, h - 1);
+    }
+    for (int y = 0; y < h; ++y) {
+        push(0, y);
+        push(w - 1, y);
+    }
+    while (!stack.isEmpty()) {
+        const int i = stack.takeLast();
+        const int x = i % w, y = i / w;
+        if (x > 0)
+            push(x - 1, y);
+        if (x < w - 1)
+            push(x + 1, y);
+        if (y > 0)
+            push(x, y - 1);
+        if (y < h - 1)
+            push(x, y + 1);
+    }
+    int kept = 0;
+    for (int y = 0; y < h; ++y) {
+        QRgb *line = reinterpret_cast<QRgb *>(image.scanLine(y));
+        for (int x = 0; x < w; ++x) {
+            if (background[y * w + x])
+                line[x] = qRgba(0, 0, 0, 0);
+            else
+                ++kept;
+        }
+    }
+    if (kept < w * h / 200 || kept > w * h * 95 / 100)
+        return QImage();
+    // Back to the source's size so the caller scales the outline the same way.
+    return image.scaled(source.size(), Qt::IgnoreAspectRatio, Qt::FastTransformation);
+}
+
+QList<QPolygonF> outlines(const QImage &input, int maxContours)
 {
     QList<QPolygonF> result;
-    if (source.isNull())
+    if (input.isNull())
         return result;
+    const QImage keyed = keyedBackground(input);
+    const QImage &source = keyed.isNull() ? input : keyed;
     const QImage image = source.hasAlphaChannel()
                              ? source.scaled(source.size().boundedTo(QSize(kTraceSize, kTraceSize)),
                                              Qt::KeepAspectRatio,

@@ -27,6 +27,8 @@
 #include <QFile>
 #include <QImageReader>
 #include <QJsonArray>
+#include <algorithm>
+
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
@@ -98,7 +100,18 @@ static QString smallCanvas(const QString &lottiePath)
     const double scale = 100.0 * small.width() / w;
     const double end = root.value(QLatin1String("op")).toDouble();
     QJsonArray assets = root.value(QLatin1String("assets")).toArray();
-    assets.append(QJsonObject{{"id", "pattistudio-full"},
+    // Patti'studio (owner report 2026-12-17: Neon Border on a PNG closed the
+    // app): the bundled overlays are already one precomposition called
+    // "pattistudio-full" (scripts/elements/shrink_canvas.py). Reusing that id
+    // made the new precomposition contain itself, and the renderer recursed
+    // until it crashed. Give this one its own id.
+    QString id = QStringLiteral("pattistudio-clip");
+    for (int n = 2; std::any_of(assets.begin(), assets.end(), [&](const QJsonValue &a) {
+             return a.toObject().value(QLatin1String("id")).toString() == id;
+         });
+         ++n)
+        id = QStringLiteral("pattistudio-clip-%1").arg(n);
+    assets.append(QJsonObject{{"id", id},
                               {"w", w},
                               {"h", h},
                               {"layers", root.value(QLatin1String("layers"))}});
@@ -109,7 +122,7 @@ static QString smallCanvas(const QString &lottiePath)
                                 {"a", still(QJsonArray{0, 0, 0})},
                                 {"s", still(QJsonArray{scale, scale, 100})}};
     const QJsonObject layer{{"ddd", 0}, {"ind", 1}, {"ty", 0}, {"nm", "frame"},
-                            {"refId", "pattistudio-full"}, {"sr", 1}, {"ks", transform},
+                            {"refId", id}, {"sr", 1}, {"ks", transform},
                             {"ao", 0}, {"w", w}, {"h", h}, {"ip", 0}, {"op", end},
                             {"st", 0}, {"bm", 0}};
     root.insert(QLatin1String("w"), small.width());

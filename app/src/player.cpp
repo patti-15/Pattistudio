@@ -1348,7 +1348,7 @@ void Player::layoutToolbars()
 
 void Player::seekBy(int frames)
 {
-    auto newPosition = position() + frames;
+    auto newPosition = qMax(0, position() + frames);
     if (MLT.producer() && newPosition != m_requestedPosition) {
         m_requestedPosition = newPosition;
         seek(m_requestedPosition);
@@ -1409,6 +1409,70 @@ void Player::moveVideoToScreen(int screen)
     }
     m_monitorScreen = screen;
     QCoreApplication::processEvents();
+}
+
+void Player::toggleFullScreenPreview()
+{
+    if (!m_fullScreenPreview) {
+        // A second monitor already shows the preview full screen.
+        if (m_videoScrollWidget->isWindow())
+            return;
+        auto *target = screen();
+        m_videoScrollWidget->setParent(nullptr);
+        m_videoScrollWidget->setStyleSheet(QStringLiteral("background: black;"));
+        if (target)
+            m_videoScrollWidget->setGeometry(target->geometry());
+        m_videoScrollWidget->showFullScreen();
+        m_videoScrollWidget->activateWindow();
+        m_videoScrollWidget->setFocus(Qt::ActiveWindowFocusReason);
+        m_fullScreenPreview = true;
+        qApp->installEventFilter(this);
+    } else {
+        qApp->removeEventFilter(this);
+        m_fullScreenPreview = false;
+        m_videoScrollWidget->showNormal();
+        m_videoScrollWidget->setStyleSheet(QString());
+        m_videoLayout->insertWidget(0, m_videoScrollWidget, 10);
+        m_videoScrollWidget->show();
+        window()->activateWindow();
+    }
+    QCoreApplication::processEvents();
+}
+
+bool Player::eventFilter(QObject *watched, QEvent *event)
+{
+    if (m_fullScreenPreview && event->type() == QEvent::KeyPress) {
+        auto *key = static_cast<QKeyEvent *>(event);
+        const int second = qMax(1, qRound(MLT.profile().fps()));
+        switch (key->key()) {
+        case Qt::Key_Escape:
+            toggleFullScreenPreview();
+            return true;
+        case Qt::Key_Space:
+            if (!key->isAutoRepeat())
+                Actions["playerPlayPauseAction"]->trigger();
+            return true;
+        case Qt::Key_Right:
+            seekBy(second);
+            return true;
+        case Qt::Key_Left:
+            seekBy(-second);
+            return true;
+        case Qt::Key_Up:
+            seekBy(10 * second);
+            return true;
+        case Qt::Key_Down:
+            seekBy(-10 * second);
+            return true;
+        default:
+            break;
+        }
+    } else if (m_fullScreenPreview && event->type() == QEvent::MouseButtonDblClick
+               && watched == m_videoWidget->window()) {
+        toggleFullScreenPreview();
+        return true;
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 void Player::setPauseAfterOpen(bool pause)

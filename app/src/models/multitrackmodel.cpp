@@ -3768,21 +3768,34 @@ bool MultitrackModel::hasEmptyTrack(TrackType trackType) const
 
 void MultitrackModel::refreshVideoBlendTransitions()
 {
-    int a_track = bottomVideoTrackMltIndex();
     // For each video track
     for (auto &t : m_trackList) {
         if (t.type == VideoTrackType) {
             QScopedPointer<Mlt::Transition> transition(getVideoBlendTransition(t.mlt_index));
             if (transition && transition->is_valid()) {
-                // Normalize its video blending transition
-                if (transition->get_a_track() != 0) {
-                    transition->set("a_track", a_track);
-                }
                 // Patti'studio: V1 composites over the black background too,
                 // so clip opacity on V1 fades instead of being dropped.
                 transition->clear("disable");
             }
         }
+    }
+    compositeOnBackground();
+}
+
+void MultitrackModel::compositeOnBackground()
+{
+    // Patti'studio: V1 composites over the background (for its opacity), so
+    // every track above it must composite over the background too, in track
+    // order. Upstream stacks them on V1, but once V1 itself has gone onto the
+    // background that leaves a smaller picture on V2 over black.
+    if (!m_tractor)
+        return;
+    for (auto &t : m_trackList) {
+        if (t.type != VideoTrackType)
+            continue;
+        QScopedPointer<Mlt::Transition> transition(getVideoBlendTransition(t.mlt_index));
+        if (transition && transition->is_valid() && transition->get_a_track() != 0)
+            transition->set("a_track", 0);
     }
 }
 
@@ -4101,7 +4114,8 @@ int MultitrackModel::addVideoTrack()
             last_mlt_index = t.mlt_index;
         }
     }
-    m_tractor->plant_transition(composite, last_mlt_index, i);
+    Q_UNUSED(last_mlt_index)
+    m_tractor->plant_transition(composite, 0, i); // Patti'studio: over the background
 
     // Add the shotcut logical video track.
     Track t;
@@ -4394,19 +4408,20 @@ void MultitrackModel::insertTrack(int trackIndex, TrackType type)
                     }
                 } else {
                     LOG_DEBUG() << "inserting transition" << last_mlt_index << new_mlt_index;
-                    composite.connect(*lowerVideoTransition, last_mlt_index, new_mlt_index);
+                    // Patti'studio: over the background, after the track below.
+                    composite.connect(*lowerVideoTransition, 0, new_mlt_index);
                     Mlt::Transition t((mlt_transition) consumer->get_service());
                     t.connect(composite, t.get_int("a_track"), t.get_int("b_track"));
                 }
             } else {
                 // Append the new transition.
                 LOG_DEBUG() << "appending transition";
-                m_tractor->plant_transition(composite, last_mlt_index, new_mlt_index);
+                m_tractor->plant_transition(composite, 0, new_mlt_index);
             }
         } else {
             // Append the new transition.
             LOG_DEBUG() << "appending transition";
-            m_tractor->plant_transition(composite, last_mlt_index, new_mlt_index);
+            m_tractor->plant_transition(composite, 0, new_mlt_index);
         }
     }
 
@@ -4532,9 +4547,10 @@ void MultitrackModel::moveTrack(int fromTrackIndex, int toTrackIndex)
             if (bTrack == 1) {
                 vTransition.set("disable", 0); // Patti'studio: V1 opacity
             } else {
-                // video transitions mix with track 1
-                // (except track 1 which mixes with track 0)
-                aTrack = 1;
+                // Patti'studio: every video track mixes over the background
+                // (track 0), V1 included, so V1 opacity and smaller
+                // pictures on upper tracks both show what is below.
+                aTrack = 0;
                 vTransition.set("disable", 0);
                 QString mode = vTransition.get("1");
                 if (mode.isEmpty()) {
@@ -5000,15 +5016,9 @@ void MultitrackModel::convertOldDoc()
         service.reset(service->producer());
     }
 
-    // Change a_track of composite transitions to bottom video track.
-    int a_track = bottomVideoTrackMltIndex();
-    foreach (Track t, m_trackList) {
-        if (t.type == VideoTrackType) {
-            QScopedPointer<Mlt::Transition> transition(getVideoBlendTransition(t.mlt_index));
-            if (transition && transition->is_valid() && transition->get_a_track() != 0)
-                transition->set("a_track", a_track);
-        }
-    }
+    // Patti'studio: composite transitions go over the background (projects
+    // saved by upstream or earlier versions stack them on V1).
+    compositeOnBackground();
 
     // Ensure the background track clears the test_audio flag on frames.
     QScopedPointer<Mlt::Producer> track(m_tractor->track(0));

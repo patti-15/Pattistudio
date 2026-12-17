@@ -306,6 +306,7 @@ private:
     void adjustServiceFilterDurations(Mlt::Service &service, int duration);
     bool warnIfInvalid(Mlt::Service &service);
     Mlt::Transition *getVideoBlendTransition(int trackIndex) const;
+    void compositeOnBackground(); // Patti'studio
     void refreshVideoBlendTransitions();
     int bottomVideoTrackMltIndex() const;
     bool hasEmptyTrack(TrackType trackType) const;

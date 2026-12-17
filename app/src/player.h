@@ -117,8 +117,15 @@ public slots:
     void onMuteButtonToggled(bool checked);
     void nextFrame();
     void previousFrame();
+    // Patti'studio: the preview alone on the whole screen; Space plays or
+    // pauses, Left/Right move 1 s, Up/Down 10 s, Esc leaves.
+    void toggleFullScreenPreview();
+
+public:
+    bool isFullScreenPreview() const { return m_fullScreenPreview; }
 
 protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     bool event(QEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
@@ -162,6 +169,7 @@ private:
     QTabBar *m_tabs;
     bool m_pauseAfterOpen;
     int m_monitorScreen;
+    bool m_fullScreenPreview = false;
     QWidget *m_videoWidget;
     QHBoxLayout *m_videoLayout;
     QWidget *m_videoScrollWidget;

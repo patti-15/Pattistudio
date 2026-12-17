@@ -1966,51 +1966,14 @@ void EffectsBrowserDock::applyPick(const Pick &pick)
 bool EffectsBrowserDock::addLogoWithEffect(const Pick &pick)
 {
     // Patti'studio: a logo animation on a selected picture animates that
-    // picture. Otherwise the owner's logo (chosen once, shared with
-    // Pattimage) goes on a track above the video at the playhead, with the
-    // animation on it.
+    // picture. Otherwise the owner's logo goes above the video at the
+    // playhead with the animation on it (TimelineDock::addLogoWithEffect).
     if (!MLT.isMultitrack())
         return false;
     const auto selection = MAIN.timelineDock()->selection();
-    if (selection.size() == 1) {
-        auto clip = MAIN.timelineDock()->producerForClip(selection.first().y(), selection.first().x());
-        Mlt::Producer parent(clip.is_cut() ? clip.parent() : clip);
-        const QString service = QString::fromLatin1(parent.get("mlt_service"));
-        if (service == QLatin1String("qimage") || service == QLatin1String("pixbuf"))
-            return false; // a logo clip: the normal path adds the effect to it
-    }
-    QString logo = BrandLogo::path();
-    if (logo.isEmpty()) {
-        logo = QFileDialog::getOpenFileName(this,
-                                            tr("Choose your logo"),
-                                            QDir::homePath(),
-                                            tr("Images (*.png *.webp *.jpg *.jpeg)"));
-        if (logo.isEmpty())
-            return true;
-        BrandLogo::setPath(logo);
-    }
-    const QString file = BrandLogo::preparedFile(logo);
-    if (file.isEmpty()) {
-        emit statusMessage(tr("Could not read your logo: %1").arg(logo));
-        return true;
-    }
-    Mlt::Producer producer(MLT.profile(), file.toUtf8().constData());
-    if (!producer.is_valid()) {
-        emit statusMessage(tr("Could not read your logo: %1").arg(logo));
-        return true;
-    }
-    const bool watermark = pick.effect.endsWith(QLatin1String("Corner Watermark"));
-    const int frames = qRound(MLT.profile().fps() * (watermark ? 20.0 : 3.0));
-    producer.set("length", frames);
-    producer.set_in_and_out(0, frames - 1);
-    const int position = MAIN.timelineDock()->position();
-    int track = -1;
-    if (!MAIN.timelineDock()->addOverlayAt(MLT.XML(&producer), position, frames, &track) || track < 0)
-        return true;
-    MAIN.timelineDock()->applyFilterAt(track, position, pick.effect);
-    emit statusMessage(tr("Your logo is on the timeline at the playhead with %1. "
-                          "The My Logo card changes it.")
-                           .arg(pick.name));
+    if (selection.size() == 1 && MAIN.timelineDock()->isPictureClip(selection.first().y(), selection.first().x()))
+        return false; // a logo clip: the normal path adds the effect to it
+    MAIN.timelineDock()->addLogoWithEffect(pick.effect, MAIN.timelineDock()->position());
     return true;
 }
 
