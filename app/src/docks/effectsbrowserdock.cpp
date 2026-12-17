@@ -171,7 +171,8 @@ QString EffectsBrowserDock::categoryFor(const QmlMetadata *meta)
                                        "Echo Trails", "Chromatic Aberration", "Teal & Orange",
                                        "Bleach Bypass", "Cold Blue", "Golden Hour", "Faded Matte",
                                        "Letterbox 2.39", "Trailer Grade", "Color Isolate Red",
-                                       "Motion Blur", "Edit CC", "Sniper Scope"};
+                                       "Motion Blur", "Edit CC", "Sniper Scope",
+                                       "Night Vision", "Cyberpunk", "Retro Arcade"};
         static const QStringList textTemplates{"Kill Card", "Text Callout", "Damage Number",
                                                "Match Card", "Name Tag", "Lower Third",
                                                "Caption", "Title Center", "Kill Feed",
@@ -824,6 +825,8 @@ static const QStringList kTrendingEffects{"Patti'studio Cinematic Impact",
                                           "Patti'studio Invert Hit",
                                           "Patti'studio Afterimage Hit",
                                           "Patti'studio Damage Flash",
+                                          "Patti'studio Kill Confirm",
+                                          "Patti'studio Shield Hit",
                                           "Patti'studio Hype Word",
                                           "pattistudioHitStop",
                                           "pattistudioBeatSync", "pattistudioBeatLoop",
