@@ -746,6 +746,13 @@ SHA-256 matched the build log, release asset digest and published checksum:
   `forEachInstalledProcess` skips this process's whole ancestor chain, names
   compare case-insensitively, the wait dialog has "Close them and install
   now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
+- Released v0.1.431 (round 14, through 20d9f48): Pattimage adjustments
+  Curves (Ctrl+M, `adjust.curve_table` monotone cubic), Shadows/Highlights
+  (quarter-size blurred luma map), Channel Mixer, Gradient Map, Auto Tone
+  (Ctrl+Shift+L), Auto Color (Ctrl+Shift+B); the table-based ones run on
+  8-bit LUTs in `adjust._lookup`. Select > Subject (`Editor.select_subject`,
+  cutout mask on a copy of the layer). Presets Comic Book, Underwater,
+  Western, Ultimate Ready (`scripts/elements/make_presets_r14.py`).
 - Released v0.1.428 (round 13, through 50acb47): Pattimage History panel
   (`Document.steps()/jump()`, labels from `history_label()` which walks the
   stack to the first Editor method; `change(history=...)` overrides),
