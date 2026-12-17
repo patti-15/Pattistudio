@@ -4,6 +4,12 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+## [v0.1.422](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.422) — 2026-12-17
+
+### What's new
+
+- Pattimage, more like Photoshop:
+
 ## [v0.1.415](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.415) — 2026-12-17
 
 ### What's new

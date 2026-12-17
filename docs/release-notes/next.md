@@ -1,6 +1,5 @@
 ## What's new
 
-- Pattimage, more like Photoshop:
   - Gradient tool (G): linear, radial, reflected or diamond, from the colour to clear; Reverse option.
   - Paint Bucket (Shift+G) fills the area of similar colour, with Tolerance and Contiguous.
   - Clone Stamp (S): Alt-click where to copy from, then paint; the offset stays for the next strokes, as in Photoshop.

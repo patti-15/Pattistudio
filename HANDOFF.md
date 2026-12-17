@@ -746,6 +746,14 @@ SHA-256 matched the build log, release asset digest and published checksum:
   `forEachInstalledProcess` skips this process's whole ancestor chain, names
   compare case-insensitively, the wait dialog has "Close them and install
   now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
+- Released v0.1.422 (round 12, through cc2e415): Pattimage gets Gradient
+  (G), Paint Bucket (Shift+G), Clone Stamp (S, Alt-click source), Retouch
+  brush (O: Dodge/Burn/Sponge/Blur/Sharpen), Image > Adjustments
+  (`pattimage/adjust.py`, live dialog `Editor.live_dialog`), Image/Canvas
+  Size, canvas rotate/flip, Merge Down/Visible, Edit > Stroke, Color Range.
+  Studio: 9 transitions (Slide Down, Flash Zoom, Pixel Glitch, and pattern
+  luma wipes from `TimelineDock::patternWipe`), Fire/RGB/Pulse outline
+  frames (animatedoutline.cpp), 6 presets (scripts/elements/make_presets_r12.py).
 - Released v0.1.415 (round 11, through 2ef38dd): heavy overlays drawn on a
   smaller Lottie canvas as one scaled precomposition
   (`scripts/elements/shrink_canvas.py`, run after the overlay generators;
