@@ -81,7 +81,11 @@ write("Headshot", {"pattistudio:keywords": "headshot one tap sniper red flash pu
     ({"mlt_service": "avfilter.eq", "av.gamma_r": keys([(0, 1), (0.1, 1.8), (0.4, 1)]), "av.gamma_g": keys([(0, 1), (0.1, 0.7), (0.4, 1)]),
       "av.gamma_b": keys([(0, 1), (0.1, 0.7), (0.4, 1)]), "av.contrast": keys([(0, 1), (0.1, 1.3), (0.4, 1)])}, (0, 0.4)),
     ({"mlt_service": "avfilter.rgbashift", "av.rh": keys([(0, 0), (0.1, 14), (0.3, 0)]), "av.bh": keys([(0, 0), (0.1, -14), (0.3, 0)])}, (0, 0.3)),
-    (mot(shake(0.1, 0.5, 1.16, 4.5, seed=7)), (0.1, 0.5)),
+    # The shake holds still until the hit; it is keyed from 0 like the other
+    # filters so the limited range starts on the same frame (MLT 7.42 on
+    # Windows drew the frame before a later first key differently), and its
+    # keys sit on whole frames (0.1 s steps) so clock and frame keys agree.
+    (mot(f"{ts(0)}={rect(1.0)};" + shake(0.1, 0.5, 1.16, 4.5, step=0.1, seed=7)), (0, 0.5)),
 ])
 write("Respawn", {"pattistudio:keywords": "respawn revive back in game fade from white desaturate return gaming"}, [
     ({"mlt_service": "avfilter.eq", "av.brightness": keys([(0, 0.6), (0.5, 0.05), (0.9, 0)]), "av.saturation": keys([(0, 0), (0.5, 0.4), (0.9, 1)])}, (0, 0.9)),
