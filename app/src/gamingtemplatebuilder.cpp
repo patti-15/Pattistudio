@@ -111,7 +111,7 @@ void textProps(Mlt::Filter &f, const QString &font, int size, int weight, const 
     f.set("family", font.toUtf8().constData());
     f.set("size", qRound(size * H() / 1080.0));
     f.set("shotcut:usePointSize", 1);
-    f.set("shotcut:pointSize", size);
+    f.set("shotcut:pointSize", std::max(1, qRound(size * H() / 1080.0 * 0.75)));
     f.set("weight", weight);
     f.set("style", "normal");
     f.set("fgcolour", colorText(color).constData());
