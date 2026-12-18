@@ -756,6 +756,53 @@ assert w.close()
         self.assertEqual(w.recovery.read_bytes(), before)
         self.assertTrue(w.dirty())
 
+    def test_reopen_during_save_confirmation(self):
+        from PySide6.QtWidgets import QMessageBox
+
+        path = self.root / "reopen.pattimage"
+        Document((100, 100), [Layer("Start", self.sprite())]).save(path)
+        w = self.window()
+        w.error = self.fail
+        w.open(path)
+        w.change(x=12)
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.Save):
+            w.open(path)
+        self.assertEqual(w.doc.layer.x, 12)
+        self.assertFalse(w.dirty())
+        w.change(x=24)
+        self.assertTrue(w.save())
+        self.assertEqual(Document.load(path).layer.x, 24)
+        w.change(x=36)
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.Discard):
+            w.open(path)
+        self.assertEqual(w.doc.layer.x, 24)
+
+        def replace_during_prompt(*args):
+            Document((100, 100), [Layer("External", self.sprite())]).save(path)
+            return QMessageBox.Discard
+
+        w.change(x=48)
+        with (
+            patch.object(QMessageBox, "question", side_effect=replace_during_prompt),
+            patch.object(w, "error") as error,
+        ):
+            w.open(path)
+            error.assert_called_once()
+        self.assertEqual(w.doc.layer.x, 48)
+        self.assertTrue(w.dirty())
+        self.assertEqual(Document.load(path).layer.name, "External")
+
+        unsaved = self.window()
+        unsaved.add(Layer("Unsaved", self.sprite()))
+        with (
+            patch.object(QMessageBox, "question", return_value=QMessageBox.Save),
+            patch("Pattimage.QFileDialog.getSaveFileName", return_value=(str(path), "")),
+        ):
+            unsaved.open(path)
+        self.assertEqual(unsaved.doc.layer.name, "Unsaved")
+        self.assertEqual(Document.load(path).layer.name, "Unsaved")
+        self.assertFalse(unsaved.dirty())
+
     def test_concurrent_save(self):
         path = self.root / "shared.pattimage"
         Document((100, 100), [Layer("Start", self.sprite())]).save(path)

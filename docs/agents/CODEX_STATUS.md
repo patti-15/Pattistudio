@@ -1,5 +1,8 @@
 # Status: CODEX
 
+2026-12-18 · DESK-024 on fix/reopen-saved-project fixes stale project
+reopening on the 0.1.449 source. See HANDOFF 8ao.
+
 2026-12-15 · Released ECO-002, DESK-003, EDIT-003 and DESK-004 in 0.1.339.
 See HANDOFF 8u for Windows test and publication evidence. Previous local
 branch and transfer notes below are historical.

@@ -1,8 +1,9 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-15.** Read section 8u (latest release) and the "Review findings" in section 7 before earlier notes.
-Public version 0.1.339 includes shared images, proxy retiming and recovery.
-The owner authorized this release only. Continue local development separately.
+**Current checkpoint, 2026-12-18.** Read 8ao first. Local development now
+starts from installed version 0.1.449 at 5a79f8a. Earlier local DESK-005
+through DESK-023 remain on fix/shared-canvas-limits at 387c356. No merge,
+installation or release was performed.
 
 Written 2026-12-11 by the Claude session that held all roles (Lead, UI, Effects)
 from 2026-12-08 to 2026-12-11; sections 8b-8e were added through 2026-12-13. It is for the next AI agent or developer.
@@ -820,6 +821,20 @@ SHA-256 matched the build log, release asset digest and published checksum:
 - Pushing cancels the running PR CI run (concurrency group per ref), and a
   second workflow_dispatch cancels a running release. Dispatch only after the
   previous release run has finished.
+
+## 8ao. DESK-024 · Reopening a project during save confirmation
+
+Local only on fix/reopen-saved-project. The regression test reproduced a
+stale layer after saving during reopen. Pattimage now checks the file again
+after confirmation. It retains the current document when the same window
+saved the destination and reports competing changes before replacing edits.
+
+24 offscreen editor tests, Ruff on both changed Python files and git diff
+--check passed. Coverage includes Save, another edit and save, Discard,
+external replacement and Save As to the pending destination. Metadata
+checks do not lock files. Next reproduce and fix Merge Down when lower
+layer opacity is zero or partial. Port earlier local work selectively
+after checking compatibility with the newer editing features.
 
 ## 9. Where approvals and notes are kept
 

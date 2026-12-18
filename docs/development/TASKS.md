@@ -8,6 +8,7 @@ All roles are currently held by one Claude session.
 
 | ID | Title | Agent | Pri | Depends | Status | Acceptance criteria / tests |
 |---|---|---|---|---|---|---|
+| DESK-024 | Prevent stale reopen after saving during confirmation | E | P0 | DESK-004 | DONE | 24 editor tests passed including Save, Save As, Discard and competing writes |
 | DESK-004 | Protect recovery archives on ordinary open and Save As | E | P0 | DESK-003 | DONE | Two-process abrupt exit and restore, Save As, confirmation and cancellation tests passed. See HANDOFF 8t |
 | EDIT-003 | Preserve each split speed when reusing a replacement proxy | E | P0 | EDIT-001 | REVIEW | Reproduced invalid 5x and 6x lengths. Local Qt, MSVC and render checks passed. See HANDOFF 8s for pending live preview |
 | DESK-003 | Protect recovered projects and reduce repeated preview reads and autosaves | E | P0 | ECO-002 | REVIEW | 15 tests and frozen self-tests passed. See HANDOFF 8r for measured results and remaining limitations |

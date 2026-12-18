@@ -1585,6 +1585,14 @@ class Editor(QMainWindow):
                 if not self.confirm():
                     self.recovery = previous
                     return
+                # Save or Save As may have replaced the file we just loaded.
+                current = file_signature(path)
+                if current != signature:
+                    if self.path == path and self.disk_signature == current and not self.dirty():
+                        return
+                    raise ValueError(
+                        "The project changed during confirmation. Reopen it to load the latest version."
+                    )
                 if recovery:
                     doc.saved = None
                     self.suggested = (
