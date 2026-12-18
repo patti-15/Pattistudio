@@ -1,5 +1,9 @@
 # Status: CODEX
 
+2026-12-18 · FX-011 on feature/fx-cinematic-motion adds cinematic cuts,
+one-click motion, two scoreboard and stat card themes, and featured search.
+See HANDOFF 8ar for test results and pending desktop QA.
+
 2026-12-18 · DESK-026 on fix/project-manifest-validation checks project
 structure before preview and opening. See HANDOFF 8aq.
 

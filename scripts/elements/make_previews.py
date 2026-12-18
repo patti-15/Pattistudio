@@ -11,6 +11,7 @@ Python with Pillow. On Linux without a display run it under xvfb-run -a.
 
     xvfb-run -a python3 scripts/elements/make_previews.py
 """
+import json
 import math
 import os
 import re
@@ -286,6 +287,13 @@ def main():
             save_transition_shots()
         video = make_scene(work)
         jobs = []
+        # The entrance and exit curves live in PresetUi.qml. Sample them directly
+        # with the same Node runtime as the timeline tests, without duplicating math.
+        if not only or any(name.startswith(("pattistudioGlide", "pattistudioSnap", "pattistudioRecoil")) for name in only):
+            script = Path(__file__).with_name("cinematic_keys.cjs")
+            curves = json.loads(subprocess.check_output(["node", str(script)]))
+            for effect_id, keys in curves.items():
+                jobs.append((effect_id, clip_xml(video, filter_xml("qtblend", {"rect": keys}))))
         for effect_id, (service, props) in FILTERS.items():
             if service.startswith("link:"):
                 jobs.append((effect_id, clip_xml(video, link=(service[5:], props))))

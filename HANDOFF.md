@@ -1,6 +1,6 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-18.** Read 8ao through 8aq first. Local development now
+**Current checkpoint, 2026-12-18.** Read 8ao through 8ar first. Local development now
 starts from installed version 0.1.449 at 5a79f8a. Earlier local DESK-005
 through DESK-023 remain on fix/shared-canvas-limits at 387c356. No merge,
 installation or release was performed.
@@ -859,6 +859,34 @@ Seven malformed fixtures failed the regression test before the fix. All now
 fail cleanly without replacing unsaved edits or prompting to discard them.
 26 editor and 8 effect tests, Ruff on changed files and git diff --check passed.
 Next review damaged compressed entries against DESK-022 on the earlier branch.
+
+## 8ar. FX-011 · Featured motion and templates
+
+Local branch feature/fx-cinematic-motion. Search for featured in Effects
+or start from Essentials. Prism Rush, Arc Whip and Focus Bloom combine
+motion, light and focus at cuts. The existing Whip Pan and Slide pairs
+use directional blur. Flash Zoom softens before a lower exposure peak.
+Hover previews approximate the cut using its camera path.
+
+Glide and Snap play at either clip edge. Recoil Hit adds a damped kick.
+Use Strength and Duration in Effect Controls. Exit trials seek to the tail.
+Node samples the QML curves in scripts/elements/cinematic_keys.cjs for
+make_previews.py. All five generated WebP clips have 48 frames at 256 × 144.
+Aurora and Ember are available as scoreboard and stat card templates.
+Arena scoreboards add tinted panels and a sweep on the scoring side.
+
+MSVC syntax checks passed for both docks and the card dialog. The Qt
+scoreboard test built and passed including both themes. MLT checks passed
+at 30 and 60 fps. All 11 affected QML files compiled to bytecode. Curve
+checks covered 24, 30 and 60 fps. Isolated renders with the extracted C++
+cutEffects implementation and sampled QML curves verified both sides of
+eight transitions plus five motion effects at 24 fps. Frames after the
+active ranges matched the control. The existing motion checks passed 15/15
+and the cut transition suite passed. Browser wiring checked in source only.
+
+No installation or publication. Next verify search, preview, duration edits,
+favorites, drag, undo and reopen in a full isolated Windows build. Preserve
+the previous DESK-024 through DESK-026 fixes on this branch.
 
 ## 9. Where approvals and notes are kept
 

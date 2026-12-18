@@ -94,11 +94,53 @@ Item {
         return keys.join(';');
     }
 
+    // Patti'studio: sample only the active span. Every pose covers the
+    // canvas, including the rebound and interpolation between samples.
+    function cinematicKeys(style, strength, frames, last) {
+        const outgoing = style.endsWith('out');
+        const start = outgoing ? last - frames : 0;
+        const sign = outgoing ? -1 : 1;
+        const keys = [];
+        for (let i = 0; i <= frames; ++i) {
+            const p = frames ? i / frames : 0;
+            const u = outgoing ? p : 1 - p;
+            let zoom, dx, dy;
+            if (style === 'recoil') {
+                const kick = Math.pow(1 - p, 3);
+                const phase = 4.5 * Math.PI * p;
+                zoom = 0.26 * kick;
+                dx = 6 * kick * Math.sin(phase);
+                dy = 9 * kick * Math.cos(phase);
+            } else if (style.startsWith('glide')) {
+                const drift = u * u * (2 - u);
+                zoom = 0.42 * drift;
+                dx = sign * 18 * drift;
+                dy = -sign * 4 * Math.sin(Math.PI * drift);
+            } else {
+                const bounce = Math.sin(2 * Math.PI * u);
+                zoom = 0.69 * Math.pow(u, 5) + 0.09 * bounce * bounce;
+                dx = 0;
+                dy = sign * 3 * bounce * Math.abs(bounce);
+            }
+            keys.push((start + i) + '=' + rect(1 + zoom * strength, dx * strength, dy * strength));
+        }
+        return keys.join(';');
+    }
+
     function build() {
         const s = strengthSlider.value / 100;
         const end = Math.max(1, filter.duration - 1);
         const n = Math.min(end, Math.max(2, Math.round(secondsSpinner.value * fps())));
         switch (kind) {
+        case 'glidein':
+        case 'glideout':
+        case 'snapin':
+        case 'snapout':
+        case 'recoil': {
+            const last = Math.max(0, filter.duration - 1);
+            filter.set(rectKey(), cinematicKeys(kind, s, Math.min(n, last), last));
+            break;
+        }
         case 'punch':
             filter.set(rectKey(), '0h=' + rect(1, 0, 0) + ';' + n + '=' + rect(1 + 0.35 * s, 0, 0));
             break;

@@ -5,6 +5,7 @@ Keep this list current; it is the checklist for `git subtree pull`.
 
 | File | Change | Task |
 |---|---|---|
+| cinematicmotion.h, TimelineDock, EffectsBrowserDock, statcard, statcarddialog and pattistudio_motion | Use existing timed filter stacks, card JSON and qtblend keys. Featured search and themed scoreboard keys use the existing template editor. | FX-011 |
 | util.cpp, proxyretime.h, docks/timelinedock.cpp, tests/test_proxy_retime.cpp and tests/CMakeLists.txt | Cache replacement media length in frames before any cut changes. Store timewarp resource as speed:path. Preserve original paths on repeated proxy replacement | EDIT-003 |
 | src/frameexchange.cpp, mainwindow.h and .ui, src/CMakeLists.txt | Two File menu actions. Use the existing MeltJob queue and proxy rewrite for stills. Import returned PNGs via PlaylistModel only on request | ECO-002 |
 | AttachedFiltersModel, FilterController, EffectsBrowserDock, select0r, AttachedFilters.qml, playlist model, dock and icon view, timeline | Preserve shotcut:pattiGroup and shotcut:pattiTitle. Native filter row numbers remain stable under composite controls. Multiple color masks use Minimum. Media drags copy unique source rows | EDIT-002 |

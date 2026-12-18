@@ -16,6 +16,7 @@
  */
 
 #include "timelinedock.h"
+#include "cinematicmotion.h"
 #include <QMimeData>
 #include "commands/filtercommands.h"
 #include "docks/elementsdock.h"
@@ -430,9 +431,13 @@ TimelineDock::TimelineDock(QWidget *parent)
         });
     };
     auto intro = animationMenu->addMenu(tr("In"));
+    addPreset(intro, tr("Glide"), "pattistudioGlideIn");
+    addPreset(intro, tr("Snap"), "pattistudioSnapIn");
     addPreset(intro, tr("Blur"), "pattistudioBlurIn");
     addPreset(intro, tr("Flash"), "pattistudioFlashIn");
     auto outro = animationMenu->addMenu(tr("Out"));
+    addPreset(outro, tr("Glide"), "pattistudioGlideOut");
+    addPreset(outro, tr("Snap"), "pattistudioSnapOut");
     addPreset(outro, tr("Blur"), "pattistudioBlurOut");
     addPreset(outro, tr("Flash"), "pattistudioFlashOut");
     addPreset(animationMenu->addMenu(tr("Loop")), tr("Beat Zoom"), "pattistudioBeatLoop");
@@ -5009,6 +5014,9 @@ int TimelineDock::nearestCut(int trackIndex, int position)
 QList<QPair<QString, QString>> TimelineDock::transitionStyles()
 {
     return {
+        {"prismrush", tr("Prism Rush")},
+        {"arcwhip", tr("Arc Whip")},
+        {"focusbloom", tr("Focus Bloom")},
         {"dissolve", tr("Dissolve")},
         {"dip", tr("Dip to Black")},
         {"flash", tr("Flash")},
@@ -5341,7 +5349,33 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
         const QString v = QString::number(peak);
         list << brightness(sideA ? keys(a0, "d", "1", a1, v) : keys(0, "h", v, n, "1"));
     };
-    if (style == "zoomin") {
+    // Patti'studio: sample the same path as the hover preview. Restrict all
+    // components to this cut so a long clip pays no ongoing processing cost.
+    if (CinematicMotion::supports(style)) {
+        const int from = sideA ? a0 : 0, to = sideA ? a1 : n;
+        QStringList rect, horizontal, vertical, light, split;
+        for (int frame = from; frame <= to; ++frame) {
+            const double u = double(sideA ? frame - from : to - frame) / qMax(1, to - from);
+            const auto pose = CinematicMotion::pose(style, sideA, u);
+            const auto key = QString::number(frame) + '=';
+            rect << key + zoomRect(pose.zoom, pose.x, pose.y);
+            horizontal << key + QString::number(pose.sigma, 'f', 3);
+            vertical << key + QString::number(pose.sigma * (style == "arcwhip" ? 0.18 : 1), 'f', 3);
+            light << key + QString::number(pose.light, 'f', 4);
+            if (style == "prismrush")
+                split << key + QString::number(0.5 + pose.split, 'f', 5);
+        }
+        list << motionFilter(rect.join(';'));
+        list << QMap<QString, QString>{{"mlt_service", "avfilter.gblur"},
+                                       {kShotcutFilterProperty, "blur_gaussian_av"},
+                                       {"av.sigma", horizontal.join(';')},
+                                       {"av.sigmaV", vertical.join(';')}};
+        if (!split.isEmpty())
+            list << QMap<QString, QString>{{"mlt_service", "frei0r.rgbsplit0r"},
+                                           {kShotcutFilterProperty, "frei0r.rgbsplit0r"},
+                                           {"0", "0.5"}, {"1", split.join(';')}};
+        list << brightness(light.join(';'));
+    } else if (style == "zoomin") {
         motion(zoomRect(sideA ? 1.8 : 1.6), 0.0);
         blurOf(0.55);
     } else if (style == "zoomout") {
@@ -5359,11 +5393,19 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
         const double shift = 30.0 * (sideA ? sign : -sign);
         const double vertical = 30.0 * (sideA ? -1.0 : 1.0) * (style == "slidedown" ? -1.0 : 1.0);
         motion(style.startsWith("slide") ? zoomRect(1.6, 0.0, vertical) : zoomRect(1.6, shift, 0.0), 0.0);
-        blurOf(0.7);
+        // Stretch the blur along the pan rather than losing detail on both axes.
+        blurOf(0.65);
+        const auto crossAxis = blur(sideA ? a0 : 0, sideA ? a1 : n, [sideA](double p) {
+            const double u = sideA ? p : 1 - p;
+            return 0.25 * u * u;
+        });
+        const QString axis = style.startsWith("slide") ? "av.sigma" : "av.sigmaV";
+        list.last()[axis] = crossAxis.value(axis);
     } else if (style == "flashzoom") {
         // Punch in to a white flash on the cut, B settles from close up.
         motion(zoomRect(sideA ? 1.45 : 1.35), 0.0);
-        level(3.2);
+        blurOf(0.4);
+        level(2.25);
     } else if (style == "glitchpixel") {
         // Blocks and an RGB split grow into the cut and fade after it.
         const QString v = sideA ? keys(a0, "d", "0", a1, "0.05") : keys(0, "h", "0.05", n, "0");
@@ -5822,7 +5864,9 @@ void TimelineDock::editClipEffects(int trackIndex, int clipIndex)
             continue;
         const auto id = QString::fromUtf8(service->get(kShotcutFilterProperty));
         if (id != "pattistudioBlurIn" && id != "pattistudioBlurOut" && id != "pattistudioFlashIn"
-            && id != "pattistudioFlashOut" && id != "pattistudioBeatLoop")
+            && id != "pattistudioFlashOut" && id != "pattistudioBeatLoop"
+            && id != "pattistudioGlideIn" && id != "pattistudioGlideOut"
+            && id != "pattistudioSnapIn" && id != "pattistudioSnapOut")
             continue;
         rows.insert(menu.addAction(tr("%1 — Edit duration (Del to remove)").arg(model->name(row))), row);
     }
