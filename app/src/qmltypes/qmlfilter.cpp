@@ -24,6 +24,7 @@
 #include "jobs/encodejob.h"
 #include "mainwindow.h"
 #include "mltcontroller.h"
+#include "presetlinks.h"
 #include "proxymanager.h"
 #include "settings.h"
 #include "shotcut_mlt_properties.h"
@@ -365,6 +366,9 @@ void QmlFilter::set(QString name, QString value, int position)
     if (position < 0) {
         if (qstrcmp(m_service.get(qUtf8Printable(name)), qUtf8Printable(value))) {
             m_service.set_string(qUtf8Printable(name), qUtf8Printable(value));
+            // Patti'studio: shadow plates and rating bars follow the edited text.
+            if (name == QLatin1String("argument") && m_producer.is_valid())
+                PresetLinks::sync(m_producer);
             emit changed(name);
             updateUndoCommand(name);
         }

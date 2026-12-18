@@ -19,8 +19,9 @@ Patti'studio presets (filter sets) into app/filter-sets:
     up with a flash and pops while NEW ITEM drops in.
   - Before After Transition: grey with BEFORE until the playhead, then a
     flash and a small punch into full colour with AFTER.
-  - Rating Bars: a stat name, ten bar slots and a score; eight bars pop in
-    one after another (delete bars for a lower score).
+  - Rating Bars: a stat name, ten bar slots and a score; the bars pop in
+    one after another. The score text (8/10) sets how many bars are lit
+    (pattistudio:rating, kept in step by src/presetlinks.cpp).
 
     python3 scripts/elements/make_empatti_motion.py
 """
@@ -105,6 +106,9 @@ def before_after():
         anchor=True, lead=hit / FPS, sound='sounds/Woosh.flac')
 
 
+ON, OFF = '#ff24ed93', '#ff3a3f47'  # lit and unlit rating bar
+
+
 def rating_bars(filled=8, slots=10):
     step = 2  # frames between bars
     first = 6
@@ -117,14 +121,19 @@ def rating_bars(filled=8, slots=10):
         final, small, big = '%g%% 42%% 5%% 12%%' % x, '%g%% 46%% 5%% 4%%' % x, '%g%% 39%% 5%% 18%%' % x
         on = i < filled
         at = first + i * step
-        parts.append(title('■', [(0, '', small, 0), (at, '', small, 0), (at + 2, '', big, 1),
-                                 (at + 4, '', final, 1), (end - 6, '', final, 1), (end, '', final, 0)],
-                           size=120, fg='#ff24ed93' if on else '#ff3a3f47', outline=3))
+        bar = title('■', [(0, '', small, 0), (at, '', small, 0), (at + 2, '', big, 1),
+                          (at + 4, '', final, 1), (end - 6, '', final, 1), (end, '', final, 0)],
+                    size=120, fg=ON if on else OFF, outline=3)
+        bar[1].update({'pattistudio:rating': 'slot', 'pattistudio:ratingOn': ON,
+                       'pattistudio:ratingOff': OFF})
+        parts.append(bar)
     score = '78% 41% 12% 14%'
     at = first + slots * step
-    parts.append(title('%d/%d' % (filled, slots), [(0, '', score, 0), (at, '', score, 0), (at + 4, 'h', score, 1),
-                                                  (end - 6, '', score, 1), (end, '', score, 0)],
-                       size=110, fg='#ffffd54f', outline=5))
+    text = title('%d/%d' % (filled, slots), [(0, '', score, 0), (at, '', score, 0), (at + 4, 'h', score, 1),
+                                             (end - 6, '', score, 1), (end, '', score, 0)],
+                 size=110, fg='#ffffd54f', outline=5)
+    text[1]['pattistudio:rating'] = 'score'
+    parts.append(text)
     write('Rating Bars', parts,
           'rating bars score stat class rating bar chart points 8/10 damage tier warspear gaming',
           anchor=True, lead=0, sound='sounds/Critical Ding.flac')

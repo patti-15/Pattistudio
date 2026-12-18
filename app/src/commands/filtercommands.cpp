@@ -21,6 +21,7 @@
 #include "controllers/filtercontroller.h"
 #include "mainwindow.h"
 #include "mltcontroller.h"
+#include "presetlinks.h"
 #include "qmltypes/qmlapplication.h"
 #include "shotcut_mlt_properties.h"
 #include "util.h"
@@ -422,6 +423,7 @@ void UndoParameterCommand::redo()
             Mlt::Service service = m_filterController->attachedModel()->doGetService(producer,
                                                                                      m_row);
             service.inherit(m_after);
+            PresetLinks::sync(producer); // Patti'studio: plates and rating bars follow the text.
             m_filterController->onUndoOrRedo(service);
         }
     }
@@ -436,6 +438,7 @@ void UndoParameterCommand::undo()
     if (m_filterController) {
         Mlt::Service service = m_filterController->attachedModel()->doGetService(producer, m_row);
         service.inherit(m_before);
+        PresetLinks::sync(producer); // Patti'studio: plates and rating bars follow the text.
         m_filterController->onUndoOrRedo(service);
     }
 }

@@ -126,3 +126,13 @@ add_executable(test_brand_logo
 target_include_directories(test_brand_logo PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(test_brand_logo PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
 add_test(NAME brand_logo COMMAND test_brand_logo)
+
+# Patti'studio: shadow plates and Rating Bars follow the edited text.
+add_executable(test_preset_links
+  test_preset_links.cpp
+  ${CMAKE_SOURCE_DIR}/src/presetlinks.cpp
+)
+target_include_directories(test_preset_links PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_compile_definitions(test_preset_links PRIVATE PATTI_FILTER_SETS="${CMAKE_SOURCE_DIR}/filter-sets")
+target_link_libraries(test_preset_links PRIVATE Qt6::Core Qt6::Test PkgConfig::mlt++)
+add_test(NAME preset_links COMMAND test_preset_links)
