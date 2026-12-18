@@ -15,6 +15,8 @@ from PIL import Image, ImageChops, ImageColor, ImageEnhance, ImageFilter, ImageO
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QFontMetricsF, QImage, QPainter
 
+from .manifest import check_size, read_manifest
+
 MODES = [
     "Normal",
     "Multiply",
@@ -253,15 +255,6 @@ def glow_preset(name, canvas_height=720):
         size=max(1, round(size * canvas_height / 720)),
     )
     return fx
-
-
-def check_size(w, h):
-    if (
-        type(w) is not int
-        or type(h) is not int
-        or not (0 < w <= 16384 and 0 < h <= 16384 and w * h <= 32_000_000)
-    ):
-        raise ValueError("Invalid dimensions or image exceeds the 32 MP working limit.")
 
 
 def read_image(path, mode="RGBA"):
@@ -1320,12 +1313,7 @@ class Document:
     @classmethod
     def load(cls, path):
         with zipfile.ZipFile(path) as archive:
-            if archive.getinfo("document.json").file_size > 8 * 1024**2:
-                raise ValueError("Oversized manifest")
-            data = json.loads(archive.read("document.json"))
-            if data["version"] != 1:
-                raise ValueError("Unknown project version")
-            check_size(*data["size"])
+            data = read_manifest(archive)
             layers = []
             remaining = 1024**3
             for i, obj in enumerate(data["layers"]):

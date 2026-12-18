@@ -8,6 +8,7 @@ All roles are currently held by one Claude session.
 
 | ID | Title | Agent | Pri | Depends | Status | Acceptance criteria / tests |
 |---|---|---|---|---|---|---|
+| DESK-026 | Reject malformed project layer collections | E | P0 | DESK-025 | DONE | 26 editor and 8 effect tests passed including seven invalid manifests and a valid empty canvas |
 | DESK-025 | Preserve opacity when merging down | E | P0 | DESK-024 | DONE | 25 editor and 8 effect tests passed including RGBA parity after undo, redo and reload |
 | DESK-024 | Prevent stale reopen after saving during confirmation | E | P0 | DESK-004 | DONE | 24 editor tests passed including Save, Save As, Discard and competing writes |
 | DESK-004 | Protect recovery archives on ordinary open and Save As | E | P0 | DESK-003 | DONE | Two-process abrupt exit and restore, Save As, confirmation and cancellation tests passed. See HANDOFF 8t |

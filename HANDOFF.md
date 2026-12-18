@@ -1,6 +1,6 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-18.** Read 8ao and 8ap first. Local development now
+**Current checkpoint, 2026-12-18.** Read 8ao through 8aq first. Local development now
 starts from installed version 0.1.449 at 5a79f8a. Earlier local DESK-005
 through DESK-023 remain on fix/shared-canvas-limits at 387c356. No merge,
 installation or release was performed.
@@ -847,6 +847,18 @@ preserve RGBA bytes through merge, undo, redo and save/reload. All 25 editor
 and 8 effect tests passed, plus Ruff on both changed files and git diff --check.
 Backdrop-dependent blend modes with additional layers remain unverified.
 Next address malformed project layer collections loading as blank documents.
+
+## 8aq. DESK-026 · Project structure validation
+
+Local only on fix/project-manifest-validation. Hub and Pattimage share a
+lightweight manifest reader that checks version, dimensions and layer list
+structure before decoding. A valid empty list remains supported. Full layer
+and raster validation still belongs to the editor.
+
+Seven malformed fixtures failed the regression test before the fix. All now
+fail cleanly without replacing unsaved edits or prompting to discard them.
+26 editor and 8 effect tests, Ruff on changed files and git diff --check passed.
+Next review damaged compressed entries against DESK-022 on the earlier branch.
 
 ## 9. Where approvals and notes are kept
 

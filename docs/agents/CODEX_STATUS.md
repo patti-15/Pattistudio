@@ -1,5 +1,8 @@
 # Status: CODEX
 
+2026-12-18 · DESK-026 on fix/project-manifest-validation checks project
+structure before preview and opening. See HANDOFF 8aq.
+
 2026-12-18 · DESK-025 on fix/merge-down-opacity fixes lower layer opacity
 in Pattimage Merge Down. Local verification in HANDOFF 8ap.
 

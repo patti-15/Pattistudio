@@ -1,5 +1,6 @@
 """Run python tests/ecosystem/test_editor.py from the repository root."""
 
+import json
 import os
 import subprocess
 import sys
@@ -755,6 +756,38 @@ assert w.close()
             self.assertIn("outside the recovery folder", str(error.call_args.args[0]))
         self.assertEqual(w.recovery.read_bytes(), before)
         self.assertTrue(w.dirty())
+
+    def test_project_manifest_validation(self):
+        hub = self.window(Hub)
+        editor = self.window()
+        editor.add(Layer("Unsaved", self.sprite()))
+        original = editor.doc
+        path = self.root / "empty-canvas.pattimage"
+        Document((32, 32)).save(path)
+        self.assertEqual(Document.load(path).layers, ())
+        self.assertIn("0 layers", hub.project_preview(path, path.stat())[0])
+        with zipfile.ZipFile(path) as archive:
+            preview = archive.read("preview.png")
+        for index, invalid in enumerate([
+            {"layers": {}}, {"layers": ""}, {"layers": None}, {"layers": [None]},
+            {"layers": [{}]}, {"version": True}, {"size": [8000, 4001]},
+        ]):
+            with self.subTest(invalid=invalid):
+                path = self.root / f"invalid-{index}.pattimage"
+                data = {"version": 1, "size": [32, 32], "layers": [], **invalid}
+                with zipfile.ZipFile(path, "w") as archive:
+                    archive.writestr("document.json", json.dumps(data))
+                    archive.writestr("preview.png", preview)
+                with self.assertRaises(ValueError):
+                    Document.load(path)
+                with self.assertRaises(ValueError):
+                    hub.project_preview(path, path.stat())
+                with patch.object(editor, "error") as error, patch.object(editor, "confirm") as confirm:
+                    editor.open(path)
+                    error.assert_called_once()
+                    confirm.assert_not_called()
+                self.assertIs(editor.doc, original)
+                self.assertTrue(editor.dirty())
 
     def test_merge_down_opacity(self):
         w = self.window()
