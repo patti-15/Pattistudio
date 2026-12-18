@@ -138,10 +138,13 @@ def _aura(rgba, color, index):
     return cv2.cvtColor(np.asarray(out), cv2.COLOR_RGBA2BGRA)
 
 
-def cut_out(path, box, folder, progress=None, max_frames=None, aura="None", start=0.0):
+def cut_out(path, box, folder, progress=None, max_frames=None, aura="None", start=0.0, keys=None):
     """Write `folder`/frames/00001.png ... (RGBA) for every frame of `path`
     from `start` seconds, with the subject inside `box` (x, y, w, h on that
     first frame) kept.
+    `keys` ({frame index from `start`: box}) puts the box back on the
+    character on later frames: the tracker starts again there (crowded
+    fights, where it can slide onto someone else).
     `progress(done, total)` may return False to cancel. Returns (frames
     folder, fps, frame count)."""
     folder = Path(folder)
@@ -163,12 +166,17 @@ def cut_out(path, box, folder, progress=None, max_frames=None, aura="None", star
     previous, count, smooth = None, 0, None
     box = tuple(int(v) for v in box)
     last = box
+    step = 2 if fps > 40 else 1
     try:
         while True:
             ok, frame = video.read()
             if not ok or (max_frames and count >= max_frames):
                 break
-            if count == 0:
+            if count and keys and count in keys:
+                box = tuple(int(v) for v in keys[count])
+                tracker = cv2.TrackerMIL_create()
+                previous, smooth, last = None, None, box
+            if count == 0 or previous is None:
                 tracker.init(frame, box)
             else:
                 found, moved = tracker.update(frame)
@@ -184,16 +192,37 @@ def cut_out(path, box, folder, progress=None, max_frames=None, aura="None", star
             # A margin around the tracked box: arms and weapons stick out.
             x, y, w, h = box
             mx, my = round(w * 0.15), round(h * 0.1)
-            mask = _grabcut(frame, (x - mx, y - my, w + 2 * mx, h + 2 * my), previous)
-            # Steadier edges: a little of the last frame's mask.
-            soft = mask.astype(np.float32)
-            smooth = soft if smooth is None else soft * 0.7 + smooth * 0.3
-            alpha = cv2.GaussianBlur(smooth, (0, 0), 1.2)
+            if previous is None or count % step == 0:
+                mask = _grabcut(frame, (x - mx, y - my, w + 2 * mx, h + 2 * my), previous)
+            else:
+                # 50/60 fps: the in-between frame reuses the mask moved with
+                # the character (it hardly changes in 1/60 s; half the work).
+                mask = previous
+            # Steadier edges: a little of the last frame's mask. Only the
+            # area round the character is worked on (the rest stays clear).
+            fh, fw = frame.shape[:2]
+            ry0, ry1 = max(0, y - h), min(fh, y + 2 * h)
+            rx0, rx1 = max(0, x - w), min(fw, x + 2 * w)
+            soft = mask[ry0:ry1, rx0:rx1].astype(np.float32)
+            if smooth is None:
+                smooth = np.zeros((fh, fw), np.float32)
+                smooth[ry0:ry1, rx0:rx1] = soft
+            else:
+                region = soft * 0.7 + smooth[ry0:ry1, rx0:rx1] * 0.3
+                smooth = np.zeros((fh, fw), np.float32)
+                smooth[ry0:ry1, rx0:rx1] = region
+            alpha = np.zeros((fh, fw), np.uint8)
+            if ry1 > ry0 and rx1 > rx0:
+                alpha[ry0:ry1, rx0:rx1] = np.clip(
+                    cv2.GaussianBlur(smooth[ry0:ry1, rx0:rx1], (0, 0), 1.2), 0, 255).astype(np.uint8)
             previous = mask
-            rgba = np.dstack([frame, np.clip(alpha, 0, 255).astype(np.uint8)])
+            rgba = np.dstack([frame, alpha])
             if aura and aura != "None":
                 rgba = _aura(rgba, aura, count)
             count += 1
+            # Clear the colour where the frame is fully transparent: the PNG
+            # (and the packed video) is then ~50x smaller and ~5x faster to write.
+            rgba[rgba[:, :, 3] == 0] = 0
             write_png(frames / f"{count:05d}.png", rgba)
             if progress and progress(count, total) is False:
                 raise InterruptedError("Cancelled")
@@ -224,9 +253,30 @@ def find_ffmpeg(root):
     return Path(found) if found else None
 
 
+def parse_boxes(text):
+    """"x,y,w,h" (one box on the first frame), or "0:x,y,w,h;90:x,y,w,h"
+    (a box on frame 0 and another on frame 90). Returns (first box, {frame:
+    box} for the later ones)."""
+    boxes = {}
+    for part in text.split(";"):
+        part = part.strip()
+        if not part:
+            continue
+        frame, _, numbers = part.rpartition(":")
+        values = tuple(int(float(v)) for v in numbers.split(","))
+        if len(values) != 4:
+            raise ValueError(f"Not a box: {part}")
+        boxes[int(frame) if frame else 0] = values
+    if 0 not in boxes:
+        raise ValueError("A box is needed on the first frame.")
+    first = boxes.pop(0)
+    return first, boxes
+
+
 def run_job(argv, out=None):
     """Patti'studio's "Cut out moving character" runs this in Pattimage.exe
-    without a window: video x,y,w,h start_seconds seconds out.mov aura.
+    without a window: video boxes start_seconds seconds out.mov aura, where
+    boxes is "x,y,w,h" or "0:x,y,w,h;90:x,y,w,h" (see parse_boxes).
     Writes "progress done total" lines and then "done <path>" or
     "error <message>" to <out.mov>.progress (a windowed app has no reliable
     console) and returns the exit code."""
@@ -249,7 +299,7 @@ def _job(argv, log):
 
     work = target.with_name(target.stem + " frames")
     try:
-        box = tuple(int(float(v)) for v in box.split(","))
+        box, keys = parse_boxes(box)
         start, seconds = float(start), float(seconds)
         video = open_video(path)
         fps = video.get(cv2.CAP_PROP_FPS) or 30.0
@@ -259,7 +309,7 @@ def _job(argv, log):
         def step(done, total):
             say(f"progress {done} {wanted or total}")
 
-        frames, fps, _count = cut_out(path, box, work, step, wanted, aura, start)
+        frames, fps, _count = cut_out(path, box, work, step, wanted, aura, start, keys)
         ffmpeg = find_ffmpeg(_root())
         if not ffmpeg:
             raise FileNotFoundError("ffmpeg was not found next to Patti'studio")

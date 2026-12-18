@@ -74,6 +74,32 @@ class VideoCutout(unittest.TestCase):
             video_cutout.cut_out(self.video, (36, 46, 48, 92), self.root / "b",
                                  progress=lambda done, total: False)
 
+    def test_box_again_on_a_later_frame(self):
+        """A box on a later frame puts the cut back on the character when it
+        jumps (the tracker alone would stay behind)."""
+        video = self.root / "jump.avi"
+        rng = np.random.default_rng(7)
+        out = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"MJPG"), 30, (W, H))
+        truths = []
+        for i in range(20):
+            frame = np.clip(np.full((H, W, 3), (60, 80, 50), np.float64)
+                            + rng.normal(0, 6, (H, W, 3)), 0, 255).astype(np.uint8)
+            x = 30 if i < 10 else 230  # teleports on frame 10
+            character_at(frame, x, 50)
+            truth = np.zeros((H, W), np.uint8)
+            character_at(truth, x, 50)
+            truths.append(truth > 0)
+            out.write(frame)
+        out.release()
+        first, keys = video_cutout.parse_boxes("0:26,46,48,92;10:226,46,48,92")
+        self.assertEqual((first, keys), ((26, 46, 48, 92), {10: (226, 46, 48, 92)}))
+        frames, _fps, _n = video_cutout.cut_out(video, first, self.root / "k", keys=keys)
+        for i in (5, 12, 19):
+            rgba = cv2.imread(str(frames / f"{i + 1:05d}.png"), cv2.IMREAD_UNCHANGED)
+            self.assertGreater(self.iou(rgba[..., 3], truths[i]), 0.6, i)
+        with self.assertRaises(ValueError):
+            video_cutout.parse_boxes("10:1,2,3,4")
+
     def test_lightning_aura(self):
         plain, _fps, _n = video_cutout.cut_out(self.video, (36, 46, 48, 92), self.root / "p",
                                                max_frames=2)
