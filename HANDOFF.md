@@ -746,6 +746,11 @@ SHA-256 matched the build log, release asset digest and published checksum:
   `forEachInstalledProcess` skips this process's whole ancestor chain, names
   compare case-insensitively, the wait dialog has "Close them and install
   now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
+- Released v0.1.449 (through 5a79f8a): Gaming Toolkit V1.0 (panel, Animated
+  Path, Callout Builder, Head to Head, Cheap / Mid / Expensive; MLT module
+  app/mltmodule with pattistudio_path / _callout / _card), Freeze Frame
+  ripple trim, logo combo presets anchored at the drop position. Report:
+  https://claude.ai/artifact/JoVXfKixUhNQb3oWt6yZux
 - Released v0.1.442 (through e3ab5a1): tracks above V1 composite over the
   background (MultitrackModel::compositeOnBackground; V1 compositing from
   12746bd had put V2 over black), overlay borders get a unique precomp asset
