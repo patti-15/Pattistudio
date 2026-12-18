@@ -35,6 +35,7 @@ struct Layer
     QString name;  ///< track name
     QString xml;   ///< one clip
     int start = 0; ///< frames after the playhead
+    QString group; ///< parts with the same group share one track (one after another)
 };
 
 struct Text
@@ -62,6 +63,28 @@ struct TimerText
     QString valign = "bottom";
 };
 
+/// How a part comes in and goes out: none, fade, slide (up) or zoom, as a
+/// keyframed Motion (qtblend) filter on the clip.
+struct Motion
+{
+    QString in = "none";
+    int inFrames = 0;
+    QString out = "none";
+    int outFrames = 0;
+};
+
+struct Card
+{
+    QRectF rect;
+    QColor color{27, 27, 31};
+    double opacity = 0.92;
+    QColor border{224, 31, 61};
+    int borderWidth = 3; ///< pixels at 1080p
+    int radius = 18;
+    QColor header{224, 31, 61};
+    double headerHeight = 0; ///< fraction of the card height
+};
+
 /// The rectangle of a picture in `cell` zoomed round its centre and moved
 /// by a fraction of the cell.
 QRectF framing(const QRectF &cell, double zoom, double offsetX, double offsetY);
@@ -75,9 +98,12 @@ QString freezeClip(const QString &path, int frame, int frames, const QRectF &rec
                    double cropRight, double cropTop, double cropBottom, const QString &look,
                    const QString &label, const QString &font, const QColor &labelColor);
 QString infoClip(int frames, const Texts &texts, const TimerText &timer);
-QString stillClip(const QString &path, int frames, const QRectF &rect, int fadeFrames = 0);
-QString cardClip(const QColor &color, int frames, const QRectF &rect, const QColor &border, int borderPx,
-                 const Texts &texts, int fadeFrames = 0);
+QString stillClip(const QString &path, int frames, const QRectF &rect, int fadeFrames = 0,
+                  const Motion &motion = {});
+/// A video (or picture) framed in `rect`, with a motion.
+QString mediaClip(const QString &path, bool video, int in, int frames, const QRectF &rect, double cropLeft,
+                  double cropRight, double cropTop, double cropBottom, const Motion &motion);
+QString cardClip(const Card &card, int frames, const Texts &texts, const Motion &motion);
 QString resultsClip(const QColor &color, int frames, const Texts &texts, int fadeFrames);
 
 /// New tracks (bottom part first) at the playhead, in one undo step.

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # libmltpattistudio: the MLT module with the Gaming Toolkit filters
-# (Animated Path, Callout). Built on its own against the same MLT and Qt as
+# (Animated Path, Callout, Card). Built on its own against the same MLT and Qt as
 # the app, and installed next to MLT's modules (lib/mlt, share/mlt).
 # Builds on its own (cmake -S app/mltmodule) or as part of the app.
 cmake_minimum_required(VERSION 3.16)
@@ -16,7 +16,7 @@ pkg_check_modules(MLT REQUIRED IMPORTED_TARGET mlt-framework-7)
 find_package(Qt6 REQUIRED COMPONENTS Core Gui)
 
 add_library(mltpattistudio MODULE
-    factory.cpp filter_path.cpp filter_callout.cpp pathgeometry.cpp render.cpp)
+    factory.cpp filter_path.cpp filter_callout.cpp filter_card.cpp pathgeometry.cpp render.cpp)
 target_link_libraries(mltpattistudio PRIVATE PkgConfig::MLT Qt6::Core Qt6::Gui)
 set_target_properties(mltpattistudio PROPERTIES PREFIX "lib")
 
@@ -28,4 +28,4 @@ if(SHOTCUT_BUILD_TESTS OR NOT DEFINED SHOTCUT_BUILD_TESTS)
 endif()
 
 install(TARGETS mltpattistudio LIBRARY DESTINATION lib/mlt RUNTIME DESTINATION lib/mlt)
-install(FILES filter_pattistudio_path.yml filter_pattistudio_callout.yml DESTINATION share/mlt/pattistudio)
+install(FILES filter_pattistudio_path.yml filter_pattistudio_callout.yml filter_pattistudio_card.yml DESTINATION share/mlt/pattistudio)

@@ -23,6 +23,7 @@
 #include "shotcut_mlt_properties.h"
 
 #include <QCoreApplication>
+#include <QStringList>
 #include <QUndoStack>
 #include <QUuid>
 
@@ -149,6 +150,58 @@ void attachFadeIn(Mlt::Producer &p, int frames, int fade)
     f.set("level", 1);
     f.set("alpha", QStringLiteral("0=0;%1=1").arg(std::max(1, fade - 1)).toUtf8().constData());
     f.set(kShotcutAnimInProperty, p.frames_to_time(fade, mlt_time_clock));
+    f.set_in_and_out(p.get_in(), p.get_in() + frames - 1);
+    hash(f);
+    p.attach(f);
+}
+
+QString motionRect(double dx, double dy, double zoom, double opacity)
+{
+    const double w = W() * zoom, h = H() * zoom;
+    return QStringLiteral("%1 %2 %3 %4 %5")
+        .arg((W() - w) / 2 + dx * W(), 0, 'f', 1)
+        .arg((H() - h) / 2 + dy * H(), 0, 'f', 1)
+        .arg(w, 0, 'f', 1)
+        .arg(h, 0, 'f', 1)
+        .arg(opacity, 0, 'f', 3);
+}
+
+QString motionStart(const QString &type)
+{
+    if (type == QLatin1String("slide"))
+        return motionRect(0, 0.08, 1, 0);
+    if (type == QLatin1String("zoom"))
+        return motionRect(0, 0, 0.85, 0);
+    return motionRect(0, 0, 1, 0); // fade
+}
+
+void attachMotion(Mlt::Producer &p, int frames, const Motion &m)
+{
+    const bool in = m.in != QLatin1String("none") && m.inFrames > 0;
+    const bool out = m.out != QLatin1String("none") && m.outFrames > 0;
+    if (!in && !out)
+        return;
+    const int inFrames = std::min(m.inFrames, frames / 2);
+    const int outFrames = std::min(m.outFrames, frames - inFrames);
+    QStringList keys;
+    const QString still = motionRect(0, 0, 1, 1);
+    if (in) {
+        keys << QStringLiteral("0~=%1").arg(motionStart(m.in));
+        keys << QStringLiteral("%1=%2").arg(inFrames).arg(still);
+    } else {
+        keys << QStringLiteral("0=%1").arg(still);
+    }
+    if (out) {
+        keys << QStringLiteral("%1~=%2").arg(frames - 1 - outFrames).arg(still);
+        keys << QStringLiteral("%1=%2").arg(frames - 1).arg(motionStart(m.out));
+    }
+    Mlt::Filter f(MLT.profile(), "qtblend");
+    if (!f.is_valid())
+        return;
+    f.set(kShotcutFilterProperty, "pattistudioMotionKeys");
+    f.set("rect", keys.join(';').toUtf8().constData());
+    f.set("compositing", 0);
+    f.set("distort", 0);
     f.set_in_and_out(p.get_in(), p.get_in() + frames - 1);
     hash(f);
     p.attach(f);
@@ -307,7 +360,7 @@ QString infoClip(int frames, const Texts &texts, const TimerText &timer)
     return MLT.XML(p.get());
 }
 
-QString stillClip(const QString &path, int frames, const QRectF &rect, int fadeFrames)
+QString stillClip(const QString &path, int frames, const QRectF &rect, int fadeFrames, const Motion &motion)
 {
     std::unique_ptr<Mlt::Producer> opened(new Mlt::Producer(MLT.profile(), path.toUtf8().constData()));
     if (!opened->is_valid())
@@ -317,33 +370,59 @@ QString stillClip(const QString &path, int frames, const QRectF &rect, int fadeF
     p->set_in_and_out(0, frames - 1);
     attachAffine(*p, rect, frames);
     attachFadeIn(*p, frames, fadeFrames);
+    attachMotion(*p, frames, motion);
     return MLT.XML(p.get());
 }
 
-QString cardClip(const QColor &color, int frames, const QRectF &rect, const QColor &border, int borderPx,
-                 const Texts &texts, int fadeFrames)
+QString mediaClip(const QString &path, bool video, int in, int frames, const QRectF &rect, double cropLeft,
+                  double cropRight, double cropTop, double cropBottom, const Motion &motion)
+{
+    std::unique_ptr<Mlt::Producer> opened(new Mlt::Producer(MLT.profile(), path.toUtf8().constData()));
+    if (!opened->is_valid())
+        return {};
+    std::unique_ptr<Mlt::Producer> p(MLT.setupNewProducer(opened.get()));
+    if (!p || !p->is_valid())
+        return {};
+    if (video) {
+        in = std::max(0, in);
+        p->set_in_and_out(in, in + frames - 1);
+    } else {
+        p->set("length", frames);
+        p->set_in_and_out(0, frames - 1);
+    }
+    attachCrop(*p, cropLeft, cropRight, cropTop, cropBottom, frames);
+    attachAffine(*p, rect, frames);
+    attachMotion(*p, frames, motion);
+    return MLT.XML(p.get());
+}
+
+QString cardClip(const Card &card, int frames, const Texts &texts, const Motion &motion)
 {
     std::unique_ptr<Mlt::Producer> p(transparent(frames));
-    Mlt::Filter card(MLT.profile(), "pattistudio_card");
-    if (card.is_valid()) {
-        card.set(kShotcutFilterProperty, "pattistudioCard");
-        card.set("rect", QStringLiteral("%1 %2 %3 %4")
-                             .arg(rect.x(), 0, 'f', 4)
-                             .arg(rect.y(), 0, 'f', 4)
-                             .arg(rect.width(), 0, 'f', 4)
-                             .arg(rect.height(), 0, 'f', 4)
-                             .toUtf8()
-                             .constData());
-        card.set("color", colorText(color).constData());
-        card.set("border_color", colorText(border).constData());
-        card.set("border_width", borderPx);
-        card.set_in_and_out(0, frames - 1);
-        hash(card);
-        p->attach(card);
-    }
+    Mlt::Filter f(MLT.profile(), "pattistudio_card");
+    if (!f.is_valid())
+        return {};
+    f.set(kShotcutFilterProperty, "pattistudioCard");
+    f.set("rect", QStringLiteral("%1 %2 %3 %4")
+                      .arg(card.rect.x(), 0, 'f', 4)
+                      .arg(card.rect.y(), 0, 'f', 4)
+                      .arg(card.rect.width(), 0, 'f', 4)
+                      .arg(card.rect.height(), 0, 'f', 4)
+                      .toUtf8()
+                      .constData());
+    f.set("color", colorText(card.color).constData());
+    f.set("opacity", card.opacity);
+    f.set("border_color", colorText(card.border).constData());
+    f.set("border_width", card.borderWidth);
+    f.set("radius", card.radius);
+    f.set("header_color", colorText(card.header).constData());
+    f.set("header_height", card.headerHeight);
+    f.set_in_and_out(0, frames - 1);
+    hash(f);
+    p->attach(f);
     for (const auto &t : texts)
         attachText(*p, t, frames);
-    attachFadeIn(*p, frames, fadeFrames);
+    attachMotion(*p, frames, motion);
     return MLT.XML(p.get());
 }
 
@@ -371,10 +450,18 @@ QString place(const QString &undoText, const QList<Layer> &layers)
             return QCoreApplication::translate("GamingTemplates", "Could not create the part \"%1\".").arg(l.name);
     const int position = std::max(0, timeline->position());
     MAIN.undoStack()->beginMacro(undoText);
+    // A new video track on top of the others for each part, bottom part
+    // first; parts of one group go one after another on the same track.
+    // New tracks go on top (index 0), so a group's track index is the
+    // number of tracks added after it.
+    QStringList added; // groups, newest first
     for (const auto &l : layers) {
-        // A new video track on top of the others for each part, bottom part first.
-        const int track = timeline->addVideoTrack();
-        timeline->setTrackName(track, l.name);
+        int track = l.group.isEmpty() ? -1 : int(added.indexOf(l.group));
+        if (track < 0) {
+            track = timeline->addVideoTrack();
+            added.prepend(l.group);
+            timeline->setTrackName(track, l.group.isEmpty() ? l.name : l.group);
+        }
         timeline->overwrite(track, position + l.start, l.xml, false);
     }
     MAIN.undoStack()->endMacro();

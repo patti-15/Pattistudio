@@ -294,6 +294,9 @@ jobs:
           ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=1280x720:rate=30 -t 8 -pix_fmt yuv420p engine-test/h2h.mp4
           python3 tests/engine/test_head_to_head.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg --video engine-test/h2h.mp4
 
+      - name: Cheap / Mid / Expensive test (Gaming Toolkit info card and intro / outro motion, bundled melt)
+        run: python3 tests/engine/test_tiers.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
+
       - name: Premiere-style Crop test (bundled melt, qtcrop)
         run: |
           # Crop 30 % from the right: the left part must stay where it was

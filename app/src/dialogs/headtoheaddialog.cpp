@@ -18,6 +18,7 @@
 #include "headtoheaddialog.h"
 
 #include "mltcontroller.h"
+#include "gamingdialogwidgets.h"
 #include "widgets/timespinbox.h"
 
 #include <QCheckBox>
@@ -44,80 +45,10 @@
 using namespace GamingTemplates;
 
 namespace {
-
 const char *kKind = "headToHead";
-
-QColor buttonColor(QPushButton *b)
-{
-    return b->property("color").value<QColor>();
-}
-
-void setButtonColor(QPushButton *b, const QColor &c)
-{
-    b->setProperty("color", c);
-    b->setText(c.name(QColor::HexRgb).toUpper());
-    b->setStyleSheet(QStringLiteral("QPushButton { background: %1; color: %2; border: 1px solid #555;"
-                                    " border-radius: 4px; padding: 3px 10px; }")
-                         .arg(c.name(), c.lightness() > 140 ? "#000" : "#fff"));
-}
-
-QPushButton *colorButton(QWidget *parent)
-{
-    auto b = new QPushButton(parent);
-    QObject::connect(b, &QPushButton::clicked, b, [b, parent]() {
-        const QColor c = QColorDialog::getColor(buttonColor(b), parent);
-        if (c.isValid())
-            setButtonColor(b, c);
-    });
-    return b;
-}
-
-QDoubleSpinBox *percent(double min, double max, double step = 1)
-{
-    auto s = new QDoubleSpinBox;
-    s->setRange(min, max);
-    s->setSingleStep(step);
-    s->setDecimals(1);
-    s->setSuffix(" %");
-    return s;
-}
-
-QWidget *row(std::initializer_list<QWidget *> widgets)
-{
-    auto w = new QWidget;
-    auto l = new QHBoxLayout(w);
-    l->setContentsMargins(0, 0, 0, 0);
-    for (auto x : widgets)
-        l->addWidget(x);
-    return w;
-}
-
-QWidget *fileRow(QLineEdit *edit, QWidget *parent, const QString &filter, std::function<void(const QString &)> picked = {})
-{
-    auto browse = new QPushButton(QObject::tr("Browse..."));
-    auto clear = new QPushButton(QObject::tr("Clear"));
-    QObject::connect(browse, &QPushButton::clicked, parent, [=]() {
-        const QString start = edit->text().isEmpty() ? QString() : QFileInfo(edit->text()).absolutePath();
-        const QString path = QFileDialog::getOpenFileName(parent, QObject::tr("Open File"), start, filter);
-        if (!path.isEmpty()) {
-            edit->setText(path);
-            if (picked)
-                picked(path);
-        }
-    });
-    QObject::connect(clear, &QPushButton::clicked, parent, [=]() {
-        edit->clear();
-        if (picked)
-            picked(QString());
-    });
-    edit->setReadOnly(true);
-    return row({edit, browse, clear});
-}
-
-const QString kVideoFilter = QObject::tr("Videos (*.mp4 *.mkv *.mov *.avi *.webm *.m4v *.flv *.ts);;All Files (*)");
-const QString kImageFilter = QObject::tr("Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif);;All Files (*)");
-
 } // namespace
+
+using namespace GamingDialog;
 
 HeadToHeadDialog::HeadToHeadDialog(QWidget *parent)
     : QDialog(parent)
@@ -202,7 +133,7 @@ QWidget *HeadToHeadDialog::playerPage(PlayerUi &ui)
     auto page = new QWidget;
     auto form = new QFormLayout(page);
     ui.video = new QLineEdit;
-    form->addRow(tr("Gameplay video"), fileRow(ui.video, this, kVideoFilter, [this, &ui](const QString &path) {
+    form->addRow(tr("Gameplay video"), fileRow(ui.video, this, videoFilter(), [this, &ui](const QString &path) {
                      openVideo(ui, path);
                  }));
 
@@ -249,8 +180,8 @@ QWidget *HeadToHeadDialog::playerPage(PlayerUi &ui)
     connect(ui.name, &QLineEdit::textChanged, this, &HeadToHeadDialog::updateSummary);
     ui.picture = new QLineEdit;
     ui.icon = new QLineEdit;
-    form->addRow(tr("Picture (optional)"), fileRow(ui.picture, this, kImageFilter));
-    form->addRow(tr("Class icon (optional)"), fileRow(ui.icon, this, kImageFilter));
+    form->addRow(tr("Picture (optional)"), fileRow(ui.picture, this, imageFilter()));
+    form->addRow(tr("Class icon (optional)"), fileRow(ui.icon, this, imageFilter()));
     ui.color = colorButton(this);
     form->addRow(tr("Player color"), ui.color);
 

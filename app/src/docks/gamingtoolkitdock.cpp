@@ -18,6 +18,7 @@
 #include "gamingtoolkitdock.h"
 
 #include "dialogs/headtoheaddialog.h"
+#include "dialogs/tiersdialog.h"
 #include "docks/timelinedock.h"
 #include "mainwindow.h"
 
@@ -76,6 +77,17 @@ QList<GamingToolkitDock::Tool> GamingToolkitDock::tools()
                      if (dialog.exec() == QDialog::Accepted)
                          emit statusMessage(tr("Head to Head added: every part is on its own track "
                                                "and its settings are in Effect Controls."));
+                 }};
+    list << Tool{"tiers",
+                 "templates",
+                 tr("Cheap / Mid / Expensive"),
+                 tr("Three builds compared: videos, info cards, prices and stats."),
+                 "pattistudio-toolkit-tiers",
+                 [this]() {
+                     TiersDialog dialog(this);
+                     if (dialog.exec() == QDialog::Accepted)
+                         emit statusMessage(tr("Cheap / Mid / Expensive added: every card, picture and "
+                                               "video is on its own track and stays editable."));
                  }};
     list << Tool{"path",
                  "tools",
@@ -208,6 +220,26 @@ QPixmap GamingToolkitDock::preview(const QString &id, const QSize &size, qreal d
         p.setPen(QColor(255, 255, 255));
         p.drawText(left.adjusted(6, 0, 0, -11), Qt::AlignLeft | Qt::AlignBottom, "01:42.10");
         p.drawText(right.adjusted(0, 0, -6, -11), Qt::AlignRight | Qt::AlignBottom, "01:49.55");
+    }
+    if (id == QLatin1String("tiers")) {
+        // Three cards with colored headers: green, orange, red.
+        const QColor colors[3] = {QColor(46, 204, 64), QColor(255, 168, 0), red};
+        const double w = (r.width() - 16) / 3;
+        for (int i = 0; i < 3; ++i) {
+            const QRectF c(4 + i * (w + 4), 8, w, r.height() - 16);
+            QPainterPath card;
+            card.addRoundedRect(c, 3, 3);
+            p.fillPath(card, QColor(20, 20, 24, 235));
+            p.save();
+            p.setClipPath(card);
+            p.fillRect(QRectF(c.topLeft(), QSizeF(c.width(), 9)), colors[i]);
+            p.restore();
+            p.setPen(QPen(colors[i], 1));
+            p.drawPath(card);
+            p.setPen(QPen(QColor(235, 235, 240, 200), 1.4));
+            for (int l = 0; l < 3; ++l)
+                p.drawLine(QPointF(c.left() + 5, c.top() + 20 + l * 9), QPointF(c.right() - 5 - (l % 2) * 6, c.top() + 20 + l * 9));
+        }
     }
     if (id == QLatin1String("callout")) {
         const QPointF target(r.width() * 0.3, r.height() * 0.68);

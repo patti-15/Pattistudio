@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <QJsonObject>
 #include <QList>
+#include <QPair>
 #include <QRectF>
 #include <QString>
 #include <QStringList>
@@ -87,6 +88,56 @@ struct HeadToHead
     static HeadToHead fromJson(const QJsonObject &o);
 };
 
+// Cheap / Mid / Expensive: three builds compared. Every field is optional.
+struct TierItem
+{
+    QString category;        ///< "Cheap", "Mid", "Expensive" (editable)
+    QColor color;            ///< category color
+    QString media;           ///< a video or a picture of the build in action
+    double mediaStart = 0;   ///< seconds into a video
+    double cropLeft = 0, cropRight = 0, cropTop = 0, cropBottom = 0; ///< percent
+    double zoom = 1, offsetX = 0, offsetY = 0;
+    QString character;
+    QString className;
+    QString characterImage;
+    QString equipmentImage;  ///< a screenshot of the gear
+    QString price;           ///< a number or any text ("12.5k", "Free")
+    QList<QPair<QString, QString>> stats; ///< user-defined, like {"Damage", "1,240"}
+
+    bool isVideo() const;
+    QJsonObject toJson() const;
+    static TierItem fromJson(const QJsonObject &o, int index);
+};
+
+struct Tiers
+{
+    TierItem items[3];
+    QString layout = "triple"; ///< triple, sequential or cards
+    double seconds = 8;        ///< whole template (triple, cards) or each build (sequential)
+    QString font = "Segoe UI";
+    int titleSize = 56;        ///< category, pixels at 1080p
+    int textSize = 34;
+    QString align = "center";  ///< left, center or right text in the cards
+    QColor background{16, 16, 20};
+    QColor cardColor{27, 27, 31};
+    double cardOpacity = 0.92;
+    QString borderColor = "category"; ///< "category" or a color
+    int borderWidth = 3;
+    double cardScale = 1;      ///< card size
+    double spacing = 0.03;     ///< gap between columns, fraction of the width
+    QString priceFormat = "{price}"; ///< e.g. "{price} gold" or "$ {price}"
+    QString intro = "slide";   ///< none, fade, slide or zoom
+    double introSeconds = 0.5;
+    QString outro = "fade";
+    double outroSeconds = 0.4;
+
+    QJsonObject toJson() const;
+    static Tiers fromJson(const QJsonObject &o);
+};
+
+/// "{price} gold" with 1200 -> "1200 gold". Empty price gives empty text.
+QString formatPrice(const QString &format, const QString &price);
+
 /// "02:14.35" for 134.35 seconds.
 QString formatTime(double seconds);
 /// "+7.45 s"
@@ -95,10 +146,13 @@ QString formatDifference(double seconds);
 /// Puts the template on the timeline at the playhead (one undo step).
 /// Returns an error message, or empty on success.
 QString build(const HeadToHead &h);
+QString build(const Tiers &t);
 
 /// Saved settings: the last used ones and named presets.
 HeadToHead lastHeadToHead();
 void saveLastHeadToHead(const HeadToHead &h);
+Tiers lastTiers();
+void saveLastTiers(const Tiers &t);
 QStringList presetNames(const QString &kind);
 QJsonObject loadPreset(const QString &kind, const QString &name);
 void savePreset(const QString &kind, const QString &name, const QJsonObject &o);
