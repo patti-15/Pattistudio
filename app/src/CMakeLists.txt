@@ -46,6 +46,7 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   dialogs/durationdialog.cpp dialogs/durationdialog.h
   dialogs/durationdialog.ui
   dialogs/editmarkerdialog.cpp dialogs/editmarkerdialog.h
+  dialogs/headtoheaddialog.cpp dialogs/headtoheaddialog.h
   dialogs/filedatedialog.cpp dialogs/filedatedialog.h
   dialogs/filedownloaddialog.cpp dialogs/filedownloaddialog.h
   dialogs/listselectiondialog.cpp dialogs/listselectiondialog.h
@@ -128,6 +129,8 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   easingcurve.cpp easingcurve.h
   animatedoutline.cpp animatedoutline.h
   frameeffect.cpp frameeffect.h
+  gamingtemplatebuilder.cpp gamingtemplatebuilder.h
+  gamingtemplates.cpp gamingtemplates.h
   brandlogo.cpp brandlogo.h
   charactercutout.cpp charactercutout.h
   models/metadatamodel.cpp models/metadatamodel.h

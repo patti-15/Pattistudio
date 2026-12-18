@@ -17,6 +17,7 @@
 
 #include "gamingtoolkitdock.h"
 
+#include "dialogs/headtoheaddialog.h"
 #include "docks/timelinedock.h"
 #include "mainwindow.h"
 
@@ -65,6 +66,17 @@ QList<GamingToolkitDock::Tool> GamingToolkitDock::tools()
     // Builder join as they are finished (owner spec: no placeholder
     // buttons).
     QList<Tool> list;
+    list << Tool{"h2h",
+                 "templates",
+                 tr("Head to Head"),
+                 tr("Two runs side by side with their own timers and a results screen."),
+                 "pattistudio-toolkit-h2h",
+                 [this]() {
+                     HeadToHeadDialog dialog(this);
+                     if (dialog.exec() == QDialog::Accepted)
+                         emit statusMessage(tr("Head to Head added: every part is on its own track "
+                                               "and its settings are in Effect Controls."));
+                 }};
     list << Tool{"path",
                  "tools",
                  tr("Animated Path"),
@@ -179,6 +191,23 @@ QPixmap GamingToolkitDock::preview(const QString &id, const QSize &size, qreal d
         head.lineTo(tip + QPointF(-4, 5));
         head.closeSubpath();
         p.fillPath(head, red);
+    }
+    if (id == QLatin1String("h2h")) {
+        // Two halves, a divider and a timer in each.
+        const QRectF left(0, 0, r.width() / 2, r.height()), right(r.width() / 2, 0, r.width() / 2, r.height());
+        p.fillRect(left.adjusted(3, 8, -3, -8), QColor(0x3a, 0x44, 0x52));
+        p.fillRect(right.adjusted(3, 8, -3, -8), QColor(0x45, 0x3a, 0x40));
+        p.fillRect(QRectF(r.width() / 2 - 1, 0, 2, r.height()), red);
+        p.setPen(QPen(QColor(235, 235, 240), 1.4));
+        p.drawLine(QPointF(left.left() + 7, 15), QPointF(left.left() + 30, 15));
+        p.drawLine(QPointF(right.right() - 30, 15), QPointF(right.right() - 7, 15));
+        QFont f = p.font();
+        f.setPixelSize(9);
+        f.setBold(true);
+        p.setFont(f);
+        p.setPen(QColor(255, 255, 255));
+        p.drawText(left.adjusted(6, 0, 0, -11), Qt::AlignLeft | Qt::AlignBottom, "01:42.10");
+        p.drawText(right.adjusted(0, 0, -6, -11), Qt::AlignRight | Qt::AlignBottom, "01:49.55");
     }
     if (id == QLatin1String("callout")) {
         const QPointF target(r.width() * 0.3, r.height() * 0.68);

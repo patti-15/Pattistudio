@@ -6000,7 +6000,7 @@ void TimelineDock::applyFilterAt(int trackIndex, int position, const QString &fi
     }
     setSelection({QPoint(clipIndex, trackIndex)});
     // The clip's filters load into Effect Controls after the selection change.
-    QTimer::singleShot(150, this, [this, filterId, trackIndex, clipIndex]() {
+    QTimer::singleShot(150, this, [this, filterId, trackIndex, clipIndex, position]() {
         if (selection() != QList<QPoint>{QPoint(clipIndex, trackIndex)} || isTrackLocked(trackIndex))
             return;
         auto model = MAIN.filterController()->attachedModel();
@@ -6009,7 +6009,10 @@ void TimelineDock::applyFilterAt(int trackIndex, int position, const QString &fi
         auto clip = producerForClip(trackIndex, clipIndex);
         if (model && model->producer() && clip.is_valid()
             && model->producer()->get_service() == clip.get_service()) {
+            // Combo presets (logo animations, sounds) start where the effect was dropped.
+            model->setComboAnchor(position);
             model->addById(filterId);
+            model->setComboAnchor(-1);
             if (auto dock = MAIN.findChild<QDockWidget *>("FiltersDock")) {
                 dock->show();
                 dock->raise();

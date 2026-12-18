@@ -806,9 +806,14 @@ int AttachedFiltersModel::add(QmlMetadata *meta)
         const bool anchored = !qstrcmp(filterSetProducer.get("pattistudio:anchor"), "playhead");
         int shift = 0;
         int anchorPosition = -1;
+        const int comboAnchor = m_comboAnchor;
+        m_comboAnchor = -1;
         if (anchored && MLT.producer()) {
             const double fps = MLT.profile().fps();
-            anchorPosition = MLT.producer()->position();
+            // Owner report 2026-12-18: Logo Slide Through dropped away from the
+            // playhead never showed: its keyframes were shifted to the playhead,
+            // past the end of the new logo clip. A drop starts it where it lands.
+            anchorPosition = comboAnchor >= 0 ? comboAnchor : MLT.producer()->position();
             int clipStart = MLT.isMultitrack() ? m_producer->get_int(kPlaylistStartProperty)
                                                : m_producer->get_in();
             const int clipLength = m_producer->get_playtime();

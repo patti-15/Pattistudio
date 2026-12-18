@@ -51,6 +51,10 @@ public:
     Q_INVOKABLE bool isTrackVolumeFilter(int row) const;
     // Patti'studio quick effects: add a filter by its metadata id (objectName).
     Q_INVOKABLE int addById(const QString &id);
+    /// Patti'studio: the timeline position where the next combo preset
+    /// (pattistudio:anchor=playhead) starts, used once instead of the
+    /// playhead; for an effect dropped on a clip away from the playhead.
+    void setComboAnchor(int position) { m_comboAnchor = position; }
     // Row of the first attached filter with this metadata id, or -1.
     int rowForId(const QString &id) const;
     Q_INVOKABLE QVariantList effectGroups() const;
@@ -104,6 +108,7 @@ private:
     Mlt::Producer getFilterSetProducer(QmlMetadata *meta);
 
     int m_dropRow;
+    int m_comboAnchor{-1};
     int m_removeRow;
     QScopedPointer<Mlt::Producer> m_producer;
     QScopedPointer<Mlt::Event> m_event;
