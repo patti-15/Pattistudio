@@ -129,6 +129,7 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   models/markersmodel.cpp models/markersmodel.h
   youtubechapters.cpp youtubechapters.h
   easingcurve.cpp easingcurve.h
+  presetlinks.cpp presetlinks.h
   animatedoutline.cpp animatedoutline.h
   frameeffect.cpp frameeffect.h
   gamingtemplatebuilder.cpp gamingtemplatebuilder.h
