@@ -1,0 +1,173 @@
+/*
+ * Copyright (c) 2026 Patti'studio
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "gamingtoolkitdock.h"
+
+#include "docks/timelinedock.h"
+#include "mainwindow.h"
+
+#include <QAction>
+#include <QIcon>
+#include <QLabel>
+#include <QPainter>
+#include <QPainterPath>
+#include <QScrollArea>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+namespace {
+const char *kStyle = "QWidget#gamingToolkit { background: #1b1b1f; }"
+                     " QLabel#gtSection { color: #e01f3d; font-weight: bold; letter-spacing: 1px;"
+                     " padding: 10px 4px 4px 4px; }"
+                     " QToolButton#gtCard { background: #26262b; border: 1px solid #34343a;"
+                     " border-radius: 8px; color: #e8e8ec; padding: 8px; text-align: left; }"
+                     " QToolButton#gtCard:hover { background: #2f2f35; border-color: #8a1426; }"
+                     " QToolButton#gtCard:pressed { background: #3a1018; border-color: #e01f3d; }"
+                     " QLabel#gtHint { color: #8c8c96; padding: 4px; }";
+} // namespace
+
+GamingToolkitDock::GamingToolkitDock(QWidget *parent)
+    : QDockWidget(tr("Gaming Toolkit"), parent)
+{
+    setObjectName("GamingToolkitDock");
+    toggleViewAction()->setIcon(QIcon::fromTheme("pattistudio-rail-gaming"));
+    auto scroll = new QScrollArea(this);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    auto body = new QWidget;
+    body->setObjectName("gamingToolkit");
+    body->setStyleSheet(kStyle);
+    m_layout = new QVBoxLayout(body);
+    m_layout->setContentsMargins(8, 4, 8, 8);
+    m_layout->setSpacing(6);
+    scroll->setWidget(body);
+    setWidget(scroll);
+    build();
+}
+
+QList<GamingToolkitDock::Tool> GamingToolkitDock::tools()
+{
+    // Only tools that work are listed; the templates and the Callout
+    // Builder join as they are finished (owner spec: no placeholder
+    // buttons).
+    QList<Tool> list;
+    list << Tool{"path",
+                 "tools",
+                 tr("Animated Path"),
+                 tr("Draw a route on the player; it draws itself along the way."),
+                 "pattistudio-toolkit-path",
+                 [this]() {
+                     if (MAIN.timelineDock()->addToolkitLayer("pattistudio_path",
+                                                              "pattistudioPath",
+                                                              tr("Animated Path"),
+                                                              6.0))
+                         emit statusMessage(
+                             tr("Animated Path added. Click on the player to add route points "
+                                "(or choose Freehand in Effect Controls and drag)."));
+                 }};
+    return list;
+}
+
+void GamingToolkitDock::build()
+{
+    auto add = [this](const QString &title, const QString &section) {
+        QList<Tool> in;
+        for (const auto &t : tools())
+            if (t.section == section)
+                in << t;
+        if (in.isEmpty())
+            return;
+        auto label = new QLabel(title);
+        label->setObjectName("gtSection");
+        m_layout->addWidget(label);
+        for (const auto &t : std::as_const(in))
+            m_layout->addWidget(card(t));
+    };
+    add(tr("TEMPLATES"), "templates");
+    add(tr("VISUAL TOOLS"), "tools");
+    auto hint = new QLabel(tr("Pick a tool: it goes above your video at the playhead. "
+                              "Its settings open in Effect Controls."));
+    hint->setObjectName("gtHint");
+    hint->setWordWrap(true);
+    m_layout->addWidget(hint);
+    m_layout->addStretch(1);
+}
+
+QWidget *GamingToolkitDock::card(const Tool &tool)
+{
+    auto button = new QToolButton;
+    button->setObjectName("gtCard");
+    button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    const QSize thumb(112, 63);
+    button->setIcon(QIcon(preview(tool.id, thumb, devicePixelRatioF())));
+    button->setIconSize(thumb);
+    button->setText(tool.title + "\n" + tool.description);
+    button->setToolTip(tool.description);
+    button->setMinimumHeight(thumb.height() + 18);
+    button->setCursor(Qt::PointingHandCursor);
+    const auto run = tool.run;
+    connect(button, &QToolButton::clicked, this, [run]() {
+        if (run)
+            run();
+    });
+    return button;
+}
+
+QPixmap GamingToolkitDock::preview(const QString &id, const QSize &size, qreal dpr)
+{
+    QPixmap pixmap(size * dpr);
+    pixmap.setDevicePixelRatio(dpr);
+    pixmap.fill(Qt::transparent);
+    QPainter p(&pixmap);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QRectF r(QPointF(0, 0), QSizeF(size));
+    QPainterPath frame;
+    frame.addRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+    QLinearGradient bg(r.topLeft(), r.bottomRight());
+    bg.setColorAt(0, QColor(0x2c, 0x30, 0x3a));
+    bg.setColorAt(1, QColor(0x14, 0x16, 0x1c));
+    p.fillPath(frame, bg);
+    p.setClipPath(frame);
+    const QColor red(0xe0, 0x1f, 0x3d);
+    if (id == QLatin1String("path")) {
+        // A dungeon-map feel: a few rooms and a glowing route with an arrow.
+        p.setPen(QPen(QColor(255, 255, 255, 40), 1));
+        p.drawRect(QRectF(r.width() * 0.08, r.height() * 0.2, r.width() * 0.25, r.height() * 0.35));
+        p.drawRect(QRectF(r.width() * 0.62, r.height() * 0.12, r.width() * 0.3, r.height() * 0.3));
+        p.drawRect(QRectF(r.width() * 0.45, r.height() * 0.6, r.width() * 0.3, r.height() * 0.3));
+        QPainterPath route;
+        route.moveTo(r.width() * 0.18, r.height() * 0.42);
+        route.cubicTo(r.width() * 0.35, r.height() * 0.95, r.width() * 0.55, r.height() * 0.2,
+                      r.width() * 0.78, r.height() * 0.3);
+        p.setPen(QPen(QColor(224, 31, 61, 90), 6, Qt::SolidLine, Qt::RoundCap));
+        p.drawPath(route);
+        p.setPen(QPen(red, 2.2, Qt::DashLine, Qt::FlatCap));
+        p.drawPath(route);
+        const QPointF tip(r.width() * 0.8, r.height() * 0.29);
+        QPainterPath head;
+        head.moveTo(tip + QPointF(4, -1));
+        head.lineTo(tip + QPointF(-5, -6));
+        head.lineTo(tip + QPointF(-4, 5));
+        head.closeSubpath();
+        p.fillPath(head, red);
+    }
+    p.setClipping(false);
+    p.setPen(QPen(QColor(0x34, 0x34, 0x3a), 1));
+    p.drawPath(frame);
+    return pixmap;
+}

@@ -1,0 +1,29 @@
+/*
+ * Copyright (c) 2026 Patti'studio
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * The Patti'studio MLT module (libmltpattistudio): Gaming Toolkit filters.
+ */
+extern "C" {
+#include <framework/mlt.h>
+}
+
+#include <limits.h>
+#include <string.h>
+
+extern "C" {
+mlt_filter filter_pattistudio_path_init(mlt_profile, mlt_service_type, const char *, char *);
+}
+
+static mlt_properties metadata(mlt_service_type, const char *id, void *)
+{
+    char file[PATH_MAX];
+    snprintf(file, PATH_MAX, "%s/pattistudio/filter_%s.yml", mlt_environment("MLT_DATA"), id);
+    return mlt_properties_parse_yaml(file);
+}
+
+extern "C" MLT_REPOSITORY
+{
+    MLT_REGISTER(mlt_service_filter_type, "pattistudio_path", filter_pattistudio_path_init);
+    MLT_REGISTER_METADATA(mlt_service_filter_type, "pattistudio_path", metadata, nullptr);
+}

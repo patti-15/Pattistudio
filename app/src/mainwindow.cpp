@@ -38,6 +38,7 @@
 #include "docks/coproducerdock.h"
 #include "docks/elementsdock.h"
 #include "docks/effectsbrowserdock.h"
+#include "docks/gamingtoolkitdock.h"
 #include "docks/encodedock.h"
 #include "docks/filesdock.h"
 #include "docks/filtersdock.h"
@@ -1334,6 +1335,14 @@ void MainWindow::setupAndConnectDocks()
     addAction(repeatEffect);
     Actions.add("pattistudioRepeatEffectAction", repeatEffect, tr("Effects"));
 
+    // Patti'studio Gaming Toolkit (owner spec 2026-12-18).
+    m_gamingToolkit = new GamingToolkitDock(this);
+    m_gamingToolkit->hide();
+    connect(m_gamingToolkit, &GamingToolkitDock::statusMessage, this, [this](const QString &message) {
+        showStatusMessage(message);
+    });
+    ui->menuView->addAction(m_gamingToolkit->toggleViewAction());
+
     m_notesDock = new NotesDock(this);
     m_notesDock->hide();
     m_notesDock->toggleViewAction()->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_3));
@@ -1431,6 +1440,7 @@ void MainWindow::setupAndConnectDocks()
     addDockWidget(Qt::RightDockWidgetArea, m_jobsDock);
     addDockWidget(Qt::RightDockWidgetArea, m_filesDock);
     addDockWidget(Qt::RightDockWidgetArea, m_effectsBrowser);
+    addDockWidget(Qt::RightDockWidgetArea, m_gamingToolkit);
     addDockWidget(Qt::RightDockWidgetArea, m_coproducerDock);
     splitDockWidget(m_recentDock, findChild<QDockWidget *>("AudioWaveformDock"), Qt::Vertical);
     splitDockWidget(audioMeterDock, m_recentDock, Qt::Horizontal);
@@ -1438,6 +1448,7 @@ void MainWindow::setupAndConnectDocks()
     tabifyDockWidget(m_filesDock, m_historyDock);
     tabifyDockWidget(m_historyDock, m_jobsDock);
     tabifyDockWidget(m_jobsDock, m_effectsBrowser);
+    tabifyDockWidget(m_effectsBrowser, m_gamingToolkit);
     // Bottom area
     addDockWidget(Qt::BottomDockWidgetArea, m_timelineDock);
     addDockWidget(Qt::BottomDockWidgetArea, m_keyframesDock);
@@ -2824,6 +2835,7 @@ void MainWindow::applyPattistudioEditingLayout()
     // Properties, Effect Controls from the rail) and the monitor on the right.
     const QList<QDockWidget *> left = {m_playlistDock,
                                        m_effectsBrowser,
+                                       m_gamingToolkit,
                                        m_propertiesDock,
                                        m_filtersDock,
                                        m_filesDock,
@@ -2832,6 +2844,7 @@ void MainWindow::applyPattistudioEditingLayout()
                                        m_jobsDock};
     const QList<QDockWidget *> bottom = {m_timelineDock, m_keyframesDock, m_markersDock};
     const QList<QDockWidget *> hidden = {m_effectsBrowser,
+                                         m_gamingToolkit,
                                          m_propertiesDock,
                                          m_filtersDock,
                                          m_filesDock,
@@ -2919,6 +2932,7 @@ void MainWindow::setupPanelRail()
     const QList<std::tuple<QString, QString, QDockWidget *>> entries{
         {tr("Media"), "pattistudio-rail-media", m_playlistDock},
         {tr("Effects"), "pattistudio-rail-effects", m_effectsBrowser},
+        {tr("Gaming"), "pattistudio-rail-gaming", m_gamingToolkit},
         {tr("Properties"), "pattistudio-rail-properties", m_propertiesDock},
         {tr("Effect\nControls"), "pattistudio-rail-effectcontrols", m_filtersDock},
     };

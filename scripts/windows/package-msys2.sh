@@ -43,6 +43,14 @@ if [ -n "${OPENCV_MODULE_DIR:-}" ] && ls "$OPENCV_MODULE_DIR"/lib/*.dll >/dev/nu
   mkdir -p "$OUT/share/mlt/opencv"
   cp -v "$OPENCV_MODULE_DIR"/share/opencv/* "$OUT/share/mlt/opencv/" 2>/dev/null || true
 fi
+# Patti'studio MLT module (Gaming Toolkit filters), installed with the app.
+if ls "$APP_PREFIX"/lib/mlt/*.dll >/dev/null 2>&1; then
+  cp -v "$APP_PREFIX"/lib/mlt/*.dll "$OUT/lib/mlt/"
+fi
+if [ -d "$APP_PREFIX/share/mlt/pattistudio" ]; then
+  mkdir -p "$OUT/share/mlt/pattistudio"
+  cp -v "$APP_PREFIX"/share/mlt/pattistudio/* "$OUT/share/mlt/pattistudio/"
+fi
 # LADSPA audio plugins: MSYS2's own (if any) plus swh plugins built in CI
 # (LADSPA_EXTRA_DIR). MLT looks in <app>/lib/ladspa on Windows.
 mkdir -p "$OUT/lib/ladspa"

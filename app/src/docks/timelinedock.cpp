@@ -6018,6 +6018,70 @@ void TimelineDock::applyFilterAt(int trackIndex, int position, const QString &fi
     });
 }
 
+/*!
+    \brief Patti'studio Gaming Toolkit: adds a graphic layer (a transparent
+    clip with the toolkit filter \a service on it) above the video at the
+    playhead, selects it and opens the filter in Effect Controls, so it can
+    be drawn on the player and edited at once. Returns false if nothing was
+    added.
+*/
+bool TimelineDock::addToolkitLayer(const QString &service,
+                                   const QString &filterName,
+                                   const QString &caption,
+                                   double seconds,
+                                   const QMap<QString, QString> &properties)
+{
+    if (!isMultitrackValid()) {
+        emit showStatusMessage(tr("Open or create a project with a timeline first."));
+        return false;
+    }
+    const int frames = qMax(1, qRound(seconds * MLT.profile().fps()));
+    Mlt::Producer producer(MLT.profile(), "color", "#00000000");
+    Mlt::Filter filter(MLT.profile(), service.toUtf8().constData());
+    if (!producer.is_valid() || !filter.is_valid()) {
+        emit showStatusMessage(tr("%1 is not available: the Patti'studio effects module is missing. "
+                                  "Reinstall Patti'studio.").arg(caption));
+        return false;
+    }
+    producer.set("length", frames);
+    producer.set_in_and_out(0, frames - 1);
+    producer.set("mlt_image_format", "rgba");
+    producer.set(kShotcutCaptionProperty, caption.toUtf8().constData());
+    producer.set("pattistudio:toolkit", service.toUtf8().constData());
+    filter.set(kShotcutFilterProperty, filterName.toUtf8().constData());
+    for (auto it = properties.cbegin(); it != properties.cend(); ++it)
+        filter.set(it.key().toUtf8().constData(), it.value().toUtf8().constData());
+    filter.set_in_and_out(0, frames - 1);
+    producer.attach(filter);
+    int track = -1;
+    const int position = m_position;
+    if (!addOverlayAt(MLT.XML(&producer), position, frames, &track) || track < 0)
+        return false;
+    const int index = clipIndexAtPosition(track, position);
+    if (index < 0)
+        return true;
+    setCurrentTrack(track);
+    setSelection({QPoint(index, track)});
+    emitSelectedFromSelection();
+    // The clip's filters load into Effect Controls after the selection
+    // change; then open this one so its drawing tools show on the player.
+    QTimer::singleShot(200, this, [this, service, track, index]() {
+        if (selection() != QList<QPoint>{QPoint(index, track)})
+            return;
+        auto controller = MAIN.filterController();
+        auto model = controller->attachedModel();
+        for (int row = 0; row < model->rowCount(); ++row) {
+            QScopedPointer<Mlt::Service> s(model->getService(row));
+            if (s && QString::fromUtf8(s->get("mlt_service")) == service) {
+                emit filteredClicked();
+                controller->setCurrentFilter(row);
+                break;
+            }
+        }
+    });
+    return true;
+}
+
 bool TimelineDock::isPictureClip(int trackIndex, int clipIndex)
 {
     auto clip = producerForClip(trackIndex, clipIndex);

@@ -51,6 +51,7 @@ class FilterController;
 class ScopeController;
 class ElementsDock;
 class EffectsBrowserDock;
+class GamingToolkitDock;
 class FilesDock;
 class FiltersDock;
 class TimelineDock;
@@ -260,6 +261,7 @@ private:
     FilesDock *m_filesDock;
     ElementsDock *m_elementsDock;
     EffectsBrowserDock *m_effectsBrowser{nullptr}; // Patti'studio: Effects + Stickers
+    GamingToolkitDock *m_gamingToolkit{nullptr};   // Patti'studio: Gaming Toolkit
     QList<QDockWidget *> m_railDocks;
     QWidget *m_propertiesHeader{nullptr}; // title bar: Properties + clip name
     QLineEdit *m_propertiesName{nullptr};
