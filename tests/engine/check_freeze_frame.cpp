@@ -158,6 +158,34 @@ int main(int argc, char **argv)
                        ok ? "PASS" : "FAIL", playhead, f, name, l, ref, d);
             }
         }
+        // Owner report 2026-12-18: dragging the freeze clip longer on the
+        // timeline played the video on from the frozen frame. Lengthen it
+        // as a trim does (a longer out point) and it must stay frozen.
+        {
+            Producer longer(profile, "xml-string", chainXml.c_str());
+            longer.set_in_and_out(longer.get_in(), longer.get_in() + 4 * fps - 1);
+            for (int f : {fps, 2 * fps + 3, 4 * fps - 1}) {
+                const double l = luma(longer, f, got);
+                const double d = diff(want, got);
+                const bool ok = l > 2 && d < 6;
+                failures += !ok;
+                printf("%s playhead %d, lengthened freeze frame %d: luma %.1f (source %.1f), diff %.2f\n",
+                       ok ? "PASS" : "FAIL", playhead, f, l, ref, d);
+            }
+        }
+        // Lengthened at the start as well (the left edge dragged earlier).
+        if (playhead > fps) {
+            Producer earlier(profile, "xml-string", chainXml.c_str());
+            earlier.set_in_and_out(earlier.get_in() - fps, earlier.get_out());
+            for (int f : {0, fps / 2, fps + 3}) {
+                const double l = luma(earlier, f, got);
+                const double d = diff(want, got);
+                const bool ok = l > 2 && d < 6;
+                failures += !ok;
+                printf("%s playhead %d, freeze frame lengthened at the start %d: luma %.1f (source %.1f), diff %.2f\n",
+                       ok ? "PASS" : "FAIL", playhead, f, l, ref, d);
+            }
+        }
         if (playhead == 2 * fps + 7 && getenv("SHOW_XML"))
             printf("--- inserted XML ---\n%s\n", chainXml.c_str());
     }

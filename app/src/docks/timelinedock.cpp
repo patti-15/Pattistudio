@@ -6337,6 +6337,7 @@ void TimelineDock::freezeFrame()
         link.set(kShotcutFilterProperty, "speedForward");
         link.set_in_and_out(info->frame_in, info->frame_out);
         link.anim_set("speed_map", 0, 0, 0, mlt_keyframe_discrete);
+        link.set("pattistudio:freeze", 1);
 
         // Patti'studio (owner report 2026-12-17: Freeze Frame gave a black
         // picture): a clip that came from a project file or a template can be
@@ -6670,6 +6671,10 @@ bool TimelineDock::trimClipIn(
     int trackIndex, int clipIndex, int oldClipIndex, int delta, bool ripple, bool roll)
 {
     emit trimStarted();
+    // Patti'studio: a Freeze Frame clip lengthens without a crossfade into
+    // the clip before it (see trimClipOut).
+    if (!roll && !ripple && isFreezeClip(trackIndex, clipIndex))
+        ripple = true;
     if (dynamic_cast<Timeline::RemoveTransitionByTrimInCommand *>(m_trimCommand.get())) {
         if (delta < 0) {
             // Do not trim past the removed transition
@@ -6768,9 +6773,34 @@ bool TimelineDock::trimClipIn(
     return true;
 }
 
+bool TimelineDock::isFreezeClip(int trackIndex, int clipIndex)
+{
+    // Patti'studio: a Freeze Frame clip (a timeremap link at speed 0).
+    if (trackIndex < 0 || clipIndex < 0 || isBlank(trackIndex, clipIndex)
+        || isTransition(trackIndex, clipIndex))
+        return false;
+    auto clip = producerForClip(trackIndex, clipIndex);
+    if (!clip.is_valid())
+        return false;
+    Mlt::Producer parent(clip.is_cut() ? clip.parent() : clip);
+    std::unique_ptr<Mlt::Link> link(MLT.getLink("timeremap", &parent));
+    if (!link)
+        return false;
+    if (link->get_int("pattistudio:freeze"))
+        return true;
+    // Freeze clips made before the marker: one speed key of 0.
+    const QString map = QString::fromLatin1(link->get("speed_map")).trimmed();
+    return !map.isEmpty() && !map.contains(';') && map.section('=', -1).toDouble() == 0.0;
+}
+
 bool TimelineDock::trimClipOut(int trackIndex, int clipIndex, int delta, bool ripple, bool roll)
 {
     emit trimStarted();
+    // Patti'studio (owner report 2026-12-18): dragging a Freeze Frame longer
+    // over the next clip made a crossfade into it, so the video played on.
+    // A freeze clip always pushes the clips after it instead.
+    if (!roll && !ripple && isFreezeClip(trackIndex, clipIndex))
+        ripple = true;
     if (dynamic_cast<Timeline::RemoveTransitionByTrimOutCommand *>(m_trimCommand.get())) {
         if (delta < 0) {
             // Do not trim past the removed transition
