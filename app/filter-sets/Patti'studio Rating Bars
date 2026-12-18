@@ -96,6 +96,9 @@
       <property name="shotcut:pointSize">120</property>
       <property name="opacity">00:00:00.000=0;00:00:00.200=0;00:00:00.267=1;00:00:00.333=1;00:00:03.167=1;00:00:03.367=0</property>
       <property name="pattistudio:active">0.000 3.367</property>
+      <property name="pattistudio:rating">slot</property>
+      <property name="pattistudio:ratingOn">#ff24ed93</property>
+      <property name="pattistudio:ratingOff">#ff3a3f47</property>
     </filter>
     <filter id="filter4" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
@@ -139,6 +142,9 @@
       <property name="shotcut:pointSize">120</property>
       <property name="opacity">00:00:00.000=0;00:00:00.267=0;00:00:00.333=1;00:00:00.400=1;00:00:03.167=1;00:00:03.367=0</property>
       <property name="pattistudio:active">0.000 3.367</property>
+      <property name="pattistudio:rating">slot</property>
+      <property name="pattistudio:ratingOn">#ff24ed93</property>
+      <property name="pattistudio:ratingOff">#ff3a3f47</property>
     </filter>
     <filter id="filter6" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
@@ -182,6 +188,9 @@
       <property name="shotcut:pointSize">120</property>
       <property name="opacity">00:00:00.000=0;00:00:00.333=0;00:00:00.400=1;00:00:00.467=1;00:00:03.167=1;00:00:03.367=0</property>
       <property name="pattistudio:active">0.000 3.367</property>
+      <property name="pattistudio:rating">slot</property>
+      <property name="pattistudio:ratingOn">#ff24ed93</property>
+      <property name="pattistudio:ratingOff">#ff3a3f47</property>
     </filter>
     <filter id="filter8" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
@@ -225,6 +234,9 @@
       <property name="shotcut:pointSize">120</property>
       <property name="opacity">00:00:00.000=0;00:00:00.400=0;00:00:00.467=1;00:00:00.533=1;00:00:03.167=1;00:00:03.367=0</property>
       <property name="pattistudio:active">0.000 3.367</property>
+      <property name="pattistudio:rating">slot</property>
+      <property name="pattistudio:ratingOn">#ff24ed93</property>
+      <property name="pattistudio:ratingOff">#ff3a3f47</property>
     </filter>
     <filter id="filter10" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
@@ -268,6 +280,9 @@
       <property name="shotcut:pointSize">120</property>
       <property name="opacity">00:00:00.000=0;00:00:00.467=0;00:00:00.533=1;00:00:00.600=1;00:00:03.167=1;00:00:03.367=0</property>
       <property name="pattistudio:active">0.000 3.367</property>
+      <property name="pattistudio:rating">slot</property>
+      <property name="pattistudio:ratingOn">#ff24ed93</property>
+      <property name="pattistudio:ratingOff">#ff3a3f47</property>
     </filter>
     <filter id="filter12" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
@@ -311,6 +326,9 @@
       <property name="shotcut:pointSize">120</property>
       <property name="opacity">00:00:00.000=0;00:00:00.533=0;00:00:00.600=1;00:00:00.667=1;00:00:03.167=1;00:00:03.367=0</property>
       <property name="pattistudio:active">0.000 3.367</property>
+      <property name="pattistudio:rating">slot</property>
+      <property name="pattistudio:ratingOn">#ff24ed93</property>
+      <property name="pattistudio:ratingOff">#ff3a3f47</property>
     </filter>
     <filter id="filter14" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
@@ -354,6 +372,9 @@
       <property name="shotcut:pointSize">120</property>
       <property name="opacity">00:00:00.000=0;00:00:00.600=0;00:00:00.667=1;00:00:00.733=1;00:00:03.167=1;00:00:03.367=0</property>
       <property name="pattistudio:active">0.000 3.367</property>
+      <property name="pattistudio:rating">slot</property>
+      <property name="pattistudio:ratingOn">#ff24ed93</property>
+      <property name="pattistudio:ratingOff">#ff3a3f47</property>
     </filter>
     <filter id="filter16" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
@@ -397,6 +418,9 @@
       <property name="shotcut:pointSize">120</property>
       <property name="opacity">00:00:00.000=0;00:00:00.667=0;00:00:00.733=1;00:00:00.800=1;00:00:03.167=1;00:00:03.367=0</property>
       <property name="pattistudio:active">0.000 3.367</property>
+      <property name="pattistudio:rating">slot</property>
+      <property name="pattistudio:ratingOn">#ff24ed93</property>
+      <property name="pattistudio:ratingOff">#ff3a3f47</property>
     </filter>
     <filter id="filter18" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
@@ -440,6 +464,9 @@
       <property name="shotcut:pointSize">120</property>
       <property name="opacity">00:00:00.000=0;00:00:00.733=0;00:00:00.800=1;00:00:00.867=1;00:00:03.167=1;00:00:03.367=0</property>
       <property name="pattistudio:active">0.000 3.367</property>
+      <property name="pattistudio:rating">slot</property>
+      <property name="pattistudio:ratingOn">#ff24ed93</property>
+      <property name="pattistudio:ratingOff">#ff3a3f47</property>
     </filter>
     <filter id="filter20" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
@@ -483,6 +510,9 @@
       <property name="shotcut:pointSize">120</property>
       <property name="opacity">00:00:00.000=0;00:00:00.800=0;00:00:00.867=1;00:00:00.933=1;00:00:03.167=1;00:00:03.367=0</property>
       <property name="pattistudio:active">0.000 3.367</property>
+      <property name="pattistudio:rating">slot</property>
+      <property name="pattistudio:ratingOn">#ff24ed93</property>
+      <property name="pattistudio:ratingOff">#ff3a3f47</property>
     </filter>
     <filter id="filter22" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
@@ -526,6 +556,7 @@
       <property name="shotcut:pointSize">110</property>
       <property name="opacity">00:00:00.000=0;00:00:00.867=0;00:00:01.000h=1;00:00:03.167=1;00:00:03.367=0</property>
       <property name="pattistudio:active">0.000 3.367</property>
+      <property name="pattistudio:rating">score</property>
     </filter>
   </producer>
 </mlt>
