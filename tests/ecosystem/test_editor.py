@@ -849,6 +849,7 @@ assert w.close()
         self.assertEqual(Document.load(path).layer.name, "External")
 
         unsaved = self.window()
+        unsaved.error = self.fail
         unsaved.add(Layer("Unsaved", self.sprite()))
         with (
             patch.object(QMessageBox, "question", return_value=QMessageBox.Save),

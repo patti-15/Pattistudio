@@ -1846,7 +1846,9 @@ class Editor(QMainWindow):
             )
             if not name:
                 return False
-            path = Path(name)
+            # Resolve like open() does, so a short (8.3) or linked folder name
+            # still matches the project that was just saved.
+            path = Path(name).resolve()
             if path.suffix.lower() != ".pattimage":
                 self.error("Choose a .pattimage file.")
                 return False
