@@ -20,13 +20,17 @@
 
 #include <QDialog>
 #include <QImage>
+#include <QMap>
 #include <QRect>
+
+#include <functional>
 
 class QComboBox;
 class TimelineDock;
 
 // Patti'studio: "Cut Out Moving Character" on a timeline video clip. The
-// user draws a box round the character on the clip's first frame; the
+// user draws a box round the character on the clip's first frame (and, where
+// the tracker would lose it, again on later frames); the
 // cut-out (tracking + GrabCut, all on this computer) runs in the bundled
 // Pattimage.exe without a window (Pattimage --cut-out-job) and the clip with
 // transparency goes on the track above, at the same place.
@@ -40,20 +44,46 @@ QStringList auras();
 
 } // namespace CharacterCutout
 
+class QLabel;
+class QPushButton;
+class QSlider;
+
 class CharacterBoxDialog : public QDialog
 {
     Q_OBJECT
 public:
+    /// `frameAt(n)` gives frame n of the clip (0 = its first frame).
+    CharacterBoxDialog(std::function<QImage(int)> frameAt,
+                       int frameCount,
+                       double fps,
+                       QWidget *parent = nullptr);
     CharacterBoxDialog(const QImage &frame, QWidget *parent = nullptr);
-    /// The box in the frame's pixels (empty if none drawn).
+    /// The box on the first frame, in the frame's pixels (empty if none).
     QRect box() const;
     void setBox(const QRect &box);
+    /// Every box drawn, by clip frame (0 = first frame).
+    QMap<int, QRect> boxes() const { return m_boxes; }
+    /// "0:x,y,w,h;90:x,y,w,h" for Pattimage --cut-out-job.
+    QString boxesArgument() const;
     QString aura() const;
 
 private:
+    void showFrame(int frame);
+    void onBoxDrawn(const QRect &box);
+    void updateInfo();
+
     class Picture;
     Picture *m_picture;
     QComboBox *m_aura;
+    QSlider *m_slider{nullptr};
+    QLabel *m_position{nullptr};
+    QLabel *m_info{nullptr};
+    QPushButton *m_clear{nullptr};
+    std::function<QImage(int)> m_frameAt;
+    int m_frameCount{1};
+    double m_fps{30.0};
+    int m_frame{0};
+    QMap<int, QRect> m_boxes;
 };
 
 #endif // CHARACTERCUTOUT_H

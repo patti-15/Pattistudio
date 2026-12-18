@@ -4,7 +4,7 @@
 """Writes the Patti'studio "look" presets (filter sets) into app/filter-sets.
 
 Short-form style looks, built only from stock MLT / frei0r filters:
-Cinematic Film, VHS Retro, Dreamy Glow, Neon Night, Glitch Burst,
+Cinematic Film, VHS Retro, Dreamy Glow, Y2K Pop, Neon Night, Glitch Burst,
 B&W Film and Strobe. Animated parts are keyframed for 60 seconds, so they
 work on any normal clip.
 
@@ -190,6 +190,17 @@ def main():
         ('frei0r.saturat0r', {'0': 0.14}),
         ('vignette', {'radius': 0.7, 'smooth': 1.2, 'opacity': 0.15, 'mode': 1}),
     ], 'dreamy glow soft focus pastel aesthetic bloom trend')
+
+    # Y2K Pop (2026 trend research: Y2K aesthetic filters): bright, glossy
+    # and saturated, cyan shadows and pink highlights and a light colour
+    # fringe. No frei0r.glow: even at 0.05 it washes a game frame out
+    # (mean luma 113 -> 159).
+    write('Y2K Pop', [
+        ('avfilter.eq', {'av.contrast': 1.08, 'av.saturation': 1.4, 'av.brightness': 0.02}),
+        grade((0.0, 0.0, 0.02), (1.0, 1.0, 1.02), (1.05, 0.99, 1.05)),
+        ('frei0r.rgbsplit0r', {'0': 0.506, '1': 0.5}),
+        ('vignette', {'radius': 0.75, 'smooth': 1.2, 'opacity': 0.12, 'mode': 1}),
+    ], 'y2k 2000s aesthetic pop glossy bloom pink cyan chrome bright trend')
 
     # Neon night: magenta shadows, cyan highlights, glow, strong contrast.
     write('Neon Night', [

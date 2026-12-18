@@ -29,6 +29,7 @@
 #include "mainwindow.h"
 #include "player.h"
 #include "docks/timelinedock.h"
+#include "models/markersmodel.h"
 #include "models/multitrackmodel.h"
 #include "commands/filtercommands.h"
 #include "animatedoutline.h"
@@ -165,7 +166,7 @@ QStringList EffectsBrowserDock::categories()
 QString EffectsBrowserDock::categoryFor(const QmlMetadata *meta)
 {
     if (meta->type() == QmlMetadata::FilterSet) {
-        static const QStringList looks{"Cinematic Film", "VHS Retro", "Dreamy Glow",
+        static const QStringList looks{"Cinematic Film", "VHS Retro", "Dreamy Glow", "Y2K Pop",
                                        "Neon Night", "Glitch Burst", "Black & White Film",
                                        "Strobe", "Glitch", "RGB Split", "Glow", "Vignette",
                                        "Echo Trails", "Chromatic Aberration", "Teal & Orange",
@@ -2151,6 +2152,61 @@ void EffectsBrowserDock::repeatLastPick()
         return;
     }
     applyPick(pick);
+}
+
+void EffectsBrowserDock::repeatLastPickOnMarkers()
+{
+    if (!MLT.isMultitrack()) {
+        emit statusMessage(tr("Open the timeline first."));
+        return;
+    }
+    if (m_entries.isEmpty())
+        rebuild();
+    const QStringList recent = QSettings().value(kRecentKey).toStringList();
+    const Pick pick = recent.isEmpty() ? Pick() : pickFromKey(recent.first());
+    auto attached = m_filters->attachedModel();
+    const bool hit = !pick.effect.isEmpty() && attached->isPlayheadPreset(pick.effect);
+    if (!hit && pick.sound.isEmpty()) {
+        emit statusMessage(tr("Add a hit effect (for example Impact Frame, Flash Zoom In or Hype "
+                              "Word) or a sound first; it is then repeated on every marker."));
+        return;
+    }
+    auto timeline = MAIN.timelineDock();
+    const auto selection = timeline->selection();
+    if (selection.size() != 1 || (hit && !attached->isProducerSelected())) {
+        emit statusMessage(tr("Select one clip in the timeline first."));
+        return;
+    }
+    auto info = timeline->model()->getClipInfo(selection.first().y(), selection.first().x());
+    if (!info)
+        return;
+    QList<int> positions;
+    for (const auto &m : timeline->markersModel()->getMarkers()) {
+        if (m.start >= info->start && m.start < info->start + info->frame_count
+            && !positions.contains(m.start))
+            positions << m.start;
+    }
+    std::sort(positions.begin(), positions.end());
+    constexpr int kMaxMarkers = 200;
+    if (positions.isEmpty()) {
+        emit statusMessage(tr("No markers inside the selected clip (try Timeline > Markers > Mark "
+                              "Beats first)."));
+        return;
+    }
+    if (positions.size() > kMaxMarkers)
+        positions = positions.mid(0, kMaxMarkers);
+    endTrial(false);
+    MAIN.undoStack()->beginMacro(tr("%1 on every marker").arg(pick.name));
+    for (const int position : std::as_const(positions)) {
+        if (hit) {
+            attached->setComboAnchor(position);
+            attached->addById(pick.effect);
+        } else {
+            timeline->addComboSound(pick.sound, position);
+        }
+    }
+    MAIN.undoStack()->endMacro();
+    emit statusMessage(tr("%1 added on %2 markers").arg(pick.name).arg(positions.size()));
 }
 
 void EffectsBrowserDock::rememberPick(const Pick &pick)

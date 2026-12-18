@@ -384,6 +384,7 @@ TimelineDock::TimelineDock(QWidget *parent)
     markerMenu->addAction(Actions["timelineDetectBlackAction"]);
     markerMenu->addAction(Actions["timelineMarkBeatsAction"]);
     markerMenu->addAction(Actions["timelineSplitAtMarkersAction"]);
+    markerMenu->addAction(Actions["timelineRepeatEffectOnMarkersAction"]);
     markerMenu->addAction(Actions["timelineCycleMarkerColorAction"]);
     markerMenu->addAction(Actions["timelineCopyYouTubeChaptersAction"]);
     m_mainMenu->addMenu(markerMenu);
@@ -399,6 +400,7 @@ TimelineDock::TimelineDock(QWidget *parent)
     m_clipMenu->addSeparator();
     m_clipMenu->addAction(Actions["timelineSplitAction"]);
     m_clipMenu->addAction(Actions["timelineSplitAtMarkersAction"]);
+    m_clipMenu->addAction(Actions["timelineRepeatEffectOnMarkersAction"]);
     m_clipMenu->addAction(Actions["timelineDetachAudioAction"]);
     m_clipMenu->addAction(Actions["timelineGroupAction"]);
     m_clipMenu->addAction(tr("Nest Selected Clips..."), this, &TimelineDock::nestSelectedClips);
@@ -1536,6 +1538,15 @@ void TimelineDock::setupActions()
                                    : tr("Copied. Note: %1").arg(warnings.join(' ')));
     });
     Actions.add("timelineCopyYouTubeChaptersAction", action);
+
+    // Patti'studio (2026 trend research: hits on the beat): the last used
+    // hit effect or sound again on every marker inside the selected clip.
+    action = new QAction(tr("Repeat Last Effect on Every Marker"), this);
+    action->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::SHIFT | Qt::Key_E));
+    action->setToolTip(tr("Add the last used hit effect or sound on every marker inside the "
+                          "selected clip, for example on the beats from Mark Beats"));
+    connect(action, &QAction::triggered, this, &TimelineDock::repeatLastEffectOnMarkersRequested);
+    Actions.add("timelineRepeatEffectOnMarkersAction", action);
 
     action = new QAction(tr("Split at Markers"), this);
     action->setToolTip(tr("Cut the selected clip at every marker inside it (for example on the beats)"));
