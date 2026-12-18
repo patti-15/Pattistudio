@@ -79,6 +79,20 @@ QList<GamingToolkitDock::Tool> GamingToolkitDock::tools()
                              tr("Animated Path added. Click on the player to add route points "
                                 "(or choose Freehand in Effect Controls and drag)."));
                  }};
+    list << Tool{"callout",
+                 "tools",
+                 tr("Callout Builder"),
+                 tr("Point at a character, item or skill: target, line and text box."),
+                 "pattistudio-toolkit-callout",
+                 [this]() {
+                     if (MAIN.timelineDock()->addToolkitLayer("pattistudio_callout",
+                                                              "pattistudioCallout",
+                                                              tr("Callout"),
+                                                              4.0,
+                                                              {{"text", tr("Your text here")}}))
+                         emit statusMessage(tr("Callout added. Drag the red target and the box on the "
+                                               "player; type the text in Effect Controls."));
+                 }};
     return list;
 }
 
@@ -165,6 +179,24 @@ QPixmap GamingToolkitDock::preview(const QString &id, const QSize &size, qreal d
         head.lineTo(tip + QPointF(-4, 5));
         head.closeSubpath();
         p.fillPath(head, red);
+    }
+    if (id == QLatin1String("callout")) {
+        const QPointF target(r.width() * 0.3, r.height() * 0.68);
+        p.setPen(QPen(QColor(255, 255, 255, 50), 1));
+        p.drawEllipse(target, 9, 12); // a character silhouette
+        p.setPen(QPen(red, 1.6));
+        p.drawEllipse(target, 4, 4);
+        p.drawPolyline(QPolygonF{target + QPointF(4, 0), QPointF(r.width() * 0.5, target.y()),
+                                 QPointF(r.width() * 0.5, r.height() * 0.3), QPointF(r.width() * 0.56, r.height() * 0.3)});
+        const QRectF box(r.width() * 0.56, r.height() * 0.16, r.width() * 0.38, r.height() * 0.28);
+        QPainterPath b;
+        b.addRoundedRect(box, 3, 3);
+        p.fillPath(b, QColor(20, 20, 24, 230));
+        p.setPen(QPen(red, 1.2));
+        p.drawPath(b);
+        p.setPen(QPen(QColor(235, 235, 240), 1.6));
+        p.drawLine(QPointF(box.left() + 5, box.top() + 6), QPointF(box.right() - 8, box.top() + 6));
+        p.drawLine(QPointF(box.left() + 5, box.top() + 11), QPointF(box.right() - 16, box.top() + 11));
     }
     p.setClipping(false);
     p.setPen(QPen(QColor(0x34, 0x34, 0x3a), 1));

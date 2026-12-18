@@ -22,6 +22,10 @@ namespace PattiRender {
 
 QColor color(mlt_properties p, const char *name, const QColor &fallback);
 
+/// Text needs a Qt application (fonts); melt has none until a Qt service
+/// makes one. Creates it the way MLT's qt module does.
+bool ensureApplication();
+
 /// Blurs a premultiplied image in place (three box passes ~ Gaussian).
 void blur(QImage &image, int radius);
 

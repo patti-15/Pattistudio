@@ -5,12 +5,15 @@
 #include "render.h"
 #include "pathgeometry.h"
 
+#include <QCoreApplication>
+#include <QGuiApplication>
 #include <QPainterPathStroker>
 #include <QPen>
 #include <QVector>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <string>
 
 namespace PattiRender {
@@ -22,6 +25,21 @@ QColor color(mlt_properties p, const char *name, const QColor &fallback)
         return fallback;
     const mlt_color c = mlt_properties_get_color(p, name);
     return QColor(c.r, c.g, c.b, c.a);
+}
+
+bool ensureApplication()
+{
+    if (QCoreApplication::instance())
+        return true;
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MAC)
+    if (!getenv("DISPLAY") && !getenv("WAYLAND_DISPLAY") && !getenv("QT_QPA_PLATFORM"))
+        setenv("QT_QPA_PLATFORM", "offscreen", 1);
+#endif
+    static int argc = 1;
+    static char name[] = "melt";
+    static char *argv[] = {name, nullptr};
+    new QGuiApplication(argc, argv);
+    return QCoreApplication::instance() != nullptr;
 }
 
 static void boxPass(QImage &image, int radius, bool horizontal)

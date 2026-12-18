@@ -286,6 +286,9 @@ jobs:
       - name: Animated Path test (Gaming Toolkit filter in the Patti'studio MLT module, bundled melt)
         run: python3 tests/engine/test_animated_path.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
 
+      - name: Callout test (Gaming Toolkit filter, order, tracking keyframes, bundled melt)
+        run: python3 tests/engine/test_callout.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
+
       - name: Premiere-style Crop test (bundled melt, qtcrop)
         run: |
           # Crop 30 % from the right: the left part must stay where it was
