@@ -1,5 +1,8 @@
 # Status: CODEX
 
+2026-12-18 · DESK-025 on fix/merge-down-opacity fixes lower layer opacity
+in Pattimage Merge Down. Local verification in HANDOFF 8ap.
+
 2026-12-18 · DESK-024 on fix/reopen-saved-project fixes stale project
 reopening on the 0.1.449 source. See HANDOFF 8ao.
 

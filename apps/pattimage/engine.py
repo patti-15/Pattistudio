@@ -288,11 +288,16 @@ def rgba(color, mask):
     return out
 
 
+def _scale_alpha(image, opacity):
+    """Apply layer opacity to an owned raster before compositing."""
+    image.putalpha(image.getchannel("A").point(lambda a: a * opacity / 100))
+
+
 def mix(base, top, mode="Normal", opacity=100):
     if mode == "Normal":
         if opacity != 100:
             top = top.copy()
-            top.putalpha(top.getchannel("A").point(lambda a: a * opacity / 100))
+            _scale_alpha(top, opacity)
         return Image.alpha_composite(base, top)
     dst = qt(base)
     with QPainter(dst) as painter:
@@ -324,11 +329,9 @@ def modify(mask, mode, radius):
 
 
 def _trimmed(like, picture):
-    """A plain pixel layer holding `picture` (canvas sized), cut to what it
-    shows, with `like`'s name, blending and visibility."""
+    """Trim the composite, whose pixels already include each layer's opacity."""
     box = picture.getbbox() or (0, 0, 1, 1)
-    return Layer(like.name, picture.crop(box), x=box[0], y=box[1],
-                 opacity=like.opacity, blend=like.blend, visible=True)
+    return Layer(like.name, picture.crop(box), x=box[0], y=box[1], blend=like.blend)
 
 
 def gradient_mask(size, start, end, kind="Linear", reverse=False):
@@ -1240,7 +1243,12 @@ class Document:
         if i < 1:
             return False
         top, low = self.layers[i], self.layers[i - 1]
-        base = low.on_canvas(self.size, styled=True) if low.visible else Image.new("RGBA", self.size)
+        if low.visible and low.opacity:
+            base = low.on_canvas(self.size, styled=True)
+            if low.opacity != 100:
+                _scale_alpha(base, low.opacity)
+        else:
+            base = Image.new("RGBA", self.size)
         if top.visible:
             base = mix(base, top.on_canvas(self.size, styled=True), top.blend, top.opacity)
         merged = _trimmed(low, base)

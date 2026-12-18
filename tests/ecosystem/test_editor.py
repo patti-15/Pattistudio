@@ -756,6 +756,29 @@ assert w.close()
         self.assertEqual(w.recovery.read_bytes(), before)
         self.assertTrue(w.dirty())
 
+    def test_merge_down_opacity(self):
+        w = self.window()
+        size = (32, 32)
+        path = self.root / "merged-opacity.pattimage"
+        for lower, upper in [(0, 100), (50, 100), (50, 37), (100, 50)]:
+            with self.subTest(lower=lower, upper=upper):
+                layers = (
+                    Layer("Lower", Image.new("RGBA", size, "red"), opacity=lower),
+                    Layer("Upper", Image.new("RGBA", (15, 15), "blue"), x=7, opacity=upper),
+                )
+                w.install_doc(Document(size, layers))
+                expected = w.doc.render().tobytes()
+                w.merge_down()
+                self.assertEqual(len(w.doc.layers), 1)
+                self.assertEqual(w.doc.render().tobytes(), expected)
+                self.assertEqual(w.doc.layer.name, "Lower")
+                w.history()
+                self.assertEqual(w.doc.layers, layers)
+                self.assertEqual(w.doc.render().tobytes(), expected)
+                w.history(redo=True)
+                w.doc.save(path)
+                self.assertEqual(Document.load(path).render().tobytes(), expected)
+
     def test_reopen_during_save_confirmation(self):
         from PySide6.QtWidgets import QMessageBox
 
