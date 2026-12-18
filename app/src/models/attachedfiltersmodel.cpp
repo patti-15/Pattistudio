@@ -1149,6 +1149,15 @@ void AttachedFiltersModel::reset(Mlt::Producer *producer)
     emit supportsLinksChanged();
 }
 
+bool AttachedFiltersModel::isPlayheadPreset(const QString &id)
+{
+    auto meta = MAIN.filterController()->metadata(id);
+    if (!meta || meta->type() != QmlMetadata::FilterSet)
+        return false;
+    Mlt::Producer set = getFilterSetProducer(meta);
+    return set.is_valid() && !qstrcmp(set.get("pattistudio:anchor"), "playhead");
+}
+
 Mlt::Producer AttachedFiltersModel::getFilterSetProducer(QmlMetadata *meta)
 {
     Mlt::Producer filterSetProducer;

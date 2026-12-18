@@ -1334,6 +1334,11 @@ void MainWindow::setupAndConnectDocks()
     connect(repeatEffect, &QAction::triggered, m_effectsBrowser, &EffectsBrowserDock::repeatLastPick);
     addAction(repeatEffect);
     Actions.add("pattistudioRepeatEffectAction", repeatEffect, tr("Effects"));
+    // Patti'studio (2026 trend research: beat-synced hits).
+    connect(m_timelineDock,
+            &TimelineDock::repeatLastEffectOnMarkersRequested,
+            m_effectsBrowser,
+            &EffectsBrowserDock::repeatLastPickOnMarkers);
 
     // Patti'studio Gaming Toolkit (owner spec 2026-12-18).
     m_gamingToolkit = new GamingToolkitDock(this);

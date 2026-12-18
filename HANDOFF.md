@@ -747,6 +747,10 @@ SHA-256 matched the build log, release asset digest and published checksum:
   `forEachInstalledProcess` skips this process's whole ancestor chain, names
   compare case-insensitively, the wait dialog has "Close them and install
   now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
+- Released v0.1.457 (through 68f1a2b): Rating Bars score drives the lit
+  bars and text shadow plates follow edits (app/src/presetlinks.*, PR #19);
+  Repeat Last Effect on Every Marker, Y2K Pop look, Cut Out Moving Character
+  slider with re-boxing on later frames and faster cut-out (PR #20).
 - Released v0.1.449 (through 5a79f8a): Gaming Toolkit V1.0 (panel, Animated
   Path, Callout Builder, Head to Head, Cheap / Mid / Expensive; MLT module
   app/mltmodule with pattistudio_path / _callout / _card), Freeze Frame

@@ -31,6 +31,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFormLayout>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -40,6 +41,7 @@
 #include <QProcess>
 #include <QProgressDialog>
 #include <QPushButton>
+#include <QSlider>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -47,7 +49,8 @@
 
 #include <memory>
 
-// The picture of the first frame; drag to draw the box round the character.
+// The picture of a frame; drag to draw the box round the character. The box
+// that applies here (drawn on an earlier frame) shows dashed.
 class CharacterBoxDialog::Picture : public QWidget
 {
 public:
@@ -60,7 +63,16 @@ public:
         setFixedSize(size);
         setCursor(Qt::CrossCursor);
     }
-    QRect box;
+    void setFrame(const QImage &frame)
+    {
+        if (!frame.isNull())
+            m_frame = frame;
+        update();
+    }
+    QSize frameSize() const { return m_frame.size(); }
+    QRect box;      // drawn on this frame
+    QRect earlier;  // drawn on an earlier frame (still followed here)
+    std::function<void(const QRect &)> drawn;
 
 protected:
     void paintEvent(QPaintEvent *) override
@@ -68,6 +80,10 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::SmoothPixmapTransform);
         p.drawImage(rect(), m_frame);
+        if (box.isEmpty() && !earlier.isEmpty()) {
+            p.setPen(QPen(QColor(255, 255, 255, 200), 1, Qt::DashLine));
+            p.drawRect(toWidget(earlier));
+        }
         if (box.isEmpty())
             return;
         const QRect shown = toWidget(box);
@@ -91,6 +107,11 @@ protected:
         box = QRect(m_start, toFrame(e->position().toPoint())).normalized() & m_frame.rect();
         update();
     }
+    void mouseReleaseEvent(QMouseEvent *) override
+    {
+        if (drawn)
+            drawn(box);
+    }
 
 private:
     double scale() const { return double(width()) / qMax(1, m_frame.width()); }
@@ -104,16 +125,62 @@ private:
 };
 
 CharacterBoxDialog::CharacterBoxDialog(const QImage &frame, QWidget *parent)
+    : CharacterBoxDialog([frame](int) { return frame; }, 1, 30.0, parent)
+{}
+
+CharacterBoxDialog::CharacterBoxDialog(std::function<QImage(int)> frameAt,
+                                       int frameCount,
+                                       double fps,
+                                       QWidget *parent)
     : QDialog(parent)
+    , m_frameAt(std::move(frameAt))
+    , m_frameCount(qMax(1, frameCount))
+    , m_fps(fps > 0 ? fps : 30.0)
 {
     setWindowTitle(tr("Cut Out Moving Character"));
     auto layout = new QVBoxLayout(this);
-    auto hint = new QLabel(tr("Draw a box round the character. It is followed through the clip "
-                              "and its background is removed; the result goes on the track above."));
+    auto hint = new QLabel(
+        tr("1. Draw a box round the character, with a little room for weapons and spells.\n"
+           "2. Play through with the slider. If the box slides onto someone else in a fight, "
+           "go to that frame and draw the box again: the cut-out starts following from there.\n"
+           "The result goes on the track above the clip."));
     hint->setWordWrap(true);
     layout->addWidget(hint);
-    m_picture = new Picture(frame, this);
+    m_picture = new Picture(m_frameAt(0), this);
+    m_picture->drawn = [this](const QRect &box) { onBoxDrawn(box); };
     layout->addWidget(m_picture, 0, Qt::AlignHCenter);
+
+    auto row = new QHBoxLayout;
+    m_slider = new QSlider(Qt::Horizontal);
+    m_slider->setRange(0, m_frameCount - 1);
+    m_slider->setSingleStep(1);
+    m_slider->setPageStep(qMax(1, qRound(m_fps)));
+    m_slider->setTracking(false); // fetch a frame when the handle is let go
+    m_slider->setVisible(m_frameCount > 1);
+    connect(m_slider, &QSlider::valueChanged, this, &CharacterBoxDialog::showFrame);
+    connect(m_slider, &QSlider::sliderMoved, this, [this](int frame) {
+        m_position->setText(tr("%1 s").arg(frame / m_fps, 0, 'f', 2));
+    });
+    row->addWidget(m_slider, 1);
+    m_position = new QLabel;
+    m_position->setVisible(m_frameCount > 1);
+    row->addWidget(m_position);
+    m_clear = new QPushButton(tr("Remove Box Here"));
+    m_clear->setToolTip(tr("Remove the box drawn on this frame"));
+    m_clear->setVisible(m_frameCount > 1);
+    connect(m_clear, &QPushButton::clicked, this, [this] {
+        if (m_frame == 0)
+            return; // the first frame always needs a box: draw a new one
+        m_boxes.remove(m_frame);
+        showFrame(m_frame);
+    });
+    row->addWidget(m_clear);
+    layout->addLayout(row);
+
+    m_info = new QLabel;
+    m_info->setWordWrap(true);
+    layout->addWidget(m_info);
+
     auto form = new QFormLayout;
     m_aura = new QComboBox;
     m_aura->addItems(CharacterCutout::auras());
@@ -123,24 +190,88 @@ CharacterBoxDialog::CharacterBoxDialog(const QImage &frame, QWidget *parent)
     buttons->button(QDialogButtonBox::Ok)->setText(tr("Cut Out"));
     connect(buttons, &QDialogButtonBox::accepted, this, [this] {
         if (box().width() < 8 || box().height() < 8) {
-            QMessageBox::information(this, windowTitle(), tr("Draw a box round the character first."));
+            QMessageBox::information(this,
+                                     windowTitle(),
+                                     tr("Draw a box round the character on the first frame."));
+            m_slider->setValue(0);
             return;
         }
         accept();
     });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
+    showFrame(0);
+}
+
+void CharacterBoxDialog::showFrame(int frame)
+{
+    m_frame = qBound(0, frame, m_frameCount - 1);
+    if (m_frameCount > 1)
+        m_picture->setFrame(m_frameAt(m_frame));
+    m_picture->box = m_boxes.value(m_frame);
+    m_picture->earlier = QRect();
+    for (auto it = m_boxes.constBegin(); it != m_boxes.constEnd() && it.key() < m_frame; ++it)
+        m_picture->earlier = it.value();
+    m_picture->update();
+    m_position->setText(tr("%1 s").arg(m_frame / m_fps, 0, 'f', 2));
+    m_clear->setEnabled(m_frame > 0 && m_boxes.contains(m_frame));
+    updateInfo();
+}
+
+void CharacterBoxDialog::onBoxDrawn(const QRect &box)
+{
+    if (box.width() < 8 || box.height() < 8)
+        m_boxes.remove(m_frame);
+    else
+        m_boxes.insert(m_frame, box);
+    showFrame(m_frame);
+}
+
+void CharacterBoxDialog::updateInfo()
+{
+    const double seconds = m_frameCount / m_fps;
+    // Measured: about 5 frames a second for a 1080p60 game recording on a
+    // 4-core machine; the time grows with the frame count, not the box.
+    const QSize size = m_picture->frameSize();
+    const double pixels = qMax(1, size.width() * size.height());
+    const double perSecond = qBound(2.0, 5.0 * (1920.0 * 1080.0) / pixels, 30.0);
+    const int minutes = qMax(1, qRound(m_frameCount / perSecond / 60.0));
+    QString text = tr("Clip: %1 s (%2 frames). The cut-out takes about %3 min on this computer.")
+                       .arg(seconds, 0, 'f', 1)
+                       .arg(m_frameCount)
+                       .arg(minutes);
+    if (m_boxes.size() > 1)
+        text += ' ' + tr("Boxes on %1 frames.").arg(m_boxes.size());
+    if (seconds > 15)
+        text += ' ' + tr("Tip: shorter clips (under 15 s) are quicker and stay on the character "
+                         "more easily. Split the clip first.");
+    m_info->setText(text);
 }
 
 QRect CharacterBoxDialog::box() const
 {
-    return m_picture->box;
+    return m_boxes.value(0);
 }
 
 void CharacterBoxDialog::setBox(const QRect &box)
 {
-    m_picture->box = box;
-    m_picture->update();
+    m_boxes.insert(0, box);
+    showFrame(m_frame);
+}
+
+QString CharacterBoxDialog::boxesArgument() const
+{
+    QStringList parts;
+    for (auto it = m_boxes.constBegin(); it != m_boxes.constEnd(); ++it) {
+        const QRect &b = it.value();
+        parts << QStringLiteral("%1:%2,%3,%4,%5")
+                     .arg(it.key())
+                     .arg(b.x())
+                     .arg(b.y())
+                     .arg(b.width())
+                     .arg(b.height());
+    }
+    return parts.join(';');
 }
 
 QString CharacterBoxDialog::aura() const
@@ -204,12 +335,21 @@ void start(TimelineDock *timeline, int trackIndex, int clipIndex)
         emit timeline->showStatusMessage(QObject::tr("Could not read %1").arg(resource));
         return;
     }
-    const QImage frame = MLT.image(video, info->frame_in, width, height);
-    CharacterBoxDialog dialog(frame, &MAIN);
+    // Frames are counted in the video's own rate, as Pattimage reads them.
+    const double fps = MLT.profile().fps();
+    const double rateNum = parent.get_double("meta.media.frame_rate_num");
+    const double rateDen = parent.get_double("meta.media.frame_rate_den");
+    const double videoFps = rateNum > 0 && rateDen > 0 ? rateNum / rateDen : fps;
+    const int videoFrames = qMax(1, qRound(info->frame_count / fps * videoFps));
+    auto frameAt = [&](int n) {
+        // The video is opened in the project profile: map the video frame
+        // to a profile frame from the clip's in-point.
+        return MLT.image(video, info->frame_in + qRound(n / videoFps * fps), width, height);
+    };
+    CharacterBoxDialog dialog(frameAt, videoFrames, videoFps, &MAIN);
     if (dialog.exec() != QDialog::Accepted)
         return;
     const QRect box = dialog.box();
-    const double fps = MLT.profile().fps();
     const double startSeconds = info->frame_in / fps;
     const double seconds = info->frame_count / fps;
     const QFileInfo source(resource);
@@ -229,7 +369,7 @@ void start(TimelineDock *timeline, int trackIndex, int clipIndex)
     process->setProgram(exe);
     process->setArguments({"--cut-out-job",
                            resource,
-                           QStringLiteral("%1,%2,%3,%4").arg(box.x()).arg(box.y()).arg(box.width()).arg(box.height()),
+                           dialog.boxesArgument(),
                            QString::number(startSeconds, 'f', 4),
                            QString::number(seconds, 'f', 4),
                            out,

@@ -60,6 +60,9 @@ public:
     void showEffects();
     void focusSearch();
     void repeatLastPick();
+    /// Patti'studio: the last used hit effect or sound on every marker inside
+    /// the selected clip (beat sync: Mark Beats, then this).
+    void repeatLastPickOnMarkers();
 
 signals:
     void statusMessage(const QString &message);

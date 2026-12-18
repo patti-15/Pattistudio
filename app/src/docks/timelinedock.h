@@ -125,6 +125,7 @@ public:
     void setZoomScale(double scale);
 
 signals:
+    void repeatLastEffectOnMarkersRequested(); // Patti'studio
     void razorToolChanged(bool enabled);
     void toolModeChanged(int mode);
     void currentTrackChanged();

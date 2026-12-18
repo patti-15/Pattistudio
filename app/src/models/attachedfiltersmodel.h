@@ -55,6 +55,9 @@ public:
     /// (pattistudio:anchor=playhead) starts, used once instead of the
     /// playhead; for an effect dropped on a clip away from the playhead.
     void setComboAnchor(int position) { m_comboAnchor = position; }
+    /// Patti'studio: true for a combo preset that plays at the playhead
+    /// (pattistudio:anchor=playhead), such as Impact Frame or Hype Word.
+    bool isPlayheadPreset(const QString &id);
     // Row of the first attached filter with this metadata id, or -1.
     int rowForId(const QString &id) const;
     Q_INVOKABLE QVariantList effectGroups() const;
