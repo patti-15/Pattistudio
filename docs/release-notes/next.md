@@ -1,6 +1,7 @@
 ## What's new
 
 - Low HP Warning pulses like a heartbeat: the edges darken softly and flush red on each beat, and the warning sits on a dark plate.
+- Trailer Title's second line (COMING SOON) is bigger and white, and rises into place, so it reads on bright game frames.
 - Round Start's FIGHT! is white on a red plate, so it reads on any game colour.
 
 
