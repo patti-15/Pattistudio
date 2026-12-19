@@ -883,7 +883,7 @@ static const QStringList kTrailerEffects{"Patti'studio Trailer Title",
                                          "Patti'studio Sniper Scope",
                                          "Patti'studio Motion Blur",
                                          "Patti'studio Edit CC"};
-static const QStringList kTrailerTransitions{"trailerhit", "filmburn", "lightleak", "invertflash", "impactcut", "lightsweep",
+static const QStringList kTrailerTransitions{"trailerhit", "filmburn", "lightleak", "daggerslash", "shadowfog", "invertflash", "impactcut", "lightsweep",
                                              "maskreveal", "flash",
                                              "dip", "whipleft"};
 static const QStringList kTrailerOverlays{"Speed Lines", "Energy Ring", "Hit Marker",
@@ -1428,6 +1428,72 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
         };
         leak(-0.45 + 1.9 * t, 0.3 + 0.7 * e, -24, QColor(255, 170, 70), 0.35 + 0.6 * e);
         leak(-0.65 + 1.9 * t, 0.18 + 0.5 * e, -38, QColor(255, 90, 140), 0.25 + 0.3 * e);
+    } else if (style == "daggerslash") {
+        // A violet then a crimson blade stroke cross the frame; the pieces
+        // slide apart into the cut and back together on B as the light fades.
+        auto ramp = [](double x) {
+            x = qBound(0.0, x, 1.0);
+            return x * x * (3 - 2 * x);
+        };
+        const double draw1 = first ? ramp(u / 0.4) : 1.0;
+        const double draw2 = first ? ramp((u - 0.3) / 0.4) : 1.0;
+        const double split = (first ? ramp((u - 0.7) / 0.3) : ramp((0.6 - u) / 0.6)) * 0.035 * w;
+        const double glow = first ? 1.0 : qPow(1.0 - u, 3.0);
+        const QPixmap &src = first ? a : b;
+        const QPointF c = box.center();
+        const double reach = qSqrt(w * w + h * h);
+        const double angles[2] = {33, -33};
+        // The four pieces between the two strokes, each slid along both.
+        for (int quarter = 0; quarter < 4; ++quarter) {
+            const int s1 = quarter & 1 ? 1 : -1, s2 = quarter & 2 ? 1 : -1;
+            QPainterPath piece;
+            piece.addRect(box);
+            QPointF shift;
+            for (int i = 0; i < 2; ++i) {
+                const double rad = qDegreesToRadians(angles[i]);
+                const QPointF along(qCos(rad), qSin(rad)), across(-qSin(rad), qCos(rad));
+                const int side = i ? s2 : s1;
+                QPainterPath half;
+                QPolygonF poly;
+                poly << c - along * reach << c + along * reach << c + along * reach + across * side * reach
+                     << c - along * reach + across * side * reach;
+                half.addPolygon(poly);
+                piece = piece.intersected(half);
+                shift += along * side * split * 0.5;
+            }
+            p.save();
+            p.setClipPath(piece);
+            p.drawPixmap(box.translated(shift), src, QRectF(src.rect()));
+            p.restore();
+        }
+        p.setCompositionMode(QPainter::CompositionMode_Screen);
+        const QColor colors[2] = {QColor("#a855f7"), QColor("#d81838")};
+        const double draws[2] = {draw1, draw2};
+        for (int i = 0; i < 2; ++i) {
+            if (draws[i] <= 0.0 || glow <= 0.0)
+                continue;
+            const double rad = qDegreesToRadians(angles[i]);
+            const QPointF along(qCos(rad), qSin(rad));
+            const QPointF start = c - along * reach / 2, end = start + along * reach * draws[i];
+            QColor halo = colors[i];
+            halo.setAlphaF(0.55 * glow);
+            p.setPen(QPen(halo, 7, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(start, end);
+            p.setPen(QPen(QColor(255, 255, 255, int(235 * glow)), 2, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(start, end);
+        }
+        p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+    } else if (style == "shadowfog") {
+        // Violet smoke closes in from the edges; the cut is under it.
+        const double amount = first ? u * u : 1.0 - outB;
+        drawScaled(first ? a : b, 1.0 + 0.06 * amount, 0, QPointF());
+        QRadialGradient fog(box.center(), qSqrt(w * w + h * h) / 2);
+        const double edge = qBound(0.0, 1.05 - amount * 1.2, 1.0);
+        fog.setColorAt(0, QColor(72, 16, 120, amount > 0.95 ? 245 : 0));
+        fog.setColorAt(qMax(0.0, edge - 0.25), QColor(72, 16, 120, amount > 0.95 ? 245 : 0));
+        fog.setColorAt(qMin(1.0, edge + 0.05), QColor(40, 8, 70, int(245 * qMin(1.0, amount * 3))));
+        fog.setColorAt(1, QColor(20, 4, 36, int(250 * qMin(1.0, amount * 3))));
+        p.fillRect(box, fog);
     } else if (style == "maskreveal") {
         // A dips to black; B opens from a small round window that grows.
         if (first) {
