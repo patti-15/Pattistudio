@@ -5649,21 +5649,18 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
         const QString x = sideA ? keys(a0, "", "-0.2", a1, "0.5") : keys(0, "", "0.5", n, "1.2");
         const QString width = sideA ? keys(a0, "g", "0.08", a1, "0.9") : keys(0, "q", "0.9", n, "0.08");
         const QString light = sideA ? keys(a0, "g", "0.25", a1, "1") : keys(0, "q", "1", n, "0.25");
-        list << masked(f1, f2,
-                       {{"filter.0", "0"},
-                        {"filter.1", x},
-                        {"filter.2", "0.5"},
-                        {"filter.3", width},
-                        {"filter.4", "0.9"},
-                        {"filter.5", "0.5556"},
-                        {"filter.6", "0.35"},
-                        {"filter.7", "0"},
-                        {"filter.8", "1"}},
-                       // eq adds light (brightness only scales it, which
-                       // hardly shows on dark scenes) and washes out color.
-                       {QMap<QString, QString>{{"mlt_service", "avfilter.eq"},
-                                               {"av.brightness", light},
-                                               {"av.saturation", keys(f1, "", "0.4", f2, "0.4")}}});
+        // Patti'studio: one pass over the YUV picture in libmltpattistudio
+        // (app/mltmodule/filter_sweep.cpp) instead of eq through a Mask:
+        // Simple Shape, which converted to RGBA and composited a mask layer
+        // (about 2x the cost while it runs). Same band: 20 degrees, soft
+        // edges, light added and colour washed out to 40%.
+        list << QMap<QString, QString>{{"mlt_service", "pattistudio_sweep"},
+                                       {"x", x},
+                                       {"width", width},
+                                       {"light", light},
+                                       {"saturation", "0.4"},
+                                       {"angle", "20"},
+                                       {"softness", "0.35"}};
     } else if (style == "maskreveal") {
         // Patti'studio: B opens from a small rounded window in the middle
         // that grows past the frame; outside it is black (A dips to black).

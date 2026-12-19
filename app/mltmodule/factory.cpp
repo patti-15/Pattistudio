@@ -2,7 +2,8 @@
  * Copyright (c) 2026 Patti'studio
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * The Patti'studio MLT module (libmltpattistudio): Gaming Toolkit filters.
+ * The Patti'studio MLT module (libmltpattistudio): Gaming Toolkit filters
+ * and the Light Sweep cut transition.
  */
 extern "C" {
 #include <framework/mlt.h>
@@ -15,6 +16,7 @@ extern "C" {
 mlt_filter filter_pattistudio_path_init(mlt_profile, mlt_service_type, const char *, char *);
 mlt_filter filter_pattistudio_callout_init(mlt_profile, mlt_service_type, const char *, char *);
 mlt_filter filter_pattistudio_card_init(mlt_profile, mlt_service_type, const char *, char *);
+mlt_filter filter_pattistudio_sweep_init(mlt_profile, mlt_service_type, const char *, char *);
 }
 
 static mlt_properties metadata(mlt_service_type, const char *id, void *)
@@ -32,4 +34,6 @@ extern "C" MLT_REPOSITORY
     MLT_REGISTER_METADATA(mlt_service_filter_type, "pattistudio_callout", metadata, nullptr);
     MLT_REGISTER(mlt_service_filter_type, "pattistudio_card", filter_pattistudio_card_init);
     MLT_REGISTER_METADATA(mlt_service_filter_type, "pattistudio_card", metadata, nullptr);
+    MLT_REGISTER(mlt_service_filter_type, "pattistudio_sweep", filter_pattistudio_sweep_init);
+    MLT_REGISTER_METADATA(mlt_service_filter_type, "pattistudio_sweep", metadata, nullptr);
 }
