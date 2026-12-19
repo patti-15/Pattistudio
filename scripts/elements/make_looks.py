@@ -185,7 +185,7 @@ def main():
 
     # Dreamy: soft glow, lifted pastel shadows, a touch brighter.
     write('Dreamy Glow', [
-        ('frei0r.glow', {'0': 0.45}),
+        ('pattistudio_glow', {'0': 0.45}),
         grade((0.06, 0.04, 0.07), (1.05, 1.02, 1.04), (1.04, 1.0, 1.02)),
         ('frei0r.saturat0r', {'0': 0.14}),
         ('vignette', {'radius': 0.7, 'smooth': 1.2, 'opacity': 0.15, 'mode': 1}),
@@ -206,7 +206,7 @@ def main():
     write('Neon Night', [
         grade((0.06, -0.02, 0.08), (0.95, 1.0, 1.05), (0.95, 1.08, 1.15)),
         ('frei0r.saturat0r', {'0': 0.16}),
-        ('frei0r.glow', {'0': 0.3}),
+        ('pattistudio_glow', {'0': 0.3}),
         ('vignette', {'radius': 0.55, 'smooth': 1.0, 'opacity': 0.4, 'mode': 1}),
     ], 'neon cyberpunk synthwave night purple cyan glow trend')
 

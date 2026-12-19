@@ -52,8 +52,12 @@ def blur(points):
     return ('avfilter.gblur', {'av.sigma': k, 'av.sigmaV': 0.01, 'shotcut:filter': 'blur_gaussian_av'})
 
 
-def brightness(points):
-    return ('brightness', {'level': keys(points)})
+def brightness(points, alpha=False):
+    # alpha -1: the logo's alpha fades with the level too (a sign that goes
+    # dark is see-through, not a black box).
+    props = {'alpha': -1} if alpha else {}
+    props['level'] = keys(points)
+    return ('brightness', props)
 
 
 def slide_through():
@@ -112,11 +116,14 @@ def neon_flicker():
     flick = [(0, '|', 0.0), (3, '|', 1.4), (5, '|', 0.1), (8, '|', 1.2), (9, '|', 0.2), (13, '|', 1.6),
              (15, '', 1.3), (22, '~', 1.0), (end - 8, '', 1.0), (end - 6, '|', 0.2), (end - 4, '|', 1.2),
              (end - 2, '', 0.0), (end, '', 0.0)]
-    glow = [(0, '|', 0.0), (13, '', 0.7), (22, '~', 0.4), (end - 8, '', 0.4), (end, '', 0.0)]
+    # The neon lights up with the big flick at frame 13 and its glow
+    # tightens from 0.7 to 0.4, then fades out with the sign.
+    glow = [(0, '|', 0.7), (13, '', 0.7), (22, '~', 0.4), (end, '', 0.4)]
+    strength = [(0, '|', 0.0), (13, '', 1.0), (end - 8, '', 1.0), (end, '', 0.0)]
     write('Logo Neon Flicker', [
         motion([(0, '', box(LOGO)), (end, '', box(LOGO * 1.04))]),
-        brightness(flick),
-        ('frei0r.glow', {'0': keys(glow)}),
+        brightness(flick, alpha=True),
+        ('pattistudio_glow', {'0': keys(glow), 'strength': keys(strength)}),
     ], 'logo neon flicker sign glow light up electric brand intro stinger',
         anchor=True, lead=0)
 

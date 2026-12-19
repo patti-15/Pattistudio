@@ -1,0 +1,31 @@
+schema_version: 7.0
+type: filter
+identifier: pattistudio_glow
+title: Glow
+version: 1
+copyright: Patti'studio
+license: GPLv3
+language: en
+tags:
+  - Video
+description: >
+  Screens the picture over a soft Gaussian-blurred copy of itself, like
+  frei0r.glow, with the blur worked out at reduced size (many times lighter,
+  and the glow fades out smoothly).
+parameters:
+  - identifier: "0"
+    title: Blur
+    type: float
+    description: Spread of the glow, on frei0r.glow's Blur scale (0..1)
+    minimum: 0
+    maximum: 1
+    default: 0.5
+    animation: yes
+  - identifier: strength
+    title: Strength
+    type: float
+    description: How much of the glow is laid on (0..1)
+    minimum: 0
+    maximum: 1
+    default: 1
+    animation: yes

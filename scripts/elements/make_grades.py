@@ -37,7 +37,7 @@ def main():
     write('Golden Hour', [
         grade((0.04, 0.02, 0.0), (1.04, 1.0, 0.96), (1.12, 1.04, 0.85)),
         sat(0.14),
-        ('frei0r.glow', {'0': 0.2}),
+        ('pattistudio_glow', {'0': 0.2}),
     ], 'golden hour warm sunset summer color grade')
     write('Faded Matte', [
         grade((0.09, 0.09, 0.1), (1.04, 1.04, 1.04), (0.94, 0.94, 0.95)),

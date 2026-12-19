@@ -1,6 +1,8 @@
 import QtQuick
 import org.shotcut.qml
 
+// Patti'studio: hidden from the menu (the Glow there is pattistudio_glow,
+// meta_pattistudio.qml); still opens frei0r glows in older projects.
 Metadata {
     type: Metadata.Filter
     name: qsTr("Glow")
@@ -9,6 +11,7 @@ Metadata {
     qml: "ui_frei0r.qml"
     icon: 'icon.webp'
     gpuAlt: "movit.glow"
+    isHidden: true
     help: 'https://forum.shotcut.org/t/glow-video-filter/12849/1'
 
     keyframes {
