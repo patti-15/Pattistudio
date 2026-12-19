@@ -60,10 +60,20 @@ QColor mixColor(const mlt_color &a, const mlt_color &b, double t, double alpha)
                             float((a.b + (b.b - a.b) * t) / 255.0), float(std::clamp(alpha, 0.0, 1.0)));
 }
 
-int get_image(mlt_frame frame, uint8_t **image, mlt_image_format *format, int *width, int *height, int)
+int get_image(mlt_frame frame, uint8_t **image, mlt_image_format *format, int *width, int *height, int writable)
 {
     auto filter = static_cast<mlt_filter>(mlt_frame_pop_service(frame));
     mlt_properties p = MLT_FILTER_PROPERTIES(filter);
+    {
+        // Switched off: hand the frame on in its own format, with no RGBA round trip.
+        mlt_service_lock(MLT_FILTER_SERVICE(filter));
+        const mlt_position pos = mlt_filter_get_position(filter, frame);
+        const mlt_position len = mlt_filter_get_length2(filter, frame);
+        const bool off = anim(p, "opacity", pos, len, 1.0) <= 0.0;
+        mlt_service_unlock(MLT_FILTER_SERVICE(filter));
+        if (off)
+            return mlt_frame_get_image(frame, image, format, width, height, writable);
+    }
     *format = mlt_image_rgba;
     int error = mlt_frame_get_image(frame, image, format, width, height, 1);
     if (error || !*image || *width < 2 || *height < 2 || *format != mlt_image_rgba)
