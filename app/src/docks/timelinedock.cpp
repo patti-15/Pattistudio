@@ -5053,6 +5053,8 @@ QList<QPair<QString, QString>> TimelineDock::transitionStyles()
         {"invertflash", tr("Invert Flash")},
         {"lightsweep", tr("Light Sweep")},
         {"lightleak", tr("Warm Leak")},
+        {"daggerslash", tr("Dagger Slash")},
+        {"shadowfog", tr("Shadow Fog")},
         {"maskreveal", tr("Mask Reveal")},
         {"wipeleft", tr("Wipe")},
         {"wipedown", tr("Wipe Down")},
@@ -5707,6 +5709,70 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
                                        {"tint_color", "#ffff5a8c"},
                                        {"angle", "-38"},
                                        {"softness", "1"}};
+    } else if (style == "daggerslash") {
+        // Patti'studio: Dagger Slash (Seeker brief). On A a violet blade
+        // stroke cuts across, then a crimson one crosses it, and the four
+        // pieces start to slide apart along the cuts; B opens with the same
+        // two strokes, its pieces sliding back together as the light fades.
+        // One Blade Slash pass (pattistudio_slash), keyed on every frame.
+        const int from = sideA ? a0 : 0, to = sideA ? a1 : n;
+        QMap<QString, QStringList> k;
+        auto ramp = [](double x) {
+            x = qBound(0.0, x, 1.0);
+            return x * x * (3 - 2 * x);
+        };
+        for (int frame = from; frame <= to; ++frame) {
+            const double p = double(frame - from) / qMax(1, to - from);
+            const QString key = QString::number(frame) + '=';
+            auto add = [&](const char *name, double value) {
+                k[name] << key + QString::number(value, 'f', 4);
+            };
+            if (sideA) {
+                add("draw1", ramp(p / 0.4));
+                add("draw2", ramp((p - 0.3) / 0.4));
+                add("split", 0.035 * ramp((p - 0.7) / 0.3));
+                add("glow", 1.0);
+            } else {
+                const double e = (1 - p) * (1 - p) * (1 - p);
+                add("draw1", 1.0);
+                add("draw2", 1.0);
+                add("split", 0.035 * ramp((0.6 - p) / 0.6));
+                add("glow", e);
+            }
+        }
+        list << QMap<QString, QString>{{"mlt_service", "pattistudio_slash"},
+                                       {"draw1", k["draw1"].join(';')},
+                                       {"draw2", k["draw2"].join(';')},
+                                       {"split", k["split"].join(';')},
+                                       {"glow", k["glow"].join(';')},
+                                       {"angle1", "33"},
+                                       {"angle2", "-33"},
+                                       {"thickness", "0.007"},
+                                       {"color1", "#ffa855f7"},
+                                       {"color2", "#ffd81838"}};
+    } else if (style == "shadowfog") {
+        // Patti'studio: Shadow Fog, the stealth cut (Seeker brief). Violet
+        // smoke closes in from the edges while the picture pushes in a
+        // little; the cut is under the thickest fog, and it clears on B.
+        if (sideA) {
+            auto f = motionFilter(QString());
+            f["rect"] = keys(a0, "d", zoomRect(1.0), a1, zoomRect(1.06));
+            list << f;
+            list << QMap<QString, QString>{{"mlt_service", "pattistudio_fog"},
+                                           {"amount", keys(a0, "d", "0", a1, "1")},
+                                           {"density", "0.96"},
+                                           {"softness", "0.6"},
+                                           {"color", "#ff481078"}};
+        } else {
+            auto f = motionFilter(QString());
+            f["rect"] = keys(0, "h", zoomRect(1.06), n, zoomRect(1.0));
+            list << f;
+            list << QMap<QString, QString>{{"mlt_service", "pattistudio_fog"},
+                                           {"amount", keys(0, "h", "1", n, "0")},
+                                           {"density", "0.96"},
+                                           {"softness", "0.6"},
+                                           {"color", "#ff481078"}};
+        }
     } else if (style == "maskreveal") {
         // Patti'studio: B opens from a small rounded window in the middle
         // that grows past the frame; outside it is black (A dips to black).

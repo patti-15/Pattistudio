@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * The Patti'studio MLT module (libmltpattistudio): Gaming Toolkit filters
- * the Light Sweep cut transition and a fast Glow.
+ * the Light Sweep cut transition, a fast Glow, Blade Slash and Shadow Fog.
  */
 extern "C" {
 #include <framework/mlt.h>
@@ -18,6 +18,8 @@ mlt_filter filter_pattistudio_callout_init(mlt_profile, mlt_service_type, const 
 mlt_filter filter_pattistudio_card_init(mlt_profile, mlt_service_type, const char *, char *);
 mlt_filter filter_pattistudio_sweep_init(mlt_profile, mlt_service_type, const char *, char *);
 mlt_filter filter_pattistudio_glow_init(mlt_profile, mlt_service_type, const char *, char *);
+mlt_filter filter_pattistudio_slash_init(mlt_profile, mlt_service_type, const char *, char *);
+mlt_filter filter_pattistudio_fog_init(mlt_profile, mlt_service_type, const char *, char *);
 }
 
 static mlt_properties metadata(mlt_service_type, const char *id, void *)
@@ -39,4 +41,8 @@ extern "C" MLT_REPOSITORY
     MLT_REGISTER_METADATA(mlt_service_filter_type, "pattistudio_sweep", metadata, nullptr);
     MLT_REGISTER(mlt_service_filter_type, "pattistudio_glow", filter_pattistudio_glow_init);
     MLT_REGISTER_METADATA(mlt_service_filter_type, "pattistudio_glow", metadata, nullptr);
+    MLT_REGISTER(mlt_service_filter_type, "pattistudio_slash", filter_pattistudio_slash_init);
+    MLT_REGISTER_METADATA(mlt_service_filter_type, "pattistudio_slash", metadata, nullptr);
+    MLT_REGISTER(mlt_service_filter_type, "pattistudio_fog", filter_pattistudio_fog_init);
+    MLT_REGISTER_METADATA(mlt_service_filter_type, "pattistudio_fog", metadata, nullptr);
 }

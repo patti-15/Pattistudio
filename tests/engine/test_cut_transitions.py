@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Engine checks for the gaming cut transitions (Impact Cut, Chromatic Zoom,
 Pixelate, Strobe Cut, Blur / Zoom In, Trailer Blackout, Invert Flash, Flash
-Zoom, Pixel Glitch, Film Burn, Stretch, Light Sweep, Warm Leak).
+Zoom, Pixel Glitch, Film Burn, Stretch, Light Sweep, Warm Leak, Dagger Slash,
+Shadow Fog).
 
 The timeline adds these as keyframed filters on the two clips at a cut
 (`cutEffects()` in app/src/docks/timelinedock.cpp). This renders a test clip
@@ -78,6 +79,14 @@ CASES = {
                   ["-filter", "pattistudio_sweep", "in=0", f"out={N}", f"x=0=0.3;{N}=1.25",
                    f"width=0=0.68;{N}=0.18", f"light=0=0.26;{N}=0.04", "saturation=1",
                    "tint=0.5", "tint_color=#ffff5a8c", "angle=-38", "softness=1"]],
+    # Dagger Slash, side B: two crossing blade strokes (pattistudio_slash)
+    # fade while the sliced pieces slide back together.
+    "Dagger Slash": [["-filter", "pattistudio_slash", "in=0", f"out={N}", "draw1=1", "draw2=1",
+                      f"split=0=0.035;{N // 2}=0.004;{N}=0", f"glow=0=1;{N}=0", "angle1=33",
+                      "angle2=-33", "thickness=0.007", "color1=#ffa855f7", "color2=#ffd81838"]],
+    # Shadow Fog, side B: violet smoke (pattistudio_fog) clears from the middle out.
+    "Shadow Fog": [["-filter", "pattistudio_fog", "in=0", f"out={N}", f"amount=0h=1;{N}=0",
+                    "density=0.96", "softness=0.6", "color=#ff481078"]],
     # Pixel Glitch, side B: blocks and an RGB split that fade after the cut.
     "Pixel Glitch": [["-filter", "frei0r.pixeliz0r", "in=0", f"out={N}",
                       f"0=0h=0.05;{N}=0", f"1=0h=0.05;{N}=0"],
