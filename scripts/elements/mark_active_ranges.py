@@ -70,6 +70,8 @@ IDENTITY = {
     # Glow at 0 is not quite the untouched picture (it brightens): limiting
     # it to its keys is what a keyed glow means (a glow on the hit only).
     'frei0r.glow': {'0': number_is(0)},
+    # Patti'studio Glow at strength 0 is the untouched picture.
+    'pattistudio_glow': {'strength': number_is(0)},
     'frei0r.saturat0r': {'0': number_is(0.125)},
     'frei0r.contrast0r': {'0': number_is(0.5)},
 }

@@ -22,7 +22,7 @@
     </filter>
     <filter id="filter1" out="00:00:30.030">
       <property name="version">0.1</property>
-      <property name="mlt_service">frei0r.glow</property>
+      <property name="mlt_service">pattistudio_glow</property>
       <property name="0">0.5</property>
     </filter>
     <filter id="filter2" out="00:00:30.030">
