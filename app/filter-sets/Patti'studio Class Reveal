@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">class reveal character intro spotlight magic circle fog particles purple seeker hero</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">pattistudio_sidefade</property>
+      <property name="angle">0</property>
+      <property name="start">0.05</property>
+      <property name="end">0.62</property>
+      <property name="darkness">0.92</property>
+      <property name="desaturate">0.4</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">pattistudio_runecircle</property>
+      <property name="x">0.26</property>
+      <property name="y">0.5</property>
+      <property name="size">0.95</property>
+      <property name="opacity">0.45</property>
+      <property name="glow">0.5</property>
+      <property name="speed">6</property>
+      <property name="pulse">0.2</property>
+      <property name="color">#ffa855f7</property>
+      <property name="color2">#ffe9d5ff</property>
+    </filter>
+    <filter id="filter2" out="00:09:59.960">
+      <property name="mlt_service">pattistudio_colorlight</property>
+      <property name="x">0.26</property>
+      <property name="y">0.55</property>
+      <property name="radius_x">0.32</property>
+      <property name="radius_y">0.65</property>
+      <property name="intensity">0.55</property>
+      <property name="softness">0.7</property>
+      <property name="color">#ffa855f7</property>
+    </filter>
+    <filter id="filter3" out="00:09:59.960">
+      <property name="mlt_service">pattistudio_fogdrift</property>
+      <property name="top">0.55</property>
+      <property name="amount">0.5</property>
+      <property name="color">#ff6d28d9</property>
+      <property name="color2">#ffc4b5fd</property>
+      <property name="contrast">0.6</property>
+      <property name="speed">0.8</property>
+    </filter>
+    <filter id="filter4" out="00:09:59.960">
+      <property name="mlt_service">pattistudio_particles</property>
+      <property name="style">magic</property>
+      <property name="color">#ffa855f7</property>
+      <property name="color2">#ffe9d5ff</property>
+      <property name="count">80</property>
+      <property name="size">3.5</property>
+      <property name="area_w">0.55</property>
+      <property name="angle">-90</property>
+      <property name="speed">1</property>
+      <property name="glow">0.7</property>
+    </filter>
+  </producer>
+</mlt>

@@ -1,0 +1,98 @@
+schema_version: 7.0
+type: filter
+identifier: pattistudio_particles
+title: Particles
+version: 1
+copyright: Patti'studio
+license: GPLv3
+language: en
+tags:
+  - Video
+description: >
+  Glowing particles over the picture: embers, sparks, dust, snow or magic motes.
+parameters:
+  - identifier: style
+    title: Style
+    type: string
+    description: embers, sparks, dust, snow or magic
+  - identifier: count
+    title: Count
+    type: integer
+    description: How many particles, 1..2000
+  - identifier: size
+    title: Size
+    type: float
+    description: Particle size in pixels at 1080p
+    animation: yes
+  - identifier: speed
+    title: Speed
+    type: float
+    description: 1 = the natural speed of the style
+    animation: yes
+  - identifier: angle
+    title: Direction
+    type: float
+    description: Direction of travel in degrees (-90 = up)
+    animation: yes
+  - identifier: spread
+    title: Spread
+    type: float
+    description: How far directions vary, degrees
+    animation: yes
+  - identifier: life
+    title: Life
+    type: float
+    description: Seconds a particle lives
+    animation: yes
+  - identifier: wobble
+    title: Wobble
+    type: float
+    description: Sideways sway, 0..1
+    animation: yes
+  - identifier: twinkle
+    title: Twinkle
+    type: float
+    description: Brightness flicker, 0..1
+    animation: yes
+  - identifier: glow
+    title: Glow
+    type: float
+    description: Halo size and strength, 0..1
+    animation: yes
+  - identifier: opacity
+    title: Opacity
+    type: float
+    description: 0..1
+    animation: yes
+  - identifier: area_x
+    title: Area X
+    type: float
+    description: Birth area left, fraction
+    animation: yes
+  - identifier: area_y
+    title: Area Y
+    type: float
+    description: Birth area top
+    animation: yes
+  - identifier: area_w
+    title: Area width
+    type: float
+    description: Birth area width
+    animation: yes
+  - identifier: area_h
+    title: Area height
+    type: float
+    description: Birth area height
+    animation: yes
+  - identifier: color
+    title: Colour
+    type: color
+    description: First colour
+  - identifier: color2
+    title: Second colour
+    type: color
+    description: Second colour
+  - identifier: seed
+    title: Seed
+    type: integer
+    description: Pattern number

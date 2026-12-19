@@ -1,0 +1,70 @@
+schema_version: 7.0
+type: filter
+identifier: pattistudio_fogdrift
+title: Fog Drift
+version: 1
+copyright: Patti'studio
+license: GPLv3
+language: en
+tags:
+  - Video
+description: >
+  Slow, wispy coloured fog that drifts across the picture, kept to a band of the frame with soft edges.
+parameters:
+  - identifier: amount
+    title: Amount
+    type: float
+    description: How thick the fog is, 0..1
+    animation: yes
+  - identifier: opacity
+    title: Opacity
+    type: float
+    description: 0..1
+    animation: yes
+  - identifier: color
+    title: Colour
+    type: color
+    description: The fog colour
+  - identifier: color2
+    title: Highlight colour
+    type: color
+    description: Colour of the brightest billows
+  - identifier: scale
+    title: Scale
+    type: float
+    description: Size of the puffs, 0.2..4
+    animation: yes
+  - identifier: speed
+    title: Speed
+    type: float
+    description: Drift speed, 0..5
+    animation: yes
+  - identifier: angle
+    title: Direction
+    type: float
+    description: Drift direction in degrees (0 = right, 90 = down)
+    animation: yes
+  - identifier: top
+    title: Top
+    type: float
+    description: Where the fog band starts, fraction of the height
+    animation: yes
+  - identifier: bottom
+    title: Bottom
+    type: float
+    description: Where the fog band ends
+    animation: yes
+  - identifier: feather
+    title: Feather
+    type: float
+    description: Softness of the band edges, 0..1
+    animation: yes
+  - identifier: contrast
+    title: Contrast
+    type: float
+    description: 0 = even haze, 1 = distinct wisps
+    animation: yes
+  - identifier: blend
+    title: Blend
+    type: string
+    description: screen (glowing fog) or normal (thick smoke)

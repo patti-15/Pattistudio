@@ -1,0 +1,56 @@
+schema_version: 7.0
+type: filter
+identifier: pattistudio_colorlight
+title: Color Light
+version: 1
+copyright: Patti'studio
+license: GPLv3
+language: en
+tags:
+  - Video
+description: >
+  A soft oval of coloured light, like a lamp of that colour shining on the scene.
+parameters:
+  - identifier: x
+    title: X
+    type: float
+    description: Centre, fraction of the width
+    animation: yes
+  - identifier: y
+    title: Y
+    type: float
+    description: Centre, fraction of the height
+    animation: yes
+  - identifier: radius_x
+    title: Width
+    type: float
+    description: Radius, fraction of the width
+    animation: yes
+  - identifier: radius_y
+    title: Height
+    type: float
+    description: Radius, fraction of the height
+    animation: yes
+  - identifier: intensity
+    title: Intensity
+    type: float
+    description: 0..2
+    animation: yes
+  - identifier: softness
+    title: Softness
+    type: float
+    description: 0 = defined pool, 1 = gradual glow
+    animation: yes
+  - identifier: flicker
+    title: Flicker
+    type: float
+    description: Firelight flicker, 0..1
+    animation: yes
+  - identifier: color
+    title: Colour
+    type: color
+    description: The light colour
+  - identifier: blend
+    title: Blend
+    type: string
+    description: add, screen or tint

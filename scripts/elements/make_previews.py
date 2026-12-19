@@ -172,6 +172,14 @@ FILTERS = {
     "pattistudioFlashOut": ("brightness", {"level": "0=1;30d=1;47=3.5"}),
     "pattistudioBlurIn": ("avfilter.gblur", motion_blur_keys(0.6, 0, 16, False)),
     "pattistudioBlurOut": ("avfilter.gblur", motion_blur_keys(0.6, 30, 17, True)),
+    # Atmosphere filters (Patti'studio MLT module).
+    "pattistudioFogDrift": ("pattistudio_fogdrift", {"amount": "0.75", "top": "0.3", "speed": "1.5"}),
+    "pattistudioParticles": ("pattistudio_particles", {"size": "5", "count": "160", "speed": "1.5"}),
+    "pattistudioColorLight": ("pattistudio_colorlight", {"x": "0.3", "y": "0.55", "intensity": "0.7",
+                                                          "flicker": "0.5", "color": "#ffa855f7"}),
+    "pattistudioSideFade": ("pattistudio_sidefade", {"darkness": "0.92"}),
+    "pattistudioRuneCircle": ("pattistudio_runecircle", {"size": "0.8", "glow": "0.7", "opacity": "0.9",
+                                                          "speed": "30"}),
     "pattistudioBars": ("qtcrop", {"rect": "0h=0 0 100% 100%;12=0 12% 100% 76%", "color": "#ff000000", "radius": "0"}),
     "pattistudioSpeedRamp": ("link:timeremap", {"map": "00:00:00.000=0;00:00:00.600=0.6;00:00:01.200=0.85;"
                                                        "00:00:01.500=1.5;00:00:02.000=2", "image_mode": "nearest"}),

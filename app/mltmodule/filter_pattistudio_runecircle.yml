@@ -1,0 +1,79 @@
+schema_version: 7.0
+type: filter
+identifier: pattistudio_runecircle
+title: Rune Circle
+version: 1
+copyright: Patti'studio
+license: GPLv3
+language: en
+tags:
+  - Video
+description: >
+  A glowing magic circle with turning rings of ticks, triangles and runes; can lie flat on the floor.
+parameters:
+  - identifier: x
+    title: X
+    type: float
+    description: Centre, fraction of the width
+    animation: yes
+  - identifier: y
+    title: Y
+    type: float
+    description: Centre, fraction of the height
+    animation: yes
+  - identifier: size
+    title: Size
+    type: float
+    description: Diameter, fraction of the height
+    animation: yes
+  - identifier: rotation
+    title: Rotation
+    type: float
+    description: Start angle, degrees
+    animation: yes
+  - identifier: speed
+    title: Speed
+    type: float
+    description: Turning speed, degrees a second
+    animation: yes
+  - identifier: tilt
+    title: Tilt
+    type: float
+    description: 0 = facing the camera, 80 = on the floor
+    animation: yes
+  - identifier: thickness
+    title: Thickness
+    type: float
+    description: Line weight, 0.3..4
+    animation: yes
+  - identifier: glow
+    title: Glow
+    type: float
+    description: Halo strength, 0..1
+    animation: yes
+  - identifier: pulse
+    title: Pulse
+    type: float
+    description: Breathing light, 0..1
+    animation: yes
+  - identifier: opacity
+    title: Opacity
+    type: float
+    description: 0..1
+    animation: yes
+  - identifier: style
+    title: Style
+    type: string
+    description: arcane, runes or simple
+  - identifier: color
+    title: Colour
+    type: color
+    description: Lines colour
+  - identifier: color2
+    title: Rune colour
+    type: color
+    description: Runes and star colour
+  - identifier: blend
+    title: Blend
+    type: string
+    description: add (glowing light) or normal (solid lines that keep their colour on bright pictures)

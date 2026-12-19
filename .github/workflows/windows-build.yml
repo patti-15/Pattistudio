@@ -292,6 +292,9 @@ jobs:
       - name: Glow test (pattistudio_glow in the Patti'studio MLT module, bundled melt)
         run: python3 tests/engine/test_glow.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
 
+      - name: Atmosphere test (Fog Drift, Particles, Color Light, Side Fade, Rune Circle; bundled melt)
+        run: python3 tests/engine/test_atmosphere.py --melt dist/Pattistudio/bin/melt.exe --ffmpeg ffmpeg
+
       - name: Head to Head test (Gaming Toolkit template parts, timers, finished hold, fit, bundled melt)
         run: |
           ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=1280x720:rate=30 -t 8 -pix_fmt yuv420p engine-test/h2h.mp4
