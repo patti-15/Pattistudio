@@ -25,6 +25,7 @@
       <property name="filter.8">0</property>
       <property name="filter.9">0</property>
       <property name="shotcut:rect">34% 19% 32% 52% 1</property>
+      <property name="pattistudio:active">0.000 3.000</property>
     </filter>
     <filter id="filter1" out="00:09:59.960">
       <property name="mlt_service">brightness</property>
@@ -40,6 +41,7 @@
       <property name="mlt_service">mask_apply</property>
       <property name="transition">qtblend</property>
       <property name="transition.threads">0</property>
+      <property name="pattistudio:active">0.000 3.000</property>
     </filter>
     <filter id="filter4" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
@@ -59,9 +61,9 @@
       <property name="shotcut:filter">dynamicText</property>
       <property name="shotcut:usePointSize">1</property>
       <property name="shotcut:pointSize">140</property>
+      <property name="pattistudio:plate">1</property>
       <property name="opacity">00:00:00.000=0;00:00:00.300h=1;00:00:02.700=1;00:00:03.000=0</property>
       <property name="pattistudio:active">0.000 3.000</property>
-      <property name="pattistudio:plate">1</property>
     </filter>
     <filter id="filter5" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>
@@ -81,9 +83,9 @@
       <property name="shotcut:filter">dynamicText</property>
       <property name="shotcut:usePointSize">1</property>
       <property name="shotcut:pointSize">140</property>
+      <property name="pattistudio:plate">1</property>
       <property name="opacity">00:00:00.000=0;00:00:00.300h=1;00:00:02.700=1;00:00:03.000=0</property>
       <property name="pattistudio:active">0.000 3.000</property>
-      <property name="pattistudio:plate">1</property>
     </filter>
     <filter id="filter6" out="00:09:59.960">
       <property name="mlt_service">dynamictext</property>

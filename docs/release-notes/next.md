@@ -9,3 +9,4 @@
 ## Fixes
 
 - Light Sweep plays about 3x lighter while it runs, with the same look (the band of light is drawn in one pass instead of through a mask).
+- Skill Spotlight no longer slows down the rest of the clip after its 3 seconds (its spotlight mask stopped costing about 40 ms a frame once the effect ends).
