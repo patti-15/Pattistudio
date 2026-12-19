@@ -38,6 +38,21 @@ int main(int argc, char **argv)
             || StatCard::renderFrame(board, size, 61) != StatCard::renderFrame(board, size, 89))
             return 4;
     }
+    // Featured themes must preserve the score history and the idle frame.
+    for (const auto &theme : {"aurora", "ember"}) {
+        auto themed = board;
+        StatCard::applyTheme(themed, theme);
+        themed = StatCard::Card::fromJson(themed.toJson());
+        if (themed.panelEffect != "arena" || themed.scores != board.scores
+            || StatCard::renderFrame(themed, size, 0) != StatCard::renderFrame(themed, size, 59.99)
+            || StatCard::renderFrame(themed, size, 60.14) == StatCard::renderFrame(themed, size, 61))
+            return 8;
+        const QSize canvas(1920, 1080);
+        const auto area = StatCard::panelRect(themed, canvas).toRect();
+        if (!StatCard::renderFrame(themed, canvas, 61).copy(area).save(
+                out.filePath(QString::fromLatin1(theme) + ".png")))
+            return 9;
+    }
     board.scoreMotion = "pop";
     for (int rate : {30, 60}) {
         const auto path = StatCard::scoreboardResource(board, size, rate, out.absolutePath());

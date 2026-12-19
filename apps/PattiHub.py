@@ -1,7 +1,6 @@
 """Patti Hub standalone launcher."""
 
 import hashlib
-import json
 import re
 import sys
 import zipfile
@@ -11,6 +10,7 @@ from pathlib import Path
 import shared
 import updates
 from exchange import SharedImages
+from pattimage.manifest import read_manifest
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QUrl
 from PySide6.QtGui import (
     QBrush,
@@ -525,12 +525,9 @@ class Hub(QMainWindow):
         if cached and cached[0] == stamp:
             return cached[1], cached[2]
         with zipfile.ZipFile(path) as archive:
-            if (
-                archive.getinfo("document.json").file_size > 8 * 1024**2
-                or archive.getinfo("preview.png").file_size > 1024**2
-            ):
+            if archive.getinfo("preview.png").file_size > 1024**2:
                 raise ValueError("Oversized preview")
-            data = json.loads(archive.read("document.json"))
+            data = read_manifest(archive)
             width, height = data["size"]
             count = len(data["layers"])
             details = f"{width}×{height} · {count} {'layer' if count == 1 else 'layers'}"

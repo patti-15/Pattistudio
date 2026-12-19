@@ -1,8 +1,9 @@
 # HANDOFF — Patti'studio (read this first)
 
-**Current checkpoint, 2026-12-15.** Read section 8u (latest release) and the "Review findings" in section 7 before earlier notes.
-Public version 0.1.339 includes shared images, proxy retiming and recovery.
-The owner authorized this release only. Continue local development separately.
+**Current checkpoint, 2026-12-18.** Read 8ao through 8ar first. Local development now
+starts from installed version 0.1.449 at 5a79f8a. Earlier local DESK-005
+through DESK-023 remain on fix/shared-canvas-limits at 387c356. No merge,
+installation or release was performed.
 
 Written 2026-12-11 by the Claude session that held all roles (Lead, UI, Effects)
 from 2026-12-08 to 2026-12-11; sections 8b-8e were added through 2026-12-13. It is for the next AI agent or developer.
@@ -824,6 +825,72 @@ SHA-256 matched the build log, release asset digest and published checksum:
 - Pushing cancels the running PR CI run (concurrency group per ref), and a
   second workflow_dispatch cancels a running release. Dispatch only after the
   previous release run has finished.
+
+## 8ao. DESK-024 · Reopening a project during save confirmation
+
+Local only on fix/reopen-saved-project. The regression test reproduced a
+stale layer after saving during reopen. Pattimage now checks the file again
+after confirmation. It retains the current document when the same window
+saved the destination and reports competing changes before replacing edits.
+
+24 offscreen editor tests, Ruff on both changed Python files and git diff
+--check passed. Coverage includes Save, another edit and save, Discard,
+external replacement and Save As to the pending destination. Metadata
+checks do not lock files. Next reproduce and fix Merge Down when lower
+layer opacity is zero or partial. Port earlier local work selectively
+after checking compatibility with the newer editing features.
+
+## 8ap. DESK-025 · Merge Down opacity
+
+Local only on fix/merge-down-opacity. Ctrl+E applies lower layer opacity
+to its own temporary raster before compositing. The merged layer starts at
+100 percent opacity and retains the lower layer name and blend mode.
+
+Three of four Normal opacity pairs failed before the fix. All four now
+preserve RGBA bytes through merge, undo, redo and save/reload. All 25 editor
+and 8 effect tests passed, plus Ruff on both changed files and git diff --check.
+Backdrop-dependent blend modes with additional layers remain unverified.
+Next address malformed project layer collections loading as blank documents.
+
+## 8aq. DESK-026 · Project structure validation
+
+Local only on fix/project-manifest-validation. Hub and Pattimage share a
+lightweight manifest reader that checks version, dimensions and layer list
+structure before decoding. A valid empty list remains supported. Full layer
+and raster validation still belongs to the editor.
+
+Seven malformed fixtures failed the regression test before the fix. All now
+fail cleanly without replacing unsaved edits or prompting to discard them.
+26 editor and 8 effect tests, Ruff on changed files and git diff --check passed.
+Next review damaged compressed entries against DESK-022 on the earlier branch.
+
+## 8ar. FX-011 · Featured motion and templates
+
+Local branch feature/fx-cinematic-motion. Search for featured in Effects
+or start from Essentials. Prism Rush, Arc Whip and Focus Bloom combine
+motion, light and focus at cuts. The existing Whip Pan and Slide pairs
+use directional blur. Flash Zoom softens before a lower exposure peak.
+Hover previews approximate the cut using its camera path.
+
+Glide and Snap play at either clip edge. Recoil Hit adds a damped kick.
+Use Strength and Duration in Effect Controls. Exit trials seek to the tail.
+Node samples the QML curves in scripts/elements/cinematic_keys.cjs for
+make_previews.py. All five generated WebP clips have 48 frames at 256 × 144.
+Aurora and Ember are available as scoreboard and stat card templates.
+Arena scoreboards add tinted panels and a sweep on the scoring side.
+
+MSVC syntax checks passed for both docks and the card dialog. The Qt
+scoreboard test built and passed including both themes. MLT checks passed
+at 30 and 60 fps. All 11 affected QML files compiled to bytecode. Curve
+checks covered 24, 30 and 60 fps. Isolated renders with the extracted C++
+cutEffects implementation and sampled QML curves verified both sides of
+eight transitions plus five motion effects at 24 fps. Frames after the
+active ranges matched the control. The existing motion checks passed 15/15
+and the cut transition suite passed. Browser wiring checked in source only.
+
+No installation or publication. Next verify search, preview, duration edits,
+favorites, drag, undo and reopen in a full isolated Windows build. Preserve
+the previous DESK-024 through DESK-026 fixes on this branch.
 
 ## 9. Where approvals and notes are kept
 

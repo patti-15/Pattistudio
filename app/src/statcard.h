@@ -109,7 +109,7 @@ struct Card
     // Panel
     QColor panelColor;
     QColor borderColor;
-    QString panelEffect; ///< none, shadow, gradient, glass
+    QString panelEffect; ///< none, shadow, gradient, glass, arena
     QString panelImage;  ///< an image that fills the panel, empty for none
     double panelImageOpacity{100.0}; ///< percent
     double panelWidth{100.0}; ///< percent

@@ -47,10 +47,12 @@ CASES = {
                       "av.saturation=0|=0;2|=1"],
                      ["-filter", "qtblend", "in=0", f"out={N}",
                       f"rect=0q=-10% -10% 120% 120% 1;{N}=0% 0% 100% 100% 1"]],
-    # Flash Zoom, side B: a white flash and a close-up that settles.
-    "Flash Zoom": [["-filter", "brightness", "in=0", f"out={N}", f"level=0h=3.2;{N}=1"],
-                   ["-filter", "qtblend", "in=0", f"out={N}",
-                    f"rect=0q=-17.5% -17.5% 135% 135% 1;{N}=0% 0% 100% 100% 1"]],
+    # Flash Zoom, side B: soften the close-up before the highlight rolloff.
+    "Flash Zoom": [["-filter", "qtblend", "in=0", f"out={N}",
+                    f"rect=0q=-17.5% -17.5% 135% 135% 1;{N}=0% 0% 100% 100% 1"],
+                   ["-filter", "avfilter.gblur", "in=0", f"out={N}",
+                    f"av.sigma=0h=5.5;{N}=0", f"av.sigmaV=0h=5.5;{N}=0"],
+                   ["-filter", "brightness", "in=0", f"out={N}", f"level=0h=2.25;{N}=1"]],
     # Pixel Glitch, side B: blocks and an RGB split that fade after the cut.
     "Pixel Glitch": [["-filter", "frei0r.pixeliz0r", "in=0", f"out={N}",
                       f"0=0h=0.05;{N}=0", f"1=0h=0.05;{N}=0"],

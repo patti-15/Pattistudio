@@ -1585,6 +1585,14 @@ class Editor(QMainWindow):
                 if not self.confirm():
                     self.recovery = previous
                     return
+                # Save or Save As may have replaced the file we just loaded.
+                current = file_signature(path)
+                if current != signature:
+                    if self.path == path and self.disk_signature == current and not self.dirty():
+                        return
+                    raise ValueError(
+                        "The project changed during confirmation. Reopen it to load the latest version."
+                    )
                 if recovery:
                     doc.saved = None
                     self.suggested = (
@@ -1838,7 +1846,9 @@ class Editor(QMainWindow):
             )
             if not name:
                 return False
-            path = Path(name)
+            # Resolve like open() does, so a short (8.3) or linked folder name
+            # still matches the project that was just saved.
+            path = Path(name).resolve()
             if path.suffix.lower() != ".pattimage":
                 self.error("Choose a .pattimage file.")
                 return False

@@ -585,6 +585,8 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         auto effects = panelEffects();
         if (board)
             effects.removeIf([](const auto &choice) { return choice.first == "shadow"; });
+        else
+            effects.removeIf([](const auto &choice) { return choice.first == "arena"; });
         addChoice(form, tr("Panel style"), [](Card &c) -> QString & { return c.panelEffect; }, effects);
         auto image = new QLineEdit(m_settings.panelImage, this);
         image->setPlaceholderText(tr("None: the panel color"));

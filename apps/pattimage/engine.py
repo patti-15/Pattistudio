@@ -15,6 +15,8 @@ from PIL import Image, ImageChops, ImageColor, ImageEnhance, ImageFilter, ImageO
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QFontMetricsF, QImage, QPainter
 
+from .manifest import check_size, read_manifest
+
 MODES = [
     "Normal",
     "Multiply",
@@ -255,15 +257,6 @@ def glow_preset(name, canvas_height=720):
     return fx
 
 
-def check_size(w, h):
-    if (
-        type(w) is not int
-        or type(h) is not int
-        or not (0 < w <= 16384 and 0 < h <= 16384 and w * h <= 32_000_000)
-    ):
-        raise ValueError("Invalid dimensions or image exceeds the 32 MP working limit.")
-
-
 def read_image(path, mode="RGBA"):
     with Image.open(path) as image:
         check_size(*image.size)
@@ -288,11 +281,16 @@ def rgba(color, mask):
     return out
 
 
+def _scale_alpha(image, opacity):
+    """Apply layer opacity to an owned raster before compositing."""
+    image.putalpha(image.getchannel("A").point(lambda a: a * opacity / 100))
+
+
 def mix(base, top, mode="Normal", opacity=100):
     if mode == "Normal":
         if opacity != 100:
             top = top.copy()
-            top.putalpha(top.getchannel("A").point(lambda a: a * opacity / 100))
+            _scale_alpha(top, opacity)
         return Image.alpha_composite(base, top)
     dst = qt(base)
     with QPainter(dst) as painter:
@@ -324,11 +322,9 @@ def modify(mask, mode, radius):
 
 
 def _trimmed(like, picture):
-    """A plain pixel layer holding `picture` (canvas sized), cut to what it
-    shows, with `like`'s name, blending and visibility."""
+    """Trim the composite, whose pixels already include each layer's opacity."""
     box = picture.getbbox() or (0, 0, 1, 1)
-    return Layer(like.name, picture.crop(box), x=box[0], y=box[1],
-                 opacity=like.opacity, blend=like.blend, visible=True)
+    return Layer(like.name, picture.crop(box), x=box[0], y=box[1], blend=like.blend)
 
 
 def gradient_mask(size, start, end, kind="Linear", reverse=False):
@@ -1240,7 +1236,12 @@ class Document:
         if i < 1:
             return False
         top, low = self.layers[i], self.layers[i - 1]
-        base = low.on_canvas(self.size, styled=True) if low.visible else Image.new("RGBA", self.size)
+        if low.visible and low.opacity:
+            base = low.on_canvas(self.size, styled=True)
+            if low.opacity != 100:
+                _scale_alpha(base, low.opacity)
+        else:
+            base = Image.new("RGBA", self.size)
         if top.visible:
             base = mix(base, top.on_canvas(self.size, styled=True), top.blend, top.opacity)
         merged = _trimmed(low, base)
@@ -1312,12 +1313,7 @@ class Document:
     @classmethod
     def load(cls, path):
         with zipfile.ZipFile(path) as archive:
-            if archive.getinfo("document.json").file_size > 8 * 1024**2:
-                raise ValueError("Oversized manifest")
-            data = json.loads(archive.read("document.json"))
-            if data["version"] != 1:
-                raise ValueError("Unknown project version")
-            check_size(*data["size"])
+            data = read_manifest(archive)
             layers = []
             remaining = 1024**3
             for i, obj in enumerate(data["layers"]):

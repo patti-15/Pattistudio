@@ -16,6 +16,7 @@
  */
 
 #include "effectsbrowserdock.h"
+#include "cinematicmotion.h"
 #include "elementsdock.h"
 
 #include "Logger.h"
@@ -246,7 +247,8 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
     m_stickersButton->setEnabled(m_stickers != nullptr);
 
     m_search = new QLineEdit(content);
-    m_search->setPlaceholderText(tr("Search effects (Enter adds the first one)"));
+    m_search->setPlaceholderText(tr("Search effects or type “featured”"));
+    m_search->setToolTip(tr("Enter adds the first result. Type “featured” for cinematic presets."));
     m_search->setClearButtonEnabled(true);
     m_search->installEventFilter(this);
     connect(m_search, &QLineEdit::textChanged, this, [this]() { refreshList(); });
@@ -444,7 +446,7 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
         auto row = new QHBoxLayout(m_speedRow);
         row->setContentsMargins(0, 0, 0, 0);
         row->setSpacing(4);
-        auto label = new QLabel(tr("Speed"), m_speedRow);
+        auto label = new QLabel(tr("Cut speed"), m_speedRow);
         label->setStyleSheet("color: #c8c8d0; font-size: 11px;");
         row->addWidget(label);
         const QList<QPair<QString, double>> speeds{{tr("Fast"), 0.2},
@@ -471,7 +473,7 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
         }
         row->addStretch(1);
     }
-    m_speedRow->hide();
+    m_speedRow->show();
     listLayout->addWidget(m_speedRow);
 
     m_hint = new QLabel(tr("Hover a card to see it, click to try it on the selected clip, "
@@ -734,11 +736,16 @@ bool EffectsBrowserDock::eventFilter(QObject *watched, QEvent *event)
     if (watched == m_search && event->type() == QEvent::KeyPress) {
         auto key = static_cast<QKeyEvent *>(event)->key();
         if (key == Qt::Key_Return || key == Qt::Key_Enter) {
-            applyItem(m_list->currentItem());
+            if (m_views->currentWidget() == m_grid) {
+                if (m_grid->currentItem())
+                    applyPick(pickOf(m_grid->currentItem()));
+            } else {
+                applyItem(m_list->currentItem());
+            }
             return true;
         }
         if (key == Qt::Key_Down) {
-            m_list->setFocus();
+            m_views->currentWidget()->setFocus();
             return true;
         }
     } else if (m_grid && watched == m_grid->viewport()) {
@@ -821,7 +828,8 @@ static const QStringList kEssentialTransitions{"zoomin", "whipleft", "flash", "g
                                                "impactcut"};
 // Short-form trends (CapCut help pages 2026: zoom and shake hits, beat sync,
 // velocity / speed ramps, glitch and RGB split, flash, cinematic bars).
-static const QStringList kTrendingEffects{"Patti'studio Cinematic Impact",
+static const QStringList kTrendingEffects{"pattistudioRecoil",
+                                          "Patti'studio Cinematic Impact",
                                           "Patti'studio Impact Frame",
                                           "Patti'studio Blackout Drop",
                                           "Patti'studio Shockwave Hit",
@@ -901,7 +909,9 @@ static const QStringList kEmpattiSounds{"Critical Ding", "Trailer Boom", "Impact
                                         "Riser", "Game Entry Happy"};
 // Patti'studio: clip entrance (in) and exit (out) animations in one chip
 // (owner feedback 2026-12-16: they were only under All effects).
-static const QStringList kInOutEffects{"Patti'studio Zoom Blur In",
+static const QStringList kInOutEffects{"pattistudioGlideIn", "pattistudioGlideOut",
+                                       "pattistudioSnapIn", "pattistudioSnapOut",
+                                       "Patti'studio Zoom Blur In",
                                        "Patti'studio Spin Blur In",
                                        "Patti'studio Flash Zoom In",
                                        "Patti'studio Zoom Punch In",
@@ -990,7 +1000,7 @@ EffectsBrowserDock::Pick EffectsBrowserDock::pickOf(const QListWidgetItem *item)
 void EffectsBrowserDock::selectSection(const QString &section)
 {
     m_section = section;
-    m_speedRow->setVisible(section == tr("Transitions"));
+    m_speedRow->setVisible(section == tr("Transitions") || section == tr("Essentials"));
     for (auto chip : std::as_const(m_chips))
         chip->setChecked(chip->text() == section);
     m_search->blockSignals(true);
@@ -1122,7 +1132,7 @@ QPixmap EffectsBrowserDock::cardArt(const Pick &pick)
         StatCard::Card card = StatCard::Card::defaultsFor(
             pick.templ.contains('#') ? pick.templ.section('#', 1) : QStringLiteral("stats"));
         if (pick.templ.contains(':'))
-            StatCard::applyTheme(card, pick.templ.section(':', 1));
+            StatCard::applyTheme(card, pick.templ.section(':', 1).section('#', 0, 0));
         if (card.kind == "scoreboard") {
             const QSize canvas(1920, 1080);
             const QRectF panel = StatCard::panelRect(card, canvas);
@@ -1254,7 +1264,29 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
         p.restore();
     };
     const double w = box.width(), h = box.height();
-    if (style == "dissolve") {
+    if (CinematicMotion::supports(style)) {
+        const auto pose = CinematicMotion::pose(style, first, first ? u : 1 - u);
+        const QPointF offset(w * pose.x / 100, h * pose.y / 100);
+        const auto &shotFrame = first ? a : b;
+        drawScaled(shotFrame, pose.zoom, 0, offset);
+        // Approximate directional softness with short exposures on the sample shot.
+        if (pose.sigma > 0.1) {
+            p.setOpacity(0.18);
+            for (int i : {-2, -1, 1, 2})
+                drawScaled(shotFrame, pose.zoom, 0, offset + QPointF(i * pose.sigma * 0.18, 0));
+            p.setOpacity(1);
+        }
+        if (pose.split != 0) {
+            QLinearGradient fringe(box.topLeft(), box.topRight());
+            fringe.setColorAt(0, QColor(255, 40, 105, 120));
+            fringe.setColorAt(0.5, Qt::transparent);
+            fringe.setColorAt(1, QColor(0, 220, 255, 120));
+            p.setOpacity(qAbs(pose.split) / 0.067);
+            p.fillRect(box, fringe);
+            p.setOpacity(1);
+        }
+        p.fillRect(box, QColor(255, 255, 255, qRound((pose.light - 1) * 145)));
+    } else if (style == "dissolve") {
         p.drawPixmap(box, a, QRectF(a.rect()));
         p.setOpacity(t);
         p.drawPixmap(box, b, QRectF(b.rect()));
@@ -1286,7 +1318,7 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
                    shift + (vertical ? QPointF(0, (first ? h : -h) * down) : QPointF(first ? -sign * w : sign * w, 0)));
     } else if (style == "flashzoom") {
         drawScaled(first ? a : b, first ? 1.0 + 0.45 * inA : 1.35 - 0.35 * outB, 0.0, QPointF());
-        p.setOpacity(first ? inA : 1.0 - outB);
+        p.setOpacity(0.6 * (first ? inA : 1.0 - outB));
         p.fillRect(box, Qt::white);
     } else if (style == "glitchpixel") {
         const double amount = first ? inA : 1.0 - outB;
@@ -1475,13 +1507,29 @@ void EffectsBrowserDock::refreshGrid()
     Pick statCard;
     statCard.templ = QStringLiteral("statcard");
     statCard.name = tr("Stat Card (How Good Is It)");
-    if (!search.isEmpty()) {
+    // Patti'studio: first screen shortcuts also work via search and Favorites.
+    const QList<Pick> boards{pickFromKey("x:statcard:aurora#scoreboard"),
+                             pickFromKey("x:statcard:ember#scoreboard")};
+    const bool featured = search == "featured";
+    if (featured || (search.isEmpty() && m_section == tr("Essentials"))) {
+        for (const auto &style : styles)
+            if (CinematicMotion::supports(style.first))
+                picks << Pick{{}, {}, style.first, {}, style.second};
+        picks << effectPick("pattistudioRecoil") << boards;
+        for (const auto &id : {"pattistudioGlideIn", "pattistudioGlideOut",
+                               "pattistudioSnapIn", "pattistudioSnapOut"})
+            picks << effectPick(id);
+    }
+    if (featured) {
+        picks << pickFromKey("x:statcard:aurora") << pickFromKey("x:statcard:ember");
+    } else if (!search.isEmpty()) {
         // Search results as cards: effects (best first), overlays,
         // transitions and sounds whose names match.
         for (int i = 0; i < m_list->topLevelItemCount(); ++i)
             picks << pickOf(m_list->topLevelItem(i));
         for (const auto &style : styles)
             if (style.second.toLower().contains(search) || style.first.contains(search)
+                || (CinematicMotion::supports(style.first) && search == "cinematic")
                 || QStringLiteral("transition").startsWith(search))
                 picks << Pick{{}, {}, style.first, {}, style.second};
         for (const auto &path : std::as_const(m_sounds))
@@ -1490,6 +1538,12 @@ void EffectsBrowserDock::refreshGrid()
         if (statCard.name.toLower().contains(search) || QStringLiteral("template").contains(search)
             || QStringLiteral("stats bars rating").contains(search))
             picks.prepend(statCard);
+        for (const auto &board : boards)
+            if (board.name.toLower().contains(search) || search == "cinematic")
+                picks << board;
+        for (const auto &theme : StatCard::themes())
+            if (theme.second.toLower().contains(search))
+                picks << pickFromKey("x:statcard:" + theme.first);
         for (const auto &kind : StatCard::kinds()) {
             const QString words = kind.second.toLower() + QStringLiteral(" ") + kind.first;
             if (kind.first != "stats" && words.contains(search)) {
@@ -1530,7 +1584,7 @@ void EffectsBrowserDock::refreshGrid()
     } else if (m_section == tr("Templates")) {
         // Patti'studio: the stat card template, the other cards of the series
         // (comparison, verdict, match, guest), then the stat card per theme.
-        picks << statCard;
+        picks << boards << statCard;
         for (const auto &kind : StatCard::kinds()) {
             if (kind.first == "stats")
                 continue;
@@ -1813,6 +1867,14 @@ void EffectsBrowserDock::startTrial(const Pick &pick)
             if (info) {
                 start = info->start;
                 seconds = info->frame_count / qMax(1.0, MLT.profile().fps());
+                // Patti'studio: an exit is invisible in the first seconds of a long clip.
+                if (pick.effect == "pattistudioGlideOut" || pick.effect == "pattistudioSnapOut"
+                    || pick.effect == "pattistudioBlurOut" || pick.effect == "pattistudioFlashOut"
+                    || pick.effect == "fadeOutBrightness") {
+                    const int tail = qMin(info->frame_count, qRound(3 * MLT.profile().fps()));
+                    start += info->frame_count - tail;
+                    seconds = tail / qMax(1.0, MLT.profile().fps());
+                }
                 // Game combos and the time effects (Hit Stop, Speed Ramp,
                 // Freeze & Replay) play at the playhead: show them from just
                 // before it.
@@ -2104,9 +2166,12 @@ EffectsBrowserDock::Pick EffectsBrowserDock::pickFromKey(const QString &key) con
     } else if (key.startsWith(QLatin1String("x:statcard"))) {
         pick.templ = value;
         pick.name = tr("Stat Card (How Good Is It)");
-        for (const auto &theme : StatCard::themes())
+        for (const auto &theme : StatCard::themes()) {
             if (value == QStringLiteral("statcard:") + theme.first)
                 pick.name = tr("Stat Card: %1").arg(theme.second);
+            if (value == QStringLiteral("statcard:") + theme.first + "#scoreboard")
+                pick.name = tr("%1 Scoreboard").arg(theme.second);
+        }
         for (const auto &kind : StatCard::kinds())
             if (value == QStringLiteral("statcard#") + kind.first)
                 pick.name = kind.second;

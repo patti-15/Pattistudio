@@ -1,5 +1,6 @@
 """Run python tests/ecosystem/test_editor.py from the repository root."""
 
+import json
 import os
 import subprocess
 import sys
@@ -755,6 +756,109 @@ assert w.close()
             self.assertIn("outside the recovery folder", str(error.call_args.args[0]))
         self.assertEqual(w.recovery.read_bytes(), before)
         self.assertTrue(w.dirty())
+
+    def test_project_manifest_validation(self):
+        hub = self.window(Hub)
+        editor = self.window()
+        editor.add(Layer("Unsaved", self.sprite()))
+        original = editor.doc
+        path = self.root / "empty-canvas.pattimage"
+        Document((32, 32)).save(path)
+        self.assertEqual(Document.load(path).layers, ())
+        self.assertIn("0 layers", hub.project_preview(path, path.stat())[0])
+        with zipfile.ZipFile(path) as archive:
+            preview = archive.read("preview.png")
+        for index, invalid in enumerate([
+            {"layers": {}}, {"layers": ""}, {"layers": None}, {"layers": [None]},
+            {"layers": [{}]}, {"version": True}, {"size": [8000, 4001]},
+        ]):
+            with self.subTest(invalid=invalid):
+                path = self.root / f"invalid-{index}.pattimage"
+                data = {"version": 1, "size": [32, 32], "layers": [], **invalid}
+                with zipfile.ZipFile(path, "w") as archive:
+                    archive.writestr("document.json", json.dumps(data))
+                    archive.writestr("preview.png", preview)
+                with self.assertRaises(ValueError):
+                    Document.load(path)
+                with self.assertRaises(ValueError):
+                    hub.project_preview(path, path.stat())
+                with patch.object(editor, "error") as error, patch.object(editor, "confirm") as confirm:
+                    editor.open(path)
+                    error.assert_called_once()
+                    confirm.assert_not_called()
+                self.assertIs(editor.doc, original)
+                self.assertTrue(editor.dirty())
+
+    def test_merge_down_opacity(self):
+        w = self.window()
+        size = (32, 32)
+        path = self.root / "merged-opacity.pattimage"
+        for lower, upper in [(0, 100), (50, 100), (50, 37), (100, 50)]:
+            with self.subTest(lower=lower, upper=upper):
+                layers = (
+                    Layer("Lower", Image.new("RGBA", size, "red"), opacity=lower),
+                    Layer("Upper", Image.new("RGBA", (15, 15), "blue"), x=7, opacity=upper),
+                )
+                w.install_doc(Document(size, layers))
+                expected = w.doc.render().tobytes()
+                w.merge_down()
+                self.assertEqual(len(w.doc.layers), 1)
+                self.assertEqual(w.doc.render().tobytes(), expected)
+                self.assertEqual(w.doc.layer.name, "Lower")
+                w.history()
+                self.assertEqual(w.doc.layers, layers)
+                self.assertEqual(w.doc.render().tobytes(), expected)
+                w.history(redo=True)
+                w.doc.save(path)
+                self.assertEqual(Document.load(path).render().tobytes(), expected)
+
+    def test_reopen_during_save_confirmation(self):
+        from PySide6.QtWidgets import QMessageBox
+
+        path = self.root / "reopen.pattimage"
+        Document((100, 100), [Layer("Start", self.sprite())]).save(path)
+        w = self.window()
+        w.error = self.fail
+        w.open(path)
+        w.change(x=12)
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.Save):
+            w.open(path)
+        self.assertEqual(w.doc.layer.x, 12)
+        self.assertFalse(w.dirty())
+        w.change(x=24)
+        self.assertTrue(w.save())
+        self.assertEqual(Document.load(path).layer.x, 24)
+        w.change(x=36)
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.Discard):
+            w.open(path)
+        self.assertEqual(w.doc.layer.x, 24)
+
+        def replace_during_prompt(*args):
+            Document((100, 100), [Layer("External", self.sprite())]).save(path)
+            return QMessageBox.Discard
+
+        w.change(x=48)
+        with (
+            patch.object(QMessageBox, "question", side_effect=replace_during_prompt),
+            patch.object(w, "error") as error,
+        ):
+            w.open(path)
+            error.assert_called_once()
+        self.assertEqual(w.doc.layer.x, 48)
+        self.assertTrue(w.dirty())
+        self.assertEqual(Document.load(path).layer.name, "External")
+
+        unsaved = self.window()
+        unsaved.error = self.fail
+        unsaved.add(Layer("Unsaved", self.sprite()))
+        with (
+            patch.object(QMessageBox, "question", return_value=QMessageBox.Save),
+            patch("Pattimage.QFileDialog.getSaveFileName", return_value=(str(path), "")),
+        ):
+            unsaved.open(path)
+        self.assertEqual(unsaved.doc.layer.name, "Unsaved")
+        self.assertEqual(Document.load(path).layer.name, "Unsaved")
+        self.assertFalse(unsaved.dirty())
 
     def test_concurrent_save(self):
         path = self.root / "shared.pattimage"

@@ -544,7 +544,9 @@ QList<QPair<QString, QString>> themes()
             // Patti'studio: Empatti channel looks (Empatti brief, section 1).
             {"empatti", tr("Empatti green")},
             {"deathknight", tr("Death Knight purple")},
-            {"inferno", tr("Inferno")}};
+            {"inferno", tr("Inferno")},
+            {"aurora", tr("Aurora")},
+            {"ember", tr("Ember")}};
 }
 
 void applyTheme(Card &c, const QString &theme)
@@ -563,7 +565,29 @@ void applyTheme(Card &c, const QString &theme)
     c.titleStyle.outlineWidth = c.labelStyle.outlineWidth = 0;
     c.upColor = d.upColor;
     c.downColor = d.downColor;
-    if (theme == "gold") {
+    // Patti'studio: two broadcast themes with contrasting team colors.
+    if (theme == "aurora" || theme == "ember") {
+        const bool cool = theme == "aurora";
+        c.panelColor = QColor(cool ? "#10223b" : "#321625");
+        c.borderColor = QColor(cool ? "#58dbec" : "#ffb05a");
+        c.upColor = QColor(cool ? "#00dfc4" : "#ff9738");
+        c.downColor = QColor(cool ? "#aa70ff" : "#ff3864");
+        c.barFillColor = c.upColor;
+        c.barTrackColor = c.panelColor.darker(175);
+        c.iconBoxColor = c.titleBoxColor = c.panelColor.lighter(135);
+        c.panelEffect = c.kind == "scoreboard" ? "arena" : "glass";
+        c.titleStyle.effect = "shine";
+        c.titleStyle.effectColor = c.borderColor;
+        c.valueStyle.effect = "gradient";
+        c.valueStyle.effectColor = QColor(cool ? "#9eeaff" : "#ffcf89");
+        c.valueStyle.outline = QColor("#050b16");
+        c.valueStyle.outlineWidth = 2;
+        if (c.kind == "scoreboard") {
+            c.scoreMotion = cool ? "roll" : "pop";
+            c.scoreSeconds = cool ? 0.42 : 0.32;
+            c.scoreFlash = true;
+        }
+    } else if (theme == "gold") {
         c.panelColor = QColor("#2a2418");
         c.borderColor = QColor("#e8b74a");
         c.titleBoxColor = QColor("#c8902a");
@@ -780,7 +804,8 @@ QList<QPair<QString, QString>> panelEffects()
     return {{"none", tr("Flat")},
             {"shadow", tr("Drop shadow")},
             {"gradient", tr("Gradient")},
-            {"glass", tr("Glass")}};
+            {"glass", tr("Glass")},
+            {"arena", tr("Arena")}};
 }
 
 static double easeOutCubic(double t)
@@ -1965,7 +1990,17 @@ static void paintBoard(QPainter &p, const Card &s, const Layout &l, double secon
         p.setOpacity(s.panelOpacity / 100);
         if (s.panelEffect == "shadow")
             p.fillRect(QRectF(0, 0, width, 108), QColor(0, 0, 0, 80));
-        if (s.panelEffect == "gradient") {
+        if (s.panelEffect == "arena") {
+            QLinearGradient field(0, 0, width, 108);
+            field.setColorAt(0, s.upColor.darker(260));
+            field.setColorAt(0.48, s.panelColor.darker(160));
+            field.setColorAt(1, s.downColor.darker(260));
+            p.fillRect(QRectF(0, 0, width, 108), field);
+            p.setPen(QPen(QColor(255, 255, 255, 18), 1.5));
+            for (int x = 108; x < width - 50; x += 12)
+                p.drawLine(QPointF(x, 0), QPointF(x - 54, 108));
+            p.setPen(Qt::NoPen);
+        } else if (s.panelEffect == "gradient") {
             QLinearGradient metal(0, 0, width, 0);
             metal.setColorAt(0, s.panelColor.darker(180));
             metal.setColorAt(0.5, s.panelColor.lighter(175));
@@ -2048,6 +2083,15 @@ static void paintBoard(QPainter &p, const Card &s, const Layout &l, double secon
         } else {
             digit(score, 0, active && s.scoreMotion == "pop" ? 1 + 0.20 * pulse : 1, 1);
         }
+        if (active && s.scoreFlash && s.panelEffect == "arena") {
+            // Sweep across the scoring side only. Both ends are transparent.
+            const double x = number.left() - 64 + (slot + 128) * t;
+            QLinearGradient glint(x - 28, 0, x + 28, 18);
+            glint.setColorAt(0, Qt::transparent);
+            glint.setColorAt(0.5, QColor(255, 255, 255, qRound(130 * pulse)));
+            glint.setColorAt(1, Qt::transparent);
+            p.fillRect(number, glint);
+        }
         p.restore();
     }
     auto separator = s.valueStyle;
@@ -2128,7 +2172,7 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
             }
         }
         p.setPen(Qt::NoPen);
-        if (s.panelEffect == "gradient") {
+        if (s.panelEffect == "gradient" || s.panelEffect == "arena") {
             QLinearGradient g(panel.topLeft(), panel.bottomLeft());
             g.setColorAt(0, s.panelColor.lighter(125));
             g.setColorAt(1, s.panelColor.darker(130));

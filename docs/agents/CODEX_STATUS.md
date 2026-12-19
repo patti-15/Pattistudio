@@ -1,5 +1,18 @@
 # Status: CODEX
 
+2026-12-18 · FX-011 on feature/fx-cinematic-motion adds cinematic cuts,
+one-click motion, two scoreboard and stat card themes, and featured search.
+See HANDOFF 8ar for test results and pending desktop QA.
+
+2026-12-18 · DESK-026 on fix/project-manifest-validation checks project
+structure before preview and opening. See HANDOFF 8aq.
+
+2026-12-18 · DESK-025 on fix/merge-down-opacity fixes lower layer opacity
+in Pattimage Merge Down. Local verification in HANDOFF 8ap.
+
+2026-12-18 · DESK-024 on fix/reopen-saved-project fixes stale project
+reopening on the 0.1.449 source. See HANDOFF 8ao.
+
 2026-12-15 · Released ECO-002, DESK-003, EDIT-003 and DESK-004 in 0.1.339.
 See HANDOFF 8u for Windows test and publication evidence. Previous local
 branch and transfer notes below are historical.
