@@ -184,6 +184,7 @@ FILTERS = {
     "frei0r.glitch0r": ("frei0r.glitch0r", {}),
     "frei0r.rgbsplit0r": ("frei0r.rgbsplit0r", {"0": "0.56", "1": "0.47"}),
     "frei0r.glow": ("frei0r.glow", {"0": "0.6"}),
+    "pattistudio_glow": ("pattistudio_glow", {"0": "0.6"}),
     "vignette": ("vignette", {}),
     "oldfilm": ("oldfilm", {}),
     "grain": ("grain", {"noise": "60"}),
