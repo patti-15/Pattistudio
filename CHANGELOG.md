@@ -4,6 +4,12 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+## [v0.1.488](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.488) — 2026-12-19
+
+### What's new
+
+- New cut transition: Warm Leak. A wide, soft amber light drifts across, swells over the cut so the clips swap under it, and drifts away with a fainter rose band trailing it (light leak, a popular 2026 edit style).
+
 ## [v0.1.485](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.485) — 2026-12-19
 
 ### What's new
