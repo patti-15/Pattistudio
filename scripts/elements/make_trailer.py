@@ -131,17 +131,18 @@ def main():
         anchor=True, lead=hit / FPS, sound='sounds/Impact Hit.flac')
 
     # Trailer Title: the title slams down from a big size with a flash, holds
-    # 2.5 s and fades; a second line fades in under it.
+    # 2.5 s and fades; a second line rises into place under it, big and
+    # white enough to read on a bright game frame.
     big, final = '-25% 20% 150% 46%', '12% 38% 76% 15%'
-    sub_out, sub = '20% 56% 60% 7%', '20% 56% 60% 7%'
+    sub_out, sub = '12% 58.5% 76% 10%', '12% 55% 76% 10%'
     write('Trailer Title', [
         title('YOUR TITLE', [(0, '', big, 0), (1, '~', big, 1), (5, '~', final, 1),
                              (int(2.8 * FPS), '~', final, 1), (int(3.2 * FPS), '', final, 0)],
               size=220),
         title('COMING SOON', [(0, '', sub_out, 0), (int(0.5 * FPS), '', sub_out, 0),
-                              (int(0.9 * FPS), '', sub, 1), (int(2.8 * FPS), '', sub, 1),
+                              (int(0.9 * FPS), '~', sub, 1), (int(2.8 * FPS), '', sub, 1),
                               (int(3.2 * FPS), '', sub, 0)],
-              size=40, outline=1, weight=600, fg='#ffd8d8d8'),
+              size=60, outline=3, weight=800),
         ('brightness', {'level': '%s|=1;%s=2.0;%s=1' % (t(4), t(5), t(10))}),
         affine({'transition.rect': ';'.join(['%s=%s' % (t(4), rect(1.0))] +
                                             shake_after(5, int(0.35 * FPS), 2.5, 1.06))}),

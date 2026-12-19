@@ -73,17 +73,31 @@ def main():
     write('Combo Counter', [text('x3 COMBO', [(0, '', a, 0), (0.001, '~', a, 1), (0.08, '~', b, 1),
                                               (0.18, '~', c, 1), (1.4, '~', c, 1), (1.7, '', c, 0)],
                                  size=96, fg='#ffffd54f', outline=3)], sound='sounds/Critical Ding.flac')
-    # Low HP: a red warning blinks at the bottom left over a dark vignette.
-    hp = '3% 78% 30% 14%'
-    blink = [(0, '|', hp, 1)]
-    for i in range(1, 8):
-        blink.append((i * 0.25, '|', hp, 0 if i % 2 else 1))
-    blink.append((2.0, '|', hp, 0))
+    # Low HP: the edges darken and flush red with a heartbeat (two quick
+    # beats, a rest), and a red warning pulses with it at the bottom left.
+    hp = '3% 76% 34% 16%'
+    beat = [0.0, 0.18, 0.5, 0.68, 1.0, 1.18, 1.5, 1.68]
+    pulse, vig, red = [(0, '', hp, 1)], [(0, 1)], [(0, 0)]
+    for b in beat:
+        pulse += [(b + 0.06, '~', hp, 1), (b + 0.16, '~', hp, 0.55)]
+        vig += [(b + 0.06, 0.2), (b + 0.16, 0.42)]
+        red += [(b + 0.06, 0.2), (b + 0.16, 0.07)]
+    pulse += [(1.85, '~', hp, 1), (2.0, '', hp, 0)]
+    vig += [(1.85, 0.42), (2.0, 1)]
+    red += [(1.85, 0.07), (2.0, 0)]
+
+    def keyed(points):
+        return ';'.join('%s~=%s' % (t(s), v) for s, v in points)
+
     write('Low HP Warning', [
-        # vignette opacity: 1 = no darkening, lower = darker edges.
-        {'mlt_service': 'vignette', 'radius': '0.45', 'smooth': '0.6', 'mode': '1',
-         'opacity': '%s=0.15;%s=0.15;%s=1' % (t(0), t(1.8), t(2.0))},
-        text('LOW HP', blink, size=64, fg='#ffff5252', outline=3),
+        # vignette opacity: 1 = no darkening, lower = darker edges. A wide
+        # soft edge, not a hard ring.
+        {'mlt_service': 'vignette', 'radius': '0.5', 'smooth': '1.1', 'mode': '1',
+         'opacity': keyed(vig)},
+        # The darkened edges (and the shadows) flush red on each beat.
+        {'mlt_service': 'lift_gamma_gain', 'lift_r': keyed(red), 'lift_g': '0', 'lift_b': '0',
+         'gamma_r': '1', 'gamma_g': '1', 'gamma_b': '1', 'gain_r': '1', 'gain_g': '1', 'gain_b': '1', 'shotcut:filter_version': '1'},
+        text('LOW HP', pulse, size=72, fg='#ffff4040', bg='#d0160606', outline=0, pad=14),
     ], sound='sounds/Critical Ding.flac')
     # Score Popup: "+100" rises and fades.
     write('Score Popup', [text('+100', [(0, '', '35% 47% 30% 18%', 0), (0.001, '~', '35% 47% 30% 18%', 1),
@@ -100,9 +114,11 @@ def main():
     write('Round Start', [
         text('ROUND 1', [(0, '', big, 0), (0.001, '~', big, 1), (0.95, '|', big, 1), (1.0, '|', '50% 49% 0% 0%', 0)],
              size=96),
+        # White on a red plate (like Critical!): reads on any game colour,
+        # lava included.
         text('FIGHT!', [(0, '|', '50% 49% 0% 0%', 0), (1.0, '~', '10% 30% 80% 38%', 1),
                         (1.15, '~', big, 1), (2.2, '', big, 1), (2.5, '', big, 0)],
-             size=120, fg='#ffff5252'),
+             size=120, fg='#ffffffff', bg='#f0e53935', outline=0, pad=18),
     ], sound='sounds/Impact Hit.flac', lead=0)
 
 
