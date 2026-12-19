@@ -560,7 +560,15 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         addCheck(form, tr("Spring past the value and settle"),
                  [](Card &c) -> bool & { return c.bounce; }, true);
         addCheck(form, tr("Tick marks"), [](Card &c) -> bool & { return c.ticks; });
-        addInteger(form, tr("Tick sections"), [](Card &c) -> int & { return c.tickCount; }, 2, 40);
+        addInteger(form, tr("Tick sections"), [](Card &c) -> int & { return c.tickCount; }, 2, 40)
+            ->setToolTip(tr("Also the number of cells of the Segments effect (up to 20)"));
+        addHeading(form, tr("Before and after"));
+        addCheck(form, tr("Show the change: old level, green gain, red loss, +/- difference"),
+                 [](Card &c) -> bool & { return c.showChange; }, true)
+            ->setToolTip(tr("Each stat moves from its Before value to its value. Set the arrows "
+                            "with \"Arrows from the change\" on the Stats page."));
+        addCheck(form, tr("Hide the values (?.?): a card waiting for votes"),
+                 [](Card &c) -> bool & { return c.hiddenValues; }, true);
     }
 
     // Icons & badges
@@ -584,7 +592,9 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         addColor(form, tr("Panel color"), [](Card &c) -> QColor & { return c.panelColor; });
         auto effects = panelEffects();
         if (board)
-            effects.removeIf([](const auto &choice) { return choice.first == "shadow"; });
+            effects.removeIf([](const auto &choice) {
+                return choice.first == "shadow" || choice.first == "metal";
+            });
         else
             effects.removeIf([](const auto &choice) { return choice.first == "arena"; });
         addChoice(form, tr("Panel style"), [](Card &c) -> QString & { return c.panelEffect; }, effects);
@@ -601,6 +611,10 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
                   QStringLiteral(" %"));
         addColor(form, tr("Borders"), [](Card &c) -> QColor & { return c.borderColor; });
         if (!board) {
+            addColor(form, tr("Accent light"), [](Card &c) -> QColor & { return c.accentColor; })
+                ->setToolTip(tr("The glow of the Metal edge panel and the tint of its light pass"));
+            addCheck(form, tr("Light pass across the card when the bars are full"),
+                     [](Card &c) -> bool & { return c.panelShine; }, true);
             addCheck(form, tr("Box behind the title"), [](Card &c) -> bool & { return c.titleBox; });
             addColor(form, tr("Title box color"), [](Card &c) -> QColor & { return c.titleBoxColor; });
         }

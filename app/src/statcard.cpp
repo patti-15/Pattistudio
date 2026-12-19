@@ -18,6 +18,7 @@
 #include "statcard.h"
 
 #include <algorithm>
+#include <functional>
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -325,6 +326,10 @@ QJsonObject Card::toJson() const
     json["valueMax"] = valueMax;
     json["fillSeconds"] = fillSeconds;
     json["staggerSeconds"] = staggerSeconds;
+    json["showChange"] = showChange;
+    json["hiddenValues"] = hiddenValues;
+    json["panelShine"] = panelShine;
+    json["accentColor"] = colorName(accentColor);
     json["upColor"] = colorName(upColor);
     json["downColor"] = colorName(downColor);
     json["badgeEffect"] = badgeEffect;
@@ -451,6 +456,10 @@ Card Card::fromJson(const QJsonObject &json)
     s.valueMax = qMax(1, json.value("valueMax").toInt(s.valueMax));
     s.fillSeconds = json.value("fillSeconds").toDouble(s.fillSeconds);
     s.staggerSeconds = json.value("staggerSeconds").toDouble(s.staggerSeconds);
+    s.showChange = json.value("showChange").toBool(s.showChange);
+    s.hiddenValues = json.value("hiddenValues").toBool(s.hiddenValues);
+    s.panelShine = json.value("panelShine").toBool(s.panelShine);
+    s.accentColor = readColor(json, "accentColor", s.accentColor);
     s.upColor = readColor(json, "upColor", s.upColor);
     s.downColor = readColor(json, "downColor", s.downColor);
     s.badgeEffect = json.value("badgeEffect").toString(s.badgeEffect);
@@ -546,7 +555,8 @@ QList<QPair<QString, QString>> themes()
             {"deathknight", tr("Death Knight purple")},
             {"inferno", tr("Inferno")},
             {"aurora", tr("Aurora")},
-            {"ember", tr("Ember")}};
+            {"ember", tr("Ember")},
+            {"seeker", tr("Seeker (violet and silver)")}};
 }
 
 void applyTheme(Card &c, const QString &theme)
@@ -570,6 +580,7 @@ void applyTheme(Card &c, const QString &theme)
     c.valueStyle.outline = kindDefaults.valueStyle.outline;
     c.upColor = d.upColor;
     c.downColor = d.downColor;
+    c.accentColor = QColor();
     // Patti'studio: two broadcast themes with contrasting team colors.
     if (theme == "aurora" || theme == "ember") {
         const bool cool = theme == "aurora";
@@ -701,6 +712,35 @@ void applyTheme(Card &c, const QString &theme)
         c.titleStyle.effectColor = QColor("#c400ff");
         c.labelStyle.effect = QStringLiteral("glow");
         c.labelStyle.effectColor = QColor("#7a00b0");
+    } else if (theme == "seeker") {
+        // Patti'studio: the "How Good Is It? - Seeker" palette. A dark panel
+        // with a thin metal edge and violet light, silver text, gold numbers,
+        // ten separate cells per bar, and buff green / nerf red changes.
+        c.panelColor = QColor("#0b0913");
+        c.borderColor = QColor("#e5e7eb");
+        c.accentColor = QColor("#a855f7");
+        c.titleBoxColor = QColor("#1a0f2e");
+        c.iconBoxColor = QColor("#170d29");
+        c.barTrackColor = QColor(5, 5, 8, 235);
+        c.barFillColor = QColor("#a855f7");
+        c.panelEffect = c.kind == "scoreboard" ? QStringLiteral("arena") : QStringLiteral("metal");
+        if (c.kind == "stats") {
+            c.barEffect = QStringLiteral("segments");
+            c.ticks = false;
+        }
+        c.titleStyle.color = QColor("#e5e7eb");
+        c.titleStyle.effect = QStringLiteral("shine");
+        c.titleStyle.effectColor = QColor("#a855f7");
+        c.titleStyle.outlineWidth = 2;
+        c.titleStyle.outline = QColor("#050508");
+        c.labelStyle.color = QColor("#e5e7eb");
+        c.labelStyle.outlineWidth = 1.5;
+        c.labelStyle.outline = QColor("#050508");
+        c.valueStyle.color = QColor("#ffd166");
+        c.valueStyle.outlineWidth = 2;
+        c.valueStyle.outline = QColor("#050508");
+        c.upColor = QColor("#39ff14");
+        c.downColor = QColor("#ff1838");
     } else if (theme == "inferno") {
         c.panelColor = QColor("#1c0802");
         c.borderColor = QColor("#ff6600");
@@ -743,7 +783,7 @@ bool needsFullLength(const Card &settings)
 
 QStringList barEffects()
 {
-    return {"liquid", "glow", "solid", "gradient", "stripes", "shine"};
+    return {"liquid", "glow", "solid", "gradient", "stripes", "shine", "segments"};
 }
 
 QString barEffectName(const QString &effect)
@@ -758,6 +798,8 @@ QString barEffectName(const QString &effect)
         return tr("Shine sweep");
     if (effect == "liquid")
         return tr("Liquid (water)");
+    if (effect == "segments")
+        return tr("Segments (cells)");
     return tr("Solid");
 }
 
@@ -814,7 +856,8 @@ QList<QPair<QString, QString>> panelEffects()
             {"shadow", tr("Drop shadow")},
             {"gradient", tr("Gradient")},
             {"glass", tr("Glass")},
-            {"arena", tr("Arena")}};
+            {"arena", tr("Arena")},
+            {"metal", tr("Metal edge")}};
 }
 
 static double easeOutCubic(double t)
@@ -859,6 +902,16 @@ static double rowStart(const Card &s, int row)
     return contentStart(s) + 0.15 + row * s.staggerSeconds;
 }
 
+// The panel's light pass, once the last bar is full.
+static constexpr double kPanelShineSeconds = 0.9;
+static double panelShineStart(const Card &s)
+{
+    return rowStart(s, qMax(0, int(s.rows.size()) - 1)) + s.fillSeconds + 0.25;
+}
+
+// Before/After: how long a loss shows red before its bar retracts.
+static constexpr double kLossHoldSeconds = 0.25;
+
 static double animEnd(const Animation &a)
 {
     return a.type == "none" ? 0.0 : a.delay + a.duration;
@@ -883,6 +936,10 @@ double animationSeconds(const Card &s)
         end = qMax(end, lastRow + s.fillSeconds + 0.15 + qMax(0.3, animEnd(s.badgeAnim)));
     else if (s.kind == "guest")
         end = qMax(end, contentStart(s) + animEnd(s.titleAnim));
+    if (s.kind == "stats" && s.showChange)
+        end += kLossHoldSeconds;
+    if (s.kind == "stats" && s.panelShine)
+        end = qMax(end, panelShineStart(s) + kPanelShineSeconds);
     return end + 0.1;
 }
 
@@ -956,6 +1013,8 @@ static Layout layoutFor(const Card &s, const QSize &frame)
     l.badges = false;
     for (const auto &row : s.rows)
         l.badges = l.badges || row.verdict != NoVerdict;
+    if (s.hiddenValues)
+        l.badges = false;
     l.badgeS = l.badges ? kBadgeSize * qBound(20.0, s.badgeSize, 300.0) / 100.0 : 0.0;
     l.rowH = qMax(l.barH, qMax(l.iconS, l.badgeS)) + 8;
     l.rowGap = kRowGap * qBound(0.0, s.rowSpacing, 500.0) / 100.0;
@@ -1186,7 +1245,15 @@ static void drawIcon(QPainter &p, const QString &icon, const QRectF &box, const 
                                 inner.center().y() - size.height() / 2,
                                 size.width(),
                                 size.height());
+            // Pixel art (a game sprite or icon of a few dozen pixels) stays
+            // crisp when blown up: whole pixels, no smoothing.
+            const bool pixelArt = qMax(image.width(), image.height()) <= 128
+                                  && target.width() >= image.width() * 1.9;
+            p.save();
+            if (pixelArt)
+                p.setRenderHint(QPainter::SmoothPixmapTransform, false);
             p.drawImage(target, image);
+            p.restore();
         }
         return;
     }
@@ -1286,19 +1353,76 @@ static void drawLiquid(QPainter &p, const QRectF &inner, double fill, double vel
     p.setPen(Qt::NoPen);
 }
 
+// Patti'studio: a Before/After change on a bar (Card::showChange).
+struct BarChange
+{
+    bool on{false};
+    double from{0.0};   ///< the old level, 0..1
+    double target{0.0}; ///< the new level, 0..1
+    double t{0.0};      ///< seconds since the bar began to move
+};
+
 static void drawBar(QPainter &p, const Card &s, const QRectF &bar, const QColor &c, double fill,
-                    double velocity, bool moving, double seconds, int seed, double k)
+                    double velocity, bool moving, double seconds, int seed, double k,
+                    const BarChange &change = {})
 {
     const double radius = s.barRadius * k;
-    p.setPen(s.barBorder > 0 ? QPen(s.borderColor, s.barBorder * k) : Qt::NoPen);
-    p.setBrush(s.barTrackColor);
-    p.drawRoundedRect(bar, radius, radius);
-    const QRectF inner = bar.adjusted(2 * k, 2 * k, -2 * k, -2 * k);
-    if (fill > 0.002) {
-        const QRectF filled(inner.left(), inner.top(), inner.width() * fill, inner.height());
-        p.save();
-        QPainterPath clip;
+    const bool segments = s.barEffect == "segments";
+    QRectF inner = bar.adjusted(2 * k, 2 * k, -2 * k, -2 * k);
+    QPainterPath clip;
+    // Where a share of the bar ends. Separate cells fill one after another:
+    // 7.5 of 10 is seven full cells and half of the eighth.
+    std::function<double(double)> xAt;
+    if (segments) {
+        const int count = qBound(2, s.tickCount, 20);
+        const double gap = qMax(2.0 * k, bar.width() * 0.009);
+        const double cell = (bar.width() - gap * (count - 1)) / count;
+        const double cellRadius = qMin(radius, cell * 0.25);
+        // Many small outlines read heavier than one: a softer edge per cell.
+        QColor edge = s.borderColor;
+        edge.setAlpha(edge.alpha() * 150 / 255);
+        p.setPen(s.barBorder > 0 ? QPen(edge, s.barBorder * k) : Qt::NoPen);
+        p.setBrush(s.barTrackColor);
+        const double pad = qMin(2 * k, cell * 0.15);
+        for (int i = 0; i < count; ++i) {
+            const QRectF box(bar.left() + i * (cell + gap), bar.top(), cell, bar.height());
+            p.drawRoundedRect(box, cellRadius, cellRadius);
+            clip.addRoundedRect(box.adjusted(pad, pad, -pad, -pad), cellRadius * 0.6,
+                                cellRadius * 0.6);
+        }
+        inner = QRectF(bar.left() + pad, bar.top() + pad, bar.width() - 2 * pad,
+                       bar.height() - 2 * pad);
+        const double left = bar.left() + pad;
+        xAt = [=](double f) {
+            const double cells = qBound(0.0, f, 1.0) * count;
+            const int whole = qMin(count - 1, int(cells));
+            return left + whole * (cell + gap) + (cells - whole) * (cell - 2 * pad);
+        };
+    } else {
+        p.setPen(s.barBorder > 0 ? QPen(s.borderColor, s.barBorder * k) : Qt::NoPen);
+        p.setBrush(s.barTrackColor);
+        p.drawRoundedRect(bar, radius, radius);
         clip.addRoundedRect(inner, radius * 0.6, radius * 0.6);
+        xAt = [inner](double f) { return inner.left() + inner.width() * qBound(0.0, f, 1.0); };
+    }
+    auto span = [&](double a, double b) {
+        const double x0 = xAt(qMin(a, b)), x1 = xAt(qMax(a, b));
+        return QRectF(x0, inner.top(), x1 - x0, inner.height());
+    };
+    auto gloss = [&](const QRectF &r) {
+        QLinearGradient g(r.topLeft(), r.bottomLeft());
+        g.setColorAt(0, QColor(255, 255, 255, 60));
+        g.setColorAt(0.5, QColor(255, 255, 255, 10));
+        g.setColorAt(0.51, QColor(0, 0, 0, 0));
+        g.setColorAt(1, QColor(0, 0, 0, 40));
+        p.setBrush(g);
+        p.drawRect(r);
+    };
+    const bool gain = change.on && change.target > change.from + 1e-4;
+    const bool loss = change.on && change.target < change.from - 1e-4;
+    if (fill > 0.002) {
+        const QRectF filled(inner.left(), inner.top(), xAt(fill) - inner.left(), inner.height());
+        p.save();
         if (s.barEffect == "glow" || s.barEffect == "liquid") {
             // A soft halo around the filled part, outside the clip.
             for (int i = 4; i >= 1; --i) {
@@ -1319,6 +1443,13 @@ static void drawBar(QPainter &p, const Card &s, const QRectF &bar, const QColor 
         } else {
             if (s.barEffect == "solid" || s.barEffect == "stripes" || s.barEffect == "shine") {
                 p.setBrush(c);
+            } else if (segments) {
+                // Each cell lit from below, a little brighter at the top.
+                QLinearGradient g(filled.topLeft(), filled.bottomLeft());
+                g.setColorAt(0, c.lighter(130));
+                g.setColorAt(0.55, c);
+                g.setColorAt(1, c.darker(140));
+                p.setBrush(g);
             } else {
                 QLinearGradient g(filled.topLeft(), filled.topRight());
                 g.setColorAt(0, c.darker(170));
@@ -1326,14 +1457,19 @@ static void drawBar(QPainter &p, const Card &s, const QRectF &bar, const QColor 
                 p.setBrush(g);
             }
             p.drawRect(filled);
+            if (gain && fill > change.from) {
+                // The gain in the up color.
+                p.setBrush(s.upColor);
+                p.drawRect(span(change.from, fill));
+            } else if (loss && fill > change.target) {
+                // The part that is about to go turns the down color first.
+                QColor down = s.downColor;
+                down.setAlpha(qBound(0, int(235 * qMin(1.0, change.t * 6.0)), 255));
+                p.setBrush(down);
+                p.drawRect(span(change.target, qMin(fill, change.from)));
+            }
             // A glossy top half on every style.
-            QLinearGradient gloss(filled.topLeft(), filled.bottomLeft());
-            gloss.setColorAt(0, QColor(255, 255, 255, 60));
-            gloss.setColorAt(0.5, QColor(255, 255, 255, 10));
-            gloss.setColorAt(0.51, QColor(0, 0, 0, 0));
-            gloss.setColorAt(1, QColor(0, 0, 0, 40));
-            p.setBrush(gloss);
-            p.drawRect(filled);
+            gloss(filled);
             if (s.barEffect == "stripes") {
                 p.setClipRect(filled, Qt::IntersectClip);
                 const double gap = 22.0 * k;
@@ -1361,7 +1497,7 @@ static void drawBar(QPainter &p, const Card &s, const QRectF &bar, const QColor 
                 p.setBrush(shine);
                 p.drawRect(filled);
             }
-            if (s.barEffect == "glow" && moving) {
+            if ((s.barEffect == "glow" || segments) && moving) {
                 // The leading edge glows while the bar moves.
                 QLinearGradient edge(QPointF(filled.right() - 14 * k, 0),
                                      QPointF(filled.right(), 0));
@@ -1373,7 +1509,52 @@ static void drawBar(QPainter &p, const Card &s, const QRectF &bar, const QColor 
             p.restore();
         }
     }
-    if (s.ticks) {
+    if (loss && fill < change.from) {
+        // What was lost: a fading red ghost between the new and the old level.
+        const double settled = qMax(0.0, change.t - kLossHoldSeconds - s.fillSeconds);
+        const double fade = moving ? 1.0 : 0.3 + 0.7 * qExp(-settled * 3.0);
+        p.save();
+        p.setClipPath(clip);
+        p.setPen(Qt::NoPen);
+        QColor ghost = s.downColor;
+        ghost.setAlpha(qBound(0, int(190 * fade), 255));
+        p.setBrush(ghost);
+        p.drawRect(span(qMax(fill, 0.0), change.from));
+        p.restore();
+        if (moving) {
+            // Red sparks fly off the retracting edge.
+            const double edgeX = xAt(fill);
+            p.save();
+            p.setPen(Qt::NoPen);
+            for (int j = 0; j < 9; ++j) {
+                const double r1 = std::fmod((seed * 11 + j) * 0.6180339, 1.0);
+                const double r2 = std::fmod((seed * 5 + j) * 0.7548776, 1.0);
+                const double life = std::fmod(change.t * 2.6 + r1, 1.0);
+                const double size = (1.5 + 2.5 * r2) * k * (1.0 - life * 0.6);
+                const QPointF at(edgeX + (6 + 28 * r2) * k * life,
+                                 bar.center().y() + (r1 - 0.5) * bar.height()
+                                     - (10 + 26 * r1) * k * life);
+                QColor spark = j % 3 ? s.downColor : s.downColor.lighter(150);
+                spark.setAlpha(qBound(0, int(230 * (1.0 - life)), 255));
+                p.setBrush(spark);
+                p.drawRect(QRectF(at.x() - size / 2, at.y() - size / 2, size, size));
+            }
+            p.restore();
+        }
+    }
+    if (change.on && (gain || loss)) {
+        // A thin trace stays at the old level.
+        const double x = xAt(change.from);
+        p.save();
+        QColor trace = s.borderColor;
+        trace.setAlpha(200);
+        p.setPen(QPen(QColor(0, 0, 0, 160), 4.0 * k));
+        p.drawLine(QPointF(x, bar.top() - 3 * k), QPointF(x, bar.bottom() + 3 * k));
+        p.setPen(QPen(trace, 2.0 * k));
+        p.drawLine(QPointF(x, bar.top() - 3 * k), QPointF(x, bar.bottom() + 3 * k));
+        p.restore();
+    }
+    if (s.ticks && !segments) {
         p.save();
         QColor tick = s.borderColor;
         tick.setAlpha(170);
@@ -2190,10 +2371,47 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
             QColor glass = s.panelColor;
             glass.setAlpha(qMin(glass.alpha(), 175));
             p.setBrush(glass);
+        } else if (s.panelEffect == "metal") {
+            // A soft drop shadow under a dark plate.
+            for (int i = 5; i >= 1; --i) {
+                p.setBrush(QColor(0, 0, 0, 20));
+                const QRectF shadow = panel.translated(0, 5 * k).adjusted(-i * 2 * k, -i * 2 * k,
+                                                                          i * 2 * k, i * 2 * k);
+                p.drawRoundedRect(shadow, radius + i * 2 * k, radius + i * 2 * k);
+            }
+            QLinearGradient g(panel.topLeft(), panel.bottomLeft());
+            g.setColorAt(0, s.panelColor.lighter(150));
+            g.setColorAt(0.45, s.panelColor);
+            g.setColorAt(1, s.panelColor.darker(160));
+            p.setBrush(g);
         } else {
             p.setBrush(s.panelColor);
         }
         p.drawRoundedRect(panel, radius, radius);
+        if (s.panelEffect == "metal") {
+            // Accent light rising from the lower left and a fainter one top right.
+            const QColor accent = s.accentColor.isValid() ? s.accentColor : s.borderColor;
+            p.save();
+            QPainterPath clip;
+            clip.addRoundedRect(panel, radius, radius);
+            p.setClipPath(clip);
+            const double reach = qMax(panel.width(), panel.height());
+            auto light = [&](const QPointF &at, double size, int alpha) {
+                QRadialGradient g(at, size);
+                QColor c = accent;
+                c.setAlpha(alpha);
+                g.setColorAt(0, c);
+                c.setAlpha(alpha / 3);
+                g.setColorAt(0.45, c);
+                c.setAlpha(0);
+                g.setColorAt(1, c);
+                p.setBrush(g);
+                p.drawRect(panel);
+            };
+            light(QPointF(panel.left() + panel.width() * 0.1, panel.bottom()), reach * 0.7, 80);
+            light(QPointF(panel.right(), panel.top()), reach * 0.45, 40);
+            p.restore();
+        }
         if (!s.panelImage.isEmpty() && isImagePath(s.panelImage)) {
             // The picture covers the panel, cropped to fill it.
             const QImage image = loadIcon(s.panelImage);
@@ -2222,7 +2440,25 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
             p.drawRoundedRect(panel, radius, radius);
         }
     }
-    if (s.borderWidth > 0) {
+    if (s.borderWidth > 0 && s.panelEffect == "metal") {
+        // Brushed metal: light at the top and bottom edges, dark between,
+        // with a dark hairline inside.
+        const double half = s.borderWidth * k / 2.0;
+        const QRectF edge = panel.adjusted(half, half, -half, -half);
+        QLinearGradient metal(panel.topLeft(), panel.bottomLeft());
+        metal.setColorAt(0, s.borderColor.lighter(115));
+        metal.setColorAt(0.18, s.borderColor.darker(190));
+        metal.setColorAt(0.5, s.borderColor.darker(120));
+        metal.setColorAt(0.82, s.borderColor.darker(210));
+        metal.setColorAt(1, s.borderColor);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QBrush(metal), s.borderWidth * k));
+        p.drawRoundedRect(edge, radius, radius);
+        p.setPen(QPen(QColor(0, 0, 0, 150), 1.0 * k));
+        const double in = s.borderWidth * k + 0.5 * k;
+        p.drawRoundedRect(panel.adjusted(in, in, -in, -in), qMax(0.0, radius - in),
+                          qMax(0.0, radius - in));
+    } else if (s.borderWidth > 0) {
         const double half = s.borderWidth * k / 2.0;
         p.setPen(QPen(s.borderColor, s.borderWidth * k));
         p.setBrush(Qt::NoBrush);
@@ -2269,18 +2505,28 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
     // Rows
     const double iconX = l.pad;
     const double barX = l.pad + (l.iconS > 0 ? l.iconS + 18 : 0);
-    const double badgeRoom = l.badges ? l.badgeS + 18 : 0;
+    const double rowPx = kLabelPx * l.barH / kBarH;
+    // Before/After: the signed difference sits between the bar and the badge.
+    const bool deltas = s.showChange && l.badges && !s.hiddenValues;
+    const double deltaW = deltas ? rowPx * (0.6 * (s.valueMax < 20 ? 4 : 4) + 0.6)
+                                       * s.valueStyle.size / 100.0
+                                 : 0.0;
+    const double badgeRoom = l.badges ? l.badgeS + 18 + deltaW : 0;
     const double barW = qMax(40.0, l.width - barX - badgeRoom - l.pad);
     for (int i = 0; i < s.rows.size(); ++i) {
         const Row &row = s.rows.at(i);
         const double y = l.rowsTop + i * (l.rowH + l.rowGap);
         const double begin = rowStart(s, i);
-        const double t = s.fillSeconds > 0 ? (seconds - begin) / s.fillSeconds : 1.0;
-        const double progress = fillProgress(s, seconds - begin);
+        // Before/After: a loss turns red for a moment before the bar retracts.
+        const double hold = s.showChange && row.value < row.from ? kLossHoldSeconds : 0.0;
+        const double t = s.fillSeconds > 0 ? (seconds - begin - hold) / s.fillSeconds : 1.0;
+        const double progress = s.hiddenValues ? 0.0 : fillProgress(s, seconds - begin - hold);
         const double change = (row.value - row.from) / 100.0;
-        const double fill = qBound(0.0, row.from / 100.0 + change * progress, 1.0);
+        const double fill = s.hiddenValues
+                                ? 0.0
+                                : qBound(0.0, row.from / 100.0 + change * progress, 1.0);
         // Bar widths per second, for waves that grow while the bar moves.
-        const double velocity = (fillProgress(s, seconds - begin + 0.02) - progress) / 0.02
+        const double velocity = (fillProgress(s, seconds - begin - hold + 0.02) - progress) / 0.02
                                 * change;
 
         // Icon
@@ -2339,7 +2585,14 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
             }
             p.restore();
         }
-        drawBar(p, s, bar, color, fill, velocity, t < 1.0, seconds, i, k);
+        BarChange barChange;
+        if (s.showChange && !s.hiddenValues && row.from != row.value) {
+            barChange.on = true;
+            barChange.from = row.from / 100.0;
+            barChange.target = row.value / 100.0;
+            barChange.t = qMax(0.0, seconds - begin);
+        }
+        drawBar(p, s, bar, color, fill, velocity, t > 0.0 && t < 1.0, seconds, i, k, barChange);
         if (highlightT > 0 && highlightT < 0.6) {
             const double flash = qExp(-highlightT * 7.0) * (1.0 - highlightT / 0.6);
             p.save();
@@ -2363,8 +2616,25 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
                 const double value = qBound(0.0, row.from + (row.value - row.from) * progress, 100.0)
                                      * s.valueMax / 100.0;
                 // Small scales (out of 10) show a decimal.
-                const QString number = s.valueMax < 20 ? QString::number(value, 'f', 1)
-                                                       : QString::number(qRound(value));
+                QString number = s.valueMax < 20 ? QString::number(value, 'f', 1)
+                                                 : QString::number(qRound(value));
+                if (s.hiddenValues) {
+                    // Each question mark lights up in turn, then glows softly.
+                    number = s.valueMax < 20 ? QStringLiteral("?.?") : QStringLiteral("?");
+                    const double lit = seconds - begin - s.fillSeconds * 0.5;
+                    if (lit > 0) {
+                        TextStyle glow = s.valueStyle;
+                        glow.effect = QStringLiteral("glow");
+                        glow.effectColor = s.accentColor.isValid() ? s.accentColor
+                                                                   : s.valueStyle.color;
+                        p.save();
+                        p.setOpacity(p.opacity()
+                                     * qMin(1.0, (0.55 + 0.45 * qExp(-lit * 2.5)) * lit * 6.0));
+                        drawText(p, valueRect, glow, s.valuePrefix + number + s.valueSuffix, px, k,
+                                 seconds);
+                        p.restore();
+                    }
+                }
                 drawText(p, valueRect, s.valueStyle, s.valuePrefix + number + s.valueSuffix, px,
                          k, seconds);
             }
@@ -2393,6 +2663,66 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
             p.save();
             if (applyLook(p, look, badge.center()))
                 drawBadge(p, s, row.verdict, badge, k);
+            p.restore();
+            if (deltas && badgeT > 0) {
+                // +0.5 in the up color, -1.0 in the down color, 0.0 plain.
+                const double delta = (row.value - row.from) * s.valueMax / 100.0;
+                const bool small = s.valueMax < 20;
+                const double shown = small ? qRound(delta * 10.0) / 10.0 : qRound(delta);
+                QString text = small ? QString::number(qAbs(shown), 'f', 1)
+                                     : QString::number(qAbs(int(shown)));
+                TextStyle style = s.valueStyle;
+                style.align = QStringLiteral("right");
+                style.effect = QStringLiteral("none");
+                if (shown > 0) {
+                    text.prepend(QLatin1Char('+'));
+                    style.color = s.upColor;
+                } else if (shown < 0) {
+                    text.prepend(QChar(0x2212));
+                    style.color = s.downColor;
+                } else {
+                    style.color = s.borderColor;
+                }
+                const QRectF deltaRect = unit(l.width - l.pad - l.badgeS - 8 - deltaW, y,
+                                              deltaW, l.rowH);
+                p.save();
+                const double in = qMin(1.0, badgeT / 0.25);
+                p.setOpacity(p.opacity() * in);
+                p.translate((1.0 - in) * -10 * k, 0);
+                drawText(p, deltaRect, style, text, rowPx, k, seconds);
+                p.restore();
+            }
+        }
+    }
+    if (s.panelShine && s.panelFill) {
+        // One light pass across the panel once the bars are full.
+        const double u = (seconds - panelShineStart(s)) / kPanelShineSeconds;
+        if (u > 0.0 && u < 1.0) {
+            const double e = u * u * (3.0 - 2.0 * u);
+            const double band = panel.width() * 0.22;
+            const double x = panel.left() - band * 2 + e * (panel.width() + band * 4);
+            p.save();
+            QPainterPath clip;
+            clip.addRoundedRect(panel, radius, radius);
+            p.setClipPath(clip);
+            p.setPen(Qt::NoPen);
+            // A slanted band: the gradient runs across it at 70 degrees.
+            const QPointF center(x, panel.center().y());
+            const QPointF axis(std::cos(qDegreesToRadians(20.0)), -std::sin(qDegreesToRadians(20.0)));
+            QLinearGradient g(center - axis * band, center + axis * band);
+            QColor light = s.accentColor.isValid() ? s.accentColor.lighter(170) : QColor(Qt::white);
+            const double fade = qSin(M_PI * u);
+            light.setAlpha(0);
+            g.setColorAt(0, light);
+            light.setAlpha(qBound(0, int(60 * fade), 255));
+            g.setColorAt(0.4, light);
+            g.setColorAt(0.5, QColor(255, 255, 255, qBound(0, int(100 * fade), 255)));
+            g.setColorAt(0.6, light);
+            light.setAlpha(0);
+            g.setColorAt(1, light);
+            p.setBrush(g);
+            p.setCompositionMode(QPainter::CompositionMode_Plus);
+            p.drawRect(panel);
             p.restore();
         }
     }

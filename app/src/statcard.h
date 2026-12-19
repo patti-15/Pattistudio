@@ -109,7 +109,10 @@ struct Card
     // Panel
     QColor panelColor;
     QColor borderColor;
-    QString panelEffect; ///< none, shadow, gradient, glass, arena
+    QString panelEffect; ///< none, shadow, gradient, glass, arena, metal
+    /// The glow of the metal panel and the tint of its light pass;
+    /// invalid uses the border color.
+    QColor accentColor;
     QString panelImage;  ///< an image that fills the panel, empty for none
     double panelImageOpacity{100.0}; ///< percent
     double panelWidth{100.0}; ///< percent
@@ -132,7 +135,7 @@ struct Card
     // Bars
     QColor barTrackColor;
     QColor barFillColor;
-    QString barEffect; ///< liquid, glow, solid, gradient, stripes, shine
+    QString barEffect; ///< liquid, glow, solid, gradient, stripes, shine, segments
     double barHeight{100.0}; ///< percent
     int barRadius{3};
     double barBorder{1.5};
@@ -145,6 +148,15 @@ struct Card
     int valueMax{100};   ///< the number shown for a full bar, e.g. 10
     double fillSeconds{0.9};
     double staggerSeconds{0.15};
+    /// Before/After: a thin trace stays at each row's old level, a gain
+    /// fills in the up color, a loss turns the down color and retracts,
+    /// and a signed difference (+0.5, -1.0, 0.0) shows by the badge.
+    bool showChange{false};
+    /// An open poll: every value reads "?.?" over an empty bar, and no
+    /// badges show. For a card that waits for the community's votes.
+    bool hiddenValues{false};
+    /// One light pass across the panel once every bar is full.
+    bool panelShine{false};
 
     // Badges
     QColor upColor;
