@@ -883,7 +883,7 @@ static const QStringList kTrailerEffects{"Patti'studio Trailer Title",
                                          "Patti'studio Sniper Scope",
                                          "Patti'studio Motion Blur",
                                          "Patti'studio Edit CC"};
-static const QStringList kTrailerTransitions{"trailerhit", "invertflash", "impactcut", "lightsweep",
+static const QStringList kTrailerTransitions{"trailerhit", "filmburn", "invertflash", "impactcut", "lightsweep",
                                              "maskreveal", "flash",
                                              "dip", "whipleft"};
 static const QStringList kTrailerOverlays{"Speed Lines", "Energy Ring", "Hit Marker",
@@ -1366,6 +1366,31 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
         } else {
             drawScaled(src, first ? 1.0 : 1.2 - 0.2 * outB, 0.0, QPointF());
         }
+    } else if (style == "filmburn") {
+        // Warm light burns in to the cut and B develops out of it.
+        const double e = first ? u * u : qPow(1.0 - u, 3.0);
+        p.drawPixmap(box, first ? a : b, QRectF(a.rect()));
+        QRadialGradient burn(box.center() + QPointF(w * 0.15, -h * 0.1), w * 0.75);
+        burn.setColorAt(0, QColor(255, 236, 190));
+        burn.setColorAt(0.45, QColor(255, 140, 40));
+        burn.setColorAt(1, QColor(170, 30, 10));
+        p.setCompositionMode(QPainter::CompositionMode_Screen);
+        p.setOpacity(qMin(1.0, 1.1 * e));
+        p.fillRect(box, burn);
+    } else if (style == "stretch") {
+        // The picture stretches sideways into the cut, B snaps back.
+        const double e = first ? u * u : qPow(1.0 - u, 3.0);
+        const double sx = 1.0 + (first ? 1.6 : 1.3) * e, sy = 1.0 + 0.08 * e;
+        p.save();
+        p.translate(box.center());
+        p.scale(sx, sy);
+        p.translate(-box.center());
+        const QPixmap &src = first ? a : b;
+        p.drawPixmap(box, src, QRectF(src.rect()));
+        p.setOpacity(0.25 * e);
+        for (int i : {-3, 3})
+            p.drawPixmap(box.translated(i * e * 4, 0), src, QRectF(src.rect()));
+        p.restore();
     } else if (style == "lightsweep") {
         // A slanted band of light crosses from the left edge to the right.
         p.drawPixmap(box, first ? a : b, QRectF(a.rect()));
@@ -1513,7 +1538,8 @@ void EffectsBrowserDock::refreshGrid()
     const bool featured = search == "featured";
     if (featured || (search.isEmpty() && m_section == tr("Essentials"))) {
         for (const auto &style : styles)
-            if (CinematicMotion::supports(style.first))
+            if (CinematicMotion::supports(style.first) || style.first == "filmburn"
+                || style.first == "stretch")
                 picks << Pick{{}, {}, style.first, {}, style.second};
         picks << effectPick("pattistudioRecoil") << boards;
         for (const auto &id : {"pattistudioGlideIn", "pattistudioGlideOut",

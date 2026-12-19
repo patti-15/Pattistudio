@@ -563,6 +563,11 @@ void applyTheme(Card &c, const QString &theme)
     c.titleStyle.color = c.labelStyle.color = c.valueStyle.color = Qt::white;
     c.titleStyle.effect = c.labelStyle.effect = c.valueStyle.effect = QStringLiteral("none");
     c.titleStyle.outlineWidth = c.labelStyle.outlineWidth = 0;
+    // A value outline from an earlier theme (Ice, Aurora, Ember) must not
+    // stay on the next one.
+    const Card kindDefaults = Card::defaultsFor(c.kind);
+    c.valueStyle.outlineWidth = kindDefaults.valueStyle.outlineWidth;
+    c.valueStyle.outline = kindDefaults.valueStyle.outline;
     c.upColor = d.upColor;
     c.downColor = d.downColor;
     // Patti'studio: two broadcast themes with contrasting team colors.
@@ -621,8 +626,12 @@ void applyTheme(Card &c, const QString &theme)
         c.panelEffect = QStringLiteral("glass");
         c.titleStyle.outlineWidth = 2;
         c.titleStyle.outline = QColor("#1d4f73");
-        c.labelStyle.outlineWidth = 1.5;
-        c.labelStyle.outline = QColor("#1d4f73");
+        // White text on the pale glass needs a firm navy edge to read
+        // over bright footage (1.5 px labels and unoutlined values washed out).
+        c.labelStyle.outlineWidth = 2.5;
+        c.labelStyle.outline = QColor("#123a5a");
+        c.valueStyle.outlineWidth = 2.5;
+        c.valueStyle.outline = QColor("#123a5a");
     } else if (theme == "blood") {
         c.panelColor = QColor("#2a0b0e");
         c.borderColor = QColor("#ff4d5a");

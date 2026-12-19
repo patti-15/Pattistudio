@@ -5028,6 +5028,8 @@ QList<QPair<QString, QString>> TimelineDock::transitionStyles()
         {"prismrush", tr("Prism Rush")},
         {"arcwhip", tr("Arc Whip")},
         {"focusbloom", tr("Focus Bloom")},
+        {"filmburn", tr("Film Burn")},
+        {"stretch", tr("Stretch")},
         {"dissolve", tr("Dissolve")},
         {"dip", tr("Dip to Black")},
         {"flash", tr("Flash")},
@@ -5328,7 +5330,8 @@ QList<QMap<QString, QString>> masked(int f1,
 
 // Side A eases in (accelerates) to the cut, side B eases out from it.
 // Types: g = cubic in, q = exponential out, d = quadratic in, h = cubic out.
-QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int len, int n)
+QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int len, int n,
+                                         double aspect = 16.0 / 9.0)
 {
     QList<QMap<QString, QString>> list;
     const int a0 = qMax(0, len - n), a1 = len - 1;
@@ -5386,6 +5389,67 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
                                            {kShotcutFilterProperty, "frei0r.rgbsplit0r"},
                                            {"0", "0.5"}, {"1", split.join(';')}};
         list << brightness(light.join(';'));
+    } else if (style == "filmburn" || style == "stretch") {
+        // Patti'studio: both keyed on every frame, peak on the cut.
+        // Film Burn: the picture overexposes into warm orange light with a
+        // soft bloom, like the end of a film reel, and B develops out of it.
+        // Stretch: the picture stretches sideways into the cut with a
+        // horizontal smear and B snaps back from the stretch (a squash and
+        // stretch whip; qtblend and a Gaussian blur only, no masks).
+        const int from = sideA ? a0 : 0, to = sideA ? a1 : n;
+        QMap<QString, QStringList> k;
+        for (int frame = from; frame <= to; ++frame) {
+            const double p = double(frame - from) / qMax(1, to - from);
+            const double e = sideA ? p * p : (1 - p) * (1 - p) * (1 - p);
+            const QString key = QString::number(frame) + '=';
+            auto add = [&](const char *name, double value, int digits = 3) {
+                k[name] << key + QString::number(value, 'f', digits);
+            };
+            if (style == "filmburn") {
+                add("av.rh", 0.5 * e);
+                add("av.gh", 0.02 * e);
+                add("av.bh", -0.45 * e);
+                add("av.rm", 0.35 * e);
+                add("av.gm", -0.05 * e);
+                add("av.bm", -0.35 * e);
+                add("av.rs", 0.12 * e);
+                add("av.bs", -0.2 * e);
+                add("av.brightness", 0.42 * e * e);
+                add("av.saturation", 1 + 0.35 * e);
+                add("av.sigma", 18 * e * e, 2);
+            } else {
+                const double sx = 1 + (sideA ? 1.6 : 1.3) * e, sy = 1 + 0.08 * e;
+                k["rect"] << key
+                                 + QStringLiteral("%1% %2% %3% %4% 1")
+                                       .arg(-(100 * sx - 100) / 2, 0, 'f', 2)
+                                       .arg(-(100 * sy - 100) / 2, 0, 'f', 2)
+                                       .arg(100 * sx, 0, 'f', 2)
+                                       .arg(100 * sy, 0, 'f', 2);
+                add("av.sigma", 28 * e * e, 2);
+            }
+        }
+        if (style == "filmburn") {
+            QMap<QString, QString> balance{{"mlt_service", "avfilter.colorbalance"}};
+            for (const char *name : {"av.rh", "av.gh", "av.bh", "av.rm", "av.gm", "av.bm", "av.rs", "av.bs"})
+                balance[name] = k[name].join(';');
+            list << balance;
+            list << QMap<QString, QString>{{"mlt_service", "avfilter.eq"},
+                                           {"av.brightness", k["av.brightness"].join(';')},
+                                           {"av.saturation", k["av.saturation"].join(';')}};
+            list << QMap<QString, QString>{{"mlt_service", "avfilter.gblur"},
+                                           {kShotcutFilterProperty, "blur_gaussian_av"},
+                                           {"av.sigma", k["av.sigma"].join(';')},
+                                           {"av.sigmaV", k["av.sigma"].join(';')}};
+        } else {
+            list << motionFilter(k["rect"].join(';'));
+            QStringList none;
+            for (int frame = from; frame <= to; ++frame)
+                none << QString::number(frame) + "=0";
+            list << QMap<QString, QString>{{"mlt_service", "avfilter.gblur"},
+                                           {kShotcutFilterProperty, "blur_gaussian_av"},
+                                           {"av.sigma", k["av.sigma"].join(';')},
+                                           {"av.sigmaV", none.join(';')}};
+        }
     } else if (style == "zoomin") {
         motion(zoomRect(sideA ? 1.8 : 1.6), 0.0);
         blurOf(0.55);
@@ -5395,7 +5459,35 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
             motion(zoomRect(2.0), 0.0);
         blurOf(0.5);
     } else if (style == "spin") {
-        motion(zoomRect(2.6), 90.0);
+        // Patti'studio: qtblend turns the picture round the rect's top-left
+        // corner, so each frame's rect is placed to turn it round the middle
+        // of the frame, zoomed at least enough to cover the frame at that
+        // angle (no corners ever show, also in vertical projects). Keyed on
+        // every frame: about 2.8x faster than affine while it runs.
+        const int from = sideA ? a0 : 0, to = sideA ? a1 : n;
+        const double wide = qMax(aspect, 1.0 / qMax(aspect, 0.01));
+        QStringList rect, rotation;
+        for (int frame = from; frame <= to; ++frame) {
+            const double p = double(frame - from) / qMax(1, to - from);
+            // A speeds up into the cut, B slows down after it.
+            const double e = sideA ? p * p * p : (1 - p) * (1 - p) * (1 - p);
+            const double angle = (sideA ? 90.0 : -90.0) * e;
+            const double t = qDegreesToRadians(angle);
+            const double cover = qAbs(qCos(t)) + wide * qAbs(qSin(t));
+            const double zoom = qMax(1.0 + 1.6 * e, e > 0 ? cover * 1.01 : 1.0);
+            const double x = 50.0 - zoom * (50.0 * qCos(t) - 50.0 * qSin(t) / aspect);
+            const double y = 50.0 - zoom * (50.0 * qSin(t) * aspect + 50.0 * qCos(t));
+            const QString key = QString::number(frame) + '=';
+            rect << key
+                        + QStringLiteral("%1% %2% %3% %3% 1")
+                              .arg(x, 0, 'f', 3)
+                              .arg(y, 0, 'f', 3)
+                              .arg(100.0 * zoom, 0, 'f', 3);
+            rotation << key + QString::number(angle, 'f', 3);
+        }
+        auto f = motionFilter(rect.join(';'));
+        f["rotation"] = rotation.join(';');
+        list << f;
         blurOf(0.6);
     } else if (style == "whipleft" || style == "whipright" || style == "slideup"
                || style == "slidedown") {
@@ -5436,7 +5528,8 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
     } else if (style == "dip") {
         level(0.0);
     } else if (style == "glitch") {
-        // RGB split and jumps in steps, strongest at the cut.
+        // RGB split and jumps in steps, strongest at the cut. The 12% zoom
+        // covers the jumps plus the split's edge strips (6% margin a side).
         QStringList split, rect;
         const int from = sideA ? a0 : 0, to = sideA ? a1 : n;
         for (int f = from; f <= to; f += 2) {
@@ -5445,12 +5538,12 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
             const double j = qSin(f * 12.9898 + 78.233) * 43758.5453;
             const double r = 2 * (j - qFloor(j)) - 1;
             const bool on = (f / 2) % 3 != 1 || t > 0.7;
-            split << QStringLiteral("%1|=%2").arg(f).arg(on ? 0.5 + 0.25 * t * r : 0.5, 0, 'f', 3);
+            split << QStringLiteral("%1|=%2").arg(f).arg(on ? 0.5 + 0.18 * t * r : 0.5, 0, 'f', 3);
             rect << QStringLiteral("%1|=%2").arg(f).arg(
-                zoomRect(1.06, on ? 2.8 * t * r : 0.0, on ? 1.5 * t * -r : 0.0));
+                zoomRect(1.12, on ? 2.8 * t * r : 0.0, on ? 1.5 * t * -r : 0.0));
         }
         split << QStringLiteral("%1=0.5").arg(sideA ? a1 + 1 : n + 1);
-        rect << QStringLiteral("%1=%2").arg(sideA ? a1 + 1 : n + 1).arg(zoomRect(sideA ? 1.06 : 1.0));
+        rect << QStringLiteral("%1=%2").arg(sideA ? a1 + 1 : n + 1).arg(zoomRect(sideA ? 1.12 : 1.0));
         if (sideA) {
             split.prepend(QStringLiteral("%1|=0.5").arg(qMax(0, a0 - 1)));
             rect.prepend(QStringLiteral("%1|=%2").arg(qMax(0, a0 - 1)).arg(zoomRect(1.0)));
@@ -5615,6 +5708,17 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
             list << f;
             list << brightness(keys(0, "h", "2.2", n, "1"));
         }
+    }
+    // Patti'studio: an RGB split leaves 1-3% wide one-colour strips at the
+    // sides of the frame (rgbsplit0r has nothing to shift in there). Split
+    // before the zoom / shake so the punch-in pushes those strips out of
+    // the picture instead of drawing them over it.
+    int motionAt = -1;
+    for (int i = 0; i < list.size(); ++i) {
+        if (list[i].value("mlt_service") == "qtblend" && motionAt < 0)
+            motionAt = i;
+        if (motionAt >= 0 && i > motionAt && list[i].value("mlt_service") == "frei0r.rgbsplit0r")
+            list.move(i, motionAt++);
     }
     return list;
 }
@@ -5815,7 +5919,7 @@ bool TimelineDock::applyTransitionStyle(const QString &style, int trackIndex, in
     const QString id = QUuid::createUuid().toString();
     for (bool incoming : {false, true}) {
         const int frames = incoming ? rightInfo->frame_count : leftInfo->frame_count;
-        for (auto f : cutEffects(style, !incoming, frames, n)) {
+        for (auto f : cutEffects(style, !incoming, frames, n, MLT.profile().dar())) {
             limitToActiveRange(f, MLT.profile().fps());
             f["shotcut:pattiCut"] = id;
             f["shotcut:pattiIncoming"] = incoming ? "1" : "0";
@@ -5947,7 +6051,7 @@ void TimelineDock::editCutMarker(int trackIndex, int right, const QString &id)
         command->addFilter(trackIndex, index, {{"_pattistudio:removeCut", id}});
         if (chosen != remove) {
             const int frames = incoming ? rightInfo->frame_count : leftInfo->frame_count;
-            for (auto f : cutEffects(style, !incoming, frames, n)) {
+            for (auto f : cutEffects(style, !incoming, frames, n, MLT.profile().dar())) {
                 limitToActiveRange(f, MLT.profile().fps());
                 f["shotcut:pattiCut"] = id;
                 f["shotcut:pattiIncoming"] = incoming ? "1" : "0";
