@@ -747,6 +747,11 @@ SHA-256 matched the build log, release asset digest and published checksum:
   `forEachInstalledProcess` skips this process's whole ancestor chain, names
   compare case-insensitively, the wait dialog has "Close them and install
   now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
+- Released v0.1.461 (through a948289): FX-011 from Codex (PR #21):
+  Prism Rush / Arc Whip / Focus Bloom cuts (app/src/cinematicmotion.h),
+  Glide / Snap / Recoil clip motion, Aurora and Ember scoreboard themes,
+  Pattimage reopen/merge-down/manifest fixes; Save As now resolves its path
+  (8.3 short temp folders on Windows hung the editor test).
 - Released v0.1.457 (through 68f1a2b): Rating Bars score drives the lit
   bars and text shadow plates follow edits (app/src/presetlinks.*, PR #19);
   Repeat Last Effect on Every Marker, Y2K Pop look, Cut Out Moving Character
