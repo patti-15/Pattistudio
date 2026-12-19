@@ -1,0 +1,121 @@
+schema_version: 7.0
+type: filter
+identifier: pattistudio_path
+title: Animated Path
+version: 1
+copyright: Patti'studio
+license: GPLv3
+language: en
+tags:
+  - Video
+description: >
+  Draws a route over the video and reveals it from the first point to the
+  last at an even speed along its length (Patti'studio Gaming Toolkit).
+parameters:
+  - identifier: points
+    title: Points
+    type: string
+    description: Normalized x,y pairs separated by semicolons.
+  - identifier: curved
+    title: Curved
+    type: boolean
+    default: 1
+  - identifier: style
+    title: Line style
+    type: string
+    values: [solid, dashed, dotted]
+    default: solid
+  - identifier: color
+    title: Color
+    type: color
+  - identifier: width
+    title: Width
+    type: float
+    animation: yes
+    unit: pixels at the project height
+  - identifier: opacity
+    title: Opacity
+    type: float
+    animation: yes
+    minimum: 0
+    maximum: 1
+  - identifier: glow
+    title: Glow
+    type: float
+    minimum: 0
+    maximum: 100
+  - identifier: glow_color
+    type: color
+  - identifier: outline_color
+    type: color
+  - identifier: outline_width
+    type: float
+    animation: yes
+  - identifier: softness
+    type: float
+    minimum: 0
+    maximum: 100
+  - identifier: dash_length
+    type: float
+  - identifier: dash_gap
+    type: float
+  - identifier: arrow
+    type: boolean
+  - identifier: arrow_follow
+    type: boolean
+  - identifier: arrow_size
+    type: float
+  - identifier: arrow_color
+    type: color
+  - identifier: arrow_style
+    type: string
+    values: [triangle, chevron, circle]
+  - identifier: progress_mode
+    type: string
+    values: [auto, manual]
+  - identifier: progress
+    title: Reveal progress
+    type: float
+    animation: yes
+    minimum: 0
+    maximum: 100
+  - identifier: delay
+    type: float
+    unit: seconds
+  - identifier: duration
+    type: float
+    unit: seconds
+  - identifier: easing
+    type: string
+    values: [linear, ease_in, ease_out, ease_in_out]
+  - identifier: direction
+    type: string
+    values: [forward, reverse]
+  - identifier: hold
+    type: float
+    unit: seconds
+  - identifier: fade_in
+    type: float
+    unit: seconds
+  - identifier: fade_out
+    type: float
+    unit: seconds
+  - identifier: offset_x
+    title: Position X
+    type: float
+    animation: yes
+    description: Fraction of the frame width.
+  - identifier: offset_y
+    title: Position Y
+    type: float
+    animation: yes
+    description: Fraction of the frame height.
+  - identifier: scale
+    title: Scale
+    type: float
+    animation: yes
+  - identifier: rotation
+    title: Rotation
+    type: float
+    animation: yes
+    unit: degrees

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">heal health regen green pulse buff support gaming</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0.05</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">avfilter.eq</property>
+      <property name="av.gamma_g">00:00:00.000=1;00:00:00.150=1.45;00:00:00.400=1.15;00:00:00.600=1.4;00:00:00.900=1</property>
+      <property name="av.gamma_r">00:00:00.000=1;00:00:00.150=0.85;00:00:00.400=0.95;00:00:00.600=0.88;00:00:00.900=1</property>
+      <property name="av.brightness">00:00:00.000=0;00:00:00.150=0.06;00:00:00.900=0</property>
+      <property name="pattistudio:active">0.000 0.900</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">qtblend</property>
+      <property name="shotcut:filter">pattistudioMotionKeys</property>
+      <property name="rect">00:00:00.000~=0.00% 0.00% 100.00% 100.00% 1;00:00:00.150~=-2.00% -2.00% 104.00% 104.00% 1;00:00:00.400~=-0.50% -0.50% 101.00% 101.00% 1;00:00:00.600~=-1.50% -1.50% 103.00% 103.00% 1;00:00:00.900=0.00% 0.00% 100.00% 100.00% 1</property>
+      <property name="pattistudio:active">0.000 0.900</property>
+    </filter>
+  </producer>
+</mlt>

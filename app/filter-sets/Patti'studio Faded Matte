@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">faded matte film vintage lifted blacks aesthetic color grade</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">lift_gamma_gain</property>
+      <property name="lift_r">0.09</property>
+      <property name="lift_g">0.09</property>
+      <property name="lift_b">0.1</property>
+      <property name="gamma_r">1.04</property>
+      <property name="gamma_g">1.04</property>
+      <property name="gamma_b">1.04</property>
+      <property name="gain_r">0.94</property>
+      <property name="gain_g">0.94</property>
+      <property name="gain_b">0.95</property>
+      <property name="shotcut:filter_version">1</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">frei0r.saturat0r</property>
+      <property name="0">0.1</property>
+    </filter>
+  </producer>
+</mlt>

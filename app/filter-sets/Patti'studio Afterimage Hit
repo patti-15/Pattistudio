@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">afterimage ghost trail echo hit flick montage edit gaming</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0.1</property>
+    <property name="pattistudio:sound">sounds/Woosh.flac</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">avfilter.lagfun</property>
+      <property name="av.decay">00:00:00.067|=0;00:00:00.100=0.94;00:00:00.700=0</property>
+      <property name="pattistudio:active">0.067 0.700</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">brightness</property>
+      <property name="level">00:00:00.067|=1;00:00:00.100=1.35;00:00:00.233=1</property>
+      <property name="pattistudio:active">0.067 0.233</property>
+    </filter>
+  </producer>
+</mlt>

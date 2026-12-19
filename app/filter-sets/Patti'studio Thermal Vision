@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">thermal heat vision infrared predator false color scope look gaming</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">avfilter.eq</property>
+      <property name="av.saturation">0</property>
+      <property name="av.contrast">1.15</property>
+      <property name="av.gamma">1.1</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">avfilter.curves</property>
+      <property name="av.r">0/0 0.2/0.1 0.4/0.55 0.6/0.95 0.8/1 1/1</property>
+      <property name="av.g">0/0 0.2/0 0.4/0 0.6/0.15 0.8/0.6 1/1</property>
+      <property name="av.b">0/0.05 0.2/0.55 0.4/0.6 0.6/0.1 0.8/0 1/0.85</property>
+    </filter>
+    <filter id="filter2" out="00:09:59.960">
+      <property name="mlt_service">grain</property>
+      <property name="noise">10</property>
+      <property name="contrast">100</property>
+      <property name="brightness">100</property>
+    </filter>
+  </producer>
+</mlt>

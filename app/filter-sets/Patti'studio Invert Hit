@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">invert negative flash hit punch kill montage edit gaming</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0.1</property>
+    <property name="pattistudio:sound">sounds/Impact Hit.flac</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">avfilter.eq</property>
+      <property name="av.contrast">00:00:00.067|=1;00:00:00.100|=-1;00:00:00.200|=1</property>
+      <property name="av.saturation">00:00:00.067|=1;00:00:00.100|=0;00:00:00.200|=1</property>
+      <property name="pattistudio:active">0.067 0.200</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">qtblend</property>
+      <property name="shotcut:filter">pattistudioMotionKeys</property>
+      <property name="rect">00:00:00.067=0.00% 0.00% 100.00% 100.00% 1;00:00:00.100=-10.16% -5.51% 115.00% 115.00% 1;00:00:00.167=-7.65% -7.35% 111.67% 111.67% 1;00:00:00.233=-5.17% -3.41% 108.33% 108.33% 1;00:00:00.300=-2.14% -2.84% 105.00% 105.00% 1;00:00:00.367=-0.72% -0.75% 101.67% 101.67% 1;00:00:00.400=0.00% 0.00% 100.00% 100.00% 1</property>
+      <property name="pattistudio:active">0.067 0.400</property>
+    </filter>
+  </producer>
+</mlt>

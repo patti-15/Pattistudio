@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="argument">3v3 ARENA  ·  ROUND 1</property>
+      <property name="geometry">00:00:00.000=20.35% -13.1% 60.35% 12.9% 1;00:00:00.001i=20.35% -13.1% 60.35% 12.9% 1;00:00:00.350~=20.35% 4.9% 60.35% 12.9% 1;00:00:03.000i=20.35% 4.9% 60.35% 12.9% 1;00:00:03.350=20.35% -13.1% 60.35% 12.9% 1</property>
+      <property name="family">Sans</property>
+      <property name="size">60</property>
+      <property name="weight">900</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#00000000</property>
+      <property name="bgcolour">#6a000000</property>
+      <property name="olcolour">#ff000000</property>
+      <property name="pad">20</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">0</property>
+      <property name="mlt_service">dynamictext</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">45</property>
+      <property name="opacity">00:00:00.000=1;00:00:00.001i=1;00:00:00.350~=1;00:00:03.000i=1;00:00:03.350=1</property>
+      <property name="pattistudio:plate">1</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="argument">3v3 ARENA  ·  ROUND 1</property>
+      <property name="geometry">00:00:00.000=19.45% -14% 59.45% 12% 1;00:00:00.001i=19.45% -14% 59.45% 12% 1;00:00:00.350~=19.45% 4% 59.45% 12% 1;00:00:03.000i=19.45% 4% 59.45% 12% 1;00:00:03.350=19.45% -14% 59.45% 12% 1</property>
+      <property name="family">Sans</property>
+      <property name="size">60</property>
+      <property name="weight">900</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#00000000</property>
+      <property name="bgcolour">#ffff2d55</property>
+      <property name="olcolour">#ff000000</property>
+      <property name="pad">20</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">0</property>
+      <property name="mlt_service">dynamictext</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">45</property>
+      <property name="opacity">00:00:00.000=1;00:00:00.001i=1;00:00:00.350~=1;00:00:03.000i=1;00:00:03.350=1</property>
+      <property name="pattistudio:plate">1</property>
+    </filter>
+    <filter id="filter2" out="00:09:59.960">
+      <property name="argument">3v3 ARENA  ·  ROUND 1</property>
+      <property name="geometry">00:00:00.000=20% -14% 60% 12% 1;00:00:00.001i=20% -14% 60% 12% 1;00:00:00.350~=20% 4% 60% 12% 1;00:00:03.000i=20% 4% 60% 12% 1;00:00:03.350=20% -14% 60% 12% 1</property>
+      <property name="family">Sans</property>
+      <property name="size">60</property>
+      <property name="weight">900</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#ffffffff</property>
+      <property name="bgcolour">#e6141418</property>
+      <property name="olcolour">#ff000000</property>
+      <property name="pad">20</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">0</property>
+      <property name="mlt_service">dynamictext</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">45</property>
+      <property name="opacity">00:00:00.000=1;00:00:00.001i=1;00:00:00.350~=1;00:00:03.000i=1;00:00:03.350=1</property>
+    </filter>
+  </producer>
+</mlt>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">logo punch in slam impact land shake flash brand intro stinger</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0.233333</property>
+    <property name="pattistudio:sound">sounds/Impact Hit.flac</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">qtblend</property>
+      <property name="shotcut:filter">pattistudioMotionKeys</property>
+      <property name="rect">00:00:00.000=-46.00% -46.00% 192.00% 192.00% 0;00:00:00.200=11.00% 11.00% 78.00% 78.00% 1;00:00:00.233=15.33% 17.16% 67.20% 67.20% 1;00:00:00.300=16.37% 16.53% 65.76% 65.76% 1;00:00:00.367=17.41% 18.15% 64.32% 64.32% 1;00:00:00.433=18.73% 18.41% 62.88% 62.88% 1;00:00:00.500=19.36% 19.33% 61.44% 61.44% 1;00:00:00.567=20.00% 20.00% 60.00% 60.00% 1;00:00:02.200=20.00% 20.00% 60.00% 60.00% 1;00:00:02.400=23.00% 23.00% 54.00% 54.00% 0</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">brightness</property>
+      <property name="level">00:00:00.000=1;00:00:00.200=1;00:00:00.233=2.4;00:00:00.433=1</property>
+      <property name="pattistudio:active">0.000 0.433</property>
+    </filter>
+  </producer>
+</mlt>
