@@ -111,13 +111,20 @@ private slots:
         QVERIFY(PresetLinks::sync(producer));
         std::unique_ptr<Mlt::Filter> shadow(producer.filter(title - 1));
         QCOMPARE(QByteArray(shadow->get("argument")), QByteArray("HOW GOOD IS IT?"));
-        // The subtitle (a different text) keeps its own words.
-        int subtitles = 0;
+        // The subtitle (a different text) keeps its own words, and so does
+        // its drop shadow.
+        int subtitles = 0, subtitleShadows = 0;
         for (int i = title + 1; i < producer.filter_count(); ++i) {
             std::unique_ptr<Mlt::Filter> f(producer.filter(i));
-            subtitles += !qstrcmp(f->get("argument"), "COMING SOON");
+            if (qstrcmp(f->get("argument"), "COMING SOON"))
+                continue;
+            if (f->get_int("pattistudio:plate"))
+                ++subtitleShadows;
+            else
+                ++subtitles;
         }
         QCOMPARE(subtitles, 1);
+        QCOMPARE(subtitleShadows, 1);
     }
 };
 
