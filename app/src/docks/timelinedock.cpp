@@ -5052,6 +5052,7 @@ QList<QPair<QString, QString>> TimelineDock::transitionStyles()
         {"trailerhit", tr("Trailer Blackout")},
         {"invertflash", tr("Invert Flash")},
         {"lightsweep", tr("Light Sweep")},
+        {"lightleak", tr("Warm Leak")},
         {"maskreveal", tr("Mask Reveal")},
         {"wipeleft", tr("Wipe")},
         {"wipedown", tr("Wipe Down")},
@@ -5661,6 +5662,51 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
                                        {"saturation", "0.4"},
                                        {"angle", "20"},
                                        {"softness", "0.35"}};
+    } else if (style == "lightleak") {
+        // Patti'studio: Warm Leak (light leak, 2026 edit trend): a wide, very soft
+        // band of warm amber light drifts in from the left, swells over the
+        // cut so A and B swap under it, and drifts off to the right; a
+        // fainter rose band trails it at another angle. Two passes of the
+        // Light Sweep filter (YUV, no masks), keyed on every frame.
+        const int from = sideA ? a0 : 0, to = sideA ? a1 : n;
+        QMap<QString, QStringList> k;
+        for (int frame = from; frame <= to; ++frame) {
+            const double p = double(frame - from) / qMax(1, to - from);
+            // 0 far from the cut, 1 on it.
+            const double e = sideA ? p * p * (3 - 2 * p) : (1 - p) * (1 - p) * (1 + 2 * p);
+            // Where the light is: from off the left edge to the middle on
+            // A, from the middle off the right edge on B.
+            const double travel = sideA ? p : 1 + p;
+            const QString key = QString::number(frame) + '=';
+            auto add = [&](const char *name, double value) {
+                k[name] << key + QString::number(value, 'f', 3);
+            };
+            add("x", -0.45 + 0.95 * travel);
+            add("width", 0.3 + 0.7 * e);
+            add("light", 0.06 + 0.5 * e * e);
+            add("tint", 0.45 + 0.5 * e);
+            add("x2", -0.65 + 0.95 * travel);
+            add("width2", 0.18 + 0.5 * e);
+            add("light2", 0.04 + 0.22 * e * e);
+        }
+        list << QMap<QString, QString>{{"mlt_service", "pattistudio_sweep"},
+                                       {"x", k["x"].join(';')},
+                                       {"width", k["width"].join(';')},
+                                       {"light", k["light"].join(';')},
+                                       {"saturation", "1"},
+                                       {"tint", k["tint"].join(';')},
+                                       {"tint_color", "#ffffa040"},
+                                       {"angle", "-24"},
+                                       {"softness", "1"}};
+        list << QMap<QString, QString>{{"mlt_service", "pattistudio_sweep"},
+                                       {"x", k["x2"].join(';')},
+                                       {"width", k["width2"].join(';')},
+                                       {"light", k["light2"].join(';')},
+                                       {"saturation", "1"},
+                                       {"tint", "0.5"},
+                                       {"tint_color", "#ffff5a8c"},
+                                       {"angle", "-38"},
+                                       {"softness", "1"}};
     } else if (style == "maskreveal") {
         // Patti'studio: B opens from a small rounded window in the middle
         // that grows past the frame; outside it is black (A dips to black).

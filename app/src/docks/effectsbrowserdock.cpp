@@ -883,7 +883,7 @@ static const QStringList kTrailerEffects{"Patti'studio Trailer Title",
                                          "Patti'studio Sniper Scope",
                                          "Patti'studio Motion Blur",
                                          "Patti'studio Edit CC"};
-static const QStringList kTrailerTransitions{"trailerhit", "filmburn", "invertflash", "impactcut", "lightsweep",
+static const QStringList kTrailerTransitions{"trailerhit", "filmburn", "lightleak", "invertflash", "impactcut", "lightsweep",
                                              "maskreveal", "flash",
                                              "dip", "whipleft"};
 static const QStringList kTrailerOverlays{"Speed Lines", "Energy Ring", "Hit Marker",
@@ -1405,6 +1405,29 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
         p.setCompositionMode(QPainter::CompositionMode_Plus);
         p.fillRect(QRectF(-w * 0.08, -h, w * 0.16, 2 * h), band);
         p.restore();
+    } else if (style == "lightleak") {
+        // A wide soft amber light drifts across and swells over the cut, a
+        // fainter rose band trailing it.
+        p.drawPixmap(box, first ? a : b, QRectF(a.rect()));
+        const double e = 1.0 - qAbs(2.0 * t - 1.0);
+        auto leak = [&](double x, double half, double angle, const QColor &c, double strength) {
+            p.save();
+            p.translate(box.left() + x * w, box.center().y());
+            p.rotate(angle);
+            QLinearGradient band(-w * half, 0, w * half, 0);
+            QColor edge = c;
+            edge.setAlpha(0);
+            QColor mid = c;
+            mid.setAlpha(qBound(0, int(255 * strength), 255));
+            band.setColorAt(0, edge);
+            band.setColorAt(0.5, mid);
+            band.setColorAt(1, edge);
+            p.setCompositionMode(QPainter::CompositionMode_Screen);
+            p.fillRect(QRectF(-w * half, -h, 2 * w * half, 2 * h), band);
+            p.restore();
+        };
+        leak(-0.45 + 1.9 * t, 0.3 + 0.7 * e, -24, QColor(255, 170, 70), 0.35 + 0.6 * e);
+        leak(-0.65 + 1.9 * t, 0.18 + 0.5 * e, -38, QColor(255, 90, 140), 0.25 + 0.3 * e);
     } else if (style == "maskreveal") {
         // A dips to black; B opens from a small round window that grows.
         if (first) {
@@ -1539,7 +1562,7 @@ void EffectsBrowserDock::refreshGrid()
     if (featured || (search.isEmpty() && m_section == tr("Essentials"))) {
         for (const auto &style : styles)
             if (CinematicMotion::supports(style.first) || style.first == "filmburn"
-                || style.first == "stretch")
+                || style.first == "stretch" || style.first == "lightleak")
                 picks << Pick{{}, {}, style.first, {}, style.second};
         picks << effectPick("pattistudioRecoil") << boards;
         for (const auto &id : {"pattistudioGlideIn", "pattistudioGlideOut",

@@ -42,3 +42,12 @@ parameters:
     type: float
     description: Soft part of each edge, fraction of the half width
     animation: yes
+  - identifier: tint
+    title: Tint
+    type: float
+    description: How far the colour inside the band moves toward tint_color (0..1)
+    animation: yes
+  - identifier: tint_color
+    title: Tint colour
+    type: color
+    description: Colour of the light inside the band (Light Leak)

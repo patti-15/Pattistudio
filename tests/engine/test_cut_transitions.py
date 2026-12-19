@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Engine checks for the gaming cut transitions (Impact Cut, Chromatic Zoom,
 Pixelate, Strobe Cut, Blur / Zoom In, Trailer Blackout, Invert Flash, Flash
-Zoom, Pixel Glitch, Film Burn, Stretch, Light Sweep).
+Zoom, Pixel Glitch, Film Burn, Stretch, Light Sweep, Warm Leak).
 
 The timeline adds these as keyframed filters on the two clips at a cut
 (`cutEffects()` in app/src/docks/timelinedock.cpp). This renders a test clip
@@ -70,6 +70,14 @@ CASES = {
     "Light Sweep": [["-filter", "pattistudio_sweep", "in=0", f"out={N}", f"x=0=0.5;{N}=1.2",
                      f"width=0q=0.9;{N}=0.08", f"light=0q=1;{N}=0.25", "saturation=0.4",
                      "angle=20", "softness=0.35"]],
+    # Warm Leak, side B: a soft amber band (pattistudio_sweep with a tint)
+    # drifts off the right edge, a rose band trailing it.
+    "Warm Leak": [["-filter", "pattistudio_sweep", "in=0", f"out={N}", f"x=0=0.5;{N}=1.45",
+                   f"width=0=1.0;{N}=0.3", f"light=0=0.56;{N}=0.06", "saturation=1",
+                   f"tint=0=0.95;{N}=0.45", "tint_color=#ffffa040", "angle=-24", "softness=1"],
+                  ["-filter", "pattistudio_sweep", "in=0", f"out={N}", f"x=0=0.3;{N}=1.25",
+                   f"width=0=0.68;{N}=0.18", f"light=0=0.26;{N}=0.04", "saturation=1",
+                   "tint=0.5", "tint_color=#ffff5a8c", "angle=-38", "softness=1"]],
     # Pixel Glitch, side B: blocks and an RGB split that fade after the cut.
     "Pixel Glitch": [["-filter", "frei0r.pixeliz0r", "in=0", f"out={N}",
                       f"0=0h=0.05;{N}=0", f"1=0h=0.05;{N}=0"],
