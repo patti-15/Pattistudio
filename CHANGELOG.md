@@ -4,6 +4,12 @@ All notable changes to Patti’studio. Format: Keep a Changelog. Versions follow
 
 ## [Unreleased]
 
+## [v0.1.473](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.473) — 2026-12-19
+
+### Fixes
+
+- Light Sweep plays about 3x lighter while it runs, with the same look (the band of light is drawn in one pass instead of through a mask).
+
 ## [v0.1.469](https://github.com/patti-15/Pattistudio/releases/tag/v0.1.469) — 2026-12-19
 
 ### What's new

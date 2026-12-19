@@ -747,6 +747,8 @@ SHA-256 matched the build log, release asset digest and published checksum:
   `forEachInstalledProcess` skips this process's whole ancestor chain, names
   compare case-insensitively, the wait dialog has "Close them and install
   now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
+- Released v0.1.473 (through 7030e9b, PR #23): pattistudio_sweep filter in
+  libmltpattistudio replaces the masked eq Light Sweep (~3x lighter).
 - Released v0.1.469 (through 1bdfb64, PR #22): Spin on qtblend with
   per-frame rects that turn round the middle (cutEffects takes the profile
   aspect), rgbsplit ordered before the qtblend zoom, Film Burn and Stretch
