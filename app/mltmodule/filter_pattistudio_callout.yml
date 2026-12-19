@@ -1,0 +1,38 @@
+schema_version: 7.0
+type: filter
+identifier: pattistudio_callout
+title: Callout
+version: 1
+copyright: Patti'studio
+license: GPLv3
+language: en
+tags:
+  - Video
+description: >
+  An anchor point on a target, a connector line and a text box, animated in
+  order and keyframable for manual tracking (Patti'studio Gaming Toolkit).
+parameters:
+  - identifier: anchor_x
+    title: Anchor X
+    type: float
+    animation: yes
+  - identifier: anchor_y
+    title: Anchor Y
+    type: float
+    animation: yes
+  - identifier: box_x
+    title: Box X
+    type: float
+    animation: yes
+  - identifier: box_y
+    title: Box Y
+    type: float
+    animation: yes
+  - identifier: text
+    type: string
+  - identifier: line_style
+    type: string
+    values: [straight, elbow, curved, none]
+  - identifier: anchor_style
+    type: string
+    values: [circle, dot, ring, crosshair, none]

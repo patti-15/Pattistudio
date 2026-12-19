@@ -1,0 +1,32 @@
+schema_version: 7.0
+type: filter
+identifier: pattistudio_fog
+title: Shadow Fog
+version: 1
+copyright: Patti'studio
+license: GPLv3
+language: en
+tags:
+  - Video
+description: >
+  Coloured smoke closes in from the edges toward the middle with a soft,
+  drifting edge (Patti'studio Shadow Fog stealth cut).
+parameters:
+  - identifier: amount
+    title: Amount
+    type: float
+    description: How far the fog reaches in, 0 none to 1 the whole frame
+    animation: yes
+  - identifier: density
+    title: Density
+    type: float
+    description: How thick the fog is at its thickest, 0..1
+    animation: yes
+  - identifier: softness
+    title: Softness
+    type: float
+    description: Width of the ragged edge, 0..1
+    animation: yes
+  - identifier: color
+    title: Colour
+    type: color

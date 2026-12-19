@@ -1,0 +1,5 @@
+PySide6-Essentials==6.12.1
+numpy==2.3.5
+Pillow==13.0.0
+opencv-python-headless==5.1.0.95
+pyinstaller==6.22.3

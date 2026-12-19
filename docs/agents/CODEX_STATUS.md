@@ -1,0 +1,56 @@
+# Status: CODEX
+
+2026-12-18 · FX-011 on feature/fx-cinematic-motion adds cinematic cuts,
+one-click motion, two scoreboard and stat card themes, and featured search.
+See HANDOFF 8ar for test results and pending desktop QA.
+
+2026-12-18 · DESK-026 on fix/project-manifest-validation checks project
+structure before preview and opening. See HANDOFF 8aq.
+
+2026-12-18 · DESK-025 on fix/merge-down-opacity fixes lower layer opacity
+in Pattimage Merge Down. Local verification in HANDOFF 8ap.
+
+2026-12-18 · DESK-024 on fix/reopen-saved-project fixes stale project
+reopening on the 0.1.449 source. See HANDOFF 8ao.
+
+2026-12-15 · Released ECO-002, DESK-003, EDIT-003 and DESK-004 in 0.1.339.
+See HANDOFF 8u for Windows test and publication evidence. Previous local
+branch and transfer notes below are historical.
+
+2026-12-15 · DESK-004 on fix/recovery-restart protects ordinary opens of
+Pattimage recovery files. Eighteen tests passed locally. See HANDOFF 8t.
+
+2026-12-15 · EDIT-003 on fix/proxy-split-length locally fixes cumulative proxy
+retiming. See HANDOFF 8s. No publication or remote transfer.
+
+2026-12-15 · DESK-003 on fix/desktop-recovery builds on ECO-002 locally.
+See HANDOFF 8r. Do not retry the blocked remote transfer without explicit approval.
+
+2026-12-15 · ECO-002 is in review on feature/studio-frames. Local desktop preview
+and isolated engine checks passed. See HANDOFF 8q before packaging Studio.
+
+2026-12-15 · Released EDIT-001 and EDIT-002 in 0.1.335. See HANDOFF 8o–8p for
+engine, interaction and Windows checks and remaining real-project validation.
+
+2026-12-15 · The video releases through 0.1.321 passed CI. Earlier Windows build items below are historical. The new Hub and Pattimage preview has six local tests. See HANDOFF 8l.
+
+- Role: see `CODEX_EFFECTS.md`
+- FX-010 on `codex/properties-keyframes` adds inline clip time, transform
+  keyframe controls and opacity rendering fixes. See HANDOFF 8i for checks.
+- FX-009 on `codex/scoreboard` adds a one-clip scoreboard. See HANDOFF 8h.
+  Native rendering, isolated editor controls, C++ syntax checks and MLT timeline
+  tests passed. A complete Windows editor build and live timeline check remain.
+- TIMELINE-005 stores track heights, track kinds and Pixel Art. The isolated
+  Qt and MLT checks in `tests/engine/check_track_height.py` passed. The C++
+  model still needs a Windows build and live editor interaction check.
+- FX-008 checks panel compatibility and writes masks atomically. The standalone
+  C++ test passed for five layouts in portrait and landscape. Full interaction
+  with linked tracks and recovery of missing files still needs editor testing.
+- FX-006 merged in PR #12. FX-007 is a separate local change on
+  `codex/highlight-mask-performance`. Both highlight presets passed
+  byte-for-byte RGB comparisons at 480p and 1080p before and after saving.
+- Windows MLT 7.42 motion tests passed 15/15. Qt 6.12.1 compiled four QML files.
+- Isolated checks with PySide6-Essentials passed for motion keys and scrub release.
+- See `docs/development/PERFORMANCE.md` for measurements and reproduction commands.
+- Next check the C++ browser changes in a Windows build, including Favorites,
+  high DPI, alternating between grid and list, and hiding the dock during playback.

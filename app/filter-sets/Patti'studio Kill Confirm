@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">kill confirm elimination headshot frag punch desaturate impact gaming</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0.1</property>
+    <property name="pattistudio:sound">sounds/Impact Hit.flac</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">avfilter.eq</property>
+      <property name="av.saturation">00:00:00.000=1;00:00:00.100=0.15;00:00:00.700=0.15;00:00:01.000=1</property>
+      <property name="av.contrast">00:00:00.000=1;00:00:00.100=1.45;00:00:00.700=1.3;00:00:01.000=1</property>
+      <property name="pattistudio:active">0.000 1.000</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">avfilter.rgbashift</property>
+      <property name="av.rh">00:00:00.000=0;00:00:00.100=10;00:00:00.350=0</property>
+      <property name="av.bh">00:00:00.000=0;00:00:00.100=-10;00:00:00.350=0</property>
+      <property name="pattistudio:active">0.000 0.350</property>
+    </filter>
+    <filter id="filter2" out="00:09:59.960">
+      <property name="mlt_service">qtblend</property>
+      <property name="shotcut:filter">pattistudioMotionKeys</property>
+      <property name="rect">00:00:00.000~=0.00% 0.00% 100.00% 100.00% 1;00:00:00.100~=-7.00% -7.00% 114.00% 114.00% 1;00:00:00.700~=-5.00% -5.00% 110.00% 110.00% 1;00:00:01.000=0.00% 0.00% 100.00% 100.00% 1</property>
+      <property name="pattistudio:active">0.000 1.000</property>
+    </filter>
+  </producer>
+</mlt>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">logo spin reveal rotate turn in flash brand intro stinger</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0.433333</property>
+    <property name="pattistudio:sound">sounds/Woosh.flac</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">affine</property>
+      <property name="transition.fill">1</property>
+      <property name="transition.distort">0</property>
+      <property name="transition.valign">middle</property>
+      <property name="transition.halign">center</property>
+      <property name="transition.threads">0</property>
+      <property name="background">color:#00000000</property>
+      <property name="shotcut:filter">affineSizePosition</property>
+      <property name="transition.rect">00:00:00.000=4.00% 44.00% 12.00% 12.00% 0;00:00:00.433~=18.20% 18.20% 63.60% 63.60% 1;00:00:00.633~=20.00% 20.00% 60.00% 60.00% 1;00:00:02.200=20.00% 20.00% 60.00% 60.00% 1;00:00:02.400=14.00% 14.00% 72.00% 72.00% 0</property>
+      <property name="transition.fix_rotate_x">00:00:00.000=-200;00:00:00.433~=8;00:00:00.633~=0;00:00:02.400=0</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">brightness</property>
+      <property name="level">00:00:00.000=1;00:00:00.400=1;00:00:00.433=2.0;00:00:00.633=1</property>
+      <property name="pattistudio:active">0.000 0.633</property>
+    </filter>
+  </producer>
+</mlt>

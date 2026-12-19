@@ -1,0 +1,46 @@
+schema_version: 7.0
+type: filter
+identifier: pattistudio_sidefade
+title: Side Fade
+version: 1
+copyright: Patti'studio
+license: GPLv3
+language: en
+tags:
+  - Video
+description: >
+  One side of the picture fades smoothly into a dark colour, leaving room for a character or a title.
+parameters:
+  - identifier: angle
+    title: Direction
+    type: float
+    description: 0 = dark on the left, 180 right, 90 top, 270 bottom
+    animation: yes
+  - identifier: start
+    title: Start
+    type: float
+    description: Fully dark before this point, 0..1
+    animation: yes
+  - identifier: end
+    title: End
+    type: float
+    description: Untouched after this point, 0..1
+    animation: yes
+  - identifier: darkness
+    title: Darkness
+    type: float
+    description: 0..1
+    animation: yes
+  - identifier: desaturate
+    title: Desaturate
+    type: float
+    description: Colour removed from the faded side, 0..1
+    animation: yes
+  - identifier: both
+    title: Both sides
+    type: boolean
+    description: Fade both opposite sides
+  - identifier: color
+    title: Colour
+    type: color
+    description: The colour it fades to

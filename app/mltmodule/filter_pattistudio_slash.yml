@@ -1,0 +1,64 @@
+schema_version: 7.0
+type: filter
+identifier: pattistudio_slash
+title: Blade Slash
+version: 1
+copyright: Patti'studio
+license: GPLv3
+language: en
+tags:
+  - Video
+description: >
+  One or two blade strokes cut across the frame, drawn from end to end as a
+  white core in a coloured glow; with split, the picture is cut along them and
+  the pieces slide apart (Patti'studio Dagger Slash cut transition).
+parameters:
+  - identifier: draw1
+    title: Draw stroke 1
+    type: float
+    description: How far the first stroke is drawn, 0..1
+    animation: yes
+  - identifier: draw2
+    title: Draw stroke 2
+    type: float
+    description: How far the second stroke is drawn, 0..1
+    animation: yes
+  - identifier: angle1
+    title: Angle 1
+    type: float
+    description: Direction of the first stroke, degrees from horizontal
+    animation: yes
+  - identifier: angle2
+    title: Angle 2
+    type: float
+    animation: yes
+  - identifier: offset1
+    title: Offset 1
+    type: float
+    description: Distance of the first stroke from the centre, fraction of the height
+    animation: yes
+  - identifier: offset2
+    title: Offset 2
+    type: float
+    animation: yes
+  - identifier: glow
+    title: Glow
+    type: float
+    description: Brightness of the strokes, 0..1
+    animation: yes
+  - identifier: thickness
+    title: Thickness
+    type: float
+    description: Half width of a stroke's core at its thickest, fraction of the height
+    animation: yes
+  - identifier: split
+    title: Split
+    type: float
+    description: How far the pieces either side of a drawn stroke slide apart, fraction of the width
+    animation: yes
+  - identifier: color1
+    title: Colour 1
+    type: color
+  - identifier: color2
+    title: Colour 2
+    type: color

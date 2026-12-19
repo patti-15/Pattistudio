@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.42.0" root="" parent="producer0" in="00:00:00.000" out="00:09:59.960">
+  <producer id="producer0" in="00:00:00.000" out="00:09:59.960">
+    <property name="length">00:10:00.000</property>
+    <property name="eof">pause</property>
+    <property name="resource">black</property>
+    <property name="aspect_ratio">1</property>
+    <property name="mlt_service">color</property>
+    <property name="shotcut:filtersClipboard">1</property>
+    <property name="pattistudio:keywords">vs impact versus slam fight duel tournament flash shake title warspear gaming</property>
+    <property name="pattistudio:anchor">playhead</property>
+    <property name="pattistudio:lead">0.133333</property>
+    <property name="pattistudio:sound">sounds/Impact Hit.flac</property>
+    <filter id="filter0" out="00:09:59.960">
+      <property name="mlt_service">dynamictext</property>
+      <property name="argument">VS</property>
+      <property name="geometry">00:00:00.000=-19.7% -9.45% 140.3% 120.55% 0;00:00:00.100=-19.7% -9.45% 140.3% 120.55% 1;00:00:00.133=25.3% 20.55% 50.3% 60.55% 1;00:00:01.100=25.3% 20.55% 50.3% 60.55% 1;00:00:01.300=25.3% 20.55% 50.3% 60.55% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">346</property>
+      <property name="weight">900</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#b0000000</property>
+      <property name="bgcolour">#00000000</property>
+      <property name="olcolour">#b0000000</property>
+      <property name="pad">0</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">6</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">260</property>
+      <property name="opacity">00:00:00.000=0;00:00:00.100=1;00:00:00.133=1;00:00:01.100=1;00:00:01.300=0</property>
+      <property name="pattistudio:active">0.000 1.300</property>
+      <property name="pattistudio:plate">1</property>
+    </filter>
+    <filter id="filter1" out="00:09:59.960">
+      <property name="mlt_service">dynamictext</property>
+      <property name="argument">VS</property>
+      <property name="geometry">00:00:00.000=-20% -10% 140% 120% 0;00:00:00.100=-20% -10% 140% 120% 1;00:00:00.133=25% 20% 50% 60% 1;00:00:01.100=25% 20% 50% 60% 1;00:00:01.300=25% 20% 50% 60% 0</property>
+      <property name="family">Sans</property>
+      <property name="size">346</property>
+      <property name="weight">900</property>
+      <property name="style">normal</property>
+      <property name="fgcolour">#ffffd54f</property>
+      <property name="bgcolour">#00000000</property>
+      <property name="olcolour">#ff000000</property>
+      <property name="pad">0</property>
+      <property name="halign">center</property>
+      <property name="valign">middle</property>
+      <property name="outline">6</property>
+      <property name="shotcut:filter">dynamicText</property>
+      <property name="shotcut:usePointSize">1</property>
+      <property name="shotcut:pointSize">260</property>
+      <property name="opacity">00:00:00.000=0;00:00:00.100=1;00:00:00.133=1;00:00:01.100=1;00:00:01.300=0</property>
+      <property name="pattistudio:active">0.000 1.300</property>
+    </filter>
+    <filter id="filter2" out="00:09:59.960">
+      <property name="mlt_service">brightness</property>
+      <property name="level">00:00:00.000|=1;00:00:00.133=2.4;00:00:00.333=1</property>
+      <property name="pattistudio:active">0.000 0.333</property>
+    </filter>
+    <filter id="filter3" out="00:09:59.960">
+      <property name="mlt_service">qtblend</property>
+      <property name="shotcut:filter">pattistudioMotionKeys</property>
+      <property name="rect">00:00:00.000=0.00% 0.00% 100.00% 100.00% 1;00:00:00.100=0.00% 0.00% 100.00% 100.00% 1;00:00:00.133=-8.55% -2.34% 110.00% 110.00% 1;00:00:00.200=-6.76% -6.33% 108.33% 108.33% 1;00:00:00.267=-4.94% -2.13% 106.67% 106.67% 1;00:00:00.333=-1.78% -3.17% 105.00% 105.00% 1;00:00:00.400=-1.21% -1.35% 103.33% 103.33% 1;00:00:00.467=-0.34% -0.61% 101.67% 101.67% 1;00:00:00.533=0.00% 0.00% 100.00% 100.00% 1</property>
+      <property name="pattistudio:active">0.000 0.533</property>
+    </filter>
+  </producer>
+</mlt>
