@@ -747,6 +747,12 @@ SHA-256 matched the build log, release asset digest and published checksum:
   `forEachInstalledProcess` skips this process's whole ancestor chain, names
   compare case-insensitively, the wait dialog has "Close them and install
   now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
+- Released v0.1.469 (through 1bdfb64, PR #22): Spin on qtblend with
+  per-frame rects that turn round the middle (cutEffects takes the profile
+  aspect), rgbsplit ordered before the qtblend zoom, Film Burn and Stretch
+  cuts, Glitch zoom 12%, Lower Third / Title Center entrances, Ice stat card
+  outlines and applyTheme resets the value outline. Local engine renders:
+  MLT 7.36.1 built in the container (/opt/mlt736) with a cutEffects harness.
 - Released v0.1.461 (through a948289): FX-011 from Codex (PR #21):
   Prism Rush / Arc Whip / Focus Bloom cuts (app/src/cinematicmotion.h),
   Glide / Snap / Recoil clip motion, Aurora and Ember scoreboard themes,
