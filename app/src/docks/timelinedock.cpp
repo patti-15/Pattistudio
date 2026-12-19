@@ -5528,7 +5528,8 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
     } else if (style == "dip") {
         level(0.0);
     } else if (style == "glitch") {
-        // RGB split and jumps in steps, strongest at the cut.
+        // RGB split and jumps in steps, strongest at the cut. The 12% zoom
+        // covers the jumps plus the split's edge strips (6% margin a side).
         QStringList split, rect;
         const int from = sideA ? a0 : 0, to = sideA ? a1 : n;
         for (int f = from; f <= to; f += 2) {
@@ -5537,12 +5538,12 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
             const double j = qSin(f * 12.9898 + 78.233) * 43758.5453;
             const double r = 2 * (j - qFloor(j)) - 1;
             const bool on = (f / 2) % 3 != 1 || t > 0.7;
-            split << QStringLiteral("%1|=%2").arg(f).arg(on ? 0.5 + 0.25 * t * r : 0.5, 0, 'f', 3);
+            split << QStringLiteral("%1|=%2").arg(f).arg(on ? 0.5 + 0.18 * t * r : 0.5, 0, 'f', 3);
             rect << QStringLiteral("%1|=%2").arg(f).arg(
-                zoomRect(1.06, on ? 2.8 * t * r : 0.0, on ? 1.5 * t * -r : 0.0));
+                zoomRect(1.12, on ? 2.8 * t * r : 0.0, on ? 1.5 * t * -r : 0.0));
         }
         split << QStringLiteral("%1=0.5").arg(sideA ? a1 + 1 : n + 1);
-        rect << QStringLiteral("%1=%2").arg(sideA ? a1 + 1 : n + 1).arg(zoomRect(sideA ? 1.06 : 1.0));
+        rect << QStringLiteral("%1=%2").arg(sideA ? a1 + 1 : n + 1).arg(zoomRect(sideA ? 1.12 : 1.0));
         if (sideA) {
             split.prepend(QStringLiteral("%1|=0.5").arg(qMax(0, a0 - 1)));
             rect.prepend(QStringLiteral("%1|=%2").arg(qMax(0, a0 - 1)).arg(zoomRect(1.0)));
