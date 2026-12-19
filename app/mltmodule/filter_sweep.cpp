@@ -52,7 +52,7 @@ int get_image(mlt_frame frame, uint8_t **image, mlt_image_format *format, int *w
 
     const int W = *width, H = *height;
     // The band leans by `angle`: its centre moves sideways down the frame.
-    const double lean = std::tan(angle * M_PI / 180.0) * double(H) / double(W);
+    const double lean = std::tan(angle * 3.14159265358979323846 / 180.0) * double(H) / double(W);
     const double inner = half * (1.0 - softness);
     const double soft = std::max(1e-6, half - inner);
     const int add = int(std::lround(light * 255.0));
