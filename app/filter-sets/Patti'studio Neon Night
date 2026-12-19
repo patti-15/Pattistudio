@@ -26,7 +26,7 @@
       <property name="0">0.16</property>
     </filter>
     <filter id="filter2" out="00:09:59.960">
-      <property name="mlt_service">frei0r.glow</property>
+      <property name="mlt_service">pattistudio_glow</property>
       <property name="0">0.3</property>
     </filter>
     <filter id="filter3" out="00:09:59.960">

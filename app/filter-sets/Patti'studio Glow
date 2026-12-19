@@ -8,7 +8,7 @@
     <property name="mlt_service">color</property>
     <property name="shotcut:filtersClipboard">1</property>
     <filter id="filter0" out="00:09:59.960">
-      <property name="mlt_service">frei0r.glow</property>
+      <property name="mlt_service">pattistudio_glow</property>
       <property name="0">0.3</property>
     </filter>
   </producer>
