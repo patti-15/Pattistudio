@@ -459,6 +459,41 @@ def hit_marker(rng):
     return frames, parts
 
 
+def target_lock(rng):
+    """Seeker brief, Target Lock: thin crimson corner brackets close in round
+    a target from wide, snap shut with a bright flash, hold with a slow
+    pulse and fade (move and size it onto the target; sound Target Lock)."""
+    frames = 30
+    cx, cy = W / 2, H / 2
+    crimson, flash = (0.847, 0.094, 0.22), (1.0, 0.55, 0.6)
+    arm, half = 58.0, 150.0
+    parts = []
+    for shadow in (True, False):
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                for horizontal in (False, True):
+                    def fn(f, sx=sx, sy=sy, horizontal=horizontal, shadow=shadow):
+                        # Closes in over 6 frames (ease out), a flash on the
+                        # lock, then a slow breath; fades over the last 4.
+                        u = min(1.0, f / 6)
+                        close = 1 - (1 - u) ** 3
+                        b = half * (1.8 - 0.8 * close) * (1 + 0.025 * math.sin(max(0, f - 8) * 0.5))
+                        o = min(1.0, f / 2 + 0.25) * (1.0 if f < frames - 4 else (frames - f) / 4)
+                        lit = max(0.0, 1 - abs(f - 6.5) / 2.5)
+                        color = tuple(c + (h - c) * lit for c, h in zip(crimson, flash))
+                        width = (18 if shadow else 9) * (1 + 0.4 * lit)
+                        length = arm + (8 if shadow else 0)
+                        if horizontal:
+                            x, y, rot = cx + sx * (b - arm / 2), cy + sy * b, 90
+                        else:
+                            x, y, rot = cx + sx * b, cy + sy * (b - arm / 2), 0
+                        return dict(x=x, y=y, size=length, aspect=width / length, rot=rot,
+                                    opacity=o * (0.6 if shadow else 1),
+                                    color=(0.02, 0.02, 0.03) if shadow else color)
+                    parts.append(Particle('rect', fn, 0, frames))
+    return frames, parts
+
+
 OVERLAYS = {
     # Fire, Explosion, Sparks Burst, Fireworks: make_fire.py, make_explosion.py,
     # make_bursts.py (Lottie shapes).
@@ -472,6 +507,7 @@ OVERLAYS = {
     'Dust Motes': dust_motes,
     'Speed Lines': speed_lines,
     'Hit Marker': hit_marker,
+    'Target Lock': target_lock,
     # Energy Ring: scripts/elements/make_energy_ring.py (Lottie shapes).
     'Neon Border': neon_border,
     'Electric Border': electric_border,

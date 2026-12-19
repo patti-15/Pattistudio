@@ -892,7 +892,12 @@ static const QStringList kTrailerOverlays{"Speed Lines", "Energy Ring", "Hit Mar
 static const QStringList kTrailerSounds{"Trailer Boom", "Riser", "Impact Hit", "Hit Marker",
                                         "Woosh"};
 // Patti'studio: the Empatti Motion Pack (Empatti brief, section 8) in one place.
-static const QStringList kEmpattiEffects{"Patti'studio VS Impact",
+static const QStringList kEmpattiEffects{"Patti'studio Seeker Chapter Card",
+                                         "Patti'studio Seeker Chapter Tag",
+                                         "Patti'studio Seeker Rating Line",
+                                         "Patti'studio Seeker Replay Tag",
+                                         "Patti'studio Seeker Final Question",
+                                         "Patti'studio VS Impact",
                                          "Patti'studio Buff Arrow Pop",
                                          "Patti'studio Nerf Arrow Pop",
                                          "Patti'studio Damage Zoom",
@@ -905,6 +910,13 @@ static const QStringList kEmpattiEffects{"Patti'studio VS Impact",
                                          "Patti'studio Before After Transition",
                                          "Patti'studio Rating Bars"};
 static const QStringList kEmpattiTransitions{"lightsweep", "maskreveal"};
+// Patti'studio: the How Good Is It? - Seeker toolkit, also under Empatti.
+static const QStringList kSeekerTransitions{"daggerslash", "shadowfog"};
+static const QStringList kSeekerOverlays{"Target Lock"};
+static const QStringList kSeekerSounds{"Heartbeat",   "Reverse Whoosh", "Dagger Swish",
+                                       "Deep Impact", "Target Lock",    "Magic Sweep",
+                                       "Shadow Whisper", "Rise Tone",   "Fall Tone",
+                                       "UI Click"};
 static const QStringList kEmpattiSounds{"Critical Ding", "Trailer Boom", "Impact Hit", "Woosh",
                                         "Riser", "Game Entry Happy"};
 // Patti'studio: clip entrance (in) and exit (out) animations in one chip
@@ -1718,14 +1730,17 @@ void EffectsBrowserDock::refreshGrid()
         for (const auto &id : kEmpattiEffects)
             picks << effectPick(id);
         for (const auto &style : styles)
-            if (kEmpattiTransitions.contains(style.first))
+            if (kEmpattiTransitions.contains(style.first) || kSeekerTransitions.contains(style.first))
                 picks << Pick{{}, {}, style.first, {}, style.second};
         for (const auto &path : std::as_const(m_overlays))
-            if (kEmpattiOverlays.contains(QFileInfo(path).completeBaseName()))
+            if (kEmpattiOverlays.contains(QFileInfo(path).completeBaseName())
+                || kSeekerOverlays.contains(QFileInfo(path).completeBaseName()))
                 picks << overlayPick(path);
-        for (const auto &path : std::as_const(m_sounds))
-            if (kEmpattiSounds.contains(QFileInfo(path).completeBaseName()))
+        for (const auto &path : std::as_const(m_sounds)) {
+            const QString name = QFileInfo(path).completeBaseName();
+            if (kEmpattiSounds.contains(name) || kSeekerSounds.contains(name))
                 picks << soundPick(path);
+        }
     } else if (m_section == tr("In & Out")) {
         for (const auto &id : kInOutEffects)
             picks << effectPick(id);
