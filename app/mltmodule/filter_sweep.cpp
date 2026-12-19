@@ -10,7 +10,9 @@
  * Properties, all animatable: x (band centre, fraction of the width),
  * width (half width, fraction of the width), light (added brightness, 0..1),
  * saturation (inside the band, 1 = unchanged), angle (degrees from upright),
- * softness (soft part of each edge, fraction of the half width).
+ * softness (soft part of each edge, fraction of the half width), tint (how far
+ * the colour inside the band moves toward tint_color, 0..1; Light Leak).
+ * tint_color is not animated.
  */
 extern "C" {
 #include <framework/mlt.h>
@@ -46,9 +48,15 @@ int get_image(mlt_frame frame, uint8_t **image, mlt_image_format *format, int *w
     const double saturation = std::clamp(anim(p, "saturation", pos, len, 0.4), 0.0, 3.0);
     const double angle = anim(p, "angle", pos, len, 20.0);
     const double softness = std::clamp(anim(p, "softness", pos, len, 0.35), 0.0, 1.0);
+    const double tint = std::clamp(anim(p, "tint", pos, len, 0.0), 0.0, 1.0);
+    const mlt_color tc = mlt_properties_get_color(p, "tint_color");
     mlt_service_unlock(MLT_FILTER_SERVICE(filter));
-    if (light == 0.0 && saturation == 1.0)
+    if (light == 0.0 && saturation == 1.0 && tint == 0.0)
         return 0;
+    // The tint colour's chroma (BT.709, limited range), as offsets from 128.
+    const int tintU = int(std::lround((-0.1146 * tc.r - 0.3854 * tc.g + 0.5 * tc.b) * 224.0 / 255.0));
+    const int tintV = int(std::lround((0.5 * tc.r - 0.4542 * tc.g - 0.0458 * tc.b) * 224.0 / 255.0));
+    const int tintAmount = int(std::lround(tint * 256.0));
 
     const int W = *width, H = *height;
     // The band leans by `angle`: its centre moves sideways down the frame.
@@ -94,7 +102,11 @@ int get_image(mlt_frame frame, uint8_t **image, mlt_image_format *format, int *w
             const int room = std::clamp((255 - ((y0 + y1) >> 1)) * 4, 0, 256);
             for (int c : {1, 3}) {
                 const int v = px[c] - 128;
-                const int washed = (((v * gain) >> 8) * room) >> 8;
+                int washed = (((v * gain) >> 8) * room) >> 8;
+                if (tintAmount) {
+                    const int target = ((c == 1 ? tintU : tintV) * room) >> 8;
+                    washed += ((target - washed) * tintAmount) >> 8;
+                }
                 px[c] = uint8_t(std::clamp(128 + v + (((washed - v) * wc) >> 8), 0, 255));
             }
         }
@@ -126,5 +138,7 @@ extern "C" mlt_filter filter_pattistudio_sweep_init(mlt_profile, mlt_service_typ
     mlt_properties_set_double(p, "saturation", 0.4);
     mlt_properties_set_double(p, "angle", 20);
     mlt_properties_set_double(p, "softness", 0.35);
+    mlt_properties_set_double(p, "tint", 0.0);
+    mlt_properties_set(p, "tint_color", "#ffffa040");
     return filter;
 }
