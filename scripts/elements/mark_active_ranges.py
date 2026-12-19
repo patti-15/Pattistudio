@@ -71,6 +71,11 @@ IDENTITY = {
     # it to its keys is what a keyed glow means (a glow on the hit only).
     'frei0r.glow': {'0': number_is(0)},
     'frei0r.saturat0r': {'0': number_is(0.125)},
+    # vignette opacity 1 = no darkening.
+    'vignette': {'opacity': number_is(1)},
+    'lift_gamma_gain': {**{'lift_' + c: number_is(0) for c in 'rgb'},
+                        **{'gamma_' + c: number_is(1) for c in 'rgb'},
+                        **{'gain_' + c: number_is(1) for c in 'rgb'}},
     'frei0r.contrast0r': {'0': number_is(0.5)},
 }
 
