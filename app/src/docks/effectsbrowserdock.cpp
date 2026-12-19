@@ -944,6 +944,21 @@ static const QStringList kLogoEffects{"Patti'studio Logo Slide Through",
                                       "Patti'studio Logo Spin Reveal",
                                       "Patti'studio Logo Corner Watermark"};
 static const QStringList kEmpattiOverlays{"Neon Border", "Electric Border", "Energy Ring"};
+// Patti'studio: atmosphere filters (fog, particles, coloured light, side fade,
+// rune circle) and their ready-made looks; under Empatti, Epic Trailer and
+// Particles (owner request 2026-12-19: the trailer backgrounds, made in-app).
+static const QStringList kAtmosphereEffects{"Patti'studio Class Reveal",
+                                            "Patti'studio Arcane Circle",
+                                            "Patti'studio Floor Sigil",
+                                            "Patti'studio Mystic Fog",
+                                            "Patti'studio Ember Glow",
+                                            "Patti'studio Character Spotlight",
+                                            "Patti'studio Snowfall",
+                                            "pattistudioFogDrift",
+                                            "pattistudioParticles",
+                                            "pattistudioColorLight",
+                                            "pattistudioSideFade",
+                                            "pattistudioRuneCircle"};
 
 
 // Ready-made preview clips, rendered once by scripts/elements/make_previews.py
@@ -1706,6 +1721,8 @@ void EffectsBrowserDock::refreshGrid()
         for (const auto &path : std::as_const(m_sounds))
             picks << soundPick(path);
     } else if (m_section == tr("Particles")) {
+        for (const auto &id : kAtmosphereEffects)
+            picks << effectPick(id);
         for (const auto &path : std::as_const(m_overlays))
             picks << overlayPick(path);
     } else if (m_section == tr("Templates")) {
@@ -1728,6 +1745,8 @@ void EffectsBrowserDock::refreshGrid()
         }
     } else if (m_section == tr("Empatti")) {
         for (const auto &id : kEmpattiEffects)
+            picks << effectPick(id);
+        for (const auto &id : kAtmosphereEffects)
             picks << effectPick(id);
         for (const auto &style : styles)
             if (kEmpattiTransitions.contains(style.first) || kSeekerTransitions.contains(style.first))
@@ -1769,6 +1788,8 @@ void EffectsBrowserDock::refreshGrid()
                               "playhead with the animation. My Logo changes the logo."));
     } else if (m_section == tr("Epic Trailer")) {
         for (const auto &id : kTrailerEffects)
+            picks << effectPick(id);
+        for (const auto &id : kAtmosphereEffects)
             picks << effectPick(id);
         for (const auto &style : styles)
             if (kTrailerTransitions.contains(style.first))
