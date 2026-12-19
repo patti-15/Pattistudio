@@ -4,6 +4,7 @@
 - Apply Glide or Snap from the clip’s Animation → In or Out menu. Adjust strength and duration in Effect Controls. Recoil Hit adds a short camera kick. Exit previews now play near the end of long clips.
 - Aurora and Ember bring two new looks to scoreboards and stat cards. Score changes animate on the scoring side.
 - Two new cut transitions: Film Burn (the picture burns into warm orange light and the next clip develops out of it) and Stretch (the picture stretches sideways into the cut and the next clip snaps back). Find them in Transitions or search for “featured”.
+- Lower Third now slides in from the left and Title Center fades up into place.
 
 
 ## Fixes
