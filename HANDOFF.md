@@ -747,6 +747,11 @@ SHA-256 matched the build log, release asset digest and published checksum:
   `forEachInstalledProcess` skips this process's whole ancestor chain, names
   compare case-insensitively, the wait dialog has "Close them and install
   now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
+- Released v0.1.485 (through 04e006b, PRs #24, #25): pattistudio_glow (Gaussian at
+  reduced size, strength 0 = untouched) replaces frei0r.glow in the presets and
+  the menu Glow (frei0r meta hidden); test_glow.py. HUD: heartbeat Low HP,
+  FIGHT! plate, Trailer Title subtitle; mark_active_ranges limits masks to the
+  union of their inner ranges and knows vignette / lift_gamma_gain rest values.
 - Released v0.1.473 (through 7030e9b, PR #23): pattistudio_sweep filter in
   libmltpattistudio replaces the masked eq Light Sweep (~3x lighter).
 - Released v0.1.469 (through 1bdfb64, PR #22): Spin on qtblend with
