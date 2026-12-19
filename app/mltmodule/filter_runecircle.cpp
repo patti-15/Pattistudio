@@ -67,13 +67,13 @@ int get_image(mlt_frame frame, uint8_t **image, mlt_image_format *format, int *w
     const mlt_color m2 = color(p, "color2", 0xffd166);
     const double t = seconds(filter, frame);
     mlt_service_unlock(MLT_FILTER_SERVICE(filter));
-    opacity *= 1.0 - pulse * 0.45 * (0.5 + 0.5 * std::sin(t * 2.0 * M_PI * 0.6));
+    opacity *= 1.0 - pulse * 0.45 * (0.5 + 0.5 * std::sin(t * 2.0 * Atmos::kPi * 0.6));
     if (opacity <= 0.0)
         return 0;
 
     const int W = *width, H = *height;
     const double R = size * H / 2.0;
-    const double squash = std::cos(tilt * M_PI / 180.0);
+    const double squash = std::cos(tilt * Atmos::kPi / 180.0);
     const int margin = int(R * 0.25) + 8;
     const int lw = int(2 * R) + 2 * margin, lh = int(2 * R * squash) + 2 * margin;
     const int ox = int(std::floor(cx * W - lw / 2.0)), oy = int(std::floor(cy * H - lh / 2.0));
@@ -192,7 +192,7 @@ int get_image(mlt_frame frame, uint8_t **image, mlt_image_format *format, int *w
         if (style != 2) {
             for (int k = 0; k < 2; ++k) {
                 for (int i = 0; i < 3; ++i) {
-                    const double ang = (k * 60.0 + i * 120.0 - 90.0) * M_PI / 180.0;
+                    const double ang = (k * 60.0 + i * 120.0 - 90.0) * Atmos::kPi / 180.0;
                     const QPointF q = m.map(QPointF(std::cos(ang) * R * inner, std::sin(ang) * R * inner));
                     i ? star.lineTo(q) : star.moveTo(q);
                 }

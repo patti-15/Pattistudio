@@ -76,8 +76,8 @@ int get_image(mlt_frame frame, uint8_t **image, mlt_image_format *format, int *w
     const int count = std::clamp(int(num(p, "count", 150)), 1, 2000);
     const double size = std::clamp(anim(p, "size", pos, len, 4.0), 0.2, 60.0);
     const double speed = std::clamp(anim(p, "speed", pos, len, 1.0), 0.0, 10.0);
-    const double angle = anim(p, "angle", pos, len, -90.0) * M_PI / 180.0;
-    const double spread = anim(p, "spread", pos, len, 25.0) * M_PI / 180.0;
+    const double angle = anim(p, "angle", pos, len, -90.0) * Atmos::kPi / 180.0;
+    const double spread = anim(p, "spread", pos, len, 25.0) * Atmos::kPi / 180.0;
     const double life = std::clamp(anim(p, "life", pos, len, 3.0), 0.1, 30.0);
     const double wobble = std::clamp(anim(p, "wobble", pos, len, 0.5), 0.0, 1.0);
     const double twinkle = std::clamp(anim(p, "twinkle", pos, len, 0.5), 0.0, 1.0);

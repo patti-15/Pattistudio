@@ -47,7 +47,7 @@ int get_image(mlt_frame frame, uint8_t **image, mlt_image_format *format, int *w
                           * std::clamp(anim(p, "opacity", pos, len, 1.0), 0.0, 1.0);
     const double scale = std::clamp(anim(p, "scale", pos, len, 1.0), 0.2, 4.0);
     const double speed = std::clamp(anim(p, "speed", pos, len, 1.0), 0.0, 5.0);
-    const double angle = anim(p, "angle", pos, len, 0.0) * M_PI / 180.0;
+    const double angle = anim(p, "angle", pos, len, 0.0) * Atmos::kPi / 180.0;
     const double top = std::clamp(anim(p, "top", pos, len, 0.35), 0.0, 1.0);
     const double bottom = std::clamp(anim(p, "bottom", pos, len, 1.0), 0.0, 1.0);
     const double feather = std::clamp(anim(p, "feather", pos, len, 0.35), 0.0, 1.0);

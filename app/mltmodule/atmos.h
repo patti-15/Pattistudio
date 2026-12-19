@@ -20,6 +20,10 @@ extern "C" {
 
 namespace Atmos {
 
+// M_PI is not declared by every Windows toolchain's <cmath>.
+constexpr double kPi = 3.14159265358979323846;
+
+
 /// An animatable number, or `fallback` when the property is not set.
 inline double anim(mlt_properties p, const char *name, mlt_position pos, mlt_position len, double fallback)
 {

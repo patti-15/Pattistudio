@@ -37,7 +37,7 @@ int get_image(mlt_frame frame, uint8_t **image, mlt_image_format *format, int *w
     mlt_service_lock(MLT_FILTER_SERVICE(filter));
     const mlt_position pos = mlt_filter_get_position(filter, frame);
     const mlt_position len = mlt_filter_get_length2(filter, frame);
-    const double angle = anim(p, "angle", pos, len, 0.0) * M_PI / 180.0;
+    const double angle = anim(p, "angle", pos, len, 0.0) * Atmos::kPi / 180.0;
     double start = anim(p, "start", pos, len, 0.1);
     double end = anim(p, "end", pos, len, 0.6);
     const double darkness = std::clamp(anim(p, "darkness", pos, len, 0.9), 0.0, 1.0);
