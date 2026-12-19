@@ -1,0 +1,44 @@
+schema_version: 7.0
+type: filter
+identifier: pattistudio_sweep
+title: Light Sweep
+version: 1
+copyright: Patti'studio
+license: GPLv3
+language: en
+tags:
+  - Video
+description: >
+  A slanted band of light with soft edges that brightens and washes out the
+  picture inside it, in one pass over the YUV picture (Patti'studio Light
+  Sweep cut transition).
+parameters:
+  - identifier: x
+    title: Position
+    type: float
+    description: Centre of the band, fraction of the frame width
+    animation: yes
+  - identifier: width
+    title: Half width
+    type: float
+    animation: yes
+  - identifier: light
+    title: Light
+    type: float
+    description: Brightness added inside the band (-1..1)
+    animation: yes
+  - identifier: saturation
+    title: Saturation
+    type: float
+    description: Colour inside the band, 1 = unchanged
+    animation: yes
+  - identifier: angle
+    title: Angle
+    type: float
+    description: Lean of the band in degrees from upright
+    animation: yes
+  - identifier: softness
+    title: Softness
+    type: float
+    description: Soft part of each edge, fraction of the half width
+    animation: yes

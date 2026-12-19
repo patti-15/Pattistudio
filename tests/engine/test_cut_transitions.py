@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Engine checks for the gaming cut transitions (Impact Cut, Chromatic Zoom,
 Pixelate, Strobe Cut, Blur / Zoom In, Trailer Blackout, Invert Flash, Flash
-Zoom, Pixel Glitch, Film Burn, Stretch).
+Zoom, Pixel Glitch, Film Burn, Stretch, Light Sweep).
 
 The timeline adds these as keyframed filters on the two clips at a cut
 (`cutEffects()` in app/src/docks/timelinedock.cpp). This renders a test clip
@@ -65,6 +65,11 @@ CASES = {
                  f"rect=0=-65% -4% 230% 108% 1;{N}=0% 0% 100% 100% 1"],
                 ["-filter", "avfilter.gblur", "in=0", f"out={N}", f"av.sigma=0=28;{N}=0",
                  f"av.sigmaV=0=0;{N}=0"]],
+    # Light Sweep, side B: the slanted band of light (pattistudio_sweep in
+    # libmltpattistudio) leaves the white-out and moves off the right edge.
+    "Light Sweep": [["-filter", "pattistudio_sweep", "in=0", f"out={N}", f"x=0=0.5;{N}=1.2",
+                     f"width=0q=0.9;{N}=0.08", f"light=0q=1;{N}=0.25", "saturation=0.4",
+                     "angle=20", "softness=0.35"]],
     # Pixel Glitch, side B: blocks and an RGB split that fade after the cut.
     "Pixel Glitch": [["-filter", "frei0r.pixeliz0r", "in=0", f"out={N}",
                       f"0=0h=0.05;{N}=0", f"1=0h=0.05;{N}=0"],
