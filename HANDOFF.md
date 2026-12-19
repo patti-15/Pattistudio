@@ -747,6 +747,10 @@ SHA-256 matched the build log, release asset digest and published checksum:
   `forEachInstalledProcess` skips this process's whole ancestor chain, names
   compare case-insensitively, the wait dialog has "Close them and install
   now" (`UpdateChecker::endOtherPrograms`). Windows behaviour untested.
+- Released v0.1.494 (through 76af481, PR #27): Seeker toolkit. StatCard before/after
+  (showChange, trace, signed deltas), hiddenValues poll cards, segments bar, seeker
+  theme + metal edge + light pass; Dagger Slash and Shadow Fog cuts; Target Lock
+  sticker; make_sounds.py (ten sounds); make_seeker.py (five text presets).
 - Released v0.1.488 (through f707792, PR #26): Warm Leak cut transition, two
   pattistudio_sweep passes; the sweep filter gains tint / tint_color.
 - Released v0.1.485 (through 04e006b, PRs #24, #25): pattistudio_glow (Gaussian at
