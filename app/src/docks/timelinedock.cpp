@@ -5028,6 +5028,8 @@ QList<QPair<QString, QString>> TimelineDock::transitionStyles()
         {"prismrush", tr("Prism Rush")},
         {"arcwhip", tr("Arc Whip")},
         {"focusbloom", tr("Focus Bloom")},
+        {"filmburn", tr("Film Burn")},
+        {"stretch", tr("Stretch")},
         {"dissolve", tr("Dissolve")},
         {"dip", tr("Dip to Black")},
         {"flash", tr("Flash")},
@@ -5387,6 +5389,67 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
                                            {kShotcutFilterProperty, "frei0r.rgbsplit0r"},
                                            {"0", "0.5"}, {"1", split.join(';')}};
         list << brightness(light.join(';'));
+    } else if (style == "filmburn" || style == "stretch") {
+        // Patti'studio: both keyed on every frame, peak on the cut.
+        // Film Burn: the picture overexposes into warm orange light with a
+        // soft bloom, like the end of a film reel, and B develops out of it.
+        // Stretch: the picture stretches sideways into the cut with a
+        // horizontal smear and B snaps back from the stretch (a squash and
+        // stretch whip; qtblend and a Gaussian blur only, no masks).
+        const int from = sideA ? a0 : 0, to = sideA ? a1 : n;
+        QMap<QString, QStringList> k;
+        for (int frame = from; frame <= to; ++frame) {
+            const double p = double(frame - from) / qMax(1, to - from);
+            const double e = sideA ? p * p : (1 - p) * (1 - p) * (1 - p);
+            const QString key = QString::number(frame) + '=';
+            auto add = [&](const char *name, double value, int digits = 3) {
+                k[name] << key + QString::number(value, 'f', digits);
+            };
+            if (style == "filmburn") {
+                add("av.rh", 0.5 * e);
+                add("av.gh", 0.02 * e);
+                add("av.bh", -0.45 * e);
+                add("av.rm", 0.35 * e);
+                add("av.gm", -0.05 * e);
+                add("av.bm", -0.35 * e);
+                add("av.rs", 0.12 * e);
+                add("av.bs", -0.2 * e);
+                add("av.brightness", 0.42 * e * e);
+                add("av.saturation", 1 + 0.35 * e);
+                add("av.sigma", 18 * e * e, 2);
+            } else {
+                const double sx = 1 + (sideA ? 1.6 : 1.3) * e, sy = 1 + 0.08 * e;
+                k["rect"] << key
+                                 + QStringLiteral("%1% %2% %3% %4% 1")
+                                       .arg(-(100 * sx - 100) / 2, 0, 'f', 2)
+                                       .arg(-(100 * sy - 100) / 2, 0, 'f', 2)
+                                       .arg(100 * sx, 0, 'f', 2)
+                                       .arg(100 * sy, 0, 'f', 2);
+                add("av.sigma", 28 * e * e, 2);
+            }
+        }
+        if (style == "filmburn") {
+            QMap<QString, QString> balance{{"mlt_service", "avfilter.colorbalance"}};
+            for (const char *name : {"av.rh", "av.gh", "av.bh", "av.rm", "av.gm", "av.bm", "av.rs", "av.bs"})
+                balance[name] = k[name].join(';');
+            list << balance;
+            list << QMap<QString, QString>{{"mlt_service", "avfilter.eq"},
+                                           {"av.brightness", k["av.brightness"].join(';')},
+                                           {"av.saturation", k["av.saturation"].join(';')}};
+            list << QMap<QString, QString>{{"mlt_service", "avfilter.gblur"},
+                                           {kShotcutFilterProperty, "blur_gaussian_av"},
+                                           {"av.sigma", k["av.sigma"].join(';')},
+                                           {"av.sigmaV", k["av.sigma"].join(';')}};
+        } else {
+            list << motionFilter(k["rect"].join(';'));
+            QStringList none;
+            for (int frame = from; frame <= to; ++frame)
+                none << QString::number(frame) + "=0";
+            list << QMap<QString, QString>{{"mlt_service", "avfilter.gblur"},
+                                           {kShotcutFilterProperty, "blur_gaussian_av"},
+                                           {"av.sigma", k["av.sigma"].join(';')},
+                                           {"av.sigmaV", none.join(';')}};
+        }
     } else if (style == "zoomin") {
         motion(zoomRect(sideA ? 1.8 : 1.6), 0.0);
         blurOf(0.55);

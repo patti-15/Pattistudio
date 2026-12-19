@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Engine checks for the gaming cut transitions (Impact Cut, Chromatic Zoom,
 Pixelate, Strobe Cut, Blur / Zoom In, Trailer Blackout, Invert Flash, Flash
-Zoom, Pixel Glitch).
+Zoom, Pixel Glitch, Film Burn, Stretch).
 
 The timeline adds these as keyframed filters on the two clips at a cut
 (`cutEffects()` in app/src/docks/timelinedock.cpp). This renders a test clip
@@ -53,6 +53,18 @@ CASES = {
                    ["-filter", "avfilter.gblur", "in=0", f"out={N}",
                     f"av.sigma=0h=5.5;{N}=0", f"av.sigmaV=0h=5.5;{N}=0"],
                    ["-filter", "brightness", "in=0", f"out={N}", f"level=0h=2.25;{N}=1"]],
+    # Film Burn, side B: warm overexposed light with a bloom that clears.
+    "Film Burn": [["-filter", "avfilter.colorbalance", "in=0", f"out={N}", f"av.rh=0=0.5;{N}=0",
+                   f"av.bh=0=-0.45;{N}=0", f"av.rm=0=0.35;{N}=0", f"av.bm=0=-0.35;{N}=0"],
+                  ["-filter", "avfilter.eq", "in=0", f"out={N}", f"av.brightness=0=0.42;{N}=0",
+                   f"av.saturation=0=1.35;{N}=1"],
+                  ["-filter", "avfilter.gblur", "in=0", f"out={N}", f"av.sigma=0=18;{N}=0",
+                   f"av.sigmaV=0=18;{N}=0"]],
+    # Stretch, side B: a sideways stretch and horizontal smear snap back.
+    "Stretch": [["-filter", "qtblend", "in=0", f"out={N}",
+                 f"rect=0=-65% -4% 230% 108% 1;{N}=0% 0% 100% 100% 1"],
+                ["-filter", "avfilter.gblur", "in=0", f"out={N}", f"av.sigma=0=28;{N}=0",
+                 f"av.sigmaV=0=0;{N}=0"]],
     # Pixel Glitch, side B: blocks and an RGB split that fade after the cut.
     "Pixel Glitch": [["-filter", "frei0r.pixeliz0r", "in=0", f"out={N}",
                       f"0=0h=0.05;{N}=0", f"1=0h=0.05;{N}=0"],
