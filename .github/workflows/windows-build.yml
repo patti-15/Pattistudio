@@ -1268,7 +1268,22 @@ jobs:
           New-Item -ItemType File "$creative\_internal\stale-preview.dll" | Out-Null
           # A stale file from an "older version" must be gone after the update.
           New-Item -ItemType File -Force "$dir\lib\stale-from-old-version.dll" | Out-Null
-          Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
+          # Wait for Setup itself, not the Hub it launches on a successful upgrade.
+          $upgrade = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/NOCLOSEAPPLICATIONS','/RELAUNCH' -PassThru
+          if (-not $upgrade.WaitForExit(300000) -or $upgrade.ExitCode -ne 0) { throw "Upgrade failed" }
+          $deadline = (Get-Date).AddSeconds(60)
+          do {
+            Start-Sleep -Seconds 1
+            $hub = Get-Process -Name PattiHub -ErrorAction SilentlyContinue | Where-Object {
+              $_.Path -eq "$creative\PattiHub.exe" -and $_.MainWindowHandle -ne 0
+            } | Select-Object -First 1
+          } until ($hub -or (Get-Date) -ge $deadline)
+          if (-not $hub) { throw "Upgrade did not reopen Patti Hub" }
+          if (Get-Process -Name pattistudio -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$dir\bin\pattistudio.exe" }) {
+            throw "Upgrade reopened Studio"
+          }
+          if (-not $hub.CloseMainWindow() -or -not $hub.WaitForExit(30000)) { throw "Hub did not close normally" }
+          "Upgrade relaunched Hub only"
           if (Test-Path "$dir\lib\stale-from-old-version.dll") { throw "stale file survived the update" }
           if (-not (Test-Path "$dir\bin\pattistudio.exe")) { throw "update install missing" }
           if (Test-Path "$creative\_internal\stale-preview.dll") { throw 'Old desktop runtime survived' }
