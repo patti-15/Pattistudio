@@ -31,22 +31,24 @@ settings, projects, templates and recovery outside the installed runtime.
   `gh api -X POST repos/patti-15/Pattistudio/actions/workflows/windows-build.yml/dispatches -f ref=<branch>`).
   Only manual runs create the GitHub release `v0.1.<run>` with the setup and
   its `.sha256`.
-- The app (`app/src/updatechecker.cpp`) asks the latest release of every
-  source 8 s after start: `patti-15/pattistudio-releases` and
-  `patti-15/Pattistudio` (setting `updates/sources`, comma-separated
-  owner/name). The newest release wins; a missing or private source is
-  skipped.
-  It downloads only when the release is newer, verifies size and SHA-256,
-  and runs the setup with `/VERYSILENT` when the user picks Install now
-  (with `/RELAUNCH`) or when the app closes. Portable copies (no
-  `unins000.exe`) only get a status-bar note.
-- Update safety: the installer deletes only `{app}\bin`, `{app}\lib` and
-  `{app}\share`. Projects, settings (user registry /
+- Patti Hub (`apps/updates.py`) checks `patti-15/pattistudio-releases` and
+  `patti-15/Pattistudio`. Studio, Pattimage and PattiConvertor request a
+  background check via `PattiHub.exe --check-updates`. Only newer, complete
+  releases prompt on startup. The Updates button also reports offline and
+  up-to-date status. Portable copies skip installation.
+- Update now opens Hub and downloads the suite. Hub verifies size and SHA-256,
+  waits for the other suite programs and render processes to exit, then checks
+  the file again. Later cancels the wait. Setup uses `/NOCLOSEAPPLICATIONS`,
+  `/NORESTART` and `/RELAUNCH`. The suite installer relaunches Hub even when
+  the previous Studio updater invoked it. Moving to this release still uses
+  the updater already on the machine.
+- The installer replaces `{app}\bin`, `{app}\lib`, `{app}\share` and
+  the suite runtime `{app}\PattiCreative\_internal`. Projects, settings (user registry /
   appdata) and thumbnails are outside the program folder. The project format
   stays MLT XML; a format change needs a migration plus an old-project test.
 - Not code-signed yet: Windows SmartScreen shows "unknown publisher" for the
   first manual install. Silent updates started by the app are not blocked.
-- Turn updates off: `--noupgrade` or the `noupgrade` setting.
+- Skip Studio's startup request with `--noupgrade` or the `noupgrade` setting.
 
 ### Making the main repository private later
 

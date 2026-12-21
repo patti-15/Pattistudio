@@ -13,7 +13,6 @@ from pathlib import Path
 
 import numpy as np
 import shared
-import updates
 from exchange import SharedImages, folder, send_artwork
 from pattimage import adjust, filters, video_cutout
 from pattimage.amplify import compute, export_counter
@@ -2127,5 +2126,5 @@ if __name__ == "__main__":
     elif len(sys.argv) > 1:
         window.open(sys.argv[1])
     window.canvas.fit()
-    updates.check_later(window)
+    shared.request_hub_check(window)
     sys.exit(app.exec())

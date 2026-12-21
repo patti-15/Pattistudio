@@ -1204,26 +1204,6 @@ jobs:
           Shot "SCREENSHOT4"
           Stop-Process -Id $p.Id -Force
           Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
-          # Update window (owner request): pretend to be 0.1.1 so the latest
-          # release shows as an update with its notes and size; then the real
-          # version, which is newer than every release: "up to date".
-          $env:PATTISTUDIO_UPDATE_TEST_VERSION = "0.1.1"
-          $u = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\update-appdata" -PassThru
-          Start-Sleep -Seconds 2
-          Shot "SCREENSHOT52A"
-          Start-Sleep -Seconds 10
-          Shot "SCREENSHOT52"
-          Stop-Process -Id $u.Id -Force
-          Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
-          Remove-Item Env:PATTISTUDIO_UPDATE_TEST_VERSION
-          $u = Start-Process -FilePath "dist\Pattistudio\bin\pattistudio.exe" -ArgumentList '--appdata', "$PWD\update-appdata" -PassThru
-          Start-Sleep -Seconds 9
-          Shot "SCREENSHOT53"
-          Start-Sleep -Seconds 6
-          Shot "SCREENSHOT53B"
-          Stop-Process -Id $u.Id -Force
-          Get-Process melt -ErrorAction SilentlyContinue | Stop-Process -Force
-          Get-ChildItem -Path "update-appdata" -Filter "shotcut-log.txt" -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern "update" | ForEach-Object { "Update: $($_.Line)" } }
           Stop-Process -Id $watch.Id -Force -ErrorAction SilentlyContinue
           try {
             Invoke-RestMethod -Method Post -TimeoutSec 5 -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/statuses/$env:TRAIL_SHA" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -ContentType 'application/json' -Body (@{ state = 'success'; context = 'ui-trail'; description = 'UI step finished' } | ConvertTo-Json) | Out-Null
@@ -1234,6 +1214,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           Copy-Item -LiteralPath creative-out\PattiCreative -Destination dist\Pattistudio\PattiCreative -Recurse
+          # A background check in a portable folder must exit without opening an editor.
+          $probe = Start-Process -FilePath "dist\Pattistudio\PattiCreative\PattiHub.exe" -ArgumentList '--check-updates' -WindowStyle Hidden -PassThru
+          if (-not $probe.WaitForExit(30000) -or $probe.ExitCode -ne 0) { throw 'Hub update probe failed' }
           & .\.creative-env\Scripts\python.exe tests/ecosystem/check_processes.py dist/Pattistudio/bin/pattistudio.exe dist/Pattistudio/PattiCreative/Pattimage.exe
           if ($LASTEXITCODE) { throw 'Desktop process isolation test failed' }
 
@@ -1258,7 +1241,7 @@ jobs:
             choco install innosetup -y --no-progress | Out-Null
           }
           $version = "0.1.$env:GITHUB_RUN_NUMBER"
-          # Hub and Pattimage read this to check for updates (apps/updates.py).
+          # Hub alone checks this version for the installed suite (apps/updates.py).
           Set-Content -Path "dist\Pattistudio\version.txt" -Value $version -Encoding ascii -NoNewline
           & $iscc /Q /DWithCreative "/DAppVersion=$version" "/DSourceDir=$PWD\dist\Pattistudio" "/DOutputDir=$PWD\installer-out" installer\pattistudio.iss
           if ($LASTEXITCODE -ne 0) { throw "iscc failed: $LASTEXITCODE" }

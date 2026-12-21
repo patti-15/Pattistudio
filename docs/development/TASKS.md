@@ -8,6 +8,7 @@ All roles are currently held by one Claude session.
 
 | ID | Title | Agent | Pri | Depends | Status | Acceptance criteria / tests |
 |---|---|---|---|---|---|---|
+| DIST-004 | Centralize suite updates in Patti Hub | E | P1 | CONV-001 | REVIEW | [Local verification and remaining installer checks](../agents/CODEX_STATUS.md#dist-004) |
 | CONV-001 | PattiConvertor in Patti Hub | E | P1 | — | REVIEW | [Windows and online checks](../agents/CODEX_STATUS.md#conv-001) |
 | FX-011 | Featured cinematic transitions, effects, templates and paired entrances and exits | E | P1 | FX-010 | REVIEW | Render, QML and MSVC checks in HANDOFF 8ar. Full editor interaction pending |
 | DESK-026 | Reject malformed project layer collections | E | P0 | DESK-025 | DONE | 26 editor and 8 effect tests passed including seven invalid manifests and a valid empty canvas |

@@ -30,7 +30,6 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   database.cpp database.h
   dialogs/actionsdialog.cpp dialogs/actionsdialog.h
   dialogs/simpleexportdialog.cpp dialogs/simpleexportdialog.h
-  dialogs/updatedialog.cpp dialogs/updatedialog.h
   dialogs/newprojectdialog.cpp dialogs/newprojectdialog.h
   dialogs/addencodepresetdialog.cpp dialogs/addencodepresetdialog.h
   dialogs/addencodepresetdialog.ui
@@ -284,7 +283,6 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   widgets/transformsection.cpp widgets/transformsection.h
   widgets/adjustsection.cpp widgets/adjustsection.h
   widgets/homescreen.cpp widgets/homescreen.h
-  updatechecker.cpp updatechecker.h
   beatdetector.cpp beatdetector.h
   widgets/trackpropertieswidget.ui
   widgets/video4linuxwidget.cpp widgets/video4linuxwidget.h

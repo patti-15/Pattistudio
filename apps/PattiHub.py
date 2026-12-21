@@ -319,6 +319,7 @@ class Hub(QMainWindow):
         rail.addWidget(convert)
         rail.addStretch()
         rail.addWidget(action_button("image", "Browse Studio frames and artwork", self.shared_images, "  Shared Images"))
+        rail.addWidget(action_button("download", "Check for updates", self.show_updates, "  Updates"))
         rail.addWidget(
             action_button(
                 "sliders-horizontal", "Hub settings", self.settings, "  Settings"
@@ -656,6 +657,9 @@ class Hub(QMainWindow):
             args = ["--thumbnail-from"] if dialog.thumbnail.isChecked() else []
             launch(self, "Pattimage", *args, str(dialog.path()))
 
+    def show_updates(self):
+        self.updater.check(manual=True)
+
     def settings(self):
         dialog = QDialog(self)
         dialog.setWindowTitle("Patti Hub settings")
@@ -757,7 +761,4 @@ if __name__ == "__main__":
             window.select(False)
             app.processEvents()
             sys.exit(0 if "Available locally" in window.status.text() else 2)
-    window = Hub()
-    window.show()
-    updates.check_later(window)
-    sys.exit(app.exec())
+    sys.exit(updates.run_hub(app, Hub, "--check-updates" in sys.argv))

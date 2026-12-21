@@ -29,7 +29,7 @@ def notices(folder):
     ]
     for package in ("PySide6-Essentials", "shiboken6", "Pillow", "numpy",
                     "opencv-python-headless", "pyinstaller", "packaging",
-                    "yt-dlp", "yt-dlp-ejs", "deno"):
+                    "yt-dlp", "yt-dlp-ejs", "deno", "psutil"):
         dist = distribution(package)
         lines.append(f"{package} {dist.version}  https://pypi.org/project/{package}/{dist.version}/")
         count = 0

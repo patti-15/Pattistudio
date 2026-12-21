@@ -42,7 +42,6 @@ class RecentDock;
 class EncodeDock;
 class HomeScreen;
 class JobsDock;
-class UpdateChecker;
 class PlaylistDock;
 class QLineEdit;
 class QUndoStack;
@@ -153,9 +152,6 @@ protected:
 
 private:
     void connectFocusSignals();
-#ifdef Q_OS_WIN
-    void installUpdateWhenIdle(UpdateChecker *updater);
-#endif
     void registerDebugCallback();
     void connectUISignals();
     void setupAndConnectUndoStack();

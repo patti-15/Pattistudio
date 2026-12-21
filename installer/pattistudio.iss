@@ -78,10 +78,14 @@ Name: "{autoprograms}\Patti'studio"; Filename: "{app}\bin\pattistudio.exe"
 Name: "{autodesktop}\Patti'studio"; Filename: "{app}\bin\pattistudio.exe"; Tasks: desktopicon
 
 [Run]
-; Normal install: offer to start. Silent update from the app: start again
-; when the updater passed /RELAUNCH.
+; Older Studio updaters also pass /RELAUNCH. Always return to Hub in the suite.
+#ifdef WithCreative
+Filename: "{app}\PattiCreative\PattiHub.exe"; Description: "{cm:LaunchProgram,Patti Hub}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\PattiCreative\PattiHub.exe"; Flags: nowait; Check: WantsRelaunch
+#else
 Filename: "{app}\bin\pattistudio.exe"; Description: "{cm:LaunchProgram,Patti'studio}"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\bin\pattistudio.exe"; Flags: nowait; Check: WantsRelaunch
+#endif
 
 [Code]
 function WantsRelaunch: Boolean;

@@ -1,5 +1,19 @@
 # Status: CODEX
 
+## DIST-004
+
+Based on v0.1.503. Studio, Pattimage and PattiConvertor delegate startup checks
+to Patti Hub. The suite installer relaunches Hub. The older installed updater
+will still handle the first migration. See docs/development/RELEASE_GUIDE.md.
+
+Eight offline update tests and five converter tests passed. All three desktop
+executables passed local frozen self-tests. A separate Windows process check
+verified portable quiet exit and forwarding to a running Hub. The new download
+path verified the published v0.1.503 installer (262430093 bytes) without running it.
+The extracted Studio launch block passed MSVC syntax checking with Qt 6.10.2.
+Full Studio build, installed upgrade, actual render coexistence and relaunch
+are pending. No release was made for DIST-004.
+
 ## CONV-001
 
 Patti Hub launches PattiConvertor from its sidebar. Includes the supplied logo,

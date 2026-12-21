@@ -98,8 +98,6 @@
 #include "widgets/trackpropertieswidget.h"
 #include "dialogs/simpleexportdialog.h"
 #include "widgets/homescreen.h"
-#include "updatechecker.h"
-#include "dialogs/updatedialog.h"
 #include "widgets/adjustsection.h"
 #include "widgets/transformsection.h"
 #include "widgets/video4linuxwidget.h"
@@ -340,124 +338,20 @@ MainWindow::MainWindow()
     }
 
 #ifdef Q_OS_WIN
-    // Patti'studio (DIST-001): the update window opens with the app (owner
-    // request: no surprise prompt in the middle of work). It checks, shows
-    // "up to date" or the new version's notes and size, and downloads and
-    // installs with a progress bar when the user agrees.
-    if (!Settings.noUpgrade() && !qApp->property("noupgrade").toBool()
-        && UpdateChecker::isReleaseVersion()) {
-        QTimer::singleShot(700, this, [this]() {
-            auto updater = new UpdateChecker(this);
-            UpdateDialog dialog(updater, this);
-            dialog.exec();
-            if (dialog.installRequested())
-                installUpdateWhenIdle(updater);
-            else
-                updater->deleteLater();
+    // Patti'studio: only Hub checks releases and owns the update UI.
+    if (!Settings.noUpgrade() && !qApp->property("noupgrade").toBool()) {
+        QTimer::singleShot(700, this, []() {
+            const QDir root(QCoreApplication::applicationDirPath() + "/..");
+            const auto hub = root.absoluteFilePath("PattiCreative/PattiHub.exe");
+            if (root.exists("version.txt") && QFileInfo(hub).isFile())
+                QProcess::startDetached(hub, QStringList{QStringLiteral("--check-updates")},
+                                        QFileInfo(hub).absolutePath());
         });
     }
 #endif
 
     LOG_DEBUG() << "end";
 }
-
-#ifdef Q_OS_WIN
-// Patti'studio (owner review 2026-12-15): the installer replaces the program
-// files and closes this window, so it must not start while this window has
-// jobs or an export running, or while another program from this installation
-// (a second editor, a render or proxy engine, Hub, Pattimage) is still open.
-// It waits for them, checking every few seconds, unless the user postpones.
-void MainWindow::installUpdateWhenIdle(UpdateChecker *updater)
-{
-    const auto busyReason = [this]() -> QString {
-        QStringList reasons;
-        if (JOBS.hasIncomplete())
-            reasons << tr("jobs in the Jobs panel (renders, proxies)");
-        if (m_encodeDock->isExportInProgress())
-            reasons << tr("an export");
-        QStringList others = UpdateChecker::busyProcesses();
-        const QString self = QFileInfo(QCoreApplication::applicationFilePath()).fileName();
-        if (others.removeIf([&self](const QString &name) {
-                return name.compare(self, Qt::CaseInsensitive) == 0;
-            }) > 0)
-            reasons << tr("another Patti'studio window (save your work there and close it)");
-        if (!others.isEmpty())
-            reasons << tr("other running programs: %1").arg(others.join(", "));
-        return reasons.join("\n");
-    };
-    UpdateChecker::endStuckInstances();
-    QString reason = busyReason();
-    if (reason.isEmpty()) {
-        if (updater->startInstaller(true)) {
-            LOG_INFO() << "closing for the update";
-            QTimer::singleShot(0, this, &QWidget::close);
-        } else {
-            updater->deleteLater();
-        }
-        return;
-    }
-    LOG_INFO() << "update waits for:" << reason;
-    QMessageBox box(QMessageBox::Information,
-                    QGuiApplication::applicationDisplayName(),
-                    tr("The update will install when these finish:\n%1\n\n"
-                       "Your work is not interrupted. Choose Later to install it "
-                       "the next time Patti'studio starts.")
-                        .arg(reason),
-                    QMessageBox::NoButton,
-                    this);
-    auto wait = box.addButton(tr("Install when finished"), QMessageBox::AcceptRole);
-    // Patti'studio (owner report 2026-12-16): a way out when the program
-    // that holds the update cannot be found or closed by hand.
-    QAbstractButton *now = nullptr;
-    if (!JOBS.hasIncomplete() && !m_encodeDock->isExportInProgress())
-        now = box.addButton(tr("Close them and install now"), QMessageBox::DestructiveRole);
-    box.addButton(tr("Later"), QMessageBox::RejectRole);
-    box.setDefaultButton(wait);
-    box.exec();
-    if (now && box.clickedButton() == now) {
-        if (QMessageBox::warning(this,
-                                 QGuiApplication::applicationDisplayName(),
-                                 tr("Other Patti'studio windows, Patti Hub and Pattimage will be "
-                                    "closed without saving. Save your work in this window first.\n\n"
-                                    "Close them and install the update now?"),
-                                 QMessageBox::Yes | QMessageBox::No,
-                                 QMessageBox::No)
-            != QMessageBox::Yes) {
-            updater->deleteLater();
-            return;
-        }
-        const int ended = UpdateChecker::endOtherPrograms();
-        LOG_INFO() << "ended" << ended << "programs for the update";
-        if (updater->startInstaller(true)) {
-            LOG_INFO() << "closing for the update";
-            QTimer::singleShot(0, this, &QWidget::close);
-        } else {
-            updater->deleteLater();
-        }
-        return;
-    }
-    if (box.clickedButton() != wait) {
-        updater->deleteLater();
-        return;
-    }
-    auto timer = new QTimer(this);
-    timer->setInterval(3000);
-    connect(timer, &QTimer::timeout, this, [this, timer, updater, busyReason]() {
-        UpdateChecker::endStuckInstances();
-        if (!busyReason().isEmpty())
-            return;
-        timer->stop();
-        timer->deleteLater();
-        if (updater->startInstaller(true)) {
-            LOG_INFO() << "closing for the update after jobs finished";
-            QTimer::singleShot(0, this, &QWidget::close);
-        } else {
-            updater->deleteLater();
-        }
-    });
-    timer->start();
-}
-#endif
 
 void MainWindow::connectFocusSignals()
 {

@@ -129,6 +129,14 @@ def launch(parent, name, *args):
     return False
 
 
+def request_hub_check(window):
+    """Ask the installed Hub to check quietly. Development copies stay offline."""
+    from PySide6.QtCore import QTimer
+
+    if FROZEN and (ROOT.parent / "version.txt").is_file() and (ROOT / "PattiHub.exe").is_file():
+        QTimer.singleShot(1500, window, lambda: launch(window, "PattiHub", "--check-updates"))
+
+
 def button(label, fn, kind=""):
     b = QPushButton(label)
     b.setObjectName(kind)

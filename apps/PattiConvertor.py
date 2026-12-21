@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 import conversion
-from shared import desktop_identity, glyph, launch, logo, theme
+from shared import desktop_identity, glyph, launch, logo, request_hub_check, theme
 
 
 class Worker(QThread):
@@ -520,4 +520,5 @@ if __name__ == "__main__":
         assert window.quality.currentData() == 192
         sys.exit(0)
     window.show()
+    request_hub_check(window)
     sys.exit(app.exec())
