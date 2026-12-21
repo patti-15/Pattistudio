@@ -1,7 +1,5 @@
 ## What's new
 
-- Five new atmosphere effects for cinematic backgrounds: Fog Drift (slow, drifting fog), Particles (embers, sparks, dust, snow or magic motes), Color Light (a soft coloured spot light), Side Fade (darkens one side of the picture so a character stands out) and Rune Circle (a rotating magic circle, flat or tilted on the floor). Every colour can be changed, and the main settings can be keyframed.
-- Seven ready-made looks built from them: Class Reveal, Ember Glow, Mystic Fog, Arcane Circle, Floor Sigil, Snowfall and Character Spotlight. Find them under Empatti, Epic Trailer and Particles in the Effects panel.
-
-
-## Fixes
+- Open PattiConvertor from Patti Hub or the Windows Start menu. Paste a YouTube video or Shorts link and choose Analyze to see its thumbnail, duration and available resolutions.
+- Download MP4 with audio at the selected resolution or choose MP3 at 128, 192, 256 or 320 kbps. Only download media you have permission to use.
+- Queue multiple downloads, pause between jobs, cancel a transfer and open completed files from local history. Existing files are preserved when names match.

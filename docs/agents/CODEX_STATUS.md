@@ -1,5 +1,18 @@
 # Status: CODEX
 
+## CONV-001
+
+Patti Hub launches PattiConvertor from its sidebar. Includes the supplied logo,
+source resolution and FPS display, MP3 bitrate selection, a sequential queue,
+cancellation, local history and collision-safe output. See the ecosystem guide.
+Five offline tests passed in tests/ecosystem/test_convertor.py. Windows builds
+of Hub, Pattimage and PattiConvertor passed --self-test. The local Python SSL
+policy file was missing in the first bundle. The corrected build includes it
+when present and tests SSL context creation. The frozen --test-online check
+verified a 144p MP4 with audio and a 128 kbps MP3 from Big Buck Bunny.
+Source tests also verified 360p H.264/AAC and 192 kbps MP3.
+Local preview only. Installer upgrade and release remain untested.
+
 2026-12-18 · FX-011 on feature/fx-cinematic-motion adds cinematic cuts,
 one-click motion, two scoreboard and stat card themes, and featured search.
 See HANDOFF 8ar for test results and pending desktop QA.

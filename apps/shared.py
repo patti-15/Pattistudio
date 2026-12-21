@@ -188,6 +188,8 @@ def logo(name="Pattimage"):
             ASSETS / "brand" if FROZEN else ASSETS.parent / "app/icons"
         ) / "pattistudio-logo-256.png"
     pix = QPixmap(str(source))
+    if name == "PattiConvertor":
+        return pix
     if name == "Studio":
         return pix
     side = round(pix.width() * 0.692)

@@ -312,6 +312,11 @@ class Hub(QMainWindow):
             line.addWidget(go)
             cards.addWidget(card, 1)
         self.main.addLayout(cards)
+        convert = button("PattiConvertor\nYouTube • MP3 / MP4", lambda: launch(self, "PattiConvertor"), "product")
+        convert.setIcon(QIcon(logo("PattiConvertor")))
+        convert.setIconSize(QSize(42, 42))
+        convert.setStyleSheet("QPushButton#product {border-left:2px solid #ff821c;} QPushButton#product:hover {background:#43210f;}")
+        rail.addWidget(convert)
         rail.addStretch()
         rail.addWidget(action_button("image", "Browse Studio frames and artwork", self.shared_images, "  Shared Images"))
         rail.addWidget(

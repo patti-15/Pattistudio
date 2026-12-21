@@ -1,4 +1,4 @@
-"""Build and verify the two desktop tools in an isolated Python environment."""
+"""Build and verify desktop tools in an isolated Python environment."""
 import os
 import shutil
 import subprocess
@@ -28,7 +28,8 @@ def notices(folder):
         sys.version,
     ]
     for package in ("PySide6-Essentials", "shiboken6", "Pillow", "numpy",
-                    "opencv-python-headless", "pyinstaller", "packaging"):
+                    "opencv-python-headless", "pyinstaller", "packaging",
+                    "yt-dlp", "yt-dlp-ejs", "deno"):
         dist = distribution(package)
         lines.append(f"{package} {dist.version}  https://pypi.org/project/{package}/{dist.version}/")
         count = 0
@@ -53,6 +54,7 @@ def notices(folder):
 def main():
     out = Path(sys.argv[1]).resolve()
     os.chdir(ROOT)
+    subprocess.run([sys.executable, "tests/ecosystem/test_convertor.py"], check=True, timeout=60)
     # Built-in Empatti thumbnail templates are generated, not committed.
     subprocess.run([sys.executable, "scripts/elements/make_thumbnail_templates.py"],
                    check=True, timeout=300)
@@ -71,9 +73,9 @@ def main():
                     "apps/desktop.spec"], check=True)
     bundle = out / "PattiCreative"
     notices(bundle)
-    for name in ("PattiHub.exe", "Pattimage.exe"):
+    for name in ("PattiHub.exe", "Pattimage.exe", "PattiConvertor.exe"):
         subprocess.run([bundle / name, "--self-test"], check=True, timeout=60)
-    print("Both frozen desktop self-tests passed")
+    print("All frozen desktop self-tests passed")
 
 
 if __name__ == "__main__":

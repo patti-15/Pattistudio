@@ -72,6 +72,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 #ifdef WithCreative
 Name: "{autoprograms}\Patti Hub"; Filename: "{app}\PattiCreative\PattiHub.exe"
 Name: "{autoprograms}\Pattimage"; Filename: "{app}\PattiCreative\Pattimage.exe"
+Name: "{autoprograms}\PattiConvertor"; Filename: "{app}\PattiCreative\PattiConvertor.exe"
 #endif
 Name: "{autoprograms}\Patti'studio"; Filename: "{app}\bin\pattistudio.exe"
 Name: "{autodesktop}\Patti'studio"; Filename: "{app}\bin\pattistudio.exe"; Tasks: desktopicon

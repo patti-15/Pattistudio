@@ -41,7 +41,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Build and test Patti Hub and Pattimage
+      - name: Build and test Patti Hub, Pattimage and PattiConvertor
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -1289,7 +1289,7 @@ jobs:
           if (Test-Path "$dir\lib\stale-from-old-version.dll") { throw "stale file survived the update" }
           if (-not (Test-Path "$dir\bin\pattistudio.exe")) { throw "update install missing" }
           if (Test-Path "$creative\_internal\stale-preview.dll") { throw 'Old desktop runtime survived' }
-          foreach ($name in 'Patti Hub','Pattimage') {
+          foreach ($name in 'Patti Hub','Pattimage','PattiConvertor') {
             $link = Join-Path ([Environment]::GetFolderPath('Programs')) "$name.lnk"
             if (-not (Test-Path -LiteralPath $link)) { throw "Missing shortcut $name" }
             $exe = Join-Path $creative ($name.Replace(' ','') + '.exe')
