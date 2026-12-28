@@ -79,6 +79,7 @@ class Canvas(QGraphicsView):
         self.setBackgroundBrush(QColor("#101012"))
         self.setRenderHint(QPainter.SmoothPixmapTransform)
         self.points = []
+        self.adjust_brush = None
         self.pan = None
         self.space = False
         self.moving = None
@@ -245,6 +246,14 @@ class Canvas(QGraphicsView):
             p.drawEllipse(bounds.bottomRight(), r, r)
         if self.tool in PAINT_TOOLS and self.cursor_at is not None and not self.space:
             r = self.editor.brush.value() / 2
+            if self.adjust_brush is not None:
+                inner = r * self.editor.soft.value() / 100
+                p.save()
+                p.setBrush(QColor(255, 50, 50, 65))
+                p.setPen(QPen(QColor("#ff6868"), 0))
+                p.drawEllipse(self.cursor_at, r, r)
+                p.drawEllipse(self.cursor_at, inner, inner)
+                p.restore()
             for color, width in ((QColor(0, 0, 0, 160), 3), (QColor(255, 255, 255, 230), 1)):
                 pen = QPen(color, width)
                 pen.setCosmetic(True)
@@ -283,6 +292,13 @@ class Canvas(QGraphicsView):
         self.setFocus()
         if self.space or self.tool == "Hand" or e.button() == Qt.MiddleButton:
             self.pan = e.position().toPoint()
+            return
+        if (self.tool in PAINT_TOOLS and e.modifiers() & Qt.AltModifier
+                and (e.button() == Qt.RightButton or
+                     (e.button() == Qt.LeftButton and self.tool != "Clone"))):
+            self.adjust_brush = (e.position(), self.editor.brush.value(), self.editor.soft.value())
+            self.cursor_at = self.mapToScene(e.position().toPoint())
+            self.viewport().update()
             return
         if e.button() != Qt.LeftButton:
             return
@@ -407,7 +423,20 @@ class Canvas(QGraphicsView):
         self.viewport().update()
         super().leaveEvent(e)
 
+    def focusOutEvent(self, event):
+        self.adjust_brush = None
+        super().focusOutEvent(event)
+
     def mouseMoveEvent(self, e):
+        if self.adjust_brush is not None:
+            origin, size, hardness = self.adjust_brush
+            delta = e.position() - origin
+            ed = self.editor
+            ed.brush.setValue(round(size + delta.x() / max(.1, self.transform().m11())))
+            ed.soft.setValue(round(hardness - delta.y() / 2))
+            ed.statusBar().showMessage(f"Size {ed.brush.value()} px    Hardness {ed.soft.value()}%")
+            self.viewport().update()
+            return
         if self.tool in PAINT_TOOLS:
             self.cursor_at = self.mapToScene(e.position().toPoint())
         if self.pan is not None:
@@ -451,6 +480,12 @@ class Canvas(QGraphicsView):
             self.editor.text(self.editor.doc.layer)
 
     def mouseReleaseEvent(self, e):
+        if self.adjust_brush is not None:
+            self.adjust_brush = None
+            self.cursor_at = self.mapToScene(e.position().toPoint())
+            self.viewport().update()
+            self.editor.status()
+            return
         if self.pan is not None:
             self.pan = None
             return

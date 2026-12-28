@@ -337,6 +337,8 @@ def panel_stack(ed):
     fx = make_page(props, "Effects")
     for name, fn in [
         ("Layer Style…", ed.styles),
+        ("Inner Glow", lambda: ed.styles(glow="Inner Glow")),
+        ("Outer Glow", lambda: ed.styles(glow="Outer Glow")),
         ("Instant Outline", ed.outline),
         ("Inner Cutout…", ed.cutout),
         ("Apply Style Preset…", ed.load_style),

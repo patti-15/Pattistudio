@@ -922,3 +922,10 @@ the previous DESK-024 through DESK-026 fixes on this branch.
 - `docs/agents/*_STATUS.md` and `docs/agents/handoffs/` — older per-role status.
 - The previous agent also kept an approvals log outside the repo; the release approval
   rule above is what matters.
+
+## EDIT-031 (REVIEW) — project cuts, captions and Pattimage
+
+- Timeline clip menu or Selection > Saved Cuts moves selected/all clips into Media in one undo macro. Each cut is separate. Locked tracks and overlapping transitions block the operation. Check undo/redo, save/reopen, drag-back, proxies and filter retention in a Windows build.
+- Head to Head > Saved cuts uses the video file and source in/out, not timeline effects. Gaming > Meme Captions inserts a pop per word or a pop/slide line. Trim words for speech sync.
+- Pattimage removes animated/video creation entries from UI and Hub shortcuts. Internal helpers remain for compatibility. Text supports inner/outer glow and Effects opens their settings. Alt + mouse drag adjusts brush size horizontally and hardness vertically. Clone keeps Alt-left sampling.
+- Local checks: MSVC /Zs on five changed units, 47 editor/effect/template/cutout tests, bundled melt tests/engine/test_saved_cuts_captions.py on synthetic XML. No installed app changes or release.

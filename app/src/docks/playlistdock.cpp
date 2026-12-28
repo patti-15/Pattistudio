@@ -1500,6 +1500,33 @@ void PlaylistDock::sortBins()
     sortBins(ui->treeWidget);
 }
 
+// Patti'studio: caller owns the undo macro, including rollback on a failed copy.
+bool PlaylistDock::appendSavedCuts(const QList<SavedCut> &clips)
+{
+    const QString bin = QStringLiteral("Saved Cuts");
+    m_model.createIfNeeded();
+    if (ui->treeWidget->findItems(bin, Qt::MatchExactly).isEmpty())
+        MAIN.undoStack()->push(new Playlist::NewBinCommand(m_model, ui->treeWidget, bin));
+    for (const auto &cut : clips) {
+        const int row = m_model.rowCount();
+        MAIN.undoStack()->push(new Playlist::AppendCommand(m_model, cut.xml));
+        QScopedPointer<Mlt::ClipInfo> saved(m_model.playlist()->clip_info(row));
+        if (!saved || !saved->producer || !saved->producer->is_valid()
+            || saved->frame_in != cut.first || saved->frame_out != cut.last
+            || saved->producer->filter_count() != cut.filters
+            || QString::fromUtf8(saved->producer->get(kShotcutBinsProperty)) != bin)
+            return false;
+    }
+    show();
+    raise();
+    if (!Actions["playlistBinView"]->isChecked())
+        Actions["playlistBinView"]->trigger();
+    const auto items = ui->treeWidget->findItems(bin, Qt::MatchExactly);
+    if (!items.isEmpty())
+        ui->treeWidget->setCurrentItem(items.first());
+    return true;
+}
+
 void PlaylistDock::assignToBin(Mlt::Properties &properties, QString bin)
 {
     if (bin.isEmpty()) {

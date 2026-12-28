@@ -70,6 +70,14 @@ public:
 
     explicit PlaylistDock(QWidget *parent = 0);
     ~PlaylistDock();
+    // Patti'studio: project-local trimmed clips.
+    struct SavedCut {
+        QString xml;
+        int first;
+        int last;
+        int filters;
+    };
+    bool appendSavedCuts(const QList<SavedCut> &clips);
     PlaylistModel *model() { return &m_model; }
     int position();
     void replaceClipsWithHash(const QString &hash, Mlt::Producer &producer);

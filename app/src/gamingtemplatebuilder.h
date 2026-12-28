@@ -97,6 +97,8 @@ QString videoClip(const QString &path, int in, int frames, const QRectF &rect, d
 QString freezeClip(const QString &path, int frame, int frames, const QRectF &rect, double cropLeft,
                    double cropRight, double cropTop, double cropBottom, const QString &look,
                    const QString &label, const QString &font, const QColor &labelColor);
+// Patti'studio: transparent, editable caption with an anchored entrance.
+QString captionClip(const QString &text, int frames, int size, const QColor &color, bool slide);
 QString infoClip(int frames, const Texts &texts, const TimerText &timer);
 QString stillClip(const QString &path, int frames, const QRectF &rect, int fadeFrames = 0,
                   const Motion &motion = {});

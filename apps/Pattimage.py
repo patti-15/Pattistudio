@@ -194,6 +194,8 @@ class Editor(QMainWindow):
         self.brush.setPrefix("Size  ")
         self.soft = number(100)
         self.soft.setPrefix("Hardness  ")
+        for control in (self.soft, self.brush):
+            control.setToolTip("Alt + drag left/right for size, up/down for hardness")
         self.strength = number(100)
         self.strength.setPrefix("Opacity  ")
         self.shapes = choices(["Rectangle", "Ellipse", "Rounded", "Triangle", "Arrow"])
@@ -247,14 +249,9 @@ class Editor(QMainWindow):
                 ("New Tournament Bracket…", "", self.new_bracket),
                 ("New VS Screen…", "", self.new_versus),
                 ("Make another format (Shorts, square)…", "", self.reframe),
-                ("Amplification Counter…", "", self.amplification),
                 ("Recover autosave…", "", self.recover),
                 ("Export…", "Ctrl+Shift+E", self.export),
                 ("Quick export PNG", "Ctrl+Alt+E", lambda: self.export(True)),
-                ("Animate in Studio…", "", self.animate),
-                ("Cut out a moving character…", "", self.cut_out_video),
-                ("Animated frame (electric, fire)…", "", self.animated_frame),
-                ("Logo animation…", "", self.logo_animation),
                 ("Send Artwork to Studio", "", self.share_artwork),
                 ("Open Patti Hub", "", lambda: launch(self, "PattiHub")),
                 ("Close", "Ctrl+W", self.close),
@@ -1084,7 +1081,7 @@ class Editor(QMainWindow):
             except EDIT_ERRORS as exc:
                 self.error(exc)
 
-    def styles(self):
+    def styles(self, *, glow=None):
         d = self.doc
         if not d.layer or d.layer.locked:
             return
@@ -1102,6 +1099,14 @@ class Editor(QMainWindow):
         dialog = Styles(
             self, d.layer.effects, preview, d.layer.ordered, d.size[1]
         )
+        if glow:
+            for row, (key, _fx) in enumerate(dialog.items):
+                if key.split(" #")[0] == glow:
+                    dialog.names.setCurrentRow(row)
+                    dialog.names.item(row).setCheckState(Qt.Checked)
+                    break
+            else:
+                dialog.add_effect(glow)
         if dialog.exec():
             self.change(effects=dialog.values(), enabled=True, ordered=True)
         else:
@@ -2119,8 +2124,7 @@ if __name__ == "__main__":
         window.thumbnail_from(sys.argv[2])
     elif len(sys.argv) > 2 and sys.argv[1] == "--tool":
         # Patti Hub's quick links open a Pattimage tool directly.
-        tools = {"logo": window.logo_animation, "template": window.builtin_template,
-                 "cutout": window.cut_out_video}
+        tools = {"template": window.builtin_template}
         if sys.argv[2] in tools:
             QTimer.singleShot(0, tools[sys.argv[2]])
     elif len(sys.argv) > 1:

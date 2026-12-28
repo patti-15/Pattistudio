@@ -22,6 +22,16 @@
 #include "docks/timelinedock.h"
 #include "mainwindow.h"
 
+// Patti'studio: meme caption controls.
+#include "gamingtemplatebuilder.h"
+#include "mltcontroller.h"
+#include <QComboBox>
+#include <QDialogButtonBox>
+#include <QDoubleSpinBox>
+#include <QFormLayout>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QSpinBox>
 #include <QAction>
 #include <QIcon>
 #include <QLabel>
@@ -89,6 +99,65 @@ QList<GamingToolkitDock::Tool> GamingToolkitDock::tools()
                          emit statusMessage(tr("Cheap / Mid / Expensive added: every card, picture and "
                                                "video is on its own track and stays editable."));
                  }};
+    // Patti'studio: each word stays independently trimmable on one caption track.
+    list << Tool{"captions", "tools", tr("Meme Captions"),
+                 tr("Pop each word, punch in a line or slide it up at the playhead."),
+                 "pattistudio-toolkit-callout", [this] {
+        using namespace GamingTemplates::Builder;
+        QDialog dialog(this);
+        dialog.setWindowTitle(tr("Meme Captions"));
+        auto form = new QFormLayout(&dialog);
+        auto line = new QLineEdit;
+        line->setMinimumWidth(320);
+        line->setMaxLength(180);
+        line->setPlaceholderText(tr("Type a short caption"));
+        form->addRow(tr("Text"), line);
+        auto style = new QComboBox;
+        style->addItems({tr("Word by word • Pop"), tr("Punchline • Pop"), tr("Slide up")});
+        form->addRow(tr("Effect"), style);
+        auto color = new QComboBox;
+        color->addItem(tr("White"), QColor("#ffffff"));
+        color->addItem(tr("Gold"), QColor("#ffda39"));
+        color->addItem(tr("Ice blue"), QColor("#79e6ff"));
+        form->addRow(tr("Fill"), color);
+        auto size = new QSpinBox;
+        size->setRange(24, 160);
+        size->setValue(88);
+        form->addRow(tr("Size at 1080p"), size);
+        auto duration = new QDoubleSpinBox;
+        duration->setRange(.2, 30);
+        duration->setSingleStep(.05);
+        duration->setValue(1.5);
+        duration->setSuffix(tr(" s"));
+        form->addRow(tr("Total duration"), duration);
+        auto buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+        form->addRow(buttons);
+        buttons->button(QDialogButtonBox::Ok)->setEnabled(false);
+        connect(line, &QLineEdit::textChanged, &dialog, [buttons](const QString &value) {
+            buttons->button(QDialogButtonBox::Ok)->setEnabled(!value.trimmed().isEmpty());
+        });
+        connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+        connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        const auto text = line->text().simplified();
+        const auto parts = style->currentIndex() == 0 ? text.split(' ') : QStringList{text};
+        const int frames = qRound(duration->value() * MLT.profile().fps());
+        if (frames < parts.size() * 3) {
+            emit statusMessage(tr("Increase the duration to allow at least three frames per word."));
+            return;
+        }
+        QList<Layer> layers;
+        for (int i = 0; i < parts.size(); ++i) {
+            const int start = frames * i / parts.size();
+            const int length = frames * (i + 1) / parts.size() - start;
+            const auto xml = captionClip(parts[i], length, size->value(),
+                                         color->currentData().value<QColor>(), style->currentIndex() == 2);
+            layers << Layer{parts[i], xml, start, tr("Captions")};
+        }
+        const auto error = place(tr("Add meme captions"), layers);
+        emit statusMessage(error.isEmpty() ? tr("Trim caption clips to sync with speech.") : error);
+    }};
     list << Tool{"path",
                  "tools",
                  tr("Animated Path"),

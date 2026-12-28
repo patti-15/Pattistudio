@@ -78,3 +78,5 @@ TOOLS-001 beat detection + markers · TOOLS-002 scene/silence/black detection (F
 TOOLS-003 timer source-time mode · TOOLS-004 privacy blur area · FX-010 effect library browser (favorites/recent/search) ·
 FX-011 Radial Blur, Motion Blur (new) · ANIM-010 35-animation library · AUDIO-010 audio filter presets (radio, telephone, underwater, robot; done 2026-12-09 as filter sets, REVIEW) ·
 AUDIO-011 SFX library (needs licensed assets) · RENDER-010 performance baseline on owner PC · AI-010 AI help panel scope.
+
+EDIT-031 | REVIEW | E | Clip shelf, Head to Head sources, meme captions and still-image tools.

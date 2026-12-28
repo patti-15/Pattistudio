@@ -160,13 +160,36 @@ class Text(Form):
             note.setWordWrap(True)
             note.setStyleSheet("color:#ffc047")
             self.form.insertRow(0, note)
+        self.glow_controls = {}
+        self.original_effects = layer.effects
+        self.original_enabled = layer.enabled
+        glow_row = QHBoxLayout()
+        self.form.addRow("Glow", glow_row)
+        for kind in ("Inner Glow", "Outer Glow"):
+            control = QCheckBox(kind)
+            glow_row.addWidget(control)
+            control.setChecked(any(effect_kind(key) == kind and fx.get("on", True)
+                                   for key, fx in layer.effects.items()))
+            control.setToolTip("Set color, spread and size in Properties > Effects")
+            self.glow_controls[kind] = (control, control.isChecked())
         self.body.selectAll()
 
     def values(self):
         text = self.body.toPlainText()
         if not text.strip() or len(text) > 5000:
             raise ValueError("Use between 1 and 5000 characters.")
+        effects = dict(self.original_effects)
+        for kind, (control, initial) in self.glow_controls.items():
+            if control.isChecked() == initial:
+                continue
+            keys = [k for k in effects if effect_kind(k) == kind]
+            if not keys:
+                effects[kind] = new_effect(kind)
+            for key in keys:
+                effects[key] = dict(effects[key], on=control.isChecked())
         return {
+            "effects": effects,
+            "enabled": self.original_enabled or effects != self.original_effects,
             "text": text,
             "name": text.splitlines()[0][:48],
             "font": self.family.currentFont().family(),

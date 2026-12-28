@@ -333,6 +333,39 @@ QString freezeClip(const QString &path, int frame, int frames, const QRectF &rec
     return MLT.XML(&chain);
 }
 
+// Patti'studio: scale about the subtitle baseline area, not the frame centre.
+QString captionClip(const QString &text, int frames, int size, const QColor &color, bool slide)
+{
+    std::unique_ptr<Mlt::Producer> p(transparent(frames));
+    Mlt::Filter title(MLT.profile(), "dynamictext");
+    Mlt::Filter motion(MLT.profile(), "qtblend");
+    if (!p->is_valid() || !title.is_valid() || !motion.is_valid())
+        return {};
+    p->set(kShotcutCaptionProperty, text.toUtf8().constData());
+    title.set(kShotcutFilterProperty, "dynamicText");
+    title.set("argument", text.toUtf8().constData());
+    textProps(title, "Impact", size, 800, color, "center", "middle", QRectF(.075, .65, .85, .26));
+    title.set("outline", std::max(2, qRound(size * H() / 12000.0)));
+    title.set("olcolour", "#ff080810");
+    title.set_in_and_out(0, frames - 1);
+    hash(title);
+    p->attach(title);
+    const int settle = std::clamp(qRound(.15 * MLT.profile().fps()), 2, frames - 1);
+    QStringList keys;
+    keys << "0~=" + (slide ? motionRect(0, .09, 1, 0) : motionRect(0, .084, .70, .65));
+    if (!slide)
+        keys << QString::number(settle / 2) + "~=" + motionRect(0, -.028, 1.10, 1);
+    keys << QString::number(settle) + "=" + motionRect(0, 0, 1, 1);
+    motion.set(kShotcutFilterProperty, "pattistudioMotionKeys");
+    motion.set("rect", keys.join(';').toUtf8().constData());
+    motion.set("compositing", 0);
+    motion.set("distort", 0);
+    motion.set_in_and_out(0, frames - 1);
+    hash(motion);
+    p->attach(motion);
+    return MLT.XML(p.get());
+}
+
 QString infoClip(int frames, const Texts &texts, const TimerText &timer)
 {
     std::unique_ptr<Mlt::Producer> p(transparent(frames));

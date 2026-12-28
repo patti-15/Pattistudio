@@ -1,5 +1,10 @@
 # Status: CODEX
 
+## EDIT-031 (REVIEW)
+
+Saved Cuts, Head to Head source ranges, Meme Captions and Pattimage still tools.
+Local checks passed. Windows interactive QA pending. See HANDOFF.md. No release.
+
 ## DIST-004
 
 Based on v0.1.503. Studio, Pattimage and PattiConvertor delegate startup checks
