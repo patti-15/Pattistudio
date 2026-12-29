@@ -9,7 +9,7 @@ Local checks passed. See HANDOFF.md for test scope and pending interactive check
 ## FX-012 (REVIEW)
 
 Three cinematic cuts, keyboard browsing, Turkish search terms and bounded preview caching.
-See HANDOFF.md for local tests and pending interactive checks. Not published.
+Published v0.1.506. See HANDOFF.md for repeat test and release verification.
 
 ## EDIT-031 (REVIEW)
 
