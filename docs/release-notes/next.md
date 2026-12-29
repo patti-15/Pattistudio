@@ -1,6 +1,6 @@
 ## What's new
 
-- Find Skyfall, Eclipse and Echo Punch in Effects under Essentials or Transitions. Search for cinematic to see the full set.
-- Search for effects in any word order and use common Turkish editing terms such as sinematik geçiş, yeşil ekran and titreme.
-- With the Effects panel focused, use Ctrl+F to search and Down to browse cards. Press F to toggle a favorite, Space to try an effect, Enter to apply it and Esc to cancel a trial.
-- Transition previews reuse frames while you hover. Search results skip duplicate cards and no longer build a hidden copy of the list.
+- Right-click a video clip and choose Cut Out Moving Character. Preview the mask before processing, refine the edges and use Guided to follow your correction boxes through crowded scenes.
+- Place the transparent character above the source or save it directly to Media > Saved Cuts for later use. Pattimage keeps existing cut-out files when you export again.
+- Use Timeline > Selection > Saved Cuts to copy selected clips or move all clips into the bin and start a fresh edit. Open Saved Cuts in Media to search, select multiple clips and drag them into your preferred order. Double-click a clip to queue it again.
+- Choose saved video cuts for either side of Head to Head. The comparison uses the original video with your trim points, without timeline effects.
