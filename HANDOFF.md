@@ -929,3 +929,11 @@ the previous DESK-024 through DESK-026 fixes on this branch.
 - Head to Head > Saved cuts uses the video file and source in/out, not timeline effects. Gaming > Meme Captions inserts a pop per word or a pop/slide line. Trim words for speech sync.
 - Pattimage removes animated/video creation entries from UI and Hub shortcuts. Internal helpers remain for compatibility. Text supports inner/outer glow and Effects opens their settings. Alt + mouse drag adjusts brush size horizontally and hardness vertically. Clone keeps Alt-left sampling.
 - Local checks: MSVC /Zs on five changed units, 47 editor/effect/template/cutout tests, bundled melt tests/engine/test_saved_cuts_captions.py on synthetic XML. No installed app changes or release.
+
+## FX-012 (REVIEW) - Effects panel and cinematic cuts
+
+Based on released EDIT-031 v0.1.505 (Windows run 52344986331, installer digest and Hub detection checked).
+- Skyfall, Eclipse and Echo Punch in Essentials and Transitions. Shared paths drive preview and timeline. Search cinematic, sinematik, gecis, zoom punch, favorites or recent.
+- Focus the panel, Ctrl+F, Down and arrows to browse, F toggles favorites, Space trials, Enter applies, Esc cancels. Verify focus/shortcut conflicts, drag, favorites and undo on an interactive Windows build.
+- Removed the hidden search tree copy. Only the active transition keeps up to 25 samples, reset on exit. The counter measures draw calls, not export speed.
+- Local MSVC syntax checks passed for both docks. Compile tests/engine/check_effect_browser.cpp with app/src includes and Qt6 Gui/Core, run offscreen with a sample output path, then pass that path to tests/engine/render_cinematic_paths.py with --melt and --ffmpeg. 12012 poses checked, 25 draws in 360 ticks at 1x DPR. All 12 sample sides rendered, no difference at sampled frames outside the cuts. No release of FX-012.

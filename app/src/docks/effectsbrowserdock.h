@@ -18,6 +18,7 @@
 #ifndef EFFECTSBROWSERDOCK_H
 #define EFFECTSBROWSERDOCK_H
 
+#include "transitionpreview.h" // Patti'studio: bounded preview loop
 #include <QDockWidget>
 #include <QSet>
 #include <QElapsedTimer>
@@ -116,6 +117,7 @@ private:
     QListWidgetItem *addCard(const Pick &pick);
     QPixmap cardIcon(const Pick &pick);
     QPixmap cardArt(const Pick &pick);
+    void toggleFavorite(QListWidgetItem *item); // Patti'studio: keyboard and menu
     void startHover(QListWidgetItem *item);
     void stopHover();
     void showHoverFrame();
@@ -159,7 +161,7 @@ private:
     QTimer *m_hoverTimer{nullptr};
     int m_hoverFrame{0};
     QMovie *m_hoverMovie{nullptr};
-    QPixmap m_hoverRestore;
+    TransitionPreview m_transitionPreview;
     QWidget *m_trialBar{nullptr};
     QLabel *m_trialLabel{nullptr};
     int m_trialIndex{-1};

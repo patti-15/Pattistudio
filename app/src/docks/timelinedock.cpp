@@ -5106,6 +5106,10 @@ QList<QPair<QString, QString>> TimelineDock::transitionStyles()
         {"prismrush", tr("Prism Rush")},
         {"arcwhip", tr("Arc Whip")},
         {"focusbloom", tr("Focus Bloom")},
+        // Patti'studio: cinematic cuts with shared preview paths.
+        {"skyfall", tr("Skyfall")},
+        {"eclipse", tr("Eclipse")},
+        {"echopunch", tr("Echo Punch")},
         {"filmburn", tr("Film Burn")},
         {"stretch", tr("Stretch")},
         {"dissolve", tr("Dissolve")},
@@ -5455,9 +5459,9 @@ QList<QMap<QString, QString>> cutEffects(const QString &style, bool sideA, int l
             const auto key = QString::number(frame) + '=';
             rect << key + zoomRect(pose.zoom, pose.x, pose.y);
             horizontal << key + QString::number(pose.sigma, 'f', 3);
-            vertical << key + QString::number(pose.sigma * (style == "arcwhip" ? 0.18 : 1), 'f', 3);
+            vertical << key + QString::number(pose.sigma * CinematicMotion::verticalRatio(style), 'f', 3);
             light << key + QString::number(pose.light, 'f', 4);
-            if (style == "prismrush")
+            if (CinematicMotion::hasSplit(style))
                 split << key + QString::number(0.5 + pose.split, 'f', 5);
         }
         list << motionFilter(rect.join(';'));

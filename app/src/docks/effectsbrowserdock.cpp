@@ -17,6 +17,9 @@
 
 #include "effectsbrowserdock.h"
 #include "cinematicmotion.h"
+#include "effectsearch.h" // Patti'studio: multilingual search
+#include <QShortcut>
+#include <QSignalBlocker>
 #include "elementsdock.h"
 
 #include "Logger.h"
@@ -248,7 +251,12 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
 
     m_search = new QLineEdit(content);
     m_search->setPlaceholderText(tr("Search effects or type “featured”"));
-    m_search->setToolTip(tr("Enter adds the first result. Type “featured” for cinematic presets."));
+    // Patti'studio: find without leaving the panel or triggering a timeline shortcut.
+    auto find = new QShortcut(QKeySequence::Find, this);
+    find->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(find, &QShortcut::activated, this, &EffectsBrowserDock::focusSearch);
+    m_search->setToolTip(tr("Ctrl+F to search. Try cinematic, featured or favorites. "
+                            "Down to browse, F for favorites, Enter to add, Esc to clear."));
     m_search->setClearButtonEnabled(true);
     m_search->installEventFilter(this);
     connect(m_search, &QLineEdit::textChanged, this, [this]() { refreshList(); });
@@ -334,6 +342,7 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
         " QListWidget#effectsBrowserGrid::item { color: #c8c8d0; border-radius: 6px; padding: 2px; }"
         " QListWidget#effectsBrowserGrid::item:hover { background: #26262b; }"
         " QListWidget#effectsBrowserGrid::item:selected { background: #3a1018; color: white; }");
+    m_grid->installEventFilter(this);
     m_grid->viewport()->installEventFilter(this);
     connect(m_grid, &QListWidget::itemEntered, this, &EffectsBrowserDock::startHover);
     connect(m_grid, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
@@ -351,25 +360,16 @@ EffectsBrowserDock::EffectsBrowserDock(FilterController *filters,
         const QString key = pickKey(pickOf(item));
         if (key.isEmpty())
             return;
-        QStringList favorites = QSettings().value(kFavoritesKey).toStringList();
-        const bool isFavorite = favorites.contains(key);
+        const bool isFavorite = m_favorites.contains(key);
         QMenu menu(this);
-        QAction *toggle = menu.addAction(isFavorite ? tr("Remove from Favorites")
-                                                    : tr("Add to Favorites"));
-        if (menu.exec(m_grid->viewport()->mapToGlobal(pos)) != toggle)
-            return;
-        if (isFavorite)
-            favorites.removeAll(key);
-        else
-            favorites.prepend(key);
-        QSettings().setValue(kFavoritesKey, favorites);
-        m_favorites = QSet<QString>(favorites.cbegin(), favorites.cend());
-        if (item != m_hoverItem)
-            item->setIcon(QIcon(cardIcon(pickOf(item))));
-        emit statusMessage(isFavorite ? tr("%1 removed from Favorites").arg(item->text())
-                                      : tr("%1 added to Favorites").arg(item->text()));
-        if (m_section == tr("Favorites") && m_search->text().trimmed().isEmpty())
-            refreshGrid();
+        QAction *toggle = menu.addAction(isFavorite ? tr("Remove from Favorites (F)")
+                                                    : tr("Add to Favorites (F)"));
+        if (menu.exec(m_grid->viewport()->mapToGlobal(pos)) == toggle && m_grid->itemAt(pos) == item)
+            toggleFavorite(item);
+    });
+    connect(m_grid, &QListWidget::currentItemChanged, this, [this](QListWidgetItem *item) {
+        if (m_grid->hasFocus())
+            startHover(item);
     });
     m_hoverTimer = new QTimer(this);
     m_hoverTimer->setInterval(42);
@@ -593,7 +593,7 @@ void EffectsBrowserDock::showEffects()
 void EffectsBrowserDock::refreshList()
 {
     m_list->clear();
-    const QString search = m_search->text().trimmed().toLower();
+    const QString search = EffectSearch::normalize(m_search->text());
     auto addEffect = [this](QTreeWidgetItem *parent, const Entry &entry) {
         auto item = parent ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(m_list);
         item->setText(0, entry.name);
@@ -606,54 +606,7 @@ void EffectsBrowserDock::refreshList()
         item->setToolTip(0, tr("Full-frame overlay: drag it onto the timeline above your video"));
         item->setData(0, kOverlayRole, path);
     };
-    if (!search.isEmpty()) {
-        // Search: one flat list of matches, best first (name starts with it).
-        // Video effects before audio effects; audio ones are marked.
-        QList<const Entry *> found[4];
-        const QString audio = tr("Audio");
-        for (const auto &entry : std::as_const(m_entries)) {
-            const QString name = entry.name.toLower();
-            const int group = entry.category == audio ? 2 : 0;
-            if (name.startsWith(search))
-                found[group] << &entry;
-            else if (name.contains(search) || entry.keywords.contains(search))
-                found[group + 1] << &entry;
-        }
-        // The keyers go before Chroma Hold (owner report: searching "chroma"
-        // and pressing Enter added Chroma Hold, which does not key anything).
-        static const QStringList preferred{"pattiGreenRemoval", "frei0r.bluescreen0r", "frei0r.select0r"};
-        for (auto &list : found)
-            std::stable_sort(list.begin(), list.end(), [](const Entry *x, const Entry *y) {
-                const int px = preferred.indexOf(x->id), py = preferred.indexOf(y->id);
-                return (px < 0 ? 99 : px) < (py < 0 ? 99 : py);
-            });
-        for (const auto &list : found) {
-            for (auto entry : list) {
-                addEffect(nullptr, *entry);
-                if (entry->category == audio) {
-                    auto item = m_list->topLevelItem(m_list->topLevelItemCount() - 1);
-                    item->setText(0, tr("%1 (audio)").arg(entry->name));
-                }
-            }
-        }
-        int topCount = 0;
-        for (const auto &path : std::as_const(m_overlays)) {
-            if (QFileInfo(path).completeBaseName().toLower().contains(search)) {
-                addOverlay(nullptr, path, tr(" (overlay)"));
-                // Names that start with the search go to the top, in A-Z order.
-                if (QFileInfo(path).completeBaseName().toLower().startsWith(search))
-                    m_list->insertTopLevelItem(topCount++, m_list->takeTopLevelItem(
-                                                               m_list->topLevelItemCount() - 1));
-            }
-        }
-        if (m_list->topLevelItemCount() > 0)
-            m_list->setCurrentItem(m_list->topLevelItem(0));
-        m_views->setCurrentWidget(m_grid);
-        m_preview->hide();
-        refreshGrid();
-        return;
-    }
-    if (m_section != tr("All effects")) {
+    if (!search.isEmpty() || m_section != tr("All effects")) {
         // The cards preview themselves; the big preview is for the list.
         m_views->setCurrentWidget(m_grid);
         m_preview->hide();
@@ -661,6 +614,7 @@ void EffectsBrowserDock::refreshList()
         return;
     }
     stopHover();
+    m_speedRow->hide();
     m_views->setCurrentWidget(m_list);
     m_preview->show();
     auto addFolder = [this](const QString &name) {
@@ -733,6 +687,45 @@ void EffectsBrowserDock::applyItem(QTreeWidgetItem *item)
 
 bool EffectsBrowserDock::eventFilter(QObject *watched, QEvent *event)
 {
+    // Patti'studio: a keyboard-only route through search, trial and apply.
+    if (watched == m_grid && event->type() == QEvent::FocusOut)
+        stopHover();
+    if (watched == m_grid && event->type() == QEvent::ShortcutOverride) {
+        auto key = static_cast<QKeyEvent *>(event);
+        if (!key->modifiers() && (key->key() == Qt::Key_F || key->key() == Qt::Key_Space || key->key() == Qt::Key_Escape
+                                  || key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter)) {
+            event->accept();
+            return true;
+        }
+    }
+    if ((watched == m_grid || watched == m_search) && event->type() == QEvent::KeyPress) {
+        auto key = static_cast<QKeyEvent *>(event);
+        if (key->key() == Qt::Key_Escape) {
+            if (m_trialIndex >= 0)
+                endTrial(false);
+            else if (watched == m_grid)
+                focusSearch();
+            else if (!m_search->text().isEmpty())
+                m_search->clear();
+            else
+                return false;
+            return true;
+        }
+        if (watched == m_grid && m_grid->currentItem() && !key->modifiers()
+            && (key->key() == Qt::Key_F || key->key() == Qt::Key_Space || key->key() == Qt::Key_Return
+                || key->key() == Qt::Key_Enter)) {
+            if (!key->isAutoRepeat()) {
+                auto pick = pickOf(m_grid->currentItem());
+                if (key->key() == Qt::Key_F)
+                    toggleFavorite(m_grid->currentItem());
+                else if (key->key() == Qt::Key_Space)
+                    startTrial(pick);
+                else
+                    applyPick(pick);
+            }
+            return true;
+        }
+    }
     if (watched == m_search && event->type() == QEvent::KeyPress) {
         auto key = static_cast<QKeyEvent *>(event)->key();
         if (key == Qt::Key_Return || key == Qt::Key_Enter) {
@@ -746,6 +739,10 @@ bool EffectsBrowserDock::eventFilter(QObject *watched, QEvent *event)
         }
         if (key == Qt::Key_Down) {
             m_views->currentWidget()->setFocus();
+            if (m_views->currentWidget() == m_grid && m_grid->currentItem()) {
+                m_grid->currentItem()->setSelected(true);
+                startHover(m_grid->currentItem());
+            }
             return true;
         }
     } else if (m_grid && watched == m_grid->viewport()) {
@@ -1027,7 +1024,6 @@ EffectsBrowserDock::Pick EffectsBrowserDock::pickOf(const QListWidgetItem *item)
 void EffectsBrowserDock::selectSection(const QString &section)
 {
     m_section = section;
-    m_speedRow->setVisible(section == tr("Transitions") || section == tr("Essentials"));
     for (auto chip : std::as_const(m_chips))
         chip->setChecked(chip->text() == section);
     m_search->blockSignals(true);
@@ -1298,9 +1294,13 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
         drawScaled(shotFrame, pose.zoom, 0, offset);
         // Approximate directional softness with short exposures on the sample shot.
         if (pose.sigma > 0.1) {
-            p.setOpacity(0.18);
-            for (int i : {-2, -1, 1, 2})
-                drawScaled(shotFrame, pose.zoom, 0, offset + QPointF(i * pose.sigma * 0.18, 0));
+            const double sx = pose.sigma * .18;
+            const double sy = sx * CinematicMotion::verticalRatio(style);
+            p.setOpacity(0.15);
+            for (int i : {-2, -1, 1, 2}) {
+                drawScaled(shotFrame, pose.zoom, 0, offset + QPointF(i * sx, 0));
+                drawScaled(shotFrame, pose.zoom, 0, offset + QPointF(0, i * sy));
+            }
             p.setOpacity(1);
         }
         if (pose.split != 0) {
@@ -1312,7 +1312,10 @@ QPixmap EffectsBrowserDock::transitionFrame(const QString &style, double t)
             p.fillRect(box, fringe);
             p.setOpacity(1);
         }
-        p.fillRect(box, QColor(255, 255, 255, qRound((pose.light - 1) * 145)));
+        if (pose.light < 1)
+            p.fillRect(box, QColor(0, 0, 0, qRound((1 - pose.light) * 255)));
+        else
+            p.fillRect(box, QColor(255, 255, 255, qRound((pose.light - 1) * 145)));
     } else if (style == "dissolve") {
         p.drawPixmap(box, a, QRectF(a.rect()));
         p.setOpacity(t);
@@ -1604,7 +1607,10 @@ QListWidgetItem *EffectsBrowserDock::addCard(const Pick &pick)
 {
     auto item = new QListWidgetItem(m_grid);
     item->setText(pick.name);
-    item->setToolTip(pick.name);
+    item->setToolTip(pick.transition.isEmpty()
+                         ? tr("%1 — Enter to add").arg(pick.name)
+                         : tr("%1 — Move to a cut. Space to try, Enter to apply, Esc to cancel.")
+                               .arg(pick.name));
     item->setData(kIdRole, pick.effect);
     item->setData(kOverlayRole, pick.overlay);
     item->setData(kTransitionRole, pick.transition);
@@ -1618,8 +1624,10 @@ QListWidgetItem *EffectsBrowserDock::addCard(const Pick &pick)
 void EffectsBrowserDock::refreshGrid()
 {
     stopHover();
+    const QSignalBlocker rebuilding(m_grid);
     m_grid->clear();
-    const QString search = m_search->text().trimmed().toLower();
+    const QString search = EffectSearch::normalize(m_search->text());
+    const auto words = search.split(' ', Qt::SkipEmptyParts);
     auto effectPick = [this](const QString &id) {
         Pick pick;
         for (const auto &entry : std::as_const(m_entries)) {
@@ -1662,20 +1670,71 @@ void EffectsBrowserDock::refreshGrid()
                                "pattistudioSnapIn", "pattistudioSnapOut"})
             picks << effectPick(id);
     }
-    if (featured) {
+    if (search == "favorites" || search == "recent") {
+        const auto key = search == "favorites" ? kFavoritesKey : kRecentKey;
+        for (const auto &item : QSettings().value(key).toStringList())
+            picks << pickFromKey(item);
+    } else if (featured) {
         picks << pickFromKey("x:statcard:aurora") << pickFromKey("x:statcard:ember");
     } else if (!search.isEmpty()) {
-        // Search results as cards: effects (best first), overlays,
-        // transitions and sounds whose names match.
-        for (int i = 0; i < m_list->topLevelItemCount(); ++i)
-            picks << pickOf(m_list->topLevelItem(i));
-        for (const auto &style : styles)
-            if (style.second.toLower().contains(search) || style.first.contains(search)
-                || (CinematicMotion::supports(style.first) && search == "cinematic")
-                || QStringLiteral("transition").startsWith(search))
+        // Patti'studio: build results directly. Avoid constructing a second,
+        // hidden tree and starting its preview timer on every keystroke.
+        // Search: one flat list of matches, best first (name starts with it).
+        // Video effects before audio effects; audio ones are marked.
+        QList<const Entry *> found[4];
+        const QString audio = tr("Audio");
+        for (const auto &entry : std::as_const(m_entries)) {
+            const QString name = entry.name.toLower();
+            const int group = entry.category == audio ? 2 : 0;
+            if (name.startsWith(search))
+                found[group] << &entry;
+            else if (EffectSearch::matches(words, name + ' ' + entry.keywords))
+                found[group + 1] << &entry;
+        }
+        // The keyers go before Chroma Hold (owner report: searching "chroma"
+        // and pressing Enter added Chroma Hold, which does not key anything).
+        static const QStringList preferred{"pattiGreenRemoval", "frei0r.bluescreen0r", "frei0r.select0r"};
+        for (auto &list : found)
+            std::stable_sort(list.begin(), list.end(), [](const Entry *x, const Entry *y) {
+                const int px = preferred.indexOf(x->id), py = preferred.indexOf(y->id);
+                return (px < 0 ? 99 : px) < (py < 0 ? 99 : py);
+            });
+        for (const auto &list : found) {
+            for (auto entry : list) {
+                Pick pick;
+                pick.effect = entry->id;
+                pick.name = entry->category == audio ? tr("%1 (audio)").arg(entry->name) : entry->name;
+                picks << pick;
+            }
+        }
+        int topCount = 0;
+        for (const auto &path : std::as_const(m_overlays)) {
+            auto overlay = overlayPick(path);
+            if (!EffectSearch::matches(words, overlay.name))
+                continue;
+            const bool prefix = overlay.name.startsWith(search, Qt::CaseInsensitive);
+            overlay.name = tr("%1 (overlay)").arg(overlay.name);
+            if (prefix)
+                picks.insert(topCount++, overlay);
+            else
+                picks << overlay;
+        }
+        for (const auto &style : styles) {
+            auto terms = style.second + ' ' + style.first;
+            if (CinematicMotion::supports(style.first))
+                terms += QStringLiteral(" cinematic");
+            if (style.first == "skyfall")
+                terms += QStringLiteral(" vertical whip drop");
+            else if (style.first == "eclipse")
+                terms += QStringLiteral(" dark dip");
+            else if (style.first == "echopunch")
+                terms += QStringLiteral(" impact zoom rgb");
+            if (EffectSearch::matches(words, terms) || QStringLiteral("transition").startsWith(search)
+                || (words.contains("transition") && EffectSearch::matches(words, terms + " transition")))
                 picks << Pick{{}, {}, style.first, {}, style.second};
+        }
         for (const auto &path : std::as_const(m_sounds))
-            if (QFileInfo(path).completeBaseName().toLower().contains(search))
+            if (EffectSearch::matches(words, QFileInfo(path).completeBaseName()))
                 picks << soundPick(path);
         if (statCard.name.toLower().contains(search) || QStringLiteral("template").contains(search)
             || QStringLiteral("stats bars rating").contains(search))
@@ -1814,11 +1873,53 @@ void EffectsBrowserDock::refreshGrid()
                 || entry.category == tr("Game Text & Cards") || entry.category == tr("My Presets"))
                 picks << effectPick(entry.id);
     }
-    for (const auto &pick : std::as_const(picks))
-        if (!pick.isEmpty())
-            addCard(pick);
+    // Patti'studio: one card per result, even if also featured in Essentials.
+    QSet<QString> shown;
+    bool transitions = false;
+    for (const auto &pick : std::as_const(picks)) {
+        if (pick.isEmpty())
+            continue;
+        const auto id = pickKey(pick);
+        if (!id.isEmpty() && shown.contains(id))
+            continue;
+        shown.insert(id);
+        transitions |= !pick.transition.isEmpty();
+        addCard(pick);
+    }
+    m_speedRow->setVisible(transitions);
     if (m_grid->count() > 0)
         m_grid->setCurrentRow(0, QItemSelectionModel::NoUpdate);
+    else if (!search.isEmpty())
+        emit statusMessage(tr("No matches. Try a shorter search or press Esc to clear."));
+}
+
+// Patti'studio: the same single favorite action works in search and the category grid.
+void EffectsBrowserDock::toggleFavorite(QListWidgetItem *item)
+{
+    const auto key = pickKey(pickOf(item));
+    if (key.isEmpty())
+        return;
+    auto favorites = QSettings().value(kFavoritesKey).toStringList();
+    const bool removed = favorites.removeAll(key) > 0;
+    if (!removed)
+        favorites.prepend(key);
+    QSettings().setValue(kFavoritesKey, favorites);
+    m_favorites = QSet<QString>(favorites.cbegin(), favorites.cend());
+    emit statusMessage(removed ? tr("%1 removed from Favorites").arg(item->text())
+                               : tr("%1 added to Favorites").arg(item->text()));
+    const auto search = EffectSearch::normalize(m_search->text());
+    if (removed && (search == "favorites" || (search.isEmpty() && m_section == tr("Favorites")))) {
+        const int row = m_grid->row(item);
+        stopHover();
+        delete m_grid->takeItem(row);
+        if (m_grid->count())
+            m_grid->setCurrentRow(qMin(row, m_grid->count() - 1));
+    } else {
+        if (item == m_hoverItem)
+            stopHover();
+        else
+            item->setIcon(QIcon(cardIcon(pickOf(item))));
+    }
 }
 
 void EffectsBrowserDock::startHover(QListWidgetItem *item)
@@ -1851,6 +1952,7 @@ void EffectsBrowserDock::startHover(QListWidgetItem *item)
 void EffectsBrowserDock::stopHover()
 {
     m_hoverTimer->stop();
+    m_transitionPreview.reset();
     if (m_hoverMovie) {
         m_hoverMovie->stop();
         m_hoverMovie->deleteLater();
@@ -1869,10 +1971,13 @@ void EffectsBrowserDock::showHoverFrame()
     const Pick pick = pickOf(m_hoverItem);
     if (pick.transition.isEmpty())
         return m_hoverTimer->stop();
-    ++m_hoverFrame;
-    // 1.2 s loop: A, the transition, B, a short pause.
-    const double t = qBound(0.0, ((m_hoverFrame % 36) - 6) / 24.0, 1.0);
-    const QPixmap frame = transitionFrame(pick.transition, t);
+    // Patti'studio: repaint only on a changed sample and reuse it next loop.
+    m_hoverFrame = (m_hoverFrame + 1) % 36;
+    const auto frame = m_transitionPreview.advance(
+        pick.transition, devicePixelRatioF(), m_hoverFrame,
+        [&](double t) { return transitionFrame(pick.transition, t); });
+    if (frame.isNull())
+        return;
     m_hoverItem->setIcon(QIcon(frame));
     if (m_previewMovie == nullptr && m_preview->isVisible()) {
         const QSize box(m_preview->width() - 4, m_preview->height() - 4);

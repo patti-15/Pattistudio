@@ -80,3 +80,4 @@ FX-011 Radial Blur, Motion Blur (new) · ANIM-010 35-animation library · AUDIO-
 AUDIO-011 SFX library (needs licensed assets) · RENDER-010 performance baseline on owner PC · AI-010 AI help panel scope.
 
 EDIT-031 | REVIEW | E | Clip shelf, Head to Head sources, meme captions and still-image tools.
+FX-012 | REVIEW | E | Cinematic transition paths, keyboard discovery and lower preview overhead.

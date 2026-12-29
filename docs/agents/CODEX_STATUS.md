@@ -1,9 +1,14 @@
 # Status: CODEX
 
+## FX-012 (REVIEW)
+
+Three cinematic cuts, keyboard browsing, Turkish search terms and bounded preview caching.
+See HANDOFF.md for local tests and pending interactive checks. Not published.
+
 ## EDIT-031 (REVIEW)
 
 Saved Cuts, Head to Head source ranges, Meme Captions and Pattimage still tools.
-Local checks passed. Windows interactive QA pending. See HANDOFF.md. No release.
+Released in v0.1.505 (Windows run 52344986331). Saved Cuts manual workflow still pending.
 
 ## DIST-004
 
