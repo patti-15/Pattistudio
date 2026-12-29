@@ -401,6 +401,9 @@ TimelineDock::TimelineDock(QWidget *parent)
     m_clipMenu->addAction(Actions["timelineLiftAction"]);
     // Patti'studio: keep a visible route from both timeline menus.
     auto cuts = selectionMenu->addMenu(tr("Saved Cuts"));
+    cuts->addAction(tr("Choose Saved Cuts..."), this, &TimelineDock::chooseSavedCuts);
+    cuts->addSeparator();
+    cuts->addAction(tr("Copy Selected to Saved Cuts"), this, [this] { moveToSavedCuts(false, true); });
     cuts->addAction(tr("Move Selected to Saved Cuts"), this, [this] { moveToSavedCuts(false); });
     cuts->addAction(tr("Move All Clips to Saved Cuts"), this, [this] { moveToSavedCuts(true); });
     m_clipMenu->addMenu(cuts);
@@ -3859,8 +3862,77 @@ void TimelineDock::removeSelection(bool withCopy)
         MAIN.undoStack()->endMacro();
 }
 
+// Patti'studio: assemble selects on fresh tracks. Never write over an existing edit.
+void TimelineDock::chooseSavedCuts()
+{
+    auto media = MAIN.playlistDock();
+    const auto choices = media->chooseSavedCuts(this, false);
+    if (choices.isEmpty())
+        return;
+    auto list = media->model()->playlist();
+    if (!list || !isMultitrackValid()) {
+        emit showStatusMessage(tr("Open a timeline to add these cuts."));
+        return;
+    }
+    struct Part { QString xml; bool audio; int frames; };
+    QList<Part> parts;
+    bool video = false, audio = false;
+    for (const auto &choice : choices) {
+        std::unique_ptr<Mlt::ClipInfo> info(list->clip_info(choice.row));
+        if (!info || !info->producer || !info->producer->is_valid()
+            || info->frame_in != choice.first || info->frame_out != choice.last
+            || MLT.uuid(*info->producer) != choice.uuid) {
+            emit showStatusMessage(tr("Media changed. Choose your cuts again."));
+            return;
+        }
+        const auto original = MLT.XML(info->producer);
+        Mlt::Producer p(MLT.profile(), "xml-string", original.toUtf8().constData());
+        if (!p.is_valid() || p.set_in_and_out(choice.first, choice.last)
+            || p.get_in() != choice.first || p.get_out() != choice.last
+            || p.filter_count() != info->producer->filter_count()) {
+            emit showStatusMessage(tr("Could not restore a saved cut. Timeline unchanged."));
+            return;
+        }
+        MLT.setUuid(p, QUuid::createUuid());
+        p.set(kShotcutGroupProperty, 0);
+        p.set(kPlaylistIndexProperty, choice.row + 1);
+        auto xml = MLT.XML(&p);
+        if (xml.isEmpty()) {
+            emit showStatusMessage(tr("Could not read the cut. Timeline unchanged."));
+            return;
+        }
+        parts << Part{xml, choice.audio, info->frame_count};
+        audio |= choice.audio;
+        video |= !choice.audio;
+    }
+    auto stack = MAIN.undoStack();
+    const int start = qMax(0, position());
+    stack->beginMacro(tr("Add saved cuts"));
+    const int v = video ? addVideoTrack() : -1;
+    const int a = audio ? addAudioTrack() : -1;
+    QList<QPoint> selected;
+    int cursor = start;
+    for (const auto &part : std::as_const(parts)) {
+        const int track = part.audio ? a : v;
+        stack->push(new Timeline::OverwriteCommand(m_model, track, cursor, part.xml, false));
+        const int index = clipIndexAtPosition(track, cursor);
+        if (index < 0 || isBlank(track, index)) {
+            stack->endMacro();
+            stack->undo();
+            emit showStatusMessage(tr("Could not place the cuts. Timeline unchanged."));
+            return;
+        }
+        selected << QPoint(index, track);
+        cursor += part.frames;
+    }
+    stack->endMacro();
+    setPosition(start);
+    setSelection(selected);
+    emit showStatusMessage(tr("%1 saved cuts added.").arg(parts.size()));
+}
+
 // Patti'studio: copy in playback order and lift in reverse index order.
-void TimelineDock::moveToSavedCuts(bool all)
+void TimelineDock::moveToSavedCuts(bool all, bool copyOnly)
 {
     const auto selected = selection();
     QList<QPoint> remove;
@@ -3870,7 +3942,7 @@ void TimelineDock::moveToSavedCuts(bool all)
         for (int i = 0; i < count; ++i) {
             if ((!all && !selected.contains(QPoint(i, track))) || isBlank(track, i))
                 continue;
-            if (isTrackLocked(track)) {
+            if (!copyOnly && isTrackLocked(track)) {
                 emit warnTrackLocked(track);
                 return;
             }
@@ -3893,10 +3965,11 @@ void TimelineDock::moveToSavedCuts(bool all)
                 return;
             }
             copy.set(kPlaylistIndexProperty, 0);
-            const auto label = QStringLiteral("%1 [%2 - %3]")
-                .arg(QFileInfo(QString::fromUtf8(copy.get("resource"))).fileName())
-                .arg(info->frame_in).arg(info->frame_out);
-            copy.set(kShotcutCaptionProperty, label.toUtf8().constData());
+            copy.set("shotcut:savedAudio", int(m_model.trackList().at(track).type == AudioTrackType));
+            auto title = QString::fromUtf8(copy.get(kShotcutCaptionProperty));
+            if (title.isEmpty())
+                title = QFileInfo(ProxyManager::resource(copy)).fileName();
+            copy.set(kShotcutCaptionProperty, title.toUtf8().constData());
             copy.set(kShotcutBinsProperty, "Saved Cuts");
             MLT.setUuid(copy, QUuid::createUuid());
             const auto trimmed = MLT.XML(&copy);
@@ -3914,9 +3987,9 @@ void TimelineDock::moveToSavedCuts(bool all)
         return;
     }
     auto stack = MAIN.undoStack();
-    stack->beginMacro(tr("Move clips to Saved Cuts"));
+    stack->beginMacro(copyOnly ? tr("Copy clips to Saved Cuts") : tr("Move clips to Saved Cuts"));
     const bool saved = MAIN.playlistDock()->appendSavedCuts(clips.values());
-    if (saved) {
+    if (saved && !copyOnly) {
         while (!remove.isEmpty()) {
             const auto pos = remove.takeLast();
             lift(pos.y(), pos.x(), true);
@@ -3926,7 +3999,11 @@ void TimelineDock::moveToSavedCuts(bool all)
     if (!saved) {
         stack->undo();
         emit showStatusMessage(tr("Could not verify the saved cuts. Timeline unchanged."));
+    } else if (copyOnly) {
+        emit showStatusMessage(tr("%1 clips copied to Media > Saved Cuts.").arg(clips.size()));
     } else {
+        if (all)
+            setPosition(0);
         emit showStatusMessage(tr("%1 clips moved to Media > Saved Cuts.").arg(clips.size()));
     }
 }

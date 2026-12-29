@@ -179,7 +179,8 @@ public slots:
     int slideClamp(int trackIndex, int clipIndex, int delta);
     void removeSelection(bool withCopy = false);
     void liftSelection();
-    void moveToSavedCuts(bool all); // Patti'studio: project selects bin
+    void chooseSavedCuts();
+    void moveToSavedCuts(bool all, bool copyOnly = false); // Patti'studio: project selects bin
     void incrementCurrentTrack(int by);
     void selectTrackHead(int trackIndex);
     void selectMultitrack();

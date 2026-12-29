@@ -16,6 +16,8 @@
  */
 
 #include "playlistdock.h"
+#include "timelinedock.h" // Patti'studio: Saved Cuts
+#include "dialogs/savedcutpicker.h"
 
 #include "Logger.h"
 #include "actions.h"
@@ -482,6 +484,10 @@ PlaylistDock::PlaylistDock(QWidget *parent)
 
     toolbar = new DockToolBar(tr("Playlist Filters"));
     toolbar->addAction(Actions["playlistBinView"]);
+    // Patti'studio: accessible even after lifting every timeline clip.
+    auto saved = new QPushButton(tr("Saved Cuts..."), toolbar);
+    connect(saved, &QPushButton::clicked, this, [] { MAIN.timelineDock()->chooseSavedCuts(); });
+    toolbar->addWidget(saved);
     ui->filtersLayout->addWidget(toolbar);
 
     auto toolbar2 = new QToolBar(tr("Playlist Filters"));
@@ -1519,12 +1525,50 @@ bool PlaylistDock::appendSavedCuts(const QList<SavedCut> &clips)
     }
     show();
     raise();
+    m_searchField->clear();
     if (!Actions["playlistBinView"]->isChecked())
         Actions["playlistBinView"]->trigger();
     const auto items = ui->treeWidget->findItems(bin, Qt::MatchExactly);
     if (!items.isEmpty())
         ui->treeWidget->setCurrentItem(items.first());
     return true;
+}
+
+// Patti'studio: use the bin itself as the source of truth, including after a reload.
+QList<PlaylistDock::CutChoice> PlaylistDock::chooseSavedCuts(QWidget *parent, bool race)
+{
+    SavedCutPicker dialog(race, parent);
+    QList<CutChoice> choices;
+    auto list = m_model.playlist();
+    for (int i = 0; list && i < list->count(); ++i) {
+        std::unique_ptr<Mlt::ClipInfo> info(list->clip_info(i));
+        if (!info || !info->producer || !info->producer->is_valid())
+            continue;
+        auto &p = *info->producer;
+        if (QString::fromUtf8(p.get(kShotcutBinsProperty)) != QStringLiteral("Saved Cuts"))
+            continue;
+        const auto index = m_model.index(i, 0);
+        const auto path = ProxyManager::resource(p);
+        const int type = index.data(PlaylistModel::FIELD_MEDIA_TYPE_ENUM).toInt();
+        const bool audio = type == PlaylistModel::Audio || p.get_int("shotcut:savedAudio");
+        if (race && (type != PlaylistModel::Video || audio || info->frame_out <= info->frame_in
+                     || !QFileInfo(path).isFile()))
+            continue;
+        choices << CutChoice{i, path, info->frame_in, info->frame_out, audio, MLT.uuid(p)};
+        const auto start = index.data(PlaylistModel::FIELD_IN).toString();
+        const auto duration = index.data(PlaylistModel::FIELD_DURATION).toString();
+        auto title = QString::fromUtf8(p.get(kShotcutCaptionProperty));
+        if (title.isEmpty())
+            title = QFileInfo(path).fileName();
+        dialog.addCut(title, path, start, duration,
+                      audio ? tr("Audio") : index.data(PlaylistModel::FIELD_MEDIA_TYPE).toString(),
+                      index.data(PlaylistModel::FIELD_THUMBNAIL).value<QImage>());
+    }
+    QList<CutChoice> result;
+    if (dialog.exec() == QDialog::Accepted)
+        for (int row : dialog.chosen())
+            result << choices.at(row);
+    return result;
 }
 
 void PlaylistDock::assignToBin(Mlt::Properties &properties, QString bin)

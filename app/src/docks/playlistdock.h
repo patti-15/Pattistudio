@@ -19,6 +19,7 @@
 #define PLAYLISTDOCK_H
 
 #include "models/playlistmodel.h"
+#include <QUuid>
 
 #include <QDockWidget>
 #include <QTimer>
@@ -77,6 +78,15 @@ public:
         int last;
         int filters;
     };
+    struct CutChoice {
+        int row;
+        QString path;
+        int first;
+        int last;
+        bool audio;
+        QUuid uuid;
+    };
+    QList<CutChoice> chooseSavedCuts(QWidget *parent, bool race);
     bool appendSavedCuts(const QList<SavedCut> &clips);
     PlaylistModel *model() { return &m_model; }
     int position();

@@ -1709,7 +1709,9 @@ class Editor(QMainWindow):
                 return None
         source = Path(path)
         out = Path(out) if out else source.with_name(source.stem + " cutout.mov")
-        work = out.with_name(out.stem + " frames")
+        import tempfile
+        # Patti'studio: clean up only the scratch directory created by this job.
+        work = result = None
         progress = QProgressDialog("Cutting out the character…", "Cancel", 0, 100, self)
         progress.setWindowModality(Qt.WindowModal)
         progress.setMinimumDuration(300)
@@ -1721,9 +1723,20 @@ class Editor(QMainWindow):
             return not progress.wasCanceled()
 
         try:
+            work = Path(tempfile.mkdtemp(prefix="patti-cut-", dir=out.parent))
             frames, fps, _count = video_cutout.cut_out(path, box, work, step, aura=aura)
             ffmpeg = video_cutout.find_ffmpeg(shared.ROOT)
-            result = video_cutout.pack(frames, fps, out, ffmpeg) if ffmpeg else frames
+            if ffmpeg:
+                packed = video_cutout.pack(frames, fps, work / "clip.mov", ffmpeg)
+            else:
+                packed = frames
+                out = out.with_name(out.stem + " frames")
+            target = out
+            index = 2
+            while target.exists():
+                target = out.with_name(f"{out.stem} ({index}){out.suffix}")
+                index += 1
+            result = packed.rename(target)
         except InterruptedError:
             return None
         except (*EDIT_ERRORS, subprocess.CalledProcessError) as exc:
@@ -1731,8 +1744,8 @@ class Editor(QMainWindow):
             return None
         finally:
             progress.close()
-        if result == out:
-            shutil.rmtree(work, ignore_errors=True)
+            if work is not None:
+                shutil.rmtree(work, ignore_errors=True)
         self.statusBar().showMessage(f"Wrote {Path(result).name}", 6000)
         if interactive:
             self._announce_clip(result)

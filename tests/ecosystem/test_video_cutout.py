@@ -115,6 +115,57 @@ class VideoCutout(unittest.TestCase):
                                               max_frames=2, aura="Fire")
         self.assertGreater(visible(fire), visible(plain) * 1.05)
 
+    def test_matte_edges_and_translation(self):
+        mask = np.zeros((60, 60), np.uint8)
+        mask[15:45, 15:45] = 255
+        self.assertLess(video_cutout._edge(mask, 0, -2).sum(), mask.sum())
+        self.assertGreater(video_cutout._edge(mask, 0, 2).sum(), mask.sum())
+        self.assertGreater(video_cutout._edge(mask, 1.2, 0)[14, 25], 0)
+        for dx, dy in ((-10, 5), (10, -6), (0, 0), (80, 2), (-4, -12)):
+            ref = cv2.warpAffine(mask, np.float32([[1, 0, dx], [0, 1, dy]]), (60, 60))
+            np.testing.assert_array_equal(video_cutout._shift(mask, dx, dy), ref)
+
+    def test_mask_preview_and_preserve_existing_output(self):
+        for quality in ("fast", "balanced", "detail"):
+            output = self.root / f"{quality}.png"
+            args = [str(self.video), "66,46,48,92", "0.1667", "0", str(output),
+                    "None", quality, "0", "0"]
+            self.assertEqual(video_cutout.run_job(args), 0)
+            rgba = cv2.imdecode(np.fromfile(output, np.uint8), cv2.IMREAD_UNCHANGED)
+            self.assertGreater(self.iou(rgba[..., 3], self.truths[5]), .8)
+            self.assertEqual(set(np.unique(rgba[..., 3])), {0, 255})
+            previous = output.read_bytes()
+            self.assertEqual(video_cutout.run_job(args), 1)
+            self.assertEqual(output.read_bytes(), previous)
+        self.assertFalse(list(self.root.glob("patti-cut-*")))
+
+    def test_guided_path_and_cancel(self):
+        first, last = (36, 46, 48, 92), (210, 46, 48, 92)
+        anchors = {0: first, 29: last}
+        self.assertEqual(video_cutout._guided_box(10, anchors, [0, 29]), (96, 46, 48, 92))
+        self.assertEqual(video_cutout._guided_box(32, anchors, [0, 29]), last)
+        frames, _, count = video_cutout.cut_out(self.video, first, self.root / "guided",
+                                                keys={29: last}, guided=True)
+        self.assertEqual(count, 30)
+        for index in (0, 5, 10, 15, 20, 25, 29):
+            rgba = cv2.imread(str(frames / f"{index + 1:05d}.png"), cv2.IMREAD_UNCHANGED)
+            self.assertGreater(self.iou(rgba[..., 3], self.truths[index]), .8)
+        output = self.root / "cancel.mov"
+        output.with_suffix(".mov.cancel").touch()
+        args = [str(self.video), "0:36,46,48,92;29:210,46,48,92", "0", "1", str(output),
+                "None", "balanced", "1.2", "0", "guided"]
+        self.assertEqual(video_cutout.run_job(args), 1)
+        self.assertIn("Cancelled", output.with_suffix(".mov.progress").read_text())
+        self.assertFalse(output.exists())
+        self.assertFalse(list(self.root.glob("patti-cut-*")))
+
+    def test_bad_box_does_not_leave_a_partial_file(self):
+        output = self.root / "invalid.png"
+        args = [str(self.video), "290,160,95,70", "0", "0", str(output), "None"]
+        self.assertEqual(video_cutout.run_job(args), 1)
+        self.assertFalse(output.exists())
+        self.assertFalse(list(self.root.glob("patti-cut-*")))
+
     def test_studio_job(self):
         """Patti'studio runs the cut-out in Pattimage.exe without a window,
         from the clip's in-point, and reads the progress file."""
@@ -166,6 +217,18 @@ class VideoCutout(unittest.TestCase):
             video.release()
         else:
             self.assertTrue(Path(result).is_dir())  # PNG frames when ffmpeg is missing
+        prior = self.root / "walk cutout frames"
+        prior.mkdir(exist_ok=True)
+        sentinel = prior / "keep.png"
+        sentinel.write_bytes(b"existing")
+        before = out.read_bytes() if ffmpeg else None
+        repeated = w.cut_out_video(str(self.video), box, out)
+        self.assertNotEqual(result, repeated)
+        self.assertTrue(repeated.exists())
+        self.assertEqual(sentinel.read_bytes(), b"existing")
+        if ffmpeg:
+            self.assertEqual(before, out.read_bytes())
+        self.assertFalse(list(self.root.glob("patti-cut-*")))
         w.doc.saved = (w.doc.size, w.doc.layers)
         w.close()
         shiboken6.delete(w)

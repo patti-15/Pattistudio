@@ -135,6 +135,7 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   gamingtemplates.cpp gamingtemplates.h
   brandlogo.cpp brandlogo.h
   charactercutout.cpp charactercutout.h
+  dialogs/characterboxdialog.cpp dialogs/savedcutpicker.h # Patti'studio: editing tools
   models/metadatamodel.cpp models/metadatamodel.h
   models/mixtransitionorder.cpp models/mixtransitionorder.h
   models/motiontrackermodel.h models/motiontrackermodel.cpp

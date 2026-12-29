@@ -1,5 +1,11 @@
 # Status: CODEX
 
+## TOOLS-012 (REVIEW) - Moving characters and Saved Cuts
+
+- Timeline > Selection > Saved Cuts supports copy selected, move selected or move all. Move all resets the playhead. Open Media > Saved Cuts, search by name, path, time or type, use Ctrl/Shift for multi-select or double-click to queue repeated takes and drag to reorder. The queue takes precedence. Rebuild at the playhead on new tracks in sequence with fresh clip IDs and one undo group. Head to Head A/B uses the same chooser for one file-backed video per side and only the original trim.
+- Cut Out Moving Character uses local Pattimage tracking and GrabCut. Prev/Next Box, Guided interpolation (holds last box), one-frame Preview Mask, quality, edge and feather controls. Default overlay follows a moved source, optional Saved Cuts output leaves the timeline untouched. Check the saved path if the original is gone or changed. Standalone clip export now isolates temporary frames and keeps existing outputs.
+Local checks passed. See HANDOFF.md for test scope and pending interactive checks. Not published.
+
 ## FX-012 (REVIEW)
 
 Three cinematic cuts, keyboard browsing, Turkish search terms and bounded preview caching.

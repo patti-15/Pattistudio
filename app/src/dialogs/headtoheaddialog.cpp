@@ -21,7 +21,6 @@
 // Patti'studio: reuse trimmed Media entries without another file picker.
 #include "mainwindow.h"
 #include "docks/playlistdock.h"
-#include "shotcut_mlt_properties.h"
 #include "gamingdialogwidgets.h"
 #include "widgets/timespinbox.h"
 
@@ -142,39 +141,18 @@ QWidget *HeadToHeadDialog::playerPage(PlayerUi &ui)
                  }));
 
     // Patti'studio: import the original source range. Each player can refine it independently.
-    auto cuts = new QComboBox;
-    cuts->addItem(tr("Choose from Saved Cuts..."));
-    if (auto list = MAIN.playlistDock()->model()->playlist()) {
-        for (int i = 0; i < list->count(); ++i) {
-            std::unique_ptr<Mlt::ClipInfo> info(list->clip_info(i));
-            if (!info || !info->producer || info->frame_out <= info->frame_in)
-                continue;
-            auto &p = *info->producer;
-            if (QString::fromUtf8(p.get(kShotcutBinsProperty)) != QStringLiteral("Saved Cuts")
-                || p.get_int("video_index") < 0)
-                continue;
-            const QString path = QString::fromUtf8(p.get(p.get_int(kIsProxyProperty)
-                                                            ? kOriginalResourceProperty : "resource"));
-            if (!QFileInfo(path).isFile())
-                continue;
-            cuts->addItem(QString::fromUtf8(p.get(kShotcutCaptionProperty)),
-                          QVariantList{path, info->frame_in, info->frame_out});
-        }
-    }
-    cuts->setEnabled(cuts->count() > 1);
-    cuts->setToolTip(tr("Move video clips to Saved Cuts in Timeline. Imports source footage and trim points."));
+    auto cuts = new QPushButton(tr("Choose Saved Cut..."));
     form->addRow(tr("Saved cuts"), cuts);
-    connect(cuts, &QComboBox::activated, this, [this, cuts, &ui](int index) {
-        if (!index)
+    connect(cuts, &QPushButton::clicked, this, [this, &ui] {
+        const auto rows = MAIN.playlistDock()->chooseSavedCuts(this, true);
+        if (rows.isEmpty())
             return;
-        const auto data = cuts->itemData(index).toList();
-        cuts->setCurrentIndex(0);
-        const auto path = data.at(0).toString();
-        ui.video->setText(path);
-        openVideo(ui, path);
+        const auto &cut = rows.first();
+        ui.video->setText(cut.path);
+        openVideo(ui, cut.path);
         if (ui.producer) {
-            ui.start->setValue(data.at(1).toInt());
-            ui.end->setValue(data.at(2).toInt());
+            ui.start->setValue(cut.first);
+            ui.end->setValue(cut.last);
             updateThumbs(ui);
             updateSummary();
         }

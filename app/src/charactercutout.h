@@ -25,15 +25,19 @@
 
 #include <functional>
 
+class QCheckBox;
 class QComboBox;
+class QDoubleSpinBox;
+class QSpinBox;
 class TimelineDock;
+class QProcess;
 
 // Patti'studio: "Cut Out Moving Character" on a timeline video clip. The
 // user draws a box round the character on the clip's first frame (and, where
 // the tracker would lose it, again on later frames); the
 // cut-out (tracking + GrabCut, all on this computer) runs in the bundled
 // Pattimage.exe without a window (Pattimage --cut-out-job) and the clip with
-// transparency goes on the track above, at the same place.
+// transparency goes on the track above or into Media > Saved Cuts.
 namespace CharacterCutout {
 
 /// Starts the cut-out for the clip; reports problems in the status bar.
@@ -41,6 +45,7 @@ void start(TimelineDock *timeline, int trackIndex, int clipIndex);
 
 /// The auras offered round the character (same names as Pattimage).
 QStringList auras();
+void configureWorker(QProcess *process, const QString &exe);
 
 } // namespace CharacterCutout
 
@@ -66,6 +71,10 @@ public:
     /// "0:x,y,w,h;90:x,y,w,h" for Pattimage --cut-out-job.
     QString boxesArgument() const;
     QString aura() const;
+    // Patti'studio: use the same worker options in the sample and final cut.
+    QStringList options() const;
+    bool saveToCuts() const;
+    void enablePreview(const QString &exe, const QString &source, double start);
 
 private:
     void showFrame(int frame);
@@ -75,6 +84,14 @@ private:
     class Picture;
     Picture *m_picture;
     QComboBox *m_aura;
+    QComboBox *m_quality;
+    QCheckBox *m_guided;
+    QCheckBox *m_saveToCuts;
+    QPushButton *m_prevBox;
+    QPushButton *m_nextBox;
+    QDoubleSpinBox *m_feather;
+    QSpinBox *m_margin;
+    QPushButton *m_preview;
     QSlider *m_slider{nullptr};
     QLabel *m_position{nullptr};
     QLabel *m_info{nullptr};

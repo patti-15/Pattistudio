@@ -9,9 +9,11 @@ QuickTime Animation (.mov with alpha) that Patti'studio opens like any clip.
 Everything runs on this computer.
 """
 
+from bisect import bisect_right
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import cv2
@@ -138,7 +140,42 @@ def _aura(rgba, color, index):
     return cv2.cvtColor(np.asarray(out), cv2.COLOR_RGBA2BGRA)
 
 
-def cut_out(path, box, folder, progress=None, max_frames=None, aura="None", start=0.0, keys=None):
+def _edge(alpha, feather, margin):
+    """Refine only the displayed matte, never feed the expansion back into tracking."""
+    if margin:
+        radius = abs(margin)
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1,) * 2)
+        alpha = (cv2.dilate if margin > 0 else cv2.erode)(alpha, kernel)
+    if feather:
+        alpha = cv2.GaussianBlur(alpha, (0, 0), feather)
+    return np.clip(alpha, 0, 255).astype(np.uint8)
+
+
+def _shift(mask, dx, dy):
+    """Integer translation with zero padding. No interpolation of alpha or class labels."""
+    h, w = mask.shape
+    moved = np.zeros_like(mask)
+    if abs(dx) < w and abs(dy) < h:
+        x, y = max(0, -dx), max(0, -dy)
+        src = mask[y:min(h, h - dy), x:min(w, w - dx)]
+        moved[y + dy:y + dy + src.shape[0], x + dx:x + dx + src.shape[1]] = src
+    return moved
+
+
+def _guided_box(frame, anchors, times):
+    """Linearly follow manually drawn boxes, holding the last one."""
+    right = bisect_right(times, frame)
+    left_time = times[right - 1]
+    a = anchors[left_time]
+    if right == len(times) or left_time == frame:
+        return a
+    b = anchors[times[right]]
+    t = (frame - left_time) / (times[right] - left_time)
+    return tuple(int(v + (u - v) * t + .5) for v, u in zip(a, b))
+
+
+def cut_out(path, box, folder, progress=None, max_frames=None, aura="None", start=0.0, keys=None,
+            quality="balanced", feather=1.2, margin=0, guided=False):
     """Write `folder`/frames/00001.png ... (RGBA) for every frame of `path`
     from `start` seconds, with the subject inside `box` (x, y, w, h on that
     first frame) kept.
@@ -147,11 +184,14 @@ def cut_out(path, box, folder, progress=None, max_frames=None, aura="None", star
     fights, where it can slide onto someone else).
     `progress(done, total)` may return False to cancel. Returns (frames
     folder, fps, frame count)."""
+    if quality not in ("fast", "balanced", "detail") or not 0 <= feather <= 6 or not -6 <= margin <= 6:
+        raise ValueError("Invalid cut-out settings.")
+    scale, iterations = {"fast": (240, 1), "balanced": (360, 2), "detail": (640, 4)}[quality]
     folder = Path(folder)
     frames = folder / "frames"
     frames.mkdir(parents=True, exist_ok=True)
-    for old in frames.glob("*.png"):
-        old.unlink()
+    if any(frames.glob("*.png")):
+        frames = Path(tempfile.mkdtemp(prefix="frames-", dir=folder))
     video = open_video(path)
     if not video.isOpened():
         raise ValueError(f"Cannot read the video {Path(path).name}.")
@@ -162,38 +202,57 @@ def cut_out(path, box, folder, progress=None, max_frames=None, aura="None", star
         total = max(0, total - round(start * fps))
     if max_frames:
         total = min(total or max_frames, max_frames)
-    tracker = cv2.TrackerMIL_create()
+    tracker = None
+    anchors = {0: box, **(keys or {})}
+    times = sorted(anchors)
     previous, count, smooth = None, 0, None
     box = tuple(int(v) for v in box)
     last = box
-    step = 2 if fps > 40 else 1
+    step = 2 if quality == "fast" or (quality == "balanced" and fps > 40) else 1
     try:
-        while True:
+        while not max_frames or count < max_frames:
             ok, frame = video.read()
-            if not ok or (max_frames and count >= max_frames):
+            if not ok:
                 break
             if count and keys and count in keys:
                 box = tuple(int(v) for v in keys[count])
-                tracker = cv2.TrackerMIL_create()
                 previous, smooth, last = None, None, box
             if count == 0 or previous is None:
-                tracker.init(frame, box)
+                x, y, w, h = box
+                fh, fw = frame.shape[:2]
+                if x < 0 or y < 0 or w < 4 or h < 4 or x + w > fw or y + h > fh:
+                    raise ValueError(f"Draw a box inside the video on frame {count}.")
+                if not guided and max_frames != 1:
+                    tracker = cv2.TrackerMIL_create()
+                    tracker.init(frame, box)
+            elif guided:
+                box = _guided_box(count, anchors, times)
             else:
                 found, moved = tracker.update(frame)
                 if found:
                     box = tuple(int(v) for v in moved)
             if previous is not None and box != last:
                 # Move last frame's mask (and its smoothing) with the character.
-                shift = np.float32([[1, 0, box[0] - last[0]], [0, 1, box[1] - last[1]]])
-                size = (previous.shape[1], previous.shape[0])
-                previous = cv2.warpAffine(previous, shift, size)
-                smooth = cv2.warpAffine(smooth, shift, size)
+                if box[2:] == last[2:]:
+                    dx, dy = box[0] - last[0], box[1] - last[1]
+                    previous = _shift(previous, dx, dy)
+                    smooth = _shift(smooth, dx, dy)
+                else:
+                    sx, sy = box[2] / last[2], box[3] / last[3]
+                    matrix = np.float32([[sx, 0, box[0] - sx * last[0]],
+                                         [0, sy, box[1] - sy * last[1]]])
+                    size = (previous.shape[1], previous.shape[0])
+                    previous = cv2.warpAffine(previous, matrix, size)
+                    smooth = cv2.warpAffine(smooth, matrix, size)
             last = box
             # A margin around the tracked box: arms and weapons stick out.
             x, y, w, h = box
             mx, my = round(w * 0.15), round(h * 0.1)
             if previous is None or count % step == 0:
-                mask = _grabcut(frame, (x - mx, y - my, w + 2 * mx, h + 2 * my), previous)
+                mask = _grabcut(frame, (x - mx, y - my, w + 2 * mx, h + 2 * my),
+                                previous, scale, iterations)
+                if previous is None and not mask.any():
+                    raise ValueError(f"No subject detected on frame {count}. Draw a tighter box.")
             else:
                 # 50/60 fps: the in-between frame reuses the mask moved with
                 # the character (it hardly changes in 1/60 s; half the work).
@@ -213,8 +272,9 @@ def cut_out(path, box, folder, progress=None, max_frames=None, aura="None", star
                 smooth[ry0:ry1, rx0:rx1] = region
             alpha = np.zeros((fh, fw), np.uint8)
             if ry1 > ry0 and rx1 > rx0:
-                alpha[ry0:ry1, rx0:rx1] = np.clip(
-                    cv2.GaussianBlur(smooth[ry0:ry1, rx0:rx1], (0, 0), 1.2), 0, 255).astype(np.uint8)
+                alpha[ry0:ry1, rx0:rx1] = _edge(smooth[ry0:ry1, rx0:rx1], feather, margin)
+                if previous is None and not alpha.any():
+                    raise ValueError("The edge setting removed the subject. Increase the margin.")
             previous = mask
             rgba = np.dstack([frame, alpha])
             if aura and aura != "None":
@@ -277,10 +337,12 @@ def run_job(argv, out=None):
     """Patti'studio's "Cut out moving character" runs this in Pattimage.exe
     without a window: video boxes start_seconds seconds out.mov aura, where
     boxes is "x,y,w,h" or "0:x,y,w,h;90:x,y,w,h" (see parse_boxes).
+    Optional arguments: quality, feather, margin and tracking mode.
+    A .png target requests a one-frame mask preview.
     Writes "progress done total" lines and then "done <path>" or
     "error <message>" to <out.mov>.progress (a windowed app has no reliable
     console) and returns the exit code."""
-    if len(argv) != 6:
+    if len(argv) not in (6, 9, 10):
         return 2
     target = Path(argv[4])
     if out is not None:
@@ -290,15 +352,19 @@ def run_job(argv, out=None):
 
 
 def _job(argv, log):
-    path, box, start, seconds, target, aura = argv
+    path, box, start, seconds, target, aura = argv[:6]
     target = Path(target)
 
     def say(line):
         log.write(line + "\n")
         log.flush()
 
-    work = target.with_name(target.stem + " frames")
     try:
+        quality, feather, margin = argv[6:9] if len(argv) >= 9 else ("balanced", 1.2, 0)
+        guided = len(argv) == 10 and argv[9] == "guided"
+        preview = target.suffix.lower() == ".png"
+        if target.exists():
+            raise ValueError("The output already exists. Choose another name.")
         box, keys = parse_boxes(box)
         start, seconds = float(start), float(seconds)
         video = open_video(path)
@@ -306,15 +372,25 @@ def _job(argv, log):
         video.release()
         wanted = max(1, round(seconds * fps)) if seconds > 0 else None
 
+        cancel = target.with_suffix(target.suffix + ".cancel")
+
         def step(done, total):
             say(f"progress {done} {wanted or total}")
+            return not cancel.exists()
 
-        frames, fps, _count = cut_out(path, box, work, step, wanted, aura, start, keys)
-        ffmpeg = find_ffmpeg(_root())
-        if not ffmpeg:
-            raise FileNotFoundError("ffmpeg was not found next to Patti'studio")
-        result = pack(frames, fps, target, ffmpeg)
-        shutil.rmtree(work, ignore_errors=True)
+        with tempfile.TemporaryDirectory(prefix="patti-cut-", dir=target.parent) as work:
+            frames, fps, _count = cut_out(path, box, work, step, 1 if preview else wanted,
+                                          aura, start, keys, quality, float(feather), int(margin), guided)
+            if preview:
+                packed = frames / "00001.png"
+            else:
+                ffmpeg = find_ffmpeg(_root())
+                if not ffmpeg:
+                    raise FileNotFoundError("ffmpeg was not found next to Patti'studio")
+                packed = pack(frames, fps, Path(work) / "clip.mov", ffmpeg)
+            if cancel.exists():
+                raise InterruptedError("Cancelled")
+            result = packed.rename(target)
     except (OSError, ValueError, RuntimeError, cv2.error, subprocess.SubprocessError) as exc:
         say(f"error {exc}")
         return 1
