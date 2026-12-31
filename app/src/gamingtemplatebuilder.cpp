@@ -369,12 +369,15 @@ QString captionClip(const QString &text, int frames, int size, const QColor &col
 // Patti'studio: vector plates share the text producer, so editing either run
 // does not add extra tracks or external artwork to a project.
 static void duelLayer(Mlt::Producer &p, int frames, const QRectF &rect, QColor accent,
-                      bool right, QColor opponent = {}, QColor winner = {})
+                      bool right, const QString &look, QColor opponent = {}, QColor winner = {})
 {
+    if (look == "classic")
+        return;
     Mlt::Filter f(MLT.profile(), "pattistudio_card");
     if (!f.is_valid())
         return;
     f.set("patti_duel", opponent.isValid() ? 2 : 1);
+    f.set("patti_look", look.toUtf8().constData());
     f.set("patti_right", int(right));
     f.set(kShotcutHiddenProperty, 1);
     f.set("rect", QStringLiteral("%1 %2 %3 %4").arg(rect.x()).arg(rect.y())
@@ -400,7 +403,7 @@ QString infoClip(int frames, const Texts &texts, const TimerText &timer)
         const double h = qMin(area.height() * .49, height);
         duelLayer(*p, frames, QRectF(right ? area.right() - w + pad : area.left() - pad,
                                     bottom ? area.bottom() - h + pad : area.top() - pad, w, h),
-                  timer.accent, right);
+                  timer.accent, right, timer.look);
     };
     if (!texts.isEmpty()) {
         double height = .03;
@@ -424,7 +427,7 @@ QString infoClip(int frames, const Texts &texts, const TimerText &timer)
             f.set("direction", "up");
             textProps(f, timer.font, timer.size, 800, QColor(255, 255, 255), timer.halign, timer.valign,
                       timer.area);
-            f.set("bgcolour", "#00000000");
+            f.set("bgcolour", timer.look == "classic" ? "#99000000" : "#00000000");
             f.set("pad", qRound(10 * H() / 1080.0));
             f.set_in_and_out(0, frames - 1);
             hash(f);
@@ -500,7 +503,7 @@ QString cardClip(const Card &card, int frames, const Texts &texts, const Motion 
     return MLT.XML(p.get());
 }
 
-QString resultsClip(const QColor &color, int frames, const Texts &texts, int fadeFrames)
+QString resultsClip(const QColor &color, int frames, const Texts &texts, int fadeFrames, const QString &look)
 {
     Mlt::Producer p(MLT.profile(), "color", colorText(color).constData());
     if (!p.is_valid())
@@ -509,7 +512,7 @@ QString resultsClip(const QColor &color, int frames, const Texts &texts, int fad
     p.set_in_and_out(0, frames - 1);
     p.set("mlt_image_format", "rgba");
     if (texts.size() == 5)
-        duelLayer(p, frames, QRectF(0, 0, 1, 1), texts.at(1).color, false, texts.at(2).color,
+        duelLayer(p, frames, QRectF(0, 0, 1, 1), texts.at(1).color, false, look, texts.at(2).color,
                   texts.last().color);
     for (const auto &t : texts)
         attachText(p, t, frames);

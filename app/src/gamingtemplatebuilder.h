@@ -54,6 +54,7 @@ using Texts = QList<Text>;
 
 struct TimerText
 {
+    QString look = "arena";
     QColor accent; // Patti'studio: race graphics
     bool show = true;
     QRectF area;
@@ -107,7 +108,7 @@ QString stillClip(const QString &path, int frames, const QRectF &rect, int fadeF
 QString mediaClip(const QString &path, bool video, int in, int frames, const QRectF &rect, double cropLeft,
                   double cropRight, double cropTop, double cropBottom, const Motion &motion);
 QString cardClip(const Card &card, int frames, const Texts &texts, const Motion &motion);
-QString resultsClip(const QColor &color, int frames, const Texts &texts, int fadeFrames);
+QString resultsClip(const QColor &color, int frames, const Texts &texts, int fadeFrames, const QString &look);
 
 /// New tracks (bottom part first) at the playhead, in one undo step.
 /// Returns an error message or empty.

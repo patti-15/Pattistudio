@@ -61,6 +61,7 @@ int get_image(mlt_frame frame, uint8_t **image, mlt_image_format *format, int *w
     const double headerHeight = std::clamp(num(p, "header_height", 0), 0.0, 1.0) * card.height();
     // Patti'studio: opt-in plate behind the editable Head to Head text.
     const int duel = mlt_properties_get_int(p, "patti_duel");
+    const auto look = QString::fromUtf8(mlt_properties_get(p, "patti_look"));
     const bool right = mlt_properties_get_int(p, "patti_right");
     const double seconds = duel ? mlt_filter_get_position(filter, frame) /
         std::max(1., profile ? mlt_profile_fps(profile) : 25.) : 0.;
@@ -75,9 +76,9 @@ int get_image(mlt_frame frame, uint8_t **image, mlt_image_format *format, int *w
     if (duel) {
         const double phase = .5 - .5 * std::cos(seconds * 2.2);
         if (duel == 2)
-            DuelArt::results(painter, fill, border, header, phase);
+            DuelArt::screen(painter, fill, border, header, phase, look);
         else
-            DuelArt::plate(painter, card, fill, right, phase);
+            DuelArt::ribbon(painter, card, fill, right, phase, look);
         return 0;
     }
     QPainterPath shape;

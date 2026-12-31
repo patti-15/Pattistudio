@@ -16,6 +16,7 @@
  */
 
 #include "headtoheaddialog.h"
+#include "duellooks.h"
 
 #include "mltcontroller.h"
 // Patti'studio: reuse trimmed Media entries without another file picker.
@@ -125,7 +126,11 @@ HeadToHeadDialog::HeadToHeadDialog(QWidget *parent)
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
 
-    setValue(lastHeadToHead());
+    const auto last = lastHeadToHead();
+    setValue(last);
+    if (last.a.video.isEmpty() && last.b.video.isEmpty() && last.style.look == "arena"
+        && last.a.color == last.b.color && last.a.name.isEmpty() && last.b.name.isEmpty())
+        applyLook(0);
     resize(720, 760);
 }
 
@@ -230,10 +235,67 @@ QWidget *HeadToHeadDialog::playerPage(PlayerUi &ui)
     return scroll;
 }
 
+void HeadToHeadDialog::applyLook(int index)
+{
+    const auto presets = DuelLooks::presets();
+    if (index < 0 || index >= presets.size())
+        return;
+    const auto &s = presets.at(index);
+    setButtonColor(m_a.color, s.a);
+    setButtonColor(m_b.color, s.b);
+    setButtonColor(m_background, s.background);
+    setButtonColor(m_divider, s.divider);
+    m_dividerWidth->setValue(s.line);
+    m_font->setCurrentFont(QFont(s.font));
+    m_nameSize->setValue(s.name);
+    m_detailSize->setValue(s.detail);
+    m_timerSize->setValue(s.timer);
+    updateSummary();
+}
+
 QWidget *HeadToHeadDialog::stylePage()
 {
     auto page = new QWidget;
     auto form = new QFormLayout(page);
+    // Patti'studio: user activation changes the visual settings only.
+    m_look = new QComboBox;
+    m_look->setIconSize(QSize(112, 63));
+    const auto presets = DuelLooks::presets();
+    for (const auto &s : presets) {
+        const auto preview = QPixmap::fromImage(DuelLooks::sample(s));
+        m_look->addItem(QIcon(preview), s.title, s.id);
+    }
+    m_look->setToolTip(tr("Choose graphics, colors and type. You can customize them after selecting a look."));
+    auto browse = new QPushButton(tr("Preview looks..."));
+    form->addRow(tr("Graphics"), row({m_look, browse}));
+    connect(browse, &QPushButton::clicked, this, [this, presets] {
+        QDialog gallery(this);
+        gallery.setWindowTitle(tr("Head to Head - Graphics samples"));
+        auto layout = new QVBoxLayout(&gallery);
+        auto choice = new QComboBox;
+        for (const auto &preset : presets)
+            choice->addItem(preset.title);
+        layout->addWidget(choice);
+        auto image = new QLabel;
+        image->setAlignment(Qt::AlignCenter);
+        layout->addWidget(image);
+        auto showSample = [image, &presets](int i) {
+            image->setPixmap(QPixmap::fromImage(DuelLooks::sample(presets.at(i))));
+        };
+        choice->setCurrentIndex(m_look->currentIndex());
+        showSample(choice->currentIndex());
+        connect(choice, &QComboBox::currentIndexChanged, &gallery, showSample);
+        auto buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+        buttons->button(QDialogButtonBox::Ok)->setText(tr("Apply Look"));
+        connect(buttons, &QDialogButtonBox::accepted, &gallery, &QDialog::accept);
+        connect(buttons, &QDialogButtonBox::rejected, &gallery, &QDialog::reject);
+        layout->addWidget(buttons);
+        if (gallery.exec() == QDialog::Accepted) {
+            m_look->setCurrentIndex(choice->currentIndex());
+            applyLook(choice->currentIndex());
+        }
+    });
+    connect(m_look, &QComboBox::activated, this, &HeadToHeadDialog::applyLook);
     m_layout = new QComboBox;
     m_layout->addItem(tr("Side by side"), "side");
     m_layout->addItem(tr("Top and bottom"), "stacked");
@@ -391,6 +453,7 @@ HeadToHead HeadToHeadDialog::value() const
     read(m_a, h.a);
     read(m_b, h.b);
     h.layout = m_layout->currentData().toString();
+    h.style.look = m_look->currentData().toString();
     h.style.font = m_font->currentFont().family();
     h.style.nameSize = m_nameSize->value();
     h.style.detailSize = m_detailSize->value();
@@ -446,6 +509,7 @@ void HeadToHeadDialog::setValue(const HeadToHead &h)
     write(m_a, h.a);
     write(m_b, h.b);
     m_layout->setCurrentIndex(std::max(0, m_layout->findData(h.layout)));
+    m_look->setCurrentIndex(std::max(0, m_look->findData(h.style.look)));
     m_font->setCurrentFont(QFont(h.style.font));
     m_nameSize->setValue(h.style.nameSize);
     m_detailSize->setValue(h.style.detailSize);

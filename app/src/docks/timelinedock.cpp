@@ -8833,12 +8833,12 @@ void TimelineDock::addStatCard(const QString &theme, const QString &kind)
         if (remaining > 1)
             settings.durationSeconds = qBound(1.0, remaining / MLT.profile().fps(), 7200.0);
     }
-    if (settings.kind == "stats" && (theme == "prism" || (last.isEmpty() && theme.isEmpty()))) {
-        if (last.isEmpty()) {
-            settings.showValue = true;
-            settings.valueMax = 10;
-            settings.labelStyle.align = "left";
-        }
+    if (last.isEmpty() && settings.kind == "stats"
+        && (theme == "prism" || theme == "circuit" || theme == "clean" || theme == "cinema"
+            || theme == "pop" || theme.isEmpty())) {
+        settings.showValue = true;
+        settings.valueMax = 10;
+        settings.labelStyle.align = "left";
         if (theme.isEmpty())
             StatCard::applyTheme(settings, "prism");
     }

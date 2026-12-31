@@ -74,6 +74,7 @@ private:
 
     QWidget *playerPage(PlayerUi &ui);
     QWidget *stylePage();
+    void applyLook(int index);
     QWidget *resultsPage();
     void openVideo(PlayerUi &ui, const QString &path);
     void updateThumbs(PlayerUi &ui);
@@ -91,6 +92,7 @@ private:
     QDoubleSpinBox *m_resultsSeconds{nullptr}, *m_fadeSeconds{nullptr};
     QLabel *m_summary{nullptr};
     QComboBox *m_presets{nullptr};
+    QComboBox *m_look{nullptr}; // Patti'studio: graphics preset
 };
 
 #endif // HEADTOHEADDIALOG_H

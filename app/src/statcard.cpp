@@ -542,7 +542,11 @@ Card Card::fromJson(const QJsonObject &json)
 
 QList<QPair<QString, QString>> themes()
 {
-    return {{"gray", tr("Flat gray")},
+    return {{"circuit", tr("Arena Pro")},
+            {"clean", tr("Studio Clean")},
+            {"cinema", tr("Cinema Gold")},
+            {"pop", tr("Creator Pop")},
+            {"gray", tr("Flat gray")},
             {"gold", tr("Gold")},
             {"neon", tr("Neon")},
             {"ice", tr("Ice")},
@@ -570,6 +574,10 @@ void applyTheme(Card &c, const QString &theme)
     c.iconBoxColor = d.iconBoxColor;
     c.barTrackColor = d.barTrackColor;
     c.barFillColor = d.barFillColor;
+    if (c.kind == "stats" && ((c.panelEffect == "clean" && c.titleStyle.font == "Segoe UI")
+        || (c.panelEffect == "cinema" && c.titleStyle.font == "Georgia")
+        || (c.panelEffect == "pop" && c.titleStyle.font == "Arial Black")))
+        c.titleStyle.font = d.titleStyle.font;
     c.panelEffect = d.panelEffect;
     c.titleStyle.color = c.labelStyle.color = c.valueStyle.color = Qt::white;
     c.titleStyle.effect = c.labelStyle.effect = c.valueStyle.effect = QStringLiteral("none");
@@ -583,7 +591,37 @@ void applyTheme(Card &c, const QString &theme)
     c.downColor = d.downColor;
     c.accentColor = QColor();
     // Patti'studio: two broadcast themes with contrasting team colors.
-    if (theme == "prism") {
+    // Patti'studio: ratings use the same four visual families as Head to Head.
+    if (theme == "circuit" || theme == "clean" || theme == "cinema" || theme == "pop") {
+        const bool pro = theme == "circuit", clean = theme == "clean", cinema = theme == "cinema";
+        c.panelColor = QColor(pro ? "#091628" : clean ? "#10191e" : cinema ? "#160f0d" : "#231239");
+        c.borderColor = QColor(pro ? "#297799" : clean ? "#34434a" : cinema ? "#bb9359" : "#ff94d6");
+        c.accentColor = QColor(pro ? "#ff4167" : clean ? "#85e4cf" : cinema ? "#f7d795" : "#ffda47");
+        c.upColor = QColor(pro ? "#46edff" : clean ? "#85e4cf" : cinema ? "#ffe197" : "#5af4ef");
+        c.downColor = QColor(cinema ? "#ff906c" : "#ff6481");
+        c.titleBoxColor = QColor(pro ? "#123755" : clean ? "#192429" : cinema ? "#28180e" : "#471b60");
+        c.iconBoxColor = c.titleBoxColor;
+        c.barTrackColor = c.panelColor.lighter(175);
+        c.barFillColor = c.upColor;
+        c.titleStyle.color = cinema ? c.accentColor : QColor("#f9fbff");
+        if (c.kind == "stats") {
+            c.titleStyle.font = pro ? "Bahnschrift" : clean ? "Segoe UI" : cinema ? "Georgia" : "Arial Black";
+        }
+        c.valueStyle.color = c.upColor;
+        c.labelStyle.color = QColor(cinema ? "#ffedda" : "#f1f6ff");
+        c.panelEffect = c.kind == "scoreboard" ? (clean ? "none" : cinema ? "gradient" : "arena") : theme;
+        if (c.kind == "stats") {
+            c.barEffect = pro ? "stripes" : clean ? "solid" : cinema ? "gradient" : "segments";
+            c.ticks = false;
+        }
+        if (pro || cinema) {
+            c.titleStyle.effect = "shine";
+            c.titleStyle.effectColor = pro ? c.upColor : QColor("#fffcda");
+        } else if (!clean) {
+            c.titleStyle.effect = "gradient";
+            c.titleStyle.effectColor = c.accentColor;
+        }
+    } else if (theme == "prism") {
         c.panelColor = QColor("#0a1022");
         c.borderColor = QColor("#7383bb");
         c.accentColor = QColor("#9472ff");
@@ -880,6 +918,10 @@ QList<QPair<QString, QString>> panelEffects()
             {"gradient", tr("Gradient")},
             {"glass", tr("Glass")},
             {"arena", tr("Arena")},
+            {"circuit", tr("Arena Pro")},
+            {"clean", tr("Studio Clean")},
+            {"cinema", tr("Cinema Gold")},
+            {"pop", tr("Creator Pop")},
             {"prism", tr("Prism")},
             {"metal", tr("Metal edge")}};
 }
@@ -1183,6 +1225,8 @@ static void drawText(QPainter &p, const QRectF &rect, const TextStyle &style, co
         return;
     QPainterPath path;
     path.addText(QPointF(x, baseline), font, shown);
+    // Patti'studio: overlapping contours in display typefaces must stay filled.
+    path.setFillRule(Qt::WindingFill);
 
     p.save();
     p.setPen(Qt::NoPen);
@@ -1392,7 +1436,10 @@ static void drawBar(QPainter &p, const Card &s, const QRectF &bar, const QColor 
 {
     const double radius = s.barRadius * k;
     const bool segments = s.barEffect == "segments";
-    QRectF inner = bar.adjusted(2 * k, 2 * k, -2 * k, -2 * k);
+    const bool thin = s.panelEffect == "clean" || s.panelEffect == "cinema"
+                      || s.panelEffect == "pop" || s.panelEffect == "circuit";
+    const double inset = thin ? qMin(2 * k, bar.height() * .12) : 2 * k;
+    QRectF inner = bar.adjusted(inset, inset, -inset, -inset);
     QPainterPath clip;
     // Where a share of the bar ends. Separate cells fill one after another:
     // 7.5 of 10 is seven full cells and half of the eighth.
@@ -1407,7 +1454,7 @@ static void drawBar(QPainter &p, const Card &s, const QRectF &bar, const QColor 
         edge.setAlpha(edge.alpha() * 150 / 255);
         p.setPen(s.barBorder > 0 ? QPen(edge, s.barBorder * k) : Qt::NoPen);
         p.setBrush(s.barTrackColor);
-        const double pad = qMin(2 * k, cell * 0.15);
+        const double pad = qMin(inset, cell * 0.15);
         for (int i = 0; i < count; ++i) {
             const QRectF box(bar.left() + i * (cell + gap), bar.top(), cell, bar.height());
             p.drawRoundedRect(box, cellRadius, cellRadius);
@@ -2418,6 +2465,55 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
             p.setBrush(s.panelColor);
         }
         p.drawRoundedRect(panel, radius, radius);
+        // Patti'studio: distinct frames for the series looks, drawn within the existing mask.
+        if (s.panelEffect == "circuit" || s.panelEffect == "cinema" || s.panelEffect == "pop") {
+            p.save();
+            QPainterPath shape;
+            shape.addRoundedRect(panel, radius, radius);
+            p.setClipPath(shape, Qt::IntersectClip);
+            const QColor accent = s.accentColor.isValid() ? s.accentColor : s.borderColor;
+            const double w = panel.width(), h = panel.height();
+            p.translate(panel.topLeft());
+            if (s.panelEffect == "circuit") {
+                p.fillRect(QRectF(0, 0, w * .55, 9 * k), s.barFillColor);
+                p.fillRect(QRectF(w * .7, 0, w * .3, 9 * k), accent);
+                p.setPen(QPen(accent, 4 * k));
+                for (int i = 0; i < 5; ++i) {
+                    const double x = w * (.59 + i * .021);
+                    p.drawLine(QPointF(x, 0), QPointF(x - 7 * k, 12 * k));
+                }
+                p.fillRect(QRectF(0, h - 7 * k, w, 7 * k), s.barFillColor);
+            } else if (s.panelEffect == "cinema") {
+                QRadialGradient g(w / 2, 0, w);
+                QColor warm = accent;
+                warm.setAlpha(45);
+                g.setColorAt(0, warm);
+                g.setColorAt(1, Qt::transparent);
+                p.fillRect(QRectF(0, 0, w, h), g);
+                p.setPen(QPen(accent, k));
+                p.setBrush(Qt::NoBrush);
+                p.drawRoundedRect(QRectF(8*k, 8*k, w-16*k, h-16*k), radius*.5, radius*.5);
+                p.setBrush(accent);
+                for (double y : {8*k, h-8*k}) {
+                    p.save();
+                    p.translate(w/2, y);
+                    p.rotate(45);
+                    p.drawRect(QRectF(-4*k, -4*k, 8*k, 8*k));
+                    p.restore();
+                }
+            } else {
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(255, 255, 255, 26));
+                for (int i = 0; i < 9; ++i)
+                    for (int j = 0; j < 9 - i; ++j)
+                        p.drawEllipse(QPointF(w - 16*k*i, h - 16*k*j), 3*k, 3*k);
+                p.setBrush(accent);
+                p.drawEllipse(QPointF(0, 0), 53*k, 53*k);
+                p.setBrush(s.barFillColor);
+                p.drawEllipse(QPointF(w, h), 28*k, 28*k);
+            }
+            p.restore();
+        }
         // Patti'studio: layered light and etched scoring marks for Prism.
         if (s.panelEffect == "prism") {
             p.save();
@@ -2548,8 +2644,14 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
                 titleX += l.headerH + 14;
             }
             const QRectF titleRect = unit(titleX, l.pad, l.width - l.pad - titleX, l.headerH);
-            if (s.titleBox)
-                drawBox(p, titleRect, "rounded", s.titleBoxColor, s.borderColor, 2.0, k);
+            if (s.titleBox) {
+                if (s.panelEffect == "clean" || s.panelEffect == "cinema")
+                    p.fillRect(QRectF(titleRect.left(), titleRect.bottom() - 2*k, titleRect.width(), 2*k),
+                               s.borderColor);
+                else
+                    drawBox(p, titleRect, s.panelEffect == "circuit" ? "square" : "rounded",
+                            s.titleBoxColor, s.borderColor, 2.0, k);
+            }
             drawText(p, titleRect, s.titleStyle, s.title, kTitlePx * l.headerH / kHeaderH, k,
                      seconds, look.chars);
         }
@@ -2634,11 +2736,14 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
         }
 
         // Bar, name and number
-        const bool prism = s.panelEffect == "prism";
+        const bool separate = s.panelEffect == "prism" || s.panelEffect == "circuit"
+                           || s.panelEffect == "clean" || s.panelEffect == "cinema" || s.panelEffect == "pop";
         const auto rowArea = unit(barX, y + (l.rowH - l.barH) / 2, barW, l.barH);
         auto bar = rowArea;
-        if (prism)
-            bar.setTop(rowArea.top() + rowArea.height() * .72);
+        if (separate) {
+            const double yOffset = s.panelEffect == "clean" ? .9 : s.panelEffect == "cinema" ? .83 : .72;
+            bar.setTop(rowArea.top() + rowArea.height() * yOffset);
+        }
         const QColor color = row.color.isValid() ? row.color : s.barFillColor;
         // The key stat glows once its bar is full, after a short white flash.
         const double highlightT = row.highlight ? seconds - begin - s.fillSeconds * 0.9 : -1.0;
@@ -2676,10 +2781,10 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
         const Look labelLook = lookAt(s.labelAnim, seconds - begin, k);
         if (applyLook(p, labelLook, bar.center())) {
             auto heading = rowArea;
-            if (prism)
+            if (separate)
                 heading.setHeight(rowArea.height() * .63);
             QRectF labelRect = heading;
-            const double px = kLabelPx * l.barH / kBarH * (prism ? .9 : 1.);
+            const double px = kLabelPx * l.barH / kBarH * (separate ? .9 : 1.);
             if (s.showValue) {
                 const int characters = s.valuePrefix.size() + s.valueSuffix.size()
                                        + QString::number(s.valueMax).size()
@@ -2712,7 +2817,10 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
                 drawText(p, valueRect, s.valueStyle, s.valuePrefix + number + s.valueSuffix, px,
                          k, seconds);
             }
-            drawText(p, labelRect, s.labelStyle, row.label, px, k, seconds, labelLook.chars);
+            auto label = s.labelStyle;
+            if (s.panelEffect == "circuit")
+                label.upper = true;
+            drawText(p, labelRect, label, row.label, px, k, seconds, labelLook.chars);
         }
         p.restore();
 

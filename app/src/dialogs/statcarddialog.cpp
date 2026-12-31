@@ -137,8 +137,20 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
             looksLayout->setSpacing(4);
         auto themeBox = new QComboBox(this);
         themeBox->addItem(tr("Theme..."));
-        for (const auto &theme : themes())
-            themeBox->addItem(theme.second, theme.first);
+        // Patti'studio: small palette samples, with the full preview on selection.
+        themeBox->setIconSize(QSize(56, 20));
+        for (const auto &theme : themes()) {
+            auto sample = Card::defaultsFor(kind);
+            applyTheme(sample, theme.first);
+            QPixmap swatch(56, 20);
+            swatch.fill(sample.panelColor);
+            QPainter p(&swatch);
+            p.fillRect(0, 0, 4, 20, sample.borderColor);
+            p.fillRect(9, 5, 39, 4, sample.barFillColor);
+            p.fillRect(9, 12, 26, 3, sample.accentColor.isValid() ? sample.accentColor : sample.titleStyle.color);
+            p.end();
+            themeBox->addItem(QIcon(swatch), theme.second, theme.first);
+        }
         connect(themeBox, &QComboBox::activated, this, [this, themeBox](int index) {
             if (index <= 0)
                 return;
@@ -593,7 +605,8 @@ StatCardDialog::StatCardDialog(const StatCard::Card &settings, bool editing, QWi
         auto effects = panelEffects();
         if (board)
             effects.removeIf([](const auto &choice) {
-                return choice.first == "shadow" || choice.first == "metal";
+                return choice.first != "none" && choice.first != "gradient"
+                       && choice.first != "glass" && choice.first != "arena";
             });
         else
             effects.removeIf([](const auto &choice) { return choice.first == "arena"; });

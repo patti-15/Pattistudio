@@ -1,5 +1,12 @@
 # Status: CODEX
 
+## TOOLS-014 (REVIEW) - Selectable gaming graphics
+
+- Head to Head > Look > Graphics has Arena Pro, Studio Clean, Cinema Gold, Creator Pop and Classic. Preview looks shows sample results before applying the palette, font, sizes, divider and graphic style. The look travels with the preset and with each MLT card. Legacy presets use Classic.
+- How Good Is It? > Content > Theme includes four coordinated looks alongside Prism and the existing themes. Rating labels and values sit above the bars. The picker shows palette swatches. Winding fill keeps overlapping glyph outlines solid.
+
+Local test evidence and pending Windows checks are in HANDOFF.md. Not published.
+
 ## TOOLS-013 (REVIEW) - Region Mask and gaming templates
 
 - Gaming > Masks exposes Cut Out Moving Character and Region Mask. Both are also on the clip menu. Select one unlocked video clip, mark start and inclusive end using the timeline playhead, draw a rectangle or ellipse, then scrub in the dialog. Copy creates a separate masked video on a new track. Erase applies alpha subtraction to that range. No source file writes. Static mask, one clip only. Erasing a single source frame zero or clips touching overlapping transitions is blocked.

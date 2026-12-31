@@ -57,6 +57,8 @@ struct Player
 
 struct Style
 {
+    // Patti'studio: the backplate design is independent of the source cuts.
+    QString look = "arena";
     QString font = "Segoe UI";
     int nameSize = 64;   ///< pixels at 1080p
     int detailSize = 40;

@@ -132,7 +132,7 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   animatedoutline.cpp animatedoutline.h
   frameeffect.cpp frameeffect.h
   gamingtemplatebuilder.cpp gamingtemplatebuilder.h
-  gamingtemplates.cpp gamingtemplates.h
+  gamingtemplates.cpp gamingtemplates.h duelsettings.cpp dialogs/duellooks.h
   brandlogo.cpp brandlogo.h
   charactercutout.cpp charactercutout.h
   dialogs/characterboxdialog.cpp dialogs/savedcutpicker.h dialogs/regionmaskdialog.h # Patti'studio: editing tools
