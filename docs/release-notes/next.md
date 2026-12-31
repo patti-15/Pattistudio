@@ -1,6 +1,6 @@
 ## What's new
 
-- Right-click a video clip and choose Cut Out Moving Character. Preview the mask before processing, refine the edges and use Guided to follow your correction boxes through crowded scenes.
-- Place the transparent character above the source or save it directly to Media > Saved Cuts for later use. Pattimage keeps existing cut-out files when you export again.
-- Use Timeline > Selection > Saved Cuts to copy selected clips or move all clips into the bin and start a fresh edit. Open Saved Cuts in Media to search, select multiple clips and drag them into your preferred order. Double-click a clip to queue it again.
-- Choose saved video cuts for either side of Head to Head. The comparison uses the original video with your trim points, without timeline effects.
+- Open Gaming > Masks to find Cut Out Moving Character and the new Region Mask tool. Both are also available when you right-click a video clip.
+- For Region Mask, select one video clip, move the playhead to the first frame and choose Set Start. Move to the last frame and choose Set End and Draw. Drag a rectangle or ellipse and scrub to check the fixed region. Copy it to a new video track or erase it for just that range. Source files stay untouched.
+- In Head to Head > Look, preview Arena Pro, Studio Clean, Cinema Gold and Creator Pop, or choose Classic. Customize the colors and type, then save a preset. Smaller gameplay recordings now fit their side of the comparison.
+- Open Gaming > How Good Is It? for the new Prism rating card. Use Content > Theme for matching tournament, minimalist, cinematic and creator designs. Labels and scores sit above the animated bars.
