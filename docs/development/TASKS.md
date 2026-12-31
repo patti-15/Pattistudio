@@ -81,4 +81,5 @@ AUDIO-011 SFX library (needs licensed assets) · RENDER-010 performance baseline
 
 EDIT-031 | REVIEW | E | Clip shelf, Head to Head sources, meme captions and still-image tools.
 FX-012 | REVIEW | E | Cinematic transition paths, keyboard discovery and lower preview overhead.
+TOOLS-013 | REVIEW | E | Timeline Region Mask, character tool discovery and broadcast templates.
 TOOLS-012 | REVIEW | E | Moving character matte quality and Saved Cuts selection workflow.

@@ -8,6 +8,7 @@
  * Cheap / Mid / Expensive template puts its text filters on top of it.
  */
 #include "render.h"
+#include "duelart.h"
 
 extern "C" {
 #include <framework/mlt.h>
@@ -58,6 +59,11 @@ int get_image(mlt_frame frame, uint8_t **image, mlt_image_format *format, int *w
     const double shadow = std::clamp(num(p, "shadow", 40), 0.0, 100.0);
     const QColor header = colorOf(p, "header_color", "#ffe01f3d");
     const double headerHeight = std::clamp(num(p, "header_height", 0), 0.0, 1.0) * card.height();
+    // Patti'studio: opt-in plate behind the editable Head to Head text.
+    const int duel = mlt_properties_get_int(p, "patti_duel");
+    const bool right = mlt_properties_get_int(p, "patti_right");
+    const double seconds = duel ? mlt_filter_get_position(filter, frame) /
+        std::max(1., profile ? mlt_profile_fps(profile) : 25.) : 0.;
     mlt_service_unlock(MLT_FILTER_SERVICE(filter));
     if (card.isEmpty())
         return 0;
@@ -66,6 +72,14 @@ int get_image(mlt_frame frame, uint8_t **image, mlt_image_format *format, int *w
     QImage canvas(*image, *width, *height, *width * 4, QImage::Format_RGBA8888);
     QPainter painter(&canvas);
     painter.setRenderHint(QPainter::Antialiasing);
+    if (duel) {
+        const double phase = .5 - .5 * std::cos(seconds * 2.2);
+        if (duel == 2)
+            DuelArt::results(painter, fill, border, header, phase);
+        else
+            DuelArt::plate(painter, card, fill, right, phase);
+        return 0;
+    }
     QPainterPath shape;
     shape.addRoundedRect(card, radius, radius);
     if (shadow > 0) {

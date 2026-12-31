@@ -90,7 +90,7 @@ FIT = """<?xml version="1.0" encoding="utf-8"?>
     <filter in="0" out="29">
       <property name="mlt_service">affine</property>
       <property name="background">color:#00000000</property>
-      <property name="transition.fill">0</property>
+      <property name="transition.fill">1</property>
       <property name="transition.distort">0</property>
       <property name="transition.valign">middle</property>
       <property name="transition.halign">center</property>
@@ -116,7 +116,7 @@ def format_time(seconds):
 
 def render(melt, tmp, name, xml, frame):
     path = os.path.join(tmp, name + ".mlt")
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         f.write(xml)
     out = os.path.join(tmp, name)
     os.makedirs(out, exist_ok=True)

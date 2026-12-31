@@ -556,6 +556,7 @@ QList<QPair<QString, QString>> themes()
             {"inferno", tr("Inferno")},
             {"aurora", tr("Aurora")},
             {"ember", tr("Ember")},
+            {"prism", tr("Prism (How Good Is It)")},
             {"seeker", tr("Seeker (violet and silver)")}};
 }
 
@@ -582,7 +583,29 @@ void applyTheme(Card &c, const QString &theme)
     c.downColor = d.downColor;
     c.accentColor = QColor();
     // Patti'studio: two broadcast themes with contrasting team colors.
-    if (theme == "aurora" || theme == "ember") {
+    if (theme == "prism") {
+        c.panelColor = QColor("#0a1022");
+        c.borderColor = QColor("#7383bb");
+        c.accentColor = QColor("#9472ff");
+        c.upColor = QColor("#50efc1");
+        c.downColor = QColor("#ff547f");
+        c.barFillColor = QColor("#49ddfa");
+        c.barTrackColor = QColor("#1c2640");
+        c.titleBoxColor = QColor("#241d48");
+        c.iconBoxColor = QColor("#192442");
+        c.panelEffect = c.kind == "scoreboard" ? "arena" : "prism";
+        c.titleStyle.color = QColor("#f6f9ff");
+        c.titleStyle.effect = "shine";
+        c.titleStyle.effectColor = QColor("#99dcff");
+        c.labelStyle.color = QColor("#dce8ff");
+        c.valueStyle.color = QColor("#ffffff");
+        c.valueStyle.effect = "gradient";
+        c.valueStyle.effectColor = QColor("#8eeaff");
+        if (c.kind == "stats") {
+            c.barEffect = "segments";
+            c.ticks = false;
+        }
+    } else if (theme == "aurora" || theme == "ember") {
         const bool cool = theme == "aurora";
         c.panelColor = QColor(cool ? "#10223b" : "#321625");
         c.borderColor = QColor(cool ? "#58dbec" : "#ffb05a");
@@ -857,6 +880,7 @@ QList<QPair<QString, QString>> panelEffects()
             {"gradient", tr("Gradient")},
             {"glass", tr("Glass")},
             {"arena", tr("Arena")},
+            {"prism", tr("Prism")},
             {"metal", tr("Metal edge")}};
 }
 
@@ -1443,6 +1467,12 @@ static void drawBar(QPainter &p, const Card &s, const QRectF &bar, const QColor 
         } else {
             if (s.barEffect == "solid" || s.barEffect == "stripes" || s.barEffect == "shine") {
                 p.setBrush(c);
+            } else if (segments && s.panelEffect == "prism") {
+                QLinearGradient g(bar.topLeft(), bar.topRight());
+                g.setColorAt(0, s.accentColor.isValid() ? s.accentColor : c.darker(150));
+                g.setColorAt(.82, c);
+                g.setColorAt(1, c.lighter(140));
+                p.setBrush(g);
             } else if (segments) {
                 // Each cell lit from below, a little brighter at the top.
                 QLinearGradient g(filled.topLeft(), filled.bottomLeft());
@@ -2388,6 +2418,43 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
             p.setBrush(s.panelColor);
         }
         p.drawRoundedRect(panel, radius, radius);
+        // Patti'studio: layered light and etched scoring marks for Prism.
+        if (s.panelEffect == "prism") {
+            p.save();
+            QPainterPath bounds;
+            bounds.addRoundedRect(panel, radius, radius);
+            p.setClipPath(bounds, Qt::IntersectClip);
+            const QColor accent = s.accentColor.isValid() ? s.accentColor : s.borderColor;
+            QLinearGradient diag(panel.topLeft(), panel.bottomRight());
+            diag.setColorAt(0, accent.darker(250));
+            diag.setColorAt(.42, s.panelColor);
+            diag.setColorAt(.8, s.panelColor.lighter(118));
+            diag.setColorAt(1, s.barFillColor.darker(350));
+            p.fillRect(panel, diag);
+            p.setPen(QPen(QColor(195, 220, 255, 15), k));
+            const double w = panel.width();
+            for (int i = 0; i < 18; ++i) {
+                const auto pt = panel.topRight() - QPointF(w * i * .023, 0);
+                p.drawLine(pt, pt + QPointF(.37 * w, .37 * w));
+            }
+            const double h = panel.height();
+            for (int i = 0; i < 2; ++i) {
+                const QColor color = i ? s.barFillColor : accent;
+                const auto pt = i ? panel.bottomRight() : panel.topLeft();
+                const double sign = i ? -1 : 1;
+                p.setPen(QPen(color, 4 * k));
+                p.drawLine(pt + QPointF(sign * radius, sign * 4 * k),
+                           pt + QPointF(sign * .30 * w, sign * 4 * k));
+                p.drawLine(pt + QPointF(sign * 4 * k, sign * radius),
+                           pt + QPointF(sign * 4 * k, sign * .24 * h));
+                p.setPen(QPen(color, 1.5 * k));
+                for (int j = 0; j < 8; ++j) {
+                    const auto a = pt + QPointF(sign * (.34 + .014 * j) * w, sign * 4 * k);
+                    p.drawLine(a, a + QPointF(-sign * 3 * k, sign * 5 * k));
+                }
+            }
+            p.restore();
+        }
         if (s.panelEffect == "metal") {
             // Accent light rising from the lower left and a fainter one top right.
             const QColor accent = s.accentColor.isValid() ? s.accentColor : s.borderColor;
@@ -2567,7 +2634,11 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
         }
 
         // Bar, name and number
-        const QRectF bar = unit(barX, y + (l.rowH - l.barH) / 2, barW, l.barH);
+        const bool prism = s.panelEffect == "prism";
+        const auto rowArea = unit(barX, y + (l.rowH - l.barH) / 2, barW, l.barH);
+        auto bar = rowArea;
+        if (prism)
+            bar.setTop(rowArea.top() + rowArea.height() * .72);
         const QColor color = row.color.isValid() ? row.color : s.barFillColor;
         // The key stat glows once its bar is full, after a short white flash.
         const double highlightT = row.highlight ? seconds - begin - s.fillSeconds * 0.9 : -1.0;
@@ -2604,15 +2675,18 @@ void paint(QPainter &p, const Card &card, const QSize &frame, double seconds)
         p.save();
         const Look labelLook = lookAt(s.labelAnim, seconds - begin, k);
         if (applyLook(p, labelLook, bar.center())) {
-            QRectF labelRect = bar;
-            const double px = kLabelPx * l.barH / kBarH;
+            auto heading = rowArea;
+            if (prism)
+                heading.setHeight(rowArea.height() * .63);
+            QRectF labelRect = heading;
+            const double px = kLabelPx * l.barH / kBarH * (prism ? .9 : 1.);
             if (s.showValue) {
                 const int characters = s.valuePrefix.size() + s.valueSuffix.size()
                                        + QString::number(s.valueMax).size()
                                        + (s.valueMax < 20 ? 2 : 0);
                 const double valueW = px * (0.6 * characters + 0.4) * k * s.valueStyle.size / 100.0;
                 labelRect.setRight(bar.right() - valueW);
-                const QRectF valueRect(bar.right() - valueW - 4 * k, bar.top(), valueW, bar.height());
+                const QRectF valueRect(heading.right() - valueW - 4 * k, heading.top(), valueW, heading.height());
                 const double value = qBound(0.0, row.from + (row.value - row.from) * progress, 100.0)
                                      * s.valueMax / 100.0;
                 // Small scales (out of 10) show a decimal.

@@ -1,5 +1,12 @@
 # Status: CODEX
 
+## TOOLS-013 (REVIEW) - Region Mask and gaming templates
+
+- Gaming > Masks exposes Cut Out Moving Character and Region Mask. Both are also on the clip menu. Select one unlocked video clip, mark start and inclusive end using the timeline playhead, draw a rectangle or ellipse, then scrub in the dialog. Copy creates a separate masked video on a new track. Erase applies alpha subtraction to that range. No source file writes. Static mask, one clip only. Erasing a single source frame zero or clips touching overlapping transitions is blocked.
+- Gaming > How Good Is It? opens Prism. Fresh defaults show values out of ten. Existing card settings are preserved. Head to Head uses the card module for animated backing plates and result graphics. Video and finish hold allow proportional upscaling.
+
+Local checks passed. See HANDOFF.md for integration coverage and pending package tests. Not published.
+
 ## TOOLS-012 (REVIEW) - Moving characters and Saved Cuts
 
 - Timeline > Selection > Saved Cuts supports copy selected, move selected or move all. Move all resets the playhead. Open Media > Saved Cuts, search by name, path, time or type, use Ctrl/Shift for multi-select or double-click to queue repeated takes and drag to reorder. The queue takes precedence. Rebuild at the playhead on new tracks in sequence with fresh clip IDs and one undo group. Head to Head A/B uses the same chooser for one file-backed video per side and only the original trim.

@@ -23,6 +23,7 @@
 #include "docks/elementsdock.h"
 #include "brandlogo.h"
 #include "charactercutout.h"
+#include "dialogs/regionmaskdialog.h"
 #include "frameeffect.h"
 #include "youtubechapters.h"
 
@@ -415,18 +416,8 @@ TimelineDock::TimelineDock(QWidget *parent)
     m_clipMenu->addAction(Actions["timelineGroupAction"]);
     m_clipMenu->addAction(tr("Nest Selected Clips..."), this, &TimelineDock::nestSelectedClips);
     // Patti'studio: owner request 2026-12-16, moved here from Pattimage.
-    m_clipMenu->addAction(tr("Cut Out Moving Character..."), this, [this]() {
-        if (selection().size() != 1) {
-            emit showStatusMessage(tr("Select one video clip first."));
-            return;
-        }
-        const auto clip = selection().first();
-        if (isTrackLocked(clip.y()) || m_model.trackList().at(clip.y()).type != VideoTrackType) {
-            emit showStatusMessage(tr("Select one video clip first."));
-            return;
-        }
-        CharacterCutout::start(this, clip.y(), clip.x());
-    });
+    m_clipMenu->addAction(tr("Cut Out Moving Character..."), this, &TimelineDock::cutOutCharacter);
+    m_clipMenu->addAction(tr("Region Mask..."), this, &TimelineDock::regionMask);
     // Patti'studio: use the same editable filters as the Effects browser.
     auto animationMenu = m_clipMenu->addMenu(tr("Animation"));
     auto addPreset = [this](QMenu *menu, QString title, QString id) {
@@ -3861,6 +3852,186 @@ void TimelineDock::removeSelection(bool withCopy)
     if (n > 1)
         MAIN.undoStack()->endMacro();
 }
+
+// Patti'studio: both the Gaming panel and the clip menu use these tools.
+void TimelineDock::cutOutCharacter()
+{
+    const auto clips = selection();
+    if (!isMultitrackValid() || clips.size() != 1 || clips.first().y() < 0
+        || clips.first().y() >= m_model.trackList().size()
+        || m_model.trackList().at(clips.first().y()).type != VideoTrackType
+        || isTrackLocked(clips.first().y())) {
+        emit showStatusMessage(tr("Select one unlocked video clip first."));
+        return;
+    }
+    const int track = clips.first().y(), clip = clips.first().x();
+    if (clip < 0 || clip >= clipCount(track) || isBlank(track, clip) || isTransition(track, clip)) {
+        emit showStatusMessage(tr("Select a video clip, outside any transition."));
+        return;
+    }
+    CharacterCutout::start(this, track, clip);
+}
+
+void TimelineDock::regionMask()
+{
+    if (auto existing = findChild<QDialog *>("maskRange")) {
+        existing->raise();
+        existing->activateWindow();
+        return;
+    }
+    auto tool = new QDialog(this, Qt::Tool);
+    tool->setAttribute(Qt::WA_DeleteOnClose);
+    tool->setObjectName("maskRange");
+    tool->setWindowTitle(tr("Region Mask"));
+    auto layout = new QVBoxLayout(tool);
+    auto hint = new QLabel(tr("Select a video clip and move the playhead to the first frame."));
+    layout->addWidget(hint);
+    auto row = new QHBoxLayout;
+    auto start = new QPushButton(tr("1. Set Start"));
+    auto end = new QPushButton(tr("2. Set End and Draw"));
+    end->setEnabled(false);
+    row->addWidget(start);
+    row->addWidget(end);
+    layout->addLayout(row);
+    struct Range { QUuid id; int first, last, in, duration; };
+    auto range = std::make_shared<Range>();
+    connect(start, &QPushButton::clicked, tool, [this, range, hint, end] {
+        end->setEnabled(false);
+        const auto clips = selection();
+        if (!isMultitrackValid() || clips.size() != 1) {
+            hint->setText(tr("Select one video clip."));
+            return;
+        }
+        const int track = clips.first().y(), clip = clips.first().x();
+        if (track < 0 || track >= m_model.trackList().size() || isTrackLocked(track)
+            || m_model.trackList().at(track).type != VideoTrackType || clip < 0
+            || clip >= clipCount(track) || isTransition(track, clip) || isBlank(track, clip)
+            || clipIndexAtPosition(track, position()) != clip) {
+            hint->setText(tr("Place the playhead inside the selected unlocked video clip."));
+            return;
+        }
+        auto info = m_model.getClipInfo(track, clip);
+        if (!info || !info->producer)
+            return;
+        range->id = MLT.ensureHasUuid(*info->producer);
+        range->first = position() - info->start;
+        range->in = info->frame_in;
+        range->duration = info->frame_count;
+        hint->setText(tr("Start %1 s. Move to the last frame of this clip or earlier.")
+                          .arg(position() / MLT.profile().fps(), 0, 'f', 3));
+        end->setEnabled(true);
+    });
+    connect(end, &QPushButton::clicked, tool, [this, range, hint, tool] {
+        int track = -1, clip = -1;
+        auto info = isMultitrackValid() ? m_model.findClipByUuid(range->id, track, clip) : nullptr;
+        if (!info || !info->producer || info->frame_in != range->in || info->frame_count != range->duration
+            || isTrackLocked(track) || m_model.trackList().at(track).type != VideoTrackType) {
+            hint->setText(tr("Clip changed or locked. Set the start again."));
+            return;
+        }
+        range->last = position() - info->start;
+        if (range->last < range->first || range->last >= range->duration) {
+            hint->setText(tr("Set the end inside the same clip at or after the start."));
+            return;
+        }
+        const auto original = MLT.XML(info->producer);
+        Mlt::Producer copy(MLT.profile(), "xml-string", original.toUtf8().constData());
+        Mlt::Filter mask(MLT.profile(), "frei0r.alphaspot");
+        if (!mask.is_valid() || !copy.is_valid() || copy.filter_count() != info->producer->filter_count()) {
+            hint->setText(tr("Unable to load the clip or mask filter."));
+            return;
+        }
+        const int first = range->in + range->first, last = range->in + range->last;
+        const int count = last - first + 1;
+        const auto size = QSize(MLT.profile().width(), MLT.profile().height()).scaled(1280, 800, Qt::KeepAspectRatio);
+        copy.set_in_and_out(0, copy.get_length() - 1);
+        RegionMaskDialog dialog(count, [&](int n) {
+            return MLT.image(copy, first + n, size.width(), size.height());
+        }, tool);
+        if (dialog.canvas->frame.isNull()) {
+            hint->setText(tr("Could not read the selected frame."));
+            return;
+        }
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        const bool erase = dialog.canvas->erase;
+        if (erase && (last == 0 || (clip && isTransition(track, clip - 1))
+                      || (clip + 1 < clipCount(track) && isTransition(track, clip + 1)))) {
+            hint->setText(tr("Erase needs a nonzero end frame and a clip without overlapping transitions."));
+            return;
+        }
+        const auto r = dialog.canvas->region;
+        const double params[] = {dialog.canvas->ellipse ? 1. / 3 : 0., r.center().x(), r.center().y(),
+                                 r.width() / 2, r.height() / 2, .5, 0., 0., 1., erase ? 1. : .5};
+        for (int i = 0; i < 10; ++i)
+            mask.set(QByteArray::number(i).constData(), params[i]);
+        mask.set_in_and_out(first, last);
+        mask.set(kShotcutFilterProperty, "frei0r.alphaspot");
+        mask.set(kShotcutHashProperty, QUuid::createUuid().toByteArray().constData());
+        const int in = erase ? range->in : first;
+        const int out = erase ? range->in + range->duration - 1 : last;
+        if (copy.set_in_and_out(in, out) || copy.get_in() != in || copy.get_out() != out
+            || copy.attach(mask)) {
+            hint->setText(tr("Cannot apply the mask to this clip."));
+            return;
+        }
+        if (!erase) {
+            copy.set(kShotcutGroupProperty, 0);
+            copy.set(kPlaylistIndexProperty, 0);
+            copy.set("audio_index", -1);
+            copy.set("astream", -1);
+            copy.set(kShotcutCaptionProperty, tr("Masked region").toUtf8().constData());
+        }
+        const auto xml = MLT.XML(&copy);
+        // XML copies have new internal UUIDs. Validate the trim and effects, not the old ID.
+        Mlt::Producer check(MLT.profile(), "xml-string", xml.toUtf8().constData());
+        if (xml.isEmpty() || !check.is_valid() || check.get_in() != in || check.get_out() != out
+            || check.filter_count() != copy.filter_count()) {
+            hint->setText(tr("Could not preserve the clip and its effects. Timeline unchanged."));
+            return;
+        }
+        if (erase) {
+            setSelection();
+            auto cmd = new Timeline::UpdateCommand(*this, track, clip, info->start);
+            cmd->setXmlAfter(xml);
+            cmd->setRipple(false);
+            cmd->setRippleAllTracks(false);
+            MAIN.undoStack()->push(cmd);
+            const int updated = clipIndexAtPosition(track, info->start);
+            auto result = m_model.getClipInfo(track, updated);
+            if (!result || !result->producer || result->start != info->start
+                || result->frame_count != range->duration || result->frame_in != in
+                || result->producer->filter_count() != check.filter_count()) {
+                MAIN.undoStack()->undo();
+                hint->setText(tr("Could not erase the area. Timeline restored."));
+                return;
+            }
+            setSelection({QPoint(updated, track)});
+        } else {
+            setSelection();
+            const int at = info->start + range->first;
+            MAIN.undoStack()->beginMacro(tr("Copy masked area"));
+            const int placed = addVideoTrack();
+            MAIN.undoStack()->push(new Timeline::OverwriteCommand(m_model, placed, at, xml, false));
+            const int placedIndex = clipIndexAtPosition(placed, at);
+            auto result = m_model.getClipInfo(placed, placedIndex);
+            MAIN.undoStack()->endMacro();
+            if (!result || !result->producer || result->start != at || result->frame_count != count
+                || result->frame_in != first || result->producer->filter_count() != check.filter_count()) {
+                MAIN.undoStack()->undo();
+                hint->setText(tr("Could not place the masked clip."));
+                return;
+            }
+            setSelection({QPoint(placedIndex, placed)});
+        }
+        MLT.refreshConsumer();
+        tool->accept();
+        emit showStatusMessage(erase ? tr("Area erased for the marked frames. Undo to restore.")
+                                     : tr("Masked area copied above the source. Move it using Properties."));
+    });
+    tool->show();
+}
+
 
 // Patti'studio: assemble selects on fresh tracks. Never write over an existing edit.
 void TimelineDock::chooseSavedCuts()
@@ -8661,6 +8832,15 @@ void TimelineDock::addStatCard(const QString &theme, const QString &kind)
         const int remaining = m_model.tractor()->get_length() - m_position;
         if (remaining > 1)
             settings.durationSeconds = qBound(1.0, remaining / MLT.profile().fps(), 7200.0);
+    }
+    if (settings.kind == "stats" && (theme == "prism" || (last.isEmpty() && theme.isEmpty()))) {
+        if (last.isEmpty()) {
+            settings.showValue = true;
+            settings.valueMax = 10;
+            settings.labelStyle.align = "left";
+        }
+        if (theme.isEmpty())
+            StatCard::applyTheme(settings, "prism");
     }
     if (!theme.isEmpty())
         StatCard::applyTheme(settings, theme); // keeps the title and stats

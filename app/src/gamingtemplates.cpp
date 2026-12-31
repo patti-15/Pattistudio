@@ -212,7 +212,7 @@ QString build(const HeadToHead &h)
         // Name, character / class and the timer, each its own text filter.
         Texts texts;
         const bool top = h.style.textPosition != QLatin1String("bottom");
-        const QRectF area = halves[i].adjusted(0.02 * halves[i].width(), 0.03, -0.02 * halves[i].width(), -0.03);
+        const QRectF area = halves[i].adjusted(0.035 * halves[i].width(), 0.03, -0.035 * halves[i].width(), -0.03);
         const QString valign = top ? "top" : "bottom";
         const QString halign = (!stacked && i == 1) ? "right" : "left";
         if (p.showName && !p.name.isEmpty())
@@ -222,6 +222,7 @@ QString build(const HeadToHead &h)
             texts << Text{p.detail, area, h.style.font, h.style.detailSize, 500, QColor(235, 235, 240), halign,
                           valign, top ? (h.style.nameSize + 8) / 1080.0 : 0.0};
         TimerText timer;
+        timer.accent = p.color;
         timer.show = p.showTimer;
         timer.area = area;
         timer.font = h.style.font;
@@ -240,7 +241,7 @@ QString build(const HeadToHead &h)
         }
         if (!p.icon.isEmpty() && QFileInfo::exists(p.icon)) {
             const double size = 0.07;
-            const QRectF ico(halign == "right" ? area.right() - size * 0.5625 - 0.2 * area.width() : area.left() + 0.2 * area.width(),
+            const QRectF ico(halign == "right" ? area.left() : area.right() - size * 0.5625,
                              top ? area.top() : area.bottom() - size, size * 0.5625, size);
             layers << Layer{tr("H2H %1 class icon").arg(who), stillClip(p.icon, race, ico), 0};
         }

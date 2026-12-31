@@ -65,15 +65,15 @@ void hash(Mlt::Filter &f)
 }
 
 // Size, Position & Rotate in Fit mode: never stretches the picture.
-void attachAffine(Mlt::Producer &p, const QRectF &rect, int frames)
+void attachAffine(Mlt::Producer &p, const QRectF &rect, int frames, bool upscale = false)
 {
     Mlt::Filter f(MLT.profile(), "affine");
     if (!f.is_valid())
         return;
     f.set(kShotcutFilterProperty, "affineSizePosition");
     f.set("background", "color:#00000000");
-    // Fit (fill 0, distort 0): scaled to fit inside the rectangle.
-    f.set("transition.fill", 0);
+    // Patti'studio: let small race videos reach the fit bounds without stretching.
+    f.set("transition.fill", upscale ? 1 : 0);
     f.set("transition.distort", 0);
     f.set("transition.valign", "middle");
     f.set("transition.halign", "center");
@@ -261,7 +261,7 @@ QString videoClip(const QString &path, int in, int frames, const QRectF &rect, d
         return {};
     p->set_in_and_out(std::max(0, in), std::max(0, in) + frames - 1);
     attachCrop(*p, cropLeft, cropRight, cropTop, cropBottom, frames);
-    attachAffine(*p, rect, frames);
+    attachAffine(*p, rect, frames, true);
     return MLT.XML(p.get());
 }
 
@@ -317,7 +317,7 @@ QString freezeClip(const QString &path, int frame, int frames, const QRectF &rec
             chain.Service::attach(dim);
         }
     }
-    attachAffine(chain, rect, frames);
+    attachAffine(chain, rect, frames, true);
     if (!label.isEmpty()) {
         Text t{label, rect, font, 72, 900, labelColor, "center", "middle"};
         Mlt::Filter f(MLT.profile(), "dynamictext");
@@ -366,9 +366,50 @@ QString captionClip(const QString &text, int frames, int size, const QColor &col
     return MLT.XML(p.get());
 }
 
+// Patti'studio: vector plates share the text producer, so editing either run
+// does not add extra tracks or external artwork to a project.
+static void duelLayer(Mlt::Producer &p, int frames, const QRectF &rect, QColor accent,
+                      bool right, QColor opponent = {}, QColor winner = {})
+{
+    Mlt::Filter f(MLT.profile(), "pattistudio_card");
+    if (!f.is_valid())
+        return;
+    f.set("patti_duel", opponent.isValid() ? 2 : 1);
+    f.set("patti_right", int(right));
+    f.set(kShotcutHiddenProperty, 1);
+    f.set("rect", QStringLiteral("%1 %2 %3 %4").arg(rect.x()).arg(rect.y())
+                      .arg(rect.width()).arg(rect.height()).toUtf8().constData());
+    f.set("color", colorText(accent).constData());
+    if (opponent.isValid()) {
+        f.set("border_color", colorText(opponent).constData());
+        f.set("header_color", colorText(winner).constData());
+    }
+    f.set_in_and_out(0, frames - 1);
+    hash(f);
+    p.attach(f);
+}
+
 QString infoClip(int frames, const Texts &texts, const TimerText &timer)
 {
     std::unique_ptr<Mlt::Producer> p(transparent(frames));
+    const bool right = timer.halign == "right";
+    const auto area = timer.area;
+    auto plate = [&](double width, double height, bool bottom) {
+        const double pad = .012;
+        const double w = qMin(area.width(), width);
+        const double h = qMin(area.height() * .49, height);
+        duelLayer(*p, frames, QRectF(right ? area.right() - w + pad : area.left() - pad,
+                                    bottom ? area.bottom() - h + pad : area.top() - pad, w, h),
+                  timer.accent, right);
+    };
+    if (!texts.isEmpty()) {
+        double height = .03;
+        for (const auto &t : texts)
+            height += t.size * 1.25 / 1080.;
+        plate(.355, height, timer.valign == "top");
+    }
+    if (timer.show)
+        plate(.055 + timer.size * 4.8 / 1920., .035 + timer.size * 1.2 / 1080., timer.valign == "bottom");
     for (const auto &t : texts)
         attachText(*p, t, frames);
     if (timer.show) {
@@ -383,7 +424,7 @@ QString infoClip(int frames, const Texts &texts, const TimerText &timer)
             f.set("direction", "up");
             textProps(f, timer.font, timer.size, 800, QColor(255, 255, 255), timer.halign, timer.valign,
                       timer.area);
-            f.set("bgcolour", "#99000000");
+            f.set("bgcolour", "#00000000");
             f.set("pad", qRound(10 * H() / 1080.0));
             f.set_in_and_out(0, frames - 1);
             hash(f);
@@ -467,6 +508,9 @@ QString resultsClip(const QColor &color, int frames, const Texts &texts, int fad
     p.set("length", frames);
     p.set_in_and_out(0, frames - 1);
     p.set("mlt_image_format", "rgba");
+    if (texts.size() == 5)
+        duelLayer(p, frames, QRectF(0, 0, 1, 1), texts.at(1).color, false, texts.at(2).color,
+                  texts.last().color);
     for (const auto &t : texts)
         attachText(p, t, frames);
     attachFadeIn(p, frames, fadeFrames);

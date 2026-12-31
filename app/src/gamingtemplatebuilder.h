@@ -54,6 +54,7 @@ using Texts = QList<Text>;
 
 struct TimerText
 {
+    QColor accent; // Patti'studio: race graphics
     bool show = true;
     QRectF area;
     QString font;

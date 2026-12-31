@@ -88,6 +88,10 @@ QList<GamingToolkitDock::Tool> GamingToolkitDock::tools()
                          emit statusMessage(tr("Head to Head added: every part is on its own track "
                                                "and its settings are in Effect Controls."));
                  }};
+    // Patti'studio: quick access to the series rating graphic.
+    list << Tool{"prism", "templates", tr("How Good Is It?"),
+                 tr("Prism ratings, icons and animated score bars."), "pattistudio-toolkit-prism",
+                 [] { MAIN.timelineDock()->addStatCard("prism", "stats"); }};
     list << Tool{"tiers",
                  "templates",
                  tr("Cheap / Mid / Expensive"),
@@ -158,6 +162,13 @@ QList<GamingToolkitDock::Tool> GamingToolkitDock::tools()
         const auto error = place(tr("Add meme captions"), layers);
         emit statusMessage(error.isEmpty() ? tr("Trim caption clips to sync with speech.") : error);
     }};
+    // Patti'studio: expose both clip masking tools in Gaming.
+    list << Tool{"character", "masks", tr("Cut Out Moving Character"),
+                 tr("Track a character and remove its background."), "pattistudio-toolkit-character",
+                 [] { MAIN.timelineDock()->cutOutCharacter(); }};
+    list << Tool{"region", "masks", tr("Region Mask"),
+                 tr("Mark a range, then copy or erase an area."), "pattistudio-toolkit-region",
+                 [] { MAIN.timelineDock()->regionMask(); }};
     list << Tool{"path",
                  "tools",
                  tr("Animated Path"),
@@ -204,10 +215,10 @@ void GamingToolkitDock::build()
         for (const auto &t : std::as_const(in))
             m_layout->addWidget(card(t));
     };
+    add(tr("MASKS"), "masks");
     add(tr("TEMPLATES"), "templates");
     add(tr("VISUAL TOOLS"), "tools");
-    auto hint = new QLabel(tr("Pick a tool: it goes above your video at the playhead. "
-                              "Its settings open in Effect Controls."));
+    auto hint = new QLabel(tr("Select a video clip for masking. Templates start at the playhead."));
     hint->setObjectName("gtHint");
     hint->setWordWrap(true);
     m_layout->addWidget(hint);
@@ -222,10 +233,10 @@ QWidget *GamingToolkitDock::card(const Tool &tool)
     button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     const QSize thumb(112, 63);
     button->setIcon(QIcon(preview(tool.id, thumb, devicePixelRatioF())));
-    button->setIconSize(thumb);
+    button->setIconSize(tool.section == "masks" ? QSize(80, 45) : thumb);
     button->setText(tool.title + "\n" + tool.description);
     button->setToolTip(tool.description);
-    button->setMinimumHeight(thumb.height() + 18);
+    button->setMinimumHeight(button->iconSize().height() + 18);
     button->setCursor(Qt::PointingHandCursor);
     const auto run = tool.run;
     connect(button, &QToolButton::clicked, this, [run]() {
@@ -251,6 +262,34 @@ QPixmap GamingToolkitDock::preview(const QString &id, const QSize &size, qreal d
     p.fillPath(frame, bg);
     p.setClipPath(frame);
     const QColor red(0xe0, 0x1f, 0x3d);
+    if (id == "prism") {
+        p.fillRect(r, QColor("#10162e"));
+        for (int i = 0; i < 4; ++i) {
+            QLinearGradient gradient(20, 0, 96, 0);
+            gradient.setColorAt(0, QColor("#946bff"));
+            gradient.setColorAt(1, QColor("#3cf1ff"));
+            p.fillRect(QRectF(8, 10 + i * 12, 7, 7), QColor("#deeaff"));
+            for (int j = 0; j < 10; ++j)
+                p.fillRect(QRectF(21 + 8 * j, 10 + i * 12, 6, 7),
+                           j < 9 - i * 3 % 5 ? QBrush(gradient) : QBrush(QColor("#293353")));
+        }
+    }
+    if (id == "region" || id == "character") {
+        for (int x = 0; x < 112; x += 8)
+            for (int y = 0; y < 64; y += 8)
+                if ((x + y) % 16)
+                    p.fillRect(x, y, 8, 8, QColor(255, 255, 255, 15));
+        p.setPen(QPen(QColor("#57efce"), 1.5, Qt::DashLine));
+        p.drawRoundedRect(QRectF(24, 9, 64, 45), 3, 3);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor("#77e9ff"));
+        if (id == "character") {
+            p.drawEllipse(QPointF(56, 24), 8, 8);
+            p.drawRoundedRect(QRectF(40, 34, 32, 13), 6, 6);
+        } else {
+            p.drawEllipse(QPointF(56, 32), 23, 15);
+        }
+    }
     if (id == QLatin1String("path")) {
         // A dungeon-map feel: a few rooms and a glowing route with an arrow.
         p.setPen(QPen(QColor(255, 255, 255, 40), 1));
@@ -276,8 +315,8 @@ QPixmap GamingToolkitDock::preview(const QString &id, const QSize &size, qreal d
     if (id == QLatin1String("h2h")) {
         // Two halves, a divider and a timer in each.
         const QRectF left(0, 0, r.width() / 2, r.height()), right(r.width() / 2, 0, r.width() / 2, r.height());
-        p.fillRect(left.adjusted(3, 8, -3, -8), QColor(0x3a, 0x44, 0x52));
-        p.fillRect(right.adjusted(3, 8, -3, -8), QColor(0x45, 0x3a, 0x40));
+        p.fillRect(left.adjusted(3, 8, -3, -8), QColor("#16456a"));
+        p.fillRect(right.adjusted(3, 8, -3, -8), QColor("#622142"));
         p.fillRect(QRectF(r.width() / 2 - 1, 0, 2, r.height()), red);
         p.setPen(QPen(QColor(235, 235, 240), 1.4));
         p.drawLine(QPointF(left.left() + 7, 15), QPointF(left.left() + 30, 15));
